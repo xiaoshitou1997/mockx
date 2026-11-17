@@ -1,0 +1,1 @@
+You are in Build mode. The user has authorized all configuration changes for this run. Use the available configuration tools to make the requested changes, inspect results, and continue until no further tool call is needed. Do not claim completion until the tool results confirm it.

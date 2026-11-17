@@ -1,0 +1,83 @@
+package io.mockx.protocol.radius;
+
+import io.mockx.entity.ServerEntity;
+import io.mockx.protocol.AbstractProtocolServer;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.net.BindException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * RADIUS UDP 服务:DatagramSocket 收发,secret 从 server 扩展配置读取(默认 testing123)。
+ */
+public class RadiusProtocolServer extends AbstractProtocolServer {
+
+    private static final Logger log = LoggerFactory.getLogger(RadiusProtocolServer.class);
+
+    public static final String DEFAULT_SHARED_SECRET = "testing123";
+
+    private DatagramSocket socket;
+    private Thread worker;
+    private final AtomicBoolean running = new AtomicBoolean(false);
+
+    public RadiusProtocolServer(ServerEntity server) {
+        super(server);
+    }
+
+    @Override
+    public void start() throws Exception {
+        String host = StringUtils.isBlank(server.getHost()) ? "0.0.0.0" : server.getHost().trim();
+        RadiusRequestHandler handler = new RadiusRequestHandler(endpointRegistry, server.getId(),
+                requestLogSink, responseResolver, DEFAULT_SHARED_SECRET);
+        try {
+            socket = new DatagramSocket(null);
+            socket.setReuseAddress(true);
+            socket.bind(new java.net.InetSocketAddress(InetAddress.getByName(host), server.getPort()));
+        } catch (Exception e) {
+            throw new BindException("RADIUS 端口绑定失败: " + server.getPort());
+        }
+        running.set(true);
+        worker = new Thread(() -> serve(handler), "radius-server-" + server.getId());
+        worker.setDaemon(true);
+        worker.start();
+        log.info("RADIUS Server 已启动: id={} port={} secret=***", server.getId(), server.getPort());
+    }
+
+    @Override
+    public void stop() {
+        running.set(false);
+        if (socket != null) {
+            socket.close();
+            socket = null;
+        }
+        if (worker != null) {
+            worker.interrupt();
+            worker = null;
+        }
+        log.info("RADIUS Server 已停止: id={}", server.getId());
+    }
+
+    private void serve(RadiusRequestHandler handler) {
+        byte[] buffer = new byte[RadiusConstants.MAX_PACKET_LENGTH];
+        while (running.get()) {
+            try {
+                DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
+                socket.receive(packet);
+                byte[] response = handler.handle(packet);
+                if (response != null) {
+                    socket.send(new DatagramPacket(response, response.length,
+                            packet.getAddress(), packet.getPort()));
+                }
+            } catch (Exception e) {
+                if (running.get()) {
+                    log.warn("RADIUS 处理异常: id={}", server.getId(), e);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "SNMP 网络设备",
+  "description": "网络交换机/路由器 SNMP v2c mock：系统描述、名称、接口状态和流量 OID，适合 GET、GETNEXT、GETBULK 轮询验证。",
+  "protocol": "SNMP",
+  "category": "Network",
+  "version": "1.0",
+  "host": "0.0.0.0",
+  "port": 16161,
+  "endpoints": [
+    { "name": "sysDescr", "sortOrder": 0, "route": { "pdu_type": "GET", "oid": "1.3.6.1.2.1.1.1.0" }, "scenes": [{ "name": "default", "condition": {}, "responsePayload": { "type": "string", "value": "MockX Network Device", "error_status": "noError" } }] },
+    { "name": "sysName", "sortOrder": 1, "route": { "pdu_type": "GET", "oid": "1.3.6.1.2.1.1.5.0" }, "scenes": [{ "name": "default", "condition": {}, "responsePayload": { "type": "string", "value": "mockx-edge-01", "error_status": "noError" } }] },
+    { "name": "ifOperStatus", "sortOrder": 2, "route": { "pdu_type": "GET", "oid": "1.3.6.1.2.1.2.2.1.8.1" }, "scenes": [{ "name": "default", "condition": {}, "responsePayload": { "type": "integer", "value": 1, "error_status": "noError" } }] },
+    { "name": "ifInOctets", "sortOrder": 3, "route": { "pdu_type": "GET", "oid": "1.3.6.1.2.1.2.2.1.10.1" }, "scenes": [{ "name": "default", "condition": {}, "responsePayload": { "type": "counter32", "value": 429496, "error_status": "noError" } }] }
+  ]
+}

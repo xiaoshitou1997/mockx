@@ -1,0 +1,107 @@
+package io.mockx;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@ActiveProfiles("test")
+@SpringBootTest
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "MOCKX_LIVE_AGENT_TEST", matches = "true")
+class AgentIntegrationTest {
+    private static final String AUTHORIZATION = "Authorization";
+    private static final String BEARER_PREFIX = "Bearer ";
+    private static final String WORKSPACE_HEADER = "X-Workspace-Id";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Test
+    void agentCreatesEndpointAndPersistsRunThroughHttpApi() throws Exception {
+        String token = registerAndGetToken();
+        long workspaceId = createWorkspace(token);
+        long serverId = createServer(token, workspaceId);
+        long conversationId = createConversation(token, serverId);
+        String path = "/live-agent-" + System.nanoTime();
+
+        mockMvc.perform(post("/api/conversations/{id}/messages", conversationId)
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Use create_endpoint to create exactly one HTTP endpoint named Live Agent Test with method GET and path " + path + ". Do not create any other resources.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(ApiResponse.SUCCESS_CODE));
+
+        mockMvc.perform(get("/api/conversations/{id}/agent-runs/latest", conversationId)
+                        .header(AUTHORIZATION, BEARER_PREFIX + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.completedOperations").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.operations[0].status").value("COMPLETED"));
+
+        mockMvc.perform(get("/api/servers/{id}/endpoints", serverId)
+                        .header(AUTHORIZATION, BEARER_PREFIX + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.route.path == '" + path + "')].route.method").value(org.hamcrest.Matchers.hasItem("GET")));
+    }
+
+    private String registerAndGetToken() throws Exception {
+        String username = "agent" + System.nanoTime();
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"agent-test-password\",\"name\":\"Agent Test\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return body(result).path("data").path("token").asText();
+    }
+
+    private long createWorkspace(String token) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/workspaces")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Agent workspace\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return body(result).path("data").path("id").asLong();
+    }
+
+    private long createServer(String token, long workspaceId) throws Exception {
+        int port = 50000 + (int) (System.nanoTime() % 10000);
+        MvcResult result = mockMvc.perform(post("/api/servers")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Agent API\",\"protocol\":\"HTTP\",\"host\":\"127.0.0.1\",\"port\":" + port + "}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return body(result).path("data").path("id").asLong();
+    }
+
+    private long createConversation(String token, long serverId) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/servers/{id}/conversations", serverId)
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Agent import\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return body(result).path("data").path("id").asLong();
+    }
+
+    private JsonNode body(MvcResult result) throws Exception {
+        return objectMapper.readTree(result.getResponse().getContentAsString());
+    }
+}

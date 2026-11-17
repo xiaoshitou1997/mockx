@@ -1,0 +1,10 @@
+package io.mockx.enums;
+
+public enum ServerDiagnosticCode {
+    CONFIGURED_RUNNING_RUNTIME_STOPPED,
+    CONFIGURED_STOPPED_RUNTIME_RUNNING,
+    CONFIGURED_ERROR,
+    NO_ENDPOINTS,
+    NO_SCENES,
+    RESTART_REQUIRED
+}

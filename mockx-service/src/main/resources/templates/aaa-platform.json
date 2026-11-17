@@ -1,0 +1,38 @@
+{
+  "name": "3A 认证授权计费",
+  "description": "外部 3A/AAA REST 网关 mock：认证签发会话令牌，授权返回策略，计费支持开始、更新和结束，使用 cache/store 关联会话。",
+  "protocol": "HTTP",
+  "category": "Telecom",
+  "version": "1.0",
+  "host": "0.0.0.0",
+  "port": 8087,
+  "endpoints": [
+    {
+      "name": "Authenticate",
+      "sortOrder": 0,
+      "route": { "method": "POST", "path": "/aaa/authenticate" },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var body = request.body || {}; if (!body.username || !body.password) { response = { status_code: 400, body: { result: 'INVALID_REQUEST' } }; } else if (body.password !== 'mockx-pass') { response = { status_code: 401, body: { result: 'ACCESS_REJECT', reason: 'invalid credentials' } }; } else { var sid = 'aaa-' + Math.random().toString(36).slice(2); cache.put('aaa:' + sid, { username: body.username, startedAt: Date.now() }, 3600); response = { status_code: 200, body: { result: 'ACCESS_ACCEPT', sessionId: sid, expiresIn: 3600 } }; }",
+      "scenes": []
+    },
+    {
+      "name": "Authorize",
+      "sortOrder": 1,
+      "route": { "method": "POST", "path": "/aaa/authorize" },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var sid = (request.body || {}).sessionId || ''; var session = cache.get('aaa:' + sid); if (!session) { response = { status_code: 403, body: { result: 'ACCESS_REJECT', reason: 'unknown session' } }; } else { response = { status_code: 200, body: { result: 'ACCESS_ACCEPT', policy: { bandwidthKbps: 10240, quotaMb: 1024 } } }; }",
+      "scenes": []
+    },
+    {
+      "name": "Accounting",
+      "sortOrder": 2,
+      "route": { "method": "POST", "path": "/aaa/accounting" },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var body = request.body || {}; var sid = body.sessionId || ''; var session = cache.get('aaa:' + sid); if (!session) { response = { status_code: 404, body: { result: 'UNKNOWN_SESSION' } }; } else { store.insert('accounting', { sessionId: sid, username: session.username, type: body.type || 'INTERIM', bytes: body.bytes || 0, createdAt: Date.now() }); if (body.type === 'STOP') cache.remove('aaa:' + sid); response = { status_code: 200, body: { result: 'ACCOUNTING_ACCEPT' } }; }",
+      "scenes": []
+    }
+  ]
+}

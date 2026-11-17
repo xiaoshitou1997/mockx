@@ -1,0 +1,15 @@
+package io.mockx.protocol.diameter;
+
+import io.mockx.protocol.diameter.codec.DiameterCodec;
+import io.mockx.protocol.diameter.codec.DiameterMessage;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.handler.codec.MessageToMessageEncoder;
+
+import java.util.List;
+
+public class DiameterEncoder extends MessageToMessageEncoder<DiameterMessage> {
+    @Override
+    protected void encode(ChannelHandlerContext ctx, DiameterMessage message, List<Object> out) {
+        out.add(DiameterCodec.encode(message));
+    }
+}

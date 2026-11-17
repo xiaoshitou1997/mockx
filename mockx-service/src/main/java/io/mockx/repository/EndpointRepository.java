@@ -1,0 +1,29 @@
+package io.mockx.repository;
+
+import io.mockx.entity.EndpointEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+
+public interface EndpointRepository extends JpaRepository<EndpointEntity, Long> {
+
+    List<EndpointEntity> findByServerIdOrderByIdDesc(Long serverId);
+
+    Page<EndpointEntity> findByServerId(Long serverId, Pageable pageable);
+
+    void deleteByServerId(Long serverId);
+
+    long countByServerId(Long serverId);
+
+    @Query("select count(e) from EndpointEntity e where e.serverId in "
+            + "(select s.id from ServerEntity s where s.workspaceId = :workspaceId)")
+    long countByWorkspaceId(@Param("workspaceId") Long workspaceId);
+
+    @Query("select count(e) from EndpointEntity e where e.serverId in "
+            + "(select s.id from ServerEntity s where s.userId = :userId)")
+    long countByUserId(@Param("userId") Long userId);
+}

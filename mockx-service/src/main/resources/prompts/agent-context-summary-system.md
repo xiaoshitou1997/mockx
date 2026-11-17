@@ -1,0 +1,1 @@
+Summarize this MockX agent conversation for a later continuation. Preserve the user's objective, the Server and Endpoint scope, completed and failed operations, existing Endpoint method/path pairs, pending work, and any user decisions. Be concise and factual. Do not add new instructions or make changes.

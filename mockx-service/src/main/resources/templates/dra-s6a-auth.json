@@ -1,0 +1,53 @@
+{
+  "name": "DRA 双信令认证",
+  "description": "3GPP S6a 接口的双信令认证流程（mock）：1) AIR/ALA（Authentication-Info-Request，cmd=318）按 IMSI 生成认证向量 RAND/AUTN/XRES 并存入 cache；2) ULR/ULA（Update-Location-Request，cmd=316）校验 IMSI 是否已完成鉴权，返回 Result-Code 2001 或 4181。Application-Id = 16777251（3GPP S6a）。展示了 Diameter 协议下跨信令的 cache 联动。",
+  "protocol": "DIAMETER",
+  "category": "Telecom",
+  "version": "1.0",
+  "host": "0.0.0.0",
+  "port": 3868,
+  "panels": [
+    { "title": "进行中的认证", "type": "stat", "source": { "type": "cache", "prefix": "auth:" }, "metric": "count", "unit": "个会话" },
+    { "title": "历史认证", "type": "stat", "source": { "type": "store", "collection": "auth_history" }, "metric": "count", "unit": "次" },
+    {
+      "title": "当前认证上下文",
+      "type": "table",
+      "source": { "type": "cache", "prefix": "auth:" },
+      "columns": [
+        { "label": "Session-Id", "from": "key" },
+        { "label": "IMSI", "from": "value.imsi" },
+        { "label": "剩余 TTL", "from": "ttlSeconds", "type": "duration" }
+      ]
+    },
+    {
+      "title": "认证历史",
+      "type": "table",
+      "source": { "type": "store", "collection": "auth_history" },
+      "columns": [
+        { "label": "IMSI", "from": "imsi" },
+        { "label": "结果", "from": "result" },
+        { "label": "时间", "from": "createdAt", "type": "datetime" }
+      ]
+    }
+  ],
+  "endpoints": [
+    {
+      "name": "Authentication-Info-Request (AIR/ALA)",
+      "sortOrder": 0,
+      "route": { "command_code": 318, "application_id": 16777251 },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var avps = request.avps || {};\nvar imsi = avps['User-Name'] || 'unknown';\nvar sid = request.session_id || imsi;\nvar rand = String(Math.random()*1e16 + 1e15).slice(0,16);\nvar autn = String(Math.random()*1e16 + 1e15).slice(0,16);\nvar xres = String(Math.random()*1e16 + 1e15).slice(0,16);\ncache.put('auth:' + sid, { imsi: imsi, rand: rand, autn: autn, xres: xres }, 600);\nresponse = {\n  'Result-Code': 2001,\n  'avps': {\n    'User-Name': imsi,\n    'Session-Id': sid,\n    'Subscription-Id-Data': imsi\n  }\n};",
+      "scenes": []
+    },
+    {
+      "name": "Update-Location-Request (ULR/ULA)",
+      "sortOrder": 1,
+      "route": { "command_code": 316, "application_id": 16777251 },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var avps = request.avps || {};\nvar imsi = avps['User-Name'] || 'unknown';\nvar sid = request.session_id || imsi;\nvar v = cache.get('auth:' + sid);\nif (!v) {\n  store.insert('auth_history', { imsi: imsi, result: 'FAILED', reason: 'no auth context', createdAt: Date.now() });\n  response = {\n    'Result-Code': 4181,\n    'avps': { 'Error-Message': 'no authentication context for ' + imsi }\n  };\n} else if (v.imsi !== imsi) {\n  store.insert('auth_history', { imsi: imsi, result: 'FAILED', reason: 'IMSI mismatch', createdAt: Date.now() });\n  response = {\n    'Result-Code': 4181,\n    'avps': { 'Error-Message': 'IMSI mismatch' }\n  };\n} else {\n  cache.remove('auth:' + sid);\n  store.insert('auth_history', { imsi: imsi, result: 'SUCCESS', createdAt: Date.now() });\n  response = {\n    'Result-Code': 2001,\n    'avps': {\n      'User-Name': imsi,\n      'Session-Id': sid,\n      'Subscription-Id-Data': imsi\n    }\n  };\n}",
+      "scenes": []
+    }
+  ]
+}

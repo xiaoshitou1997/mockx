@@ -1,0 +1,50 @@
+target/
+*.class
+node_modules/
+mockx-web/dist/
+mockx-service/src/main/resources/static/
+.env
+*.log
+.DS_Store
+hs_err_pid*
+*.hprof
+__pycache__/
+.pytest_cache/
+playwright-report/
+_test-results/
+.previous/
+nul
+.claude/
+.idea/
+docs/OSS-PUBLISH.md
+
+# 测试证据与截图（仓库只保留源码）
+full_ui_suite_evidence/
+.visual-review/
+e2e/*.png
+mockx-web/shot_*.png
+dev-start-backend.cmd
+mockx-service/logs/
+e2e/native_verify/REPORT.md
+e2e/native_verify/results.json
+
+# 本地自签 TLS 测试证书（按 e2e/mockx_full_suite/README.md 自行生成，不入库）
+e2e/e2e_cert.pem
+e2e/e2e_key.pem
+e2e/mockx_full_suite/e2e_cert.pem
+e2e/mockx_full_suite/e2e_key.pem
+
+# shadcn 新前端
+mockx-web/node_modules/
+mockx-web/dist/
+# MUI 旧版前端归档（依赖目录不入库）
+mockx-web-legacy/node_modules/
+mockx-web-legacy/dist/
+# 本地虚拟环境 / 报告产物
+.venv/
+mockx-service/logs/
+e2e/native_verify/nv-magpie-run.log
+
+# e2e TLS 测试私钥（本机生成，不入库）
+e2e/mockx_full_suite/e2e_cert.pem
+e2e/mockx_full_suite/e2e_key.pem

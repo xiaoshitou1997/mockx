@@ -1,0 +1,49 @@
+package io.mockx.config;
+
+import io.mockx.entity.ServerEntity;
+import io.mockx.enums.ServerStatus;
+import io.mockx.repository.ServerRepository;
+import io.mockx.service.ServerManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+/**
+ * 应用重启后恢复上次处于 RUNNING 状态的 mock server。
+ */
+@Component
+public class ServerStartupInitializer implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(ServerStartupInitializer.class);
+
+    private final ServerRepository serverRepository;
+    private final ServerManager serverManager;
+
+    public ServerStartupInitializer(ServerRepository serverRepository, ServerManager serverManager) {
+        this.serverRepository = serverRepository;
+        this.serverManager = serverManager;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        List<ServerEntity> servers = serverRepository.findByUserAndStatus(null, ServerStatus.RUNNING);
+        int success = 0;
+        int failed = 0;
+        for (ServerEntity server : servers) {
+            try {
+                serverManager.start(server);
+                success++;
+            } catch (Exception e) {
+                failed++;
+                log.warn("恢复运行中 Server 失败: id={}", server.getId(), e);
+            }
+        }
+        if (!servers.isEmpty()) {
+            log.info("运行中 Server 恢复完成: total={} success={} failed={}", servers.size(), success, failed);
+        }
+    }
+}

@@ -1,0 +1,78 @@
+package io.mockx.service;
+
+import io.mockx.dto.apikey.ApiKeyCreatedView;
+import io.mockx.dto.apikey.ApiKeyView;
+import io.mockx.entity.ApiKeyEntity;
+import io.mockx.exception.BizException;
+import io.mockx.exception.ErrorCode;
+import io.mockx.repository.ApiKeyRepository;
+import io.mockx.security.SecurityUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class ApiKeyService {
+
+    private final ApiKeyRepository apiKeyRepository;
+    private final SecureRandom random = new SecureRandom();
+
+    public ApiKeyService(ApiKeyRepository apiKeyRepository) {
+        this.apiKeyRepository = apiKeyRepository;
+    }
+
+    @Transactional
+    public ApiKeyCreatedView create(String name) {
+        Long userId = SecurityUtils.currentUserId();
+        byte[] rawBytes = new byte[32];
+        random.nextBytes(rawBytes);
+        String rawKey = "mk_" + Base64.getUrlEncoder().withoutPadding().encodeToString(rawBytes);
+
+        ApiKeyEntity entity = new ApiKeyEntity();
+        entity.setUserId(userId);
+        entity.setKeyHash(hashKey(rawKey));
+        entity.setKeyPrefix(rawKey.substring(0, Math.min(8, rawKey.length())));
+        entity.setName(name);
+        entity.setActive(true);
+        apiKeyRepository.save(entity);
+
+        return new ApiKeyCreatedView(entity.getId(), name, rawKey, "请妥善保管，此密钥仅显示一次");
+    }
+
+    public List<ApiKeyView> list() {
+        Long userId = SecurityUtils.currentUserId();
+        return apiKeyRepository.findByUserId(userId).stream()
+                .map(entity -> new ApiKeyView(entity.getId(), entity.getName(), entity.getKeyPrefix(),
+                        entity.getActive(), entity.getCreatedAt()))
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void revoke(Long id) {
+        ApiKeyEntity key = apiKeyRepository.findById(id)
+                .orElseThrow(() -> BizException.of(ErrorCode.API_KEY_NOT_FOUND));
+        if (!key.getUserId().equals(SecurityUtils.currentUserId())) {
+            throw BizException.of(ErrorCode.FORBIDDEN);
+        }
+        key.setActive(false);
+        apiKeyRepository.save(key);
+    }
+
+    private String hashKey(String key) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(key.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+}

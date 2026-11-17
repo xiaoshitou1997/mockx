@@ -1,0 +1,64 @@
+server:
+  port: 9878
+
+spring:
+  application:
+    name: mockx
+  redis:
+    host: ${MOCKX_REDIS_HOST:127.0.0.1}
+    port: ${MOCKX_REDIS_PORT:6379}
+    password: ${MOCKX_REDIS_PASSWORD:}
+    database: 0
+  datasource:
+    url: ${MOCKX_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/mockx}
+    username: ${MOCKX_DATASOURCE_USERNAME:root}
+    password: ${MOCKX_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      # 默认 update：重启保留业务数据。一次性开发/测试环境可设 MOCKX_DDL_AUTO=create-drop 清库。
+      ddl-auto: ${MOCKX_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: io.mockx.config.Utf8mb4MySQL8Dialect
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+mockx:
+  cors:
+    allowed-origins: ${MOCKX_CORS_ALLOWED_ORIGINS:*}
+  jwt:
+    secret: ${MOCKX_JWT_SECRET:mockx-default-dev-secret-key-change-me-please-32bytes}
+    expire-minutes: ${MOCKX_JWT_EXPIRE_MINUTES:720}
+  admin:
+    username: ${MOCKX_ADMIN_USERNAME:admin}
+    password: ${MOCKX_ADMIN_PASSWORD:changeme123}
+  e2e:
+    # 测试账号播种开关；生产/公网部署建议 MOCKX_E2E_ENABLED=false
+    enabled: ${MOCKX_E2E_ENABLED:true}
+    username: ${MOCKX_E2E_USERNAME:e2e}
+    password: ${MOCKX_E2E_PASSWORD:changeme123}
+  llm:
+    # 本地 LiteLLM 网关或任意 OpenAI 兼容 Provider；API Key 必须通过环境变量注入，不落仓库
+    base-url: ${MOCKX_LLM_BASE_URL:http://127.0.0.1:4000/v1}
+    api-key: ${MOCKX_LLM_API_KEY:}
+    context-summary-message-limit: ${MOCKX_LLM_CONTEXT_SUMMARY_MESSAGE_LIMIT:20}
+    context-summary-recent-messages: ${MOCKX_LLM_CONTEXT_SUMMARY_RECENT_MESSAGES:8}
+    model:
+      # 默认模型需支持文本+图像双模态（与下方 input 声明一致）；换非 vision 模型同步 MOCKX_LLM_MODEL_INPUT=text
+      id: ${MOCKX_LLM_MODEL_ID:agnes-3.0-flash}
+      input: ${MOCKX_LLM_MODEL_INPUT:text,image}
+      context: ${MOCKX_LLM_MODEL_CONTEXT:512000}
+  oss:
+    endpoint: ${MOCKX_OSS_ENDPOINT:http://127.0.0.1:9000}
+    access-key: ${MOCKX_OSS_ACCESS_KEY:minioadmin}
+    secret-key: ${MOCKX_OSS_SECRET_KEY:minioadmin}
+    bucket: ${MOCKX_OSS_BUCKET:mockx}
+
+logging:
+  level:
+    io.mockx: INFO
+  file:
+    name: logs/mockx.log

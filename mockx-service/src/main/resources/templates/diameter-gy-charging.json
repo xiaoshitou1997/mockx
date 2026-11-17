@@ -1,0 +1,20 @@
+{
+  "name": "Diameter Gy 在线计费",
+  "description": "Gy CCR/CCA 在线计费 mock：INITIAL 下发额度，UPDATE 消耗额度并续期，TERMINATION 结束会话；测试号码可模拟余额不足。",
+  "protocol": "DIAMETER",
+  "category": "Telecom",
+  "version": "1.0",
+  "host": "0.0.0.0",
+  "port": 3869,
+  "endpoints": [
+    {
+      "name": "Credit-Control-Request",
+      "sortOrder": 0,
+      "route": { "command_code": 272, "application_id": 4 },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var avps = request.avps || {}; var sid = avps['Session-Id'] || request.session_id || 'unknown'; var user = avps['User-Name'] || 'unknown'; var type = Number(avps['CC-Request-Type'] || 1); if (user === 'insufficient@example.com') { response = { 'Result-Code': 4012, avps: { 'Session-Id': sid, 'Error-Message': 'credit limit reached' } }; } else if (type === 1) { cache.put('gy:' + sid, { user: user, granted: 104857600, used: 0 }, 3600); response = { 'Result-Code': 2001, avps: { 'Session-Id': sid, 'Granted-Service-Unit': { 'CC-Total-Octets': 104857600 } } }; } else if (type === 2) { var session = cache.get('gy:' + sid); if (!session) { response = { 'Result-Code': 5002, avps: { 'Session-Id': sid, 'Error-Message': 'unknown session' } }; } else { session.used = session.used + Number(avps['Used-Service-Unit'] || 0); cache.put('gy:' + sid, session, 3600); response = { 'Result-Code': 2001, avps: { 'Session-Id': sid, 'Granted-Service-Unit': { 'CC-Total-Octets': 52428800 } } }; } } else { cache.remove('gy:' + sid); store.insert('gy_history', { sessionId: sid, user: user, result: 'TERMINATED', createdAt: Date.now() }); response = { 'Result-Code': 2001, avps: { 'Session-Id': sid } }; }",
+      "scenes": []
+    }
+  ]
+}

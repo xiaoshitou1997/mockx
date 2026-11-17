@@ -1,0 +1,121 @@
+package io.mockx;
+
+import io.mockx.entity.ServerEntity;
+import io.mockx.exception.BizException;
+import io.mockx.exception.ErrorCode;
+import io.mockx.repository.EndpointRepository;
+import io.mockx.repository.SceneRepository;
+import io.mockx.repository.ServerRepository;
+import io.mockx.repository.UserRepository;
+import io.mockx.security.UserPrincipal;
+import io.mockx.service.ServerManager;
+import io.mockx.service.ServerService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.util.Collections;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
+
+@ExtendWith(MockitoExtension.class)
+class ServerServiceAuthorizationTest {
+
+    @Mock private ServerRepository serverRepository;
+    @Mock private EndpointRepository endpointRepository;
+    @Mock private SceneRepository sceneRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private ServerManager serverManager;
+
+    private ServerService service;
+    private ServerEntity server;
+
+    @BeforeEach
+    void setUp() {
+        service = new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository, serverManager);
+        server = new ServerEntity();
+        server.setId(10L);
+        server.setUserId(1L);
+        lenient().when(serverRepository.findById(10L)).thenReturn(Optional.of(server));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void ownerCanReadServer() {
+        authenticate(1L, "USER");
+        assertSame(server, service.getOrThrow(10L));
+    }
+
+    @Test
+    void ownerCanWriteServer() {
+        authenticate(1L, "USER");
+        assertSame(server, service.getWritableOrThrow(10L));
+    }
+
+    @Test
+    void otherUserCannotReadServer() {
+        authenticate(2L, "USER");
+        assertError(ErrorCode.FORBIDDEN, () -> service.getOrThrow(10L));
+    }
+
+    @Test
+    void adminCanReadServer() {
+        authenticate(99L, "ADMIN");
+        assertSame(server, service.getOrThrow(10L));
+    }
+
+    @Test
+    void adminCannotWriteOthersServer() {
+        // 2026-09-20 裁决：admin 纯管理角色——requireWrite 一律拒绝 admin
+        authenticate(99L, "ADMIN");
+        io.mockx.service.WorkspaceService workspaceService =
+                org.mockito.Mockito.mock(io.mockx.service.WorkspaceService.class);
+        org.mockito.Mockito.doThrow(new BizException(ErrorCode.FORBIDDEN))
+                .when(workspaceService).requireWrite(5L);
+        ServerEntity wsServer = new ServerEntity();
+        wsServer.setId(11L);
+        wsServer.setUserId(1L);
+        wsServer.setWorkspaceId(5L);
+        when(serverRepository.findById(11L)).thenReturn(Optional.of(wsServer));
+        ServerService full = new ServerService(serverRepository, endpointRepository, sceneRepository,
+                userRepository, serverManager, workspaceService);
+        assertError(ErrorCode.FORBIDDEN, () -> full.getWritableOrThrow(11L));
+    }
+
+    @Test
+    void unauthenticatedRequestIsRejected() {
+        assertError(ErrorCode.UNAUTHORIZED, () -> service.getOrThrow(10L));
+    }
+
+    @Test
+    void missingServerReturnsNotFound() {
+        authenticate(1L, "USER");
+        when(serverRepository.findById(11L)).thenReturn(Optional.empty());
+        assertError(ErrorCode.SERVER_NOT_FOUND, () -> service.getOrThrow(11L));
+    }
+
+    private void authenticate(Long userId, String role) {
+        UserPrincipal principal = new UserPrincipal(userId, "user-" + userId, role);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList()));
+    }
+
+    private void assertError(ErrorCode expected, Runnable action) {
+        BizException exception = assertThrows(BizException.class, action::run);
+        assertEquals(expected, exception.getErrorCode());
+    }
+}

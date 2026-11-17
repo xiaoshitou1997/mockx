@@ -1,0 +1,231 @@
+{
+ "pages": [
+  {
+   "name": "page-dashboard",
+   "truncated": [
+    {
+     "cls": "dashboard-hero MuiBox-root css-11gf9ak",
+     "text": "",
+     "w": 984,
+     "sw": 1008
+    }
+   ],
+   "en_leak": [],
+   "enum_leak": [],
+   "console": []
+  },
+  {
+   "name": "page-servers",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": [],
+   "console": []
+  },
+  {
+   "name": "page-requests",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": [],
+   "console": []
+  },
+  {
+   "name": "page-audit",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": [],
+   "console": []
+  },
+  {
+   "name": "page-conversations",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": [],
+   "console": []
+  },
+  {
+   "name": "page-templates",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": [],
+   "console": []
+  },
+  {
+   "name": "page-keys",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": [],
+   "console": []
+  },
+  {
+   "name": "page-server-detail",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": []
+  },
+  {
+   "name": "page-endpoint-detail",
+   "truncated": [],
+   "en_leak": [],
+   "enum_leak": []
+  }
+ ],
+ "dialogs": [
+  {
+   "name": "dialog-endpoint-http",
+   "truncated": [],
+   "en_leak": []
+  },
+  {
+   "name": "dialog-scene",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dialog-newserver-default",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "protocols",
+   "list": [
+    "HTTP",
+    "WEBSOCKET",
+    "COAP",
+    "SNMP",
+    "DIAMETER",
+    "SMPP",
+    "LDAP",
+    "RADIUS"
+   ]
+  },
+  {
+   "name": "dlg-ns-http",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dlg-ns-websocket",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dlg-ns-coap",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dlg-ns-snmp",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dlg-ns-diameter",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dlg-ns-smpp",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dlg-ns-ldap",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dlg-ns-radius",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  },
+  {
+   "name": "dialog-scene-narrow",
+   "truncated": [
+    {
+     "cls": "MuiSwitch-root MuiSwitch-sizeMedium css-rehya9-MuiSwitch-roo",
+     "text": "",
+     "w": 58,
+     "sw": 76
+    }
+   ],
+   "en_leak": []
+  }
+ ],
+ "notes": [
+  "login ok, token len=188",
+  "workspace id=1",
+  "server id=3",
+  "endpoint id=2",
+  "cleanup done"
+ ]
+}

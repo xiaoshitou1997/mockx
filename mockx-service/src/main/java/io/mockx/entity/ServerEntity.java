@@ -1,0 +1,66 @@
+package io.mockx.entity;
+
+import io.mockx.enums.Protocol;
+import io.mockx.enums.ServerEnvironment;
+import io.mockx.enums.ServerStatus;
+import io.mockx.persistence.StringListConverter;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import org.hibernate.annotations.Type;
+
+import javax.persistence.Column;
+import javax.persistence.Convert;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
+
+@Data
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "servers")
+public class ServerEntity extends BaseEntity {
+
+    @Column(nullable = false)
+    private String name;
+    @Column(length = 2000)
+    private String description;
+    @Enumerated(EnumType.STRING)
+    private ServerEnvironment environment;
+    // 标签需参与 lower()/like 过滤：不能用 @Lob（PostgreSQL 下映射为 oid，lower(oid) 不存在）；
+    // TextType 又不能与 AttributeConverter 同时使用（Hibernate 注解约束），故按定长字符串存储。
+    @Column(length = 4096)
+    @Convert(converter = StringListConverter.class)
+    private List<String> tags = new ArrayList<>();
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Protocol protocol;
+    private String host;
+    @Column(nullable = false)
+    private Integer port;
+    @Column(name = "tls_enabled")
+    private Boolean tlsEnabled;
+    // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
+    @Type(type = "org.hibernate.type.TextType")
+    @Column(name = "cert_pem")
+    private String certPem;
+    @Type(type = "org.hibernate.type.TextType")
+    @Column(name = "key_pem")
+    private String keyPem;
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private ServerStatus status;
+    @Column(name = "restart_required", nullable = false)
+    private Boolean restartRequired = false;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+    @Column(name = "workspace_id", nullable = false)
+    private Long workspaceId;
+    @Column(name = "source_template_id")
+    private Long sourceTemplateId;
+    @Type(type = "org.hibernate.type.TextType")
+    @Column(name = "panels_json")
+    private String panelsJson;
+}

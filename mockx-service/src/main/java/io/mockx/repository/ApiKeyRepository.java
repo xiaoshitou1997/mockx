@@ -1,0 +1,14 @@
+package io.mockx.repository;
+
+import io.mockx.entity.ApiKeyEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface ApiKeyRepository extends JpaRepository<ApiKeyEntity, Long> {
+
+    Optional<ApiKeyEntity> findByKeyHash(String keyHash);
+
+    List<ApiKeyEntity> findByUserId(Long userId);
+}

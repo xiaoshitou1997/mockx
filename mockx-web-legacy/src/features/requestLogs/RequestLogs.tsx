@@ -1,0 +1,159 @@
+import {
+  Alert, Box, Button, Chip, Divider, Drawer, FormControl, InputAdornment, InputLabel,
+  MenuItem, Paper, Select, Stack, Tab, Tabs, TextField, Tooltip, Typography,
+} from "@mui/material";
+import { ContentCopyOutlined, FiberManualRecord, RefreshOutlined, SaveAltOutlined, SearchOutlined } from "@mui/icons-material";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { protocols, RequestLog, requestLogApi, RequestLogStatus, serverApi } from "../../api";
+import { useAuth } from "../../auth";
+import { useI18n } from "../../i18n";
+import { useNotification } from "../../shared/components/Notification";
+import { dateTime, Page } from "../../shared/components/Page";
+import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { ListSkeleton } from "../../shared/components/ListSkeleton";
+
+const STATUSES: RequestLogStatus[] = ["MATCHED", "ENDPOINT_MISS", "SCENE_MISS", "ERROR"];
+
+const statusColor = (status: RequestLogStatus) => status === "MATCHED" ? "success" : status === "ERROR" ? "error" : "warning";
+
+/** 请求定位符：HTTP 方法+路径 / CoAP path / SNMP OID……让未匹配记录也能一眼看出打的是什么（topic 仅为历史日志兜底）。 */
+const requestLocator = (log: RequestLog): string => {
+  const payload: any = log.requestPayload || {};
+  if (payload.method && payload.path) return `${payload.method} ${payload.path}`;
+  const fallback = payload.path || payload.topic || payload.oid || "";
+  return fallback ? String(fallback) : "";
+};
+
+export function RequestLogs() {
+  const { locale, t } = useI18n();
+  const { workspace, can, canWrite } = useAuth();
+  const { notifyError, notifySuccess } = useNotification();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState({
+    keyword: "", traceId: "", protocol: "", status: "",
+    serverId: searchParams.get("serverId") || "", from: "", to: "",
+  });
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [logs, setLogs] = useState<RequestLog[]>([]);
+  const [servers, setServers] = useState<any[]>([]);
+  const [selected, setSelected] = useState<RequestLog>();
+  const [tab, setTab] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [retention, setRetention] = useState<number>();
+  const requestSequence = useRef(0);
+  const filtersInitialized = useRef(false);
+
+  const load = () => {
+    // 筛选连续变化时只接受最后一次响应，避免慢请求覆盖新结果
+    const sequence = ++requestSequence.current;
+    setLoading(true);
+    requestLogApi.page({ page, size, ...filters, serverId: filters.serverId || undefined })
+      .then((result) => {
+        if (sequence !== requestSequence.current) return;
+        setLogs(result.records);
+        setTotal(result.total);
+      })
+      .catch((error) => { if (sequence === requestSequence.current) notifyError(error.message); })
+      .finally(() => { if (sequence === requestSequence.current) setLoading(false); });
+  };
+
+  useEffect(load, [page, size, workspace?.id]);
+  // 防抖自动应用筛选（与其他列表页一致）；首屏由上方 effect 负责，不重复请求
+  useEffect(() => {
+    if (!filtersInitialized.current) { filtersInitialized.current = true; return; }
+    const timer = window.setTimeout(() => { if (page !== 1) { setPage(1); } else { load(); } }, 250);
+    return () => window.clearTimeout(timer);
+  }, [filters]);
+  useEffect(() => {
+    serverApi.page({ page: 1, size: 100 }).then((result) => setServers(result.records)).catch(() => setServers([]));
+    requestLogApi.settings().then((value) => setRetention(value.retentionHours)).catch(() => {});
+  }, [workspace?.id]);
+
+  const openDetail = (log: RequestLog) => requestLogApi.get(log.id)
+    .then((detail) => { setSelected(detail); setTab(0); })
+    .catch((error) => notifyError(error.message));
+  const copy = (value: string) => navigator.clipboard.writeText(value).then(() => notifySuccess(t("Copied")));
+  const record = () => selected && requestLogApi.record(selected.serverId, selected.id)
+    .then((result: any) => {
+      // 落地后给出口：toast 带「查看端点」直达新端点详情（RecordedStub.endpointId）
+      const endpointId = result?.data?.endpointId ?? result?.endpointId;
+      notifySuccess(t("Mock created from request"), endpointId ? { label: t("View endpoint"), onClick: () => navigate(`/endpoints/${endpointId}`) } : undefined);
+    })
+    .catch((error) => notifyError(error.message));
+  const exportPage = () => {
+    const content = JSON.stringify(logs, null, 2);
+    const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `mockx-request-logs-${new Date().toISOString()}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return <Page title={t("Request logs")} action={<Stack direction="row" spacing={1}>
+    <Button startIcon={<SaveAltOutlined />} onClick={exportPage} disabled={!logs.length}>{t("Export page")}</Button>
+    <Button variant="contained" startIcon={<RefreshOutlined />} onClick={load}>{t("Refresh")}</Button>
+  </Stack>}>
+    <Paper variant="outlined" className="log-filter-rail">
+        <TextField size="small" placeholder={t("Search resources or errors")} value={filters.keyword} onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
+          slotProps={{
+            input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
+            htmlInput: { "aria-label": t("Search resources or errors") },
+          }} />
+        <TextField size="small" label={t("Trace ID")} value={filters.traceId} onChange={(event) => setFilters({ ...filters, traceId: event.target.value })} />
+        <FormControl size="small" sx={{ width: 160 }}><InputLabel>{t("Server")}</InputLabel><Select label={t("Server")} value={filters.serverId} onChange={(event) => setFilters({ ...filters, serverId: String(event.target.value) })}>
+          <MenuItem value="">{t("All servers")}</MenuItem>{servers.map((server) => <MenuItem value={server.id} key={server.id}>{server.name}</MenuItem>)}
+        </Select></FormControl>
+        <FormControl size="small" sx={{ width: 160 }}><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={filters.protocol} onChange={(event) => setFilters({ ...filters, protocol: event.target.value })}>
+          <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
+        </Select></FormControl>
+        <FormControl size="small" sx={{ width: 160 }}><InputLabel>{t("Status")}</InputLabel><Select label={t("Status")} value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
+          <MenuItem value="">{t("All statuses")}</MenuItem>{STATUSES.map((status) => <MenuItem value={status} key={status}>{t(status)}</MenuItem>)}
+        </Select></FormControl>
+        <TextField size="small" type="datetime-local" label={t("From")} InputLabelProps={{ shrink: true }} value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
+        <TextField size="small" type="datetime-local" label={t("To")} InputLabelProps={{ shrink: true }} value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
+        {[15, 60, 1440].map((minutes) => (
+          <Button key={minutes} size="small" variant="outlined" onClick={() => {
+            const to = new Date();
+            const from = new Date(to.getTime() - minutes * 60_000);
+            const fmt = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+            setFilters({ ...filters, from: fmt(from), to: fmt(to) });
+          }}>{t("Last {range}", { range: minutes >= 60 ? `${minutes / 60} h` : `${minutes} min` })}</Button>
+        ))}
+    </Paper>
+    <Paper variant="outlined" className="log-stream">
+      {loading ? <ListSkeleton rows={8} /> : !logs.length ? <Box className="state-panel">
+        <Typography variant="h6">{t("No requests match these filters")}</Typography>
+        <Typography color="text.secondary">{t("Send traffic to a running server or broaden the filters.")}</Typography>
+      </Box> : logs.map((log) => <Box component="button" className="log-event" key={log.id} onClick={() => openDetail(log)}>
+        <FiberManualRecord className={`log-dot log-dot-${log.status.toLowerCase()}`} />
+        <Box className="log-event-time"><Typography variant="body2">{new Date(log.createdAt).toLocaleTimeString(locale)}</Typography><Typography variant="caption">{new Date(log.createdAt).toLocaleDateString(locale)}</Typography></Box>
+        <Box className="log-event-resource"><Stack direction="row" spacing={1} alignItems="center"><Chip size="small" label={log.protocol} /><Typography fontWeight={700}>{log.serverName || t("Deleted server")}</Typography></Stack><Typography variant="caption" color="text.secondary">{requestLocator(log) && <Box component="span" className="log-locator">{requestLocator(log)} · </Box>}{log.endpointName || t("No endpoint matched")} {log.sceneName ? ` / ${log.sceneName}` : ""}</Typography></Box>
+        <Chip size="small" color={statusColor(log.status)} label={t(log.status)} />
+        <Typography className="log-duration">{log.durationMs} ms</Typography>
+        <Typography variant="caption" className="log-trace">{log.traceId}</Typography>
+      </Box>)}
+      <PaginationFooter total={total} page={page} size={size} onChange={(nextPage, nextSize) => { setPage(nextPage); setSize(nextSize); }} />
+    </Paper>
+    <Drawer anchor="right" open={Boolean(selected)} onClose={() => setSelected(undefined)} PaperProps={{ className: "log-inspector" }}>
+      {selected && <Box>
+        <Box className="log-inspector-head"><Box><Typography variant="overline">{t("Request inspection")}</Typography><Typography variant="h5">{selected.serverName || t("Deleted server")}</Typography></Box><Chip color={statusColor(selected.status)} label={t(selected.status)} /></Box>
+        {!selected.serverAvailable && <Alert severity="info">{t("The server was deleted. This retained snapshot remains available for debugging.")}</Alert>}
+        <Stack direction="row" spacing={1} className="log-inspector-actions">
+          <Tooltip title={t("Copy trace ID")}><Button startIcon={<ContentCopyOutlined />} onClick={() => copy(selected.traceId)}>{selected.traceId}</Button></Tooltip>
+          {selected.serverAvailable && <Button onClick={() => navigate(`/servers/${selected.serverId}`)}>{t("Open server")}</Button>}
+          {selected.serverAvailable && can("SCENE_MANAGE") && canWrite && <Button variant="contained" onClick={record}>{t("Record as mock")}</Button>}
+        </Stack>
+        <Divider />
+        <Box className="log-inspector-meta"><span>{t("Protocol")}<strong>{selected.protocol}</strong></span><span>{t("Duration")}<strong>{selected.durationMs} ms</strong></span><span>{t("Created")}<strong>{dateTime(selected.createdAt, locale)}</strong></span></Box>
+        {selected.errorMessage && <Alert severity="error" sx={{ m: 2 }}>{selected.errorMessage}</Alert>}
+        <Tabs value={tab} onChange={(_, value) => setTab(value)}><Tab label={t("Request")} /><Tab label={t("Response")} /></Tabs>
+        <Box component="pre" className="payload-viewer">{JSON.stringify(tab === 0 ? selected.requestPayload : selected.responsePayload, null, 2) || t("No payload")}</Box>
+      </Box>}
+    </Drawer>
+  </Page>;
+}

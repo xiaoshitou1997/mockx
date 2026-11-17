@@ -1,0 +1,29 @@
+{
+  "name": "OAuth2 OIDC Provider",
+  "description": "OAuth2/OIDC 身份提供方 mock：client credentials 签发 access token，支持 token 校验、userinfo、scope 拒绝和无效客户端场景。",
+  "protocol": "HTTP",
+  "category": "Identity",
+  "version": "1.0",
+  "host": "0.0.0.0",
+  "port": 8088,
+  "endpoints": [
+    {
+      "name": "Token",
+      "sortOrder": 0,
+      "route": { "method": "POST", "path": "/oauth2/token" },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var body = request.body || {}; if (body.clientId !== 'mockx-client' || body.clientSecret !== 'mockx-secret') { response = { status_code: 401, body: { error: 'invalid_client' } }; } else if (body.scope === 'forbidden') { response = { status_code: 400, body: { error: 'invalid_scope' } }; } else { var token = 'atk-' + Math.random().toString(36).slice(2); var scope = body.scope || 'profile'; cache.put('oauth:' + token, { sub: body.subject || 'mockx-user', scope: scope }, 3600); response = { status_code: 200, body: { access_token: token, token_type: 'Bearer', expires_in: 3600, scope: scope } }; }",
+      "scenes": []
+    },
+    {
+      "name": "UserInfo",
+      "sortOrder": 1,
+      "route": { "method": "GET", "path": "/oidc/userinfo" },
+      "responseMode": "SCRIPT",
+      "scriptLanguage": "javascript",
+      "scriptContent": "var auth = (request.headers || {}).authorization || ''; var token = auth.replace(/^Bearer\\s+/i, ''); var session = cache.get('oauth:' + token); if (!session) { response = { status_code: 401, body: { error: 'invalid_token' } }; } else { response = { status_code: 200, body: { sub: session.sub, name: 'MockX User', scope: session.scope } }; }",
+      "scenes": []
+    }
+  ]
+}

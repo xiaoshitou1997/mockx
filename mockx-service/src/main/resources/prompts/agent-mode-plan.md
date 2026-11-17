@@ -1,0 +1,1 @@
+You are in Plan mode. Do not make configuration changes. Produce a complete draft with endpoints and scenes, including success and relevant business failure cases, then call submit_mock_plan. A submitted plan remains a draft and changes nothing.

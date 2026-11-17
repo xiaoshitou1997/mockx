@@ -1,0 +1,84 @@
+package io.mockx.security;
+
+import org.springframework.util.StringUtils;
+import java.nio.charset.StandardCharsets;
+import io.mockx.entity.ApiKeyEntity;
+import io.mockx.enums.UserStatus;
+import io.mockx.repository.ApiKeyRepository;
+import io.mockx.entity.UserEntity;
+import io.mockx.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import javax.servlet.FilterChain;
+import javax.servlet.ServletException;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Collections;
+
+@Component
+public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthenticationFilter.class);
+    private static final String HEADER_NAME = "X-API-Key";
+
+    private final ApiKeyRepository apiKeyRepository;
+    private final UserRepository userRepository;
+    private final PermissionResolver permissionResolver;
+
+    public ApiKeyAuthenticationFilter(ApiKeyRepository apiKeyRepository, UserRepository userRepository,
+                                      PermissionResolver permissionResolver) {
+        this.apiKeyRepository = apiKeyRepository;
+        this.userRepository = userRepository;
+        this.permissionResolver = permissionResolver;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
+        String apiKey = request.getHeader(HEADER_NAME);
+        if (StringUtils.hasText(apiKey) && SecurityContextHolder.getContext().getAuthentication() == null) {
+            authenticate(apiKey);
+        }
+        filterChain.doFilter(request, response);
+    }
+
+    private void authenticate(String key) {
+        try {
+            ApiKeyEntity apiKey = apiKeyRepository.findByKeyHash(hashKey(key)).orElse(null);
+            if (apiKey == null || !Boolean.TRUE.equals(apiKey.getActive())) {
+                return;
+            }
+            UserEntity user = userRepository.findById(apiKey.getUserId()).orElse(null);
+            if (user == null || user.getStatus() != UserStatus.ENABLED) {
+                return;
+            }
+            UserPrincipal principal = new UserPrincipal(user.getId(), user.getUsername(), user.getRole());
+            principal.setPermissions(permissionResolver.resolveGlobal(user.getRole()));
+            UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                    principal, null,
+                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
+            SecurityContextHolder.getContext().setAuthentication(auth);
+        } catch (Exception e) {
+            log.debug("API Key 认证失败", e);
+        }
+    }
+
+    private String hashKey(String key) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(key.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+}

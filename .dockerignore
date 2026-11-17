@@ -1,0 +1,12 @@
+**/target
+mockx-web
+e2e
+docs
+.github
+.claude
+.idea
+*.iml
+.git
+.env
+.env.*
+!.env.example

@@ -1,0 +1,177 @@
+import { ContentCopyOutlined, KeyOutlined } from "@mui/icons-material";
+import {
+  Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+} from "@mui/material";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiKeyApi } from "../../api";
+import { useI18n } from "../../i18n";
+import { dateTime, Page } from "../../shared/components/Page";
+import { useNotification } from "../../shared/components/Notification";
+
+type KeyRow = { id: number; name: string; keyPrefix: string; active: boolean; createdAt: string };
+type CreatedKey = { id: number; name: string; key: string; message: string };
+
+/** API 密钥页（US-13）：自助生成/查看/吊销调用平台开放 API 的凭证。
+ *  安全语义：明文仅创建时展示一次；列表仅显示前缀掩码。 */
+export default function ApiKeys() {
+  const { locale, t } = useI18n();
+  const { notifySuccess, notifyError } = useNotification();
+  const [rows, setRows] = useState<KeyRow[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<CreatedKey | null>(null);
+  const [copied, setCopied] = useState<"ok" | "manual" | null>(null);
+  const keyInputRef = useRef<HTMLInputElement>(null);
+  const [revokeTarget, setRevokeTarget] = useState<KeyRow | null>(null);
+  const [revoking, setRevoking] = useState(false);
+
+  const load = useCallback(() => {
+    apiKeyApi.list().then(setRows).catch((e) => notifyError(String(e?.message ?? e)));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const create = () => {
+    if (!name.trim() || creating) return;
+    setCreating(true);
+    apiKeyApi.create(name.trim())
+      .then((created) => { setCreated(created); setName(""); load(); })
+      .catch((e) => notifyError(String(e?.message ?? e)))
+      .finally(() => setCreating(false));
+  };
+
+  const copy = () => {
+    if (!created) return;
+    navigator.clipboard.writeText(created.key).then(() => {
+      setCopied("ok");
+      setTimeout(() => setCopied(null), 2000);
+    }).catch(() => {
+      // 剪贴板不可用（权限/焦点）：全选密钥让用户手动复制，绝不让「仅此一次」的密钥复制静默失败
+      keyInputRef.current?.focus();
+      keyInputRef.current?.select();
+      setCopied("manual");
+    });
+  };
+
+  const revoke = () => {
+    if (!revokeTarget || revoking) return;
+    setRevoking(true);
+    apiKeyApi.revoke(revokeTarget.id)
+      .then(() => { notifySuccess(t("API key revoked.")); setRevokeTarget(null); load(); })
+      .catch((e) => notifyError(String(e?.message ?? e)))
+      .finally(() => setRevoking(false));
+  };
+
+  return (
+    <Page
+      title={t("API keys")}
+      action={
+        <Button variant="contained" startIcon={<KeyOutlined />} onClick={() => { setCreateOpen(true); setCreated(null); setCopied(null); }}>
+          {t("New API key")}
+        </Button>
+      }
+    >
+      <Stack spacing={2}>
+        <Alert severity="info" variant="outlined">
+          {t("Keys authenticate scripts calling the platform API via the X-API-Key header. The full key is shown only once, right after creation.")}
+        </Alert>
+        {rows.length === 0 ? (
+          <Paper variant="outlined" sx={{ p: 5, textAlign: "center" }}>
+            <KeyOutlined sx={{ fontSize: 48, color: "text.secondary", mb: 1 }} />
+            <Typography variant="h6" fontWeight={700}>{t("No API keys yet")}</Typography>
+            <Typography variant="body2" color="text.secondary">{t("Create a key to call the platform API from scripts or CI.")}</Typography>
+          </Paper>
+        ) : (
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t("Key name")}</TableCell>
+                  <TableCell>{t("Key")}</TableCell>
+                  <TableCell>{t("Status")}</TableCell>
+                  <TableCell>{t("Created at")}</TableCell>
+                  <TableCell align="right">{t("Actions")}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell sx={{ fontWeight: 600 }}>{row.name}</TableCell>
+                    <TableCell sx={{ fontFamily: "monospace" }}>{row.keyPrefix ? `${row.keyPrefix}***` : "mk_***"}</TableCell>
+                    <TableCell>
+                      <Chip size="small" label={row.active ? t("Active") : t("Revoked")} color={row.active ? "success" : "default"} />
+                    </TableCell>
+                    <TableCell>{dateTime(row.createdAt, locale)}</TableCell>
+                    <TableCell align="right">
+                      {row.active && (
+                        <Button size="small" color="error" onClick={() => setRevokeTarget(row)}>{t("Revoke")}</Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Typography variant="subtitle2" fontWeight={700} gutterBottom>{t("Usage")}</Typography>
+          <Typography component="pre" variant="body2" sx={{ fontFamily: "monospace", bgcolor: "action.hover", p: 1.5, borderRadius: 1, overflowX: "auto", m: 0 }}>
+{`curl http://<host>:9878/api/servers -H "X-API-Key: mk_***"`}
+          </Typography>
+        </Paper>
+      </Stack>
+
+      <Dialog open={createOpen} onClose={() => { setCreateOpen(false); }} fullWidth maxWidth="xs">
+        <DialogTitle>{created ? t("API key created") : t("New API key")}</DialogTitle>
+        <DialogContent>
+          {created ? (
+            <Stack spacing={2} sx={{ mt: 1 }}>
+              <Alert severity="warning">{t("Copy it now. This key will not be shown again.")}</Alert>
+              <TextField
+                fullWidth multiline rows={2}
+                inputRef={keyInputRef}
+                value={created.key}
+                slotProps={{ htmlInput: { "aria-label": t("API key") } }}
+                InputProps={{ readOnly: true, sx: { fontFamily: "monospace", wordBreak: "break-all" } }}
+              />
+              {copied === "manual" && <Alert severity="info">{t("Auto-copy failed. The key is selected — press Ctrl+C to copy.")}</Alert>}
+              <Button variant="contained" startIcon={<ContentCopyOutlined />} onClick={copy}>
+                {copied === "ok" ? t("Copied!") : t("Copy key")}
+              </Button>
+            </Stack>
+          ) : (
+            <TextField
+              autoFocus margin="dense" fullWidth
+              label={t("Key name")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && name.trim()) create(); }}
+            />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCreateOpen(false)}>{created ? t("Close") : t("Cancel")}</Button>
+          {!created && (
+            <Button variant="contained" disabled={!name.trim() || creating} onClick={create}>
+              {creating ? t("Creating...") : t("Create key")}
+            </Button>
+          )}
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!revokeTarget} onClose={revoking ? undefined : () => setRevokeTarget(null)} fullWidth maxWidth="xs">
+        <DialogTitle>{t("Revoke API key")}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {`${t("Revoke this key? Scripts using it will stop working immediately.")}（${revokeTarget?.name}）`}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={revoking} onClick={() => setRevokeTarget(null)}>{t("Cancel")}</Button>
+          <Button color="error" variant="contained" disabled={revoking} onClick={revoke}>{t("Revoke")}</Button>
+        </DialogActions>
+      </Dialog>
+    </Page>
+  );
+}

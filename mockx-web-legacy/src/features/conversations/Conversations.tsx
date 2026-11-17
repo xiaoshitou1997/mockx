@@ -1,0 +1,507 @@
+import { Add, AttachFile, Close, DescriptionOutlined, InsertDriveFileOutlined, PictureAsPdfOutlined, SearchOutlined, Send } from "@mui/icons-material";
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { AgentRun, attachmentApi, conversationApi, endpointApi, MockPlan, serverApi, UserConversation } from "../../api";
+import { useAuth } from "../../auth";
+import { useI18n } from "../../i18n";
+import { dateTime, EmptyRow, LoadError, notify, Page } from "../../shared/components/Page";
+import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { useNotification } from "../../shared/components/Notification";
+import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
+
+type StoredAttachment = { id: number; name: string; contentType?: string; sizeBytes?: number };
+type StoredMessage = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  attachments?: StoredAttachment[];
+};
+type PendingMessage = {
+  id: string;
+  role: "user";
+  content: string;
+  files: File[];
+  pending: true;
+  failed?: boolean;
+};
+type ChatMessage = StoredMessage | PendingMessage;
+
+type AttachmentPreviewProps = {
+  attachment: StoredAttachment | File;
+  pending?: boolean;
+};
+
+const isImage = (contentType: string) => contentType.startsWith("image/");
+const isPdf = (contentType: string, name: string) => contentType === "application/pdf" || name.toLowerCase().endsWith(".pdf");
+const attachmentType = (attachment: StoredAttachment | File) => attachment instanceof File ? attachment.type : attachment.contentType || "";
+const attachmentSize = (attachment: StoredAttachment | File) => attachment instanceof File ? attachment.size : attachment.sizeBytes;
+const readableSize = (size: number | undefined) => {
+  if (size === undefined) return "";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(size < 10 * 1024 ? 1 : 0)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+function AttachmentPreview({ attachment, pending = false }: AttachmentPreviewProps) {
+  const { t } = useI18n();
+  const { notifyError } = useNotification();
+  const notifyErrorRef = useRef(notifyError);
+  const previewErrorShown = useRef(false);
+  const [url, setUrl] = useState<string>();
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
+  const contentType = attachmentType(attachment);
+  const image = isImage(contentType);
+  const pdf = isPdf(contentType, attachment.name);
+
+  useEffect(() => { notifyErrorRef.current = notifyError; }, [notifyError]);
+
+  useEffect(() => {
+    if (!image && !pdf) return;
+    previewErrorShown.current = false;
+    setUrl(undefined);
+    setPreviewFailed(false);
+    let objectUrl: string | undefined;
+    let active = true;
+    const createPreview = async () => {
+      try {
+        const blob = pending ? attachment as File : await attachmentApi.content((attachment as StoredAttachment).id);
+        const nextUrl = URL.createObjectURL(blob);
+        if (active) {
+          objectUrl = nextUrl;
+          setUrl(nextUrl);
+        } else {
+          URL.revokeObjectURL(nextUrl);
+        }
+      } catch (error) {
+        if (active) {
+          setPreviewFailed(true);
+          if (!previewErrorShown.current) {
+            previewErrorShown.current = true;
+            notifyErrorRef.current(error instanceof Error ? error.message : String(error));
+          }
+        }
+      }
+    };
+    createPreview();
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [attachment, image, pdf, pending]);
+
+  const download = async () => {
+    try {
+      const blob = pending ? attachment as File : await attachmentApi.content((attachment as StoredAttachment).id);
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = attachment.name;
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const meta = [contentType || t("File"), readableSize(attachmentSize(attachment))].filter(Boolean).join(" · ");
+  if (image) return <>
+    <button type="button" className="attachment-card attachment-image" onClick={() => url ? setImageOpen(true) : undefined} disabled={!url} aria-label={t("Open image {name}", { name: attachment.name })}>
+      {url ? <img src={url} alt={attachment.name} /> : <Box className="attachment-preview-loading"><CircularProgress size={18} /></Box>}
+      <span className="attachment-name">{attachment.name}</span>
+    </button>
+    <Dialog open={imageOpen} onClose={() => setImageOpen(false)} maxWidth="lg" aria-labelledby={`attachment-image-${attachment.name}`}>
+      <DialogTitle id={`attachment-image-${attachment.name}`}>{attachment.name}</DialogTitle>
+      <DialogContent className="attachment-image-dialog-content">{url && <img className="attachment-image-full" src={url} alt={attachment.name} />}</DialogContent>
+    </Dialog>
+  </>;
+  if (pdf) return <div className="attachment-card attachment-pdf" aria-label={t("PDF attachment {name}", { name: attachment.name })}>
+    <div className="attachment-pdf-preview">
+      {url ? <object data={`${url}#page=1&view=FitH`} type="application/pdf" aria-label={t("PDF preview for {name}", { name: attachment.name })}><span>{t("PDF preview unavailable")}</span></object> : <Box className="attachment-preview-loading">{previewFailed ? <Typography variant="caption">{t("PDF preview unavailable")}</Typography> : <CircularProgress size={18} />}</Box>}
+    </div>
+    <div className="attachment-details"><PictureAsPdfOutlined color="error" /><span className="attachment-name">{attachment.name}</span><span className="attachment-meta">{meta}</span></div>
+    <Button size="small" onClick={download}>{t("Download attachment")}</Button>
+  </div>;
+  return <button type="button" className="attachment-card attachment-document" onClick={download} aria-label={t("Download attachment {name}", { name: attachment.name })}>
+    {contentType.startsWith("text/") ? <DescriptionOutlined /> : <InsertDriveFileOutlined />}
+    <span className="attachment-details"><span className="attachment-name">{attachment.name}</span><span className="attachment-meta">{meta}</span></span>
+  </button>;
+}
+
+function ConversationScope({ conversation: c }: { conversation: UserConversation }) {
+  const { t } = useI18n();
+  return c.endpointId ? (
+    <Stack direction="row" spacing={0.5} alignItems="center">
+      <Chip size="small" color="secondary" label={t("Scene")} />
+      <span>{c.endpointName || t("Endpoint #{id}", { id: c.endpointId })}</span>
+    </Stack>
+  ) : (
+    <Stack direction="row" spacing={0.5} alignItems="center">
+      <Chip size="small" label={t("Endpoint")} />
+      <span>{c.serverName}</span>
+    </Stack>
+  );
+}
+export function Conversations() {
+  const { locale, t } = useI18n();
+  const { can } = useAuth();
+  // RBAC：对话全部写操作后端都要求 CONVERSATION_CREATE，前端按钮同步禁用
+  // （2026-09-20 裁决：admin 为纯管理角色，不参与业务对话）
+  const canConverse = can("CONVERSATION_CREATE");
+  const nav = useNavigate();
+  const location = useLocation();
+  const [rows, setRows] = useState<UserConversation[]>();
+  const [query, setQuery] = useState<{ page: number; size: number; keyword: string; status: "" | "ACTIVE" | "ARCHIVED" }>({ page: 1, size: 10, keyword: "", status: "" });
+  const [search, setSearch] = useState("");
+  const [total, setTotal] = useState(0);
+  const [servers, setServers] = useState<any[]>([]);
+  const [endpoints, setEndpoints] = useState<any[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [creatingConversation, setCreatingConversation] = useState(false);
+  const [form, setForm] = useState({ title: "", serverId: "", target: "endpoint", endpointId: "" });
+  const [editing, setEditing] = useState<UserConversation>();
+  const [editTitle, setEditTitle] = useState("");
+  const [deleting, setDeleting] = useState<UserConversation>();
+  const [mutating, setMutating] = useState(false);
+  const { notifyError, notifySuccess } = useNotification();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const load = () => {
+    setLoadFailed(false);
+    notify(conversationApi.page(query).then((data) => { setRows(data.records); setTotal(data.total); }), () => {}, notifyError, () => setLoadFailed(true));
+  };
+  useEffect(() => { load(); }, [query]);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const serverId = query.get("serverId") || "";
+    const target = query.get("target") === "scene" ? "scene" : "endpoint";
+    const endpointId = query.get("endpointId") || "";
+    if (serverId) {
+      setForm({
+        title: target === "scene" ? t("Scene design") : t("Endpoint design"),
+        serverId,
+        target,
+        endpointId,
+      });
+      setCreating(true);
+    }
+  }, [location.search]);
+  useEffect(() => {
+    if (creating) {
+      notify(serverApi.page({ page: 1, size: 50 }).then((data) => setServers(data.records)), () => {}, notifyError);
+    }
+  }, [creating]);
+  useEffect(() => {
+    if (form.target === "scene" && form.serverId) {
+      notify(endpointApi.page(Number(form.serverId), { page: 1, size: 50 }).then((data) => setEndpoints(data.records)), () => {}, notifyError);
+    } else {
+      setEndpoints([]);
+    }
+  }, [form.serverId, form.target]);
+  const openCreate = () => {
+    setForm({ title: t("Endpoint design"), serverId: "", target: "endpoint", endpointId: "" });
+    setCreating(true);
+  };
+  const create = () => {
+    if (!form.title.trim() || !form.serverId || (form.target === "scene" && !form.endpointId)) return;
+    setCreatingConversation(true);
+    const work = form.target === "scene"
+      ? conversationApi.createEndpointConversation(Number(form.endpointId), { title: form.title.trim() })
+      : conversationApi.createServerConversation(Number(form.serverId), { title: form.title.trim() });
+    notify(work.then((conversation) => nav(`/conversations/${conversation.id}`)).finally(() => setCreatingConversation(false)), () => {}, notifyError);
+  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery((current) => ({ ...current, page: 1, keyword: search.trim() })), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const mutate = (work: Promise<unknown>, message: string, done?: () => void) => {
+    setMutating(true);
+    notify(work.then(() => {
+      notifySuccess(message);
+      done?.();
+      load();
+    }).finally(() => setMutating(false)), () => {}, notifyError);
+  };
+  const openRename = (conversation: UserConversation) => {
+    setEditing(conversation);
+    setEditTitle(conversation.title);
+  };
+  const rename = () => {
+    if (!editing || !editTitle.trim()) return;
+    mutate(conversationApi.rename(editing.id, editTitle.trim()), t("Conversation renamed."), () => setEditing(undefined));
+  };
+  if (!rows) {
+    return loadFailed
+      ? <LoadError title={t("Conversations")} onRetry={load} />
+      : <Box className="page-loader"><CircularProgress size={28} /></Box>;
+  }
+  return <Page title={t("Conversations")} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Add />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} className="server-toolbar" sx={{ mb: 2, alignItems: { xs: "stretch", sm: "center" } }}>
+      <TextField size="small" className="toolbar-search" placeholder={t("Search conversations")} value={search} onChange={(event) => setSearch(event.target.value)}
+        slotProps={{
+          input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
+          htmlInput: { "aria-label": t("Search conversations") },
+        }} />
+      <FormControl size="small" sx={{ width: 150 }}>
+        <InputLabel>{t("Status")}</InputLabel>
+        <Select label={t("Status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value as "" | "ACTIVE" | "ARCHIVED" }))}>
+          <MenuItem value="">{t("All states")}</MenuItem>
+          <MenuItem value="ACTIVE">{t("Active")}</MenuItem>
+          <MenuItem value="ARCHIVED">{t("Archived")}</MenuItem>
+        </Select>
+      </FormControl>
+    </Stack>
+    <Paper variant="outlined" className="list-card">
+    <TableContainer className="embedded-table-wrap"><Table>
+      <TableHead><TableRow><TableCell sx={{ width: "30%", minWidth: 180 }}>{t("Title")}</TableCell><TableCell sx={{ width: "18%", minWidth: 160 }}>{t("Scope")}</TableCell><TableCell>{t("Status")}</TableCell><TableCell sx={{ whiteSpace: "nowrap" }}>{t("Created")}</TableCell><TableCell sx={{ whiteSpace: "nowrap" }}>{t("Last updated")}</TableCell><TableCell>{t("Actions")}</TableCell></TableRow></TableHead>
+      <TableBody>
+        {!rows.length && <EmptyRow columns={6} message={query.keyword || query.status ? t("No conversations match these filters.") : t("Start a conversation to create endpoints or design scenes.")} />}
+        {rows.map((conversation) => <TableRow key={conversation.id}>
+          <TableCell>{conversation.title}</TableCell><TableCell><ConversationScope conversation={conversation} /></TableCell><TableCell><Chip size="small" color={conversation.status === "ACTIVE" ? "success" : "default"} label={conversation.status === "ACTIVE" ? t("Active") : t("Archived")} /></TableCell><TableCell>{dateTime(conversation.createdAt, locale)}</TableCell><TableCell>{dateTime(conversation.updatedAt, locale)}</TableCell>
+          <TableCell><Stack direction="row" spacing={0.5}><Button size="small" onClick={() => nav(`/conversations/${conversation.id}`)}>{t("Open")}</Button>{canConverse && <Button size="small" disabled={mutating} onClick={() => openRename(conversation)}>{t("Rename")}</Button>}{canConverse && <Button size="small" disabled={mutating} onClick={() => mutate(conversation.status === "ACTIVE" ? conversationApi.archive(conversation.id) : conversationApi.restore(conversation.id), conversation.status === "ACTIVE" ? t("Conversation archived.") : t("Conversation restored."))}>{conversation.status === "ACTIVE" ? t("Archive") : t("Restore")}</Button>}{canConverse && <Button size="small" color="error" disabled={mutating} onClick={() => setDeleting(conversation)}>{t("Delete")}</Button>}</Stack></TableCell>
+        </TableRow>)}
+      </TableBody>
+    </Table></TableContainer>
+    <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery((current) => ({ ...current, page, size }))} />
+    </Paper>
+    <Dialog open={creating} onClose={creatingConversation ? undefined : () => setCreating(false)} fullWidth maxWidth="sm">
+      <DialogTitle>{t("New conversation")}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} mt={1}>
+          <TextField fullWidth label={t("Title")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          {/* 短字段配对双列（HLD §6.1 规则 5） */}
+          <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+            <FormControl>
+              <InputLabel>{t("Server")}</InputLabel>
+              <Select label={t("Server")} value={form.serverId} onChange={(e) => setForm({ ...form, serverId: String(e.target.value), endpointId: "" })}>
+                {servers.map((server) => <MenuItem key={server.id} value={String(server.id)}>{server.name}</MenuItem>)}
+              </Select>
+            </FormControl>
+            <FormControl>
+              <InputLabel>{t("Target")}</InputLabel>
+              <Select label={t("Target")} value={form.target} onChange={(e) => { const target = String(e.target.value); setForm({ ...form, target, endpointId: "", title: form.title || (target === "scene" ? t("Scene design") : t("Endpoint design")) }); }}>
+                <MenuItem value="endpoint">{t("Create endpoint")}</MenuItem>
+                <MenuItem value="scene">{t("Design scenes")}</MenuItem>
+              </Select>
+            </FormControl>
+          </Box>
+          {/* 冷启动指引：工作区无服务器时创建恒禁用，必须给出路（表单规范：辅助链接） */}
+          {!servers.length && <Alert severity="info">{t("No servers in this workspace yet.")}{" "}<Link href="/servers" onClick={(event) => { event.preventDefault(); setCreating(false); nav("/servers"); }}>{t("Create a server first")}</Link></Alert>}
+          {form.target === "scene" && <FormControl disabled={!form.serverId}>
+            <InputLabel>{t("Endpoint")}</InputLabel>
+            <Select label={t("Endpoint")} value={form.endpointId} onChange={(e) => setForm({ ...form, endpointId: String(e.target.value) })}>
+              {endpoints.map((endpoint) => <MenuItem key={endpoint.id} value={String(endpoint.id)}>{endpoint.name}</MenuItem>)}
+            </Select>
+          </FormControl>}
+        </Stack>
+      </DialogContent>
+      <DialogActions className="dialog-actions">
+        <Button disabled={creatingConversation} onClick={() => setCreating(false)}>{t("Cancel")}</Button>
+        <Button variant="contained" disabled={creatingConversation || !form.title.trim() || !form.serverId || (form.target === "scene" && !form.endpointId)} onClick={create}>{creatingConversation ? t("Creating...") : t("Create")}</Button>
+      </DialogActions>
+    </Dialog>
+    <Dialog open={Boolean(editing)} onClose={mutating ? undefined : () => setEditing(undefined)} fullWidth maxWidth="xs">
+      <DialogTitle>{t("Rename conversation")}</DialogTitle>
+      <DialogContent><TextField autoFocus fullWidth sx={{ mt: 1 }} label={t("Title")} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") rename(); }} /></DialogContent>
+      <DialogActions className="dialog-actions"><Button disabled={mutating} onClick={() => setEditing(undefined)}>{t("Cancel")}</Button><Button variant="contained" disabled={mutating || !editTitle.trim()} onClick={rename}>{t("Save")}</Button></DialogActions>
+    </Dialog>
+    <ConfirmDialog open={Boolean(deleting)} title={t("Delete conversation")} destructive pending={mutating} confirmLabel={t("Delete")} onClose={() => setDeleting(undefined)} onConfirm={() => deleting && mutate(conversationApi.remove(deleting.id), t("Conversation deleted."), () => setDeleting(undefined))}>
+      {t("Delete conversation {name}? This cannot be undone.", { name: deleting?.title || "" })}
+    </ConfirmDialog>
+  </Page>;
+}
+const agentStatusText = (status: string, t: (key: string) => string) =>
+  ({ RUNNING: t("Running"), BUILDING: t("Building"), COMPLETED: t("Completed"), FAILED: t("Failed"), CANCELLED: t("Cancelled"), BLOCKED: t("Blocked"), DRAFT: t("Draft"), APPLIED: t("Applied") } as Record<string, string>)[status] || status;
+
+export function ConversationDetail() {
+  const { t } = useI18n();
+  // RBAC：输入区/计划执行/附件等写操作与后端 CONVERSATION_CREATE 守卫对齐
+  const { can } = useAuth();
+  const canConverse = can("CONVERSATION_CREATE");
+  const id = Number(useParams().id);
+  const nav = useNavigate();
+  const [conversation, setConversation] = useState<UserConversation>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [agentRun, setAgentRun] = useState<AgentRun | null>();
+  const runActive = agentRun?.status === "RUNNING";
+  const [mockPlan, setMockPlan] = useState<MockPlan | null>();
+  const [prompt, setPrompt] = useState("");
+  // Agent 执行中禁止再发消息：后端 43006 互斥守卫 + 前端同款约束（2026-09-15 走查裁决）
+  const [agentMode, setAgentMode] = useState<'PLAN' | 'BUILD'>('PLAN');
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [sending, setSending] = useState(false);
+  const { notifyError } = useNotification();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const load = () => {
+    setLoadFailed(false);
+    notify(
+      Promise.all([conversationApi.get(id), conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedConversation, loadedMessages, loadedRun, loadedPlan]) => {
+        setConversation(loadedConversation);
+        setMessages(loadedMessages);
+        setAgentRun(loadedRun);
+        setMockPlan(loadedPlan);
+      }),
+      () => {},
+      notifyError,
+      () => setLoadFailed(true),
+    );
+  };
+  useEffect(() => { load(); }, [id]);
+  const send = (temporaryMessage?: PendingMessage) => {
+    if (sending) return;
+    if (agentRun?.status === "RUNNING") { notifyError(t("Agent is running. Sending is disabled until it finishes.")); return; }
+    const message = temporaryMessage || (() => {
+      const content = prompt;
+      const files = attachments;
+      if (!content.trim() && !files.length) return undefined;
+      return {
+        id: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        role: "user" as const,
+        content,
+        files,
+        pending: true as const,
+      };
+    })();
+    if (!message) return;
+    if (temporaryMessage) {
+      setMessages((current) => current.map((currentMessage) => currentMessage.id === message.id ? { ...message, failed: false } : currentMessage));
+    } else {
+      setMessages((current) => [...current, message]);
+      setPrompt("");
+      setAttachments([]);
+    }
+    setSending(true);
+    notify(
+      conversationApi
+        .chat(id, message.content, message.files, agentMode)
+        .then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages); setAgentRun(loadedRun); setMockPlan(loadedPlan); }))
+        .catch((error) => {
+          setMessages((current) => current.map((currentMessage) => currentMessage.id === message.id ? { ...currentMessage, failed: true } : currentMessage));
+          throw error;
+        })
+        .finally(() => setSending(false)),
+      () => {},
+      notifyError,
+    );
+  };
+  const continueChat = () => {
+    if (sending) return;
+    setSending(true);
+    notify(conversationApi.continue(id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+  };
+  const executeMockPlan = () => {
+    if (!mockPlan || sending) return;
+    setSending(true);
+    notify(conversationApi.executeMockPlan(id, mockPlan.id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+  };
+  const cancelAgentRun = () => {
+    if (!agentRun || sending) return;
+    setSending(true);
+    notify(conversationApi.cancelAgentRun(id, agentRun.id).then(() => conversationApi.latestAgentRun(id)).then(setAgentRun).finally(() => setSending(false)), () => {}, notifyError);
+  };
+  const validateMockPlan = () => {
+    if (!mockPlan || sending) return;
+    setSending(true);
+    notify(conversationApi.validateMockPlan(id, mockPlan.id).then(setMockPlan).finally(() => setSending(false)), () => {}, notifyError);
+  };
+  if (!conversation && !loadFailed) return <Box className="page-loader"><CircularProgress size={28} /></Box>;
+   if (!conversation) return <LoadError title={t("Conversation")} onRetry={load} />;
+  const isSceneConversation = Boolean(conversation.endpointId);
+  const archived = conversation.status === "ARCHIVED";
+  return (
+    <Page title={conversation.title} action={<Button onClick={() => nav("/conversations")}>{t("Back to conversations")}</Button>}>
+      <Stack direction="row" spacing={1} mb={2} flexWrap="wrap">
+        <Chip label={t("Server: {name}", { name: conversation.serverName })} />
+        {conversation.endpointId && <Chip color="secondary" label={t("Endpoint: {name}", { name: conversation.endpointName || `#${conversation.endpointId}` })} />}
+        {archived && <Chip label={t("Archived")} />}
+      </Stack>
+       <Paper variant="outlined" className="section">
+        <Box className="messages">
+           {agentRun && <Stack direction="row" spacing={1} px={1} py={0.5} alignItems="center">
+              <Chip size="small" label={`${agentRun.mode} · ${agentStatusText(agentRun.status, t)}: ${agentRun.completedOperations}`} />
+              {agentRun.status === "RUNNING" && <Button size="small" disabled={sending || archived} onClick={cancelAgentRun}>{t("Cancel")}</Button>}
+          </Stack>}
+           {agentRun && agentRun.operations.length > 0 && <Stack spacing={0.5} px={1} pb={1}>
+            {agentRun.operations.map((operation) => <Typography key={`${agentRun.id}-${operation.sequence}`} variant="caption" color={operation.status === "FAILED" || operation.status === "BLOCKED" ? "error" : "text.secondary"}>
+              {operation.sequence}. {operation.tool} ({agentStatusText(operation.status, t)})
+            </Typography>)}
+          </Stack>}
+          {/* PLAN 阶段模型可能只调工具不产出文本：空 assistant 气泡不渲染；
+              pending（乐观插入）的用户消息必须渲染，否则发送后输入内容从界面消失、失败重试不可见 */}
+          {messages.filter((m) => !(m.role === "assistant" && !(m.content || "").trim() && !m.attachments?.length)).map((m) => (
+           <Paper key={m.id} className={`message ${m.role}`}>
+               <Typography variant="caption">{m.role === "user" ? t("You") : t("AI")}</Typography>
+               <pre>{m.content}</pre>
+                {"pending" in m
+                  ? <>
+                    {m.files.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
+                      {m.files.map((file, index) => <AttachmentPreview key={`${m.id}-${index}`} attachment={file} pending />)}
+                     </Stack>}
+                    {m.failed && <Stack direction="row" spacing={1} mt={1} alignItems="center">
+                      <Typography variant="caption" color="error">{t("Failed")}</Typography>
+                      <Button size="small" disabled={sending || !canConverse} onClick={() => send(m)}>{t("Retry")}</Button>
+                    </Stack>}
+                  </>
+                  : m.attachments && m.attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
+                    {m.attachments.map((attachment) => <AttachmentPreview key={attachment.id} attachment={attachment} />)}
+                 </Stack>}
+             </Paper>
+            ))}
+           {sending && <Stack direction="row" spacing={1} alignItems="center" px={1} py={0.5}>
+             <CircularProgress size={14} />
+             <Typography variant="caption" color="text.secondary">{t("AI is replying...")}</Typography>
+           </Stack>}
+           {mockPlan && <Paper variant="outlined" sx={{ mx: 1, mb: 1, p: 1.5 }}>
+             <Stack spacing={0.75}>
+                <Stack direction="row" spacing={1} alignItems="center"><Typography variant="subtitle2">{t("Mock plan")}</Typography><Chip size="small" color={mockPlan.status === "APPLIED" ? "success" : "warning"} label={agentStatusText(mockPlan.status, t)} />{(mockPlan.status === "DRAFT" || mockPlan.status === "FAILED") && canConverse && <Button size="small" disabled={sending || archived} onClick={executeMockPlan}>{t("Execute")}</Button>}{mockPlan.status === "APPLIED" && canConverse && <Button size="small" disabled={sending || archived} onClick={validateMockPlan}>{t("Validate")}</Button>}</Stack>
+               {mockPlan.plan.summary && <Typography variant="body2">{mockPlan.plan.summary}</Typography>}
+               {mockPlan.plan.endpoints.map((endpoint, endpointIndex) => <Box key={`${endpoint.name || "endpoint"}-${endpointIndex}`}>
+                 <Typography variant="body2" fontWeight={600}>{endpoint.method && endpoint.path ? `${endpoint.method} ${endpoint.path}` : conversation.endpointName}</Typography>
+                 {endpoint.scenes.map((scene, sceneIndex) => <Typography key={`${scene.name}-${sceneIndex}`} variant="caption" display="block" color="text.secondary">{scene.name}{scene.purpose ? ` · ${scene.purpose}` : ""}{scene.expectedStatus ? ` · ${scene.expectedStatus}` : ""}</Typography>)}
+               </Box>)}
+               {mockPlan.validation && <Typography variant="caption" color={mockPlan.validation.status === "PASSED" ? "success.main" : "text.secondary"}>{t("Validation")}: {agentStatusText(mockPlan.validation.status, t)} ({mockPlan.validation.scenes.filter((scene) => scene.status === "PASSED").length}/{mockPlan.validation.scenes.length})</Typography>}
+             </Stack>
+           </Paper>}
+          </Box>
+           {/* PRD §4.5：无写权限（ADMIN）整个输入区不渲染，而非禁用态 */}
+           {canConverse && <Box className="chat-composer">
+           <TextField
+            multiline
+            minRows={4}
+            fullWidth
+             disabled={sending || archived || runActive || !canConverse}
+             label={archived ? t("This conversation is archived.") : !canConverse ? t("No conversation write permission") : isSceneConversation ? t("Describe the scenes to add") : t("Describe the mock endpoint")}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            helperText={runActive ? t("Agent is running. Sending is disabled until it finishes.") : undefined}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (canConverse) send();
+              }
+            }}
+            slotProps={{
+              input: {
+                 endAdornment: <InputAdornment position="end"><IconButton aria-label={t("Send")} disabled={sending || archived || runActive || !canConverse || (!prompt.trim() && !attachments.length)} onClick={() => send()}><Send /></IconButton></InputAdornment>,
+              },
+            }}
+          />
+          {attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list attachment-composer-list">
+           {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Close fontSize="small" /></IconButton></Box>)}
+        </Stack>}
+          <Stack direction="row" spacing={1} mt={1}>
+             <Button variant={agentMode === 'PLAN' ? 'contained' : 'outlined'} disabled={sending || archived || !canConverse} onClick={() => setAgentMode('PLAN')}>{t("Plan")}</Button>
+             <Button variant={agentMode === 'BUILD' ? 'contained' : 'outlined'} disabled={sending || archived || !canConverse} onClick={() => setAgentMode('BUILD')}>{t("Build")}</Button>
+            <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
+           <Button component="label" startIcon={<AttachFile />} disabled={sending || archived || !canConverse}>
+            {t("Attach files")}
+            <input hidden type="file" multiple accept="text/*,image/*,.pdf,.doc,.docx,.xlsx,.pptx,.csv,.json,.yaml,.yml,.xml,.md,.log" onChange={(event) => {
+              setAttachments((current) => [...current, ...Array.from(event.target.files || [])]);
+              event.currentTarget.value = "";
+            }} />
+          </Button>
+         </Stack>
+         </Box>}
+      </Paper>
+    </Page>
+  );
+}

@@ -1,0 +1,321 @@
+# -*- coding: utf-8 -*-
+"""MockX 全量测试套件 - 共享 fixtures。
+
+前置条件：后端 (9878) 与前端 (9879) 已启动；e2e/admin 账号可用。
+运行：python -m pytest e2e/mockx_full_suite -v
+可覆盖：MOCKX_API_BASE / MOCKX_WEB / MOCKX_E2E_USERNAME / MOCKX_E2E_PASSWORD /
+        MOCKX_ADMIN_USERNAME / MOCKX_ADMIN_PASSWORD / MOCKX_E2E_HEADLESS
+"""
+import json
+import os
+
+import pytest
+import requests
+
+API_BASE = os.environ.get("MOCKX_API_BASE", "http://127.0.0.1:9878").rstrip("/")
+WEB = os.environ.get("MOCKX_WEB", "http://127.0.0.1:9879").rstrip("/")
+E2E_USER = os.environ.get("MOCKX_E2E_USERNAME", "e2e")
+E2E_PASS = os.environ.get("MOCKX_E2E_PASSWORD", "changeme123")
+ADMIN_USER = os.environ.get("MOCKX_ADMIN_USERNAME", "admin")
+ADMIN_PASS = os.environ.get("MOCKX_ADMIN_PASSWORD", "changeme123")
+TIMEOUT = float(os.environ.get("MOCKX_TEST_TIMEOUT", "20"))
+HEADLESS = os.environ.get("MOCKX_E2E_HEADLESS", "1") != "0"
+
+# 协议服务器端口池：测试内自行动态分配，避免互相冲突
+PORT_RANGE = (18100, 18599)
+
+MOCK_PROTOCOLS = ["HTTP", "WEBSOCKET", "COAP", "SNMP", "DIAMETER", "SMPP"]
+
+
+class Api:
+    """薄 API 客户端：自动携带 token 与 X-Workspace-Id。"""
+
+    def __init__(self, token=None, workspace_id=None):
+        self.token = token
+        self.workspace_id = workspace_id
+        self.s = requests.Session()
+
+    # ---- 基础 ----
+    def _headers(self):
+        h = {"Content-Type": "application/json"}
+        if self.token:
+            h["Authorization"] = f"Bearer {self.token}"
+        if self.workspace_id:
+            h["X-Workspace-Id"] = str(self.workspace_id)
+        return h
+
+    def req(self, method, path, token=None, workspace=None, **kw):
+        """workspace=None 用默认；workspace=False 强制省略 X-Workspace-Id。
+        files= 走 multipart（自动 Content-Type）；timeout 可覆盖（LLM 长调用）。"""
+        headers = self._headers()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        if workspace is False:
+            headers.pop("X-Workspace-Id", None)
+        elif isinstance(workspace, int):
+            headers["X-Workspace-Id"] = str(workspace)
+        if kw.get("files") is not None:
+            headers.pop("Content-Type", None)  # 让 requests 自动生成 multipart 边界
+        timeout = kw.pop("timeout", TIMEOUT)
+        r = self.s.request(method, f"{API_BASE}{path}", headers=headers, timeout=timeout, **kw)
+        self.last = r
+        return r
+
+    # ---- 认证 ----
+    def login(self, username, password):
+        r = self.req("POST", "/api/auth/login", json={"username": username, "password": password})
+        assert r.status_code == 200 and r.json()["code"] == 0, f"login failed: {r.text[:200]}"
+        data = r.json()["data"]
+        self.token = data["token"]
+        # 自动解析默认工作区（多数接口要求 X-Workspace-Id）；
+        # 空库（首次启动或 MOCKX_DDL_AUTO=create-drop）→ 自动补建一个
+        self.workspace_id = None
+        try:
+            wr = self.req("GET", "/api/workspaces")
+            wdata = wr.json().get("data") or []
+            if wdata:
+                self.workspace_id = wdata[0]["id"]
+            else:
+                cr = self.req("POST", "/api/workspaces", json={"name": "E2E-默认"})
+                if cr.status_code == 200 and cr.json().get("code") == 0:
+                    created = cr.json()["data"]
+                    self.workspace_id = created["id"] if isinstance(created, dict) else created
+        except Exception:
+            pass
+        return data
+
+    # ---- 断言辅助 ----
+    def ok(self, r, msg=""):
+        body = r.json() if r.content else {}
+        assert r.status_code == 200, f"{msg} http={r.status_code} body={r.text[:300]}"
+        assert body.get("code") == 0, f"{msg} code={body.get('code')} msg={body.get('message')}"
+        return body.get("data")
+
+    def expect(self, r, http=200, code=0, msg=""):
+        body = r.json() if r.content else {}
+        assert r.status_code == http, f"{msg} http={r.status_code} != {http} body={r.text[:300]}"
+        assert body.get("code") == code, f"{msg} code={body.get('code')} != {code}"
+        return body
+
+    # ---- 资源清理 ----
+    def cleanup(self, token=None):
+        """删除测试产生的服务器。按名字前缀识别，避免误删用户数据。"""
+        token = token or self.token
+        try:
+            r = self.req("GET", "/api/servers", params={"size": 100}, token=token)
+            data = r.json().get("data") or {}
+            items = data.get("records") if isinstance(data, dict) else data
+            for sv in items or []:
+                name = sv.get("name") or ""
+                if name.startswith("E2E-"):
+                    if sv.get("status") in ("RUNNING", "STARTING"):
+                        try:
+                            self.req("POST", f"/api/servers/{sv['id']}/stop", token=token)
+                        except Exception:
+                            pass
+                    try:
+                        self.req("DELETE", f"/api/servers/{sv['id']}", token=token)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+
+def port_listening(port):
+    """跨平台端口占用探测：优先 netstat -ano（Windows）；
+    netstat 不可用（WSL/Linux 跑测试）时退回 socket 连接探测。"""
+    import subprocess
+    import socket
+    try:
+        # 中文 Windows 的 netstat 输出是 GBK；解析只依赖 ASCII 端口模式，replace 防解码崩线程
+        out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=10).stdout
+        return f":{port} " in out
+    except Exception:
+        pass
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(2)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def alloc_port(used):
+    """在端口池中顺序分配未占用端口：查会话已用 + OS 监听 + **DB 实时占用**
+    （后端对 DB 中已存在端口一律 409，含 STOPPED；session 级快照不够）。"""
+    import socket
+    import subprocess
+    try:
+        # 同上：GBK 输出按 utf-8 解码会让 reader 线程崩溃、stdout 变 None
+        out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace").stdout
+    except Exception:
+        out = ""
+    db_ports = _db_used_ports()
+    for p in range(PORT_RANGE[0], PORT_RANGE[1]):
+        if p in used or f":{p} " in out or p in db_ports:
+            continue
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(("127.0.0.1", p))
+            except OSError:
+                continue
+        used.add(p)
+        return p
+    # 全池耗尽：回收「标记已用但 OS/DB 均已释放」的端口重试一轮
+    freed = {p for p in used if f":{p} " not in out and p not in db_ports}
+    if freed:
+        used -= freed
+        for p in sorted(freed):
+            used.add(p)
+            return p
+    raise RuntimeError("port pool exhausted")
+
+
+def _db_connect_args():
+    """测试直连 DB 的连接参数（本地 infra 可用 MOCKX_DB_HOST/MOCKX_DB_PORT/MOCKX_DB_PASSWORD 覆盖）。"""
+    return dict(host=os.environ.get("MOCKX_DB_HOST", "127.0.0.1"),
+                port=int(os.environ.get("MOCKX_DB_PORT", "3306")),
+                user="root",
+                password=os.environ.get("MOCKX_DB_PASSWORD", ""),
+                database="mockx", charset="utf8mb4", connect_timeout=3)
+
+
+def _db_connect():
+    """直连被测库，供应商可切换：MOCKX_DB_VENDOR=postgres 用 psycopg2，默认 MySQL(pymysql)。"""
+    if os.environ.get("MOCKX_DB_VENDOR", "mysql").lower() == "postgres":
+        import psycopg2
+        return psycopg2.connect(
+            host=os.environ.get("MOCKX_DB_HOST", "127.0.0.1"),
+            port=int(os.environ.get("MOCKX_DB_PORT", "5432")),
+            user=os.environ.get("MOCKX_DB_USER", "infra"),
+            password=os.environ.get("MOCKX_DB_PASSWORD", ""),
+            dbname="mockx", connect_timeout=3)
+    import pymysql
+    return pymysql.connect(**_db_connect_args())
+
+
+def _db_used_ports():
+    """实时读 DB 中已占用的端口（跨工作区全量；后端端口唯一性是全局的）。
+
+    连不上库时直接失败：端口分配拿不到 DB 占用集合就会选中后端仍在使用的端口，
+    后续建 Server 全部 409「Port already in use」，把配置错误伪装成用例失败。
+    """
+    try:
+        conn = _db_connect()
+    except Exception as exc:
+        vendor = os.environ.get("MOCKX_DB_VENDOR", "mysql").lower()
+        host = os.environ.get("MOCKX_DB_HOST", "127.0.0.1")
+        port = os.environ.get("MOCKX_DB_PORT", "5432" if vendor == "postgres" else "3306")
+        raise RuntimeError(
+            "无法连接被测数据库（vendor={} {}:{}）：直连库用于状态断言与端口分配，"
+            "连不上会选中后端已占用端口并引发批量 409。"
+            "PostgreSQL 环境请设置 MOCKX_DB_VENDOR=postgres MOCKX_DB_HOST/PORT/USER/PASSWORD。"
+            .format(vendor, host, port)
+        ) from exc
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT port FROM servers")
+            return {r[0] for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+
+# ---------------- 会话级 fixtures ----------------
+
+@pytest.fixture(scope="session")
+def api_base():
+    return API_BASE
+
+
+@pytest.fixture(scope="session")
+def web_base():
+    return WEB
+
+
+@pytest.fixture(scope="session")
+def e2e_api():
+    """已登录 e2e 用户的 API 客户端。"""
+    a = Api()
+    a.login(E2E_USER, E2E_PASS)
+    a.cleanup()
+    yield a
+    a.cleanup()
+
+
+@pytest.fixture(scope="session")
+def admin_api():
+    """已登录 admin 的 API 客户端。"""
+    a = Api()
+    a.login(ADMIN_USER, ADMIN_PASS)
+    a.cleanup()
+    yield a
+    a.cleanup()
+
+
+@pytest.fixture(scope="session")
+def used_ports(e2e_api):
+    """启动时把库里已占用的端口标记为已用，避免幽灵 409。"""
+    used = set()
+    try:
+        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 200}))
+        for sv in (d.get("records") or []):
+            if sv.get("port"):
+                used.add(sv["port"])
+    except Exception:
+        pass
+    return used
+
+
+@pytest.fixture
+def free_port(used_ports):
+    return alloc_port(used_ports)
+
+
+@pytest.fixture(scope="session")
+def pw():
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        yield p
+
+
+@pytest.fixture
+def page(pw):
+    browser = pw.chromium.launch(headless=HEADLESS)
+    ctx = browser.new_context(viewport={"width": 1600, "height": 900}, locale="zh-CN")
+    pg = ctx.new_page()
+    pg.set_default_timeout(15000)
+    yield pg
+    ctx.close()
+    browser.close()
+
+
+@pytest.fixture
+def ui(page, e2e_api):
+    """已登录 e2e 的页面。每个测试前后清空测试服务器，保证互不污染。"""
+    e2e_api.cleanup()
+    login_via_ui(page, E2E_USER, E2E_PASS)
+    yield page
+    e2e_api.cleanup()
+
+
+def login_via_ui(page, username, password):
+    """登录并等待落点：所有角色统一落业务首页 /servers（admin 兼具普通用户身份，2026-09-17 裁决）。"""
+    page.goto(f"{WEB}/login", wait_until="networkidle")
+    page.locator("input[type=text]").fill(username)
+    page.locator("input[type=password]").fill(password)
+    page.get_by_role("button", name="登录").click()
+    page.wait_for_url("**/servers**", timeout=20000)
+
+
+def dump_state(page, name):
+    """失败时保存截图 + 存储状态，目录固定为 evidence。"""
+    import datetime
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = os.path.join(os.path.dirname(__file__), "evidence")
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, f"{ts}-{name}.png")
+    try:
+        page.screenshot(path=path, full_page=True)
+    except Exception:
+        pass
+    return path

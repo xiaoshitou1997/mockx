@@ -1,0 +1,206 @@
+# -*- coding: utf-8 -*-
+"""收尾 batch4：E5 剩余操作符 / G6 删工作区级联 / K7 实例化端口行为 /
+J3 审计筛选 / I8 删服务器后日志快照 / Q5 附件类型与大小边界。"""
+import random
+import string
+import time
+
+import pytest
+import requests as rq
+
+from conftest import API_BASE
+
+PREFIX = "E2E-"
+
+
+def rand(n=6):
+    return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
+
+
+def make_server(api, name, port):
+    return api.ok(api.req("POST", "/api/servers", json={
+        "name": name, "protocol": "HTTP",
+        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+
+
+def drop_server(api, sid):
+    try:
+        api.req("POST", f"/api/servers/{sid}/stop")
+    except Exception:
+        pass
+    api.req("DELETE", f"/api/servers/{sid}")
+
+
+class TestRemainingConditionOperators:
+    """E5 收尾：lessThan / doesNotMatch / equalToIgnoringCase / jsonPath。"""
+
+    def test_operators(self, e2e_api, free_port):
+        sv = make_server(e2e_api, f"{PREFIX}ops2-{free_port}", free_port)
+        ep = e2e_api.ok(e2e_api.req(
+            "POST", f"/api/servers/{sv['id']}/endpoints",
+            json={"name": "o", "route": {"method": "POST", "path": "/o"}}))
+        conds = [
+            ({"body": {"age": {"lessThan": 18}}}, {"hit": "lt"}),
+            ({"body": {"code": {"doesNotMatch": "^[A-Z]{2}\\d+$"}}}, {"hit": "nomatch"}),
+            ({"body": {"city": {"equalToIgnoringCase": "SHANGHAI"}}}, {"hit": "case"}),
+            ({"body": {"jsonPath": "$.items[0].sku", "equalTo": "A-1"}}, {"hit": "jsonpath"}),
+            (None, {"hit": "default"}),
+        ]
+        for i, (cond, payload) in enumerate(conds):
+            e2e_api.ok(e2e_api.req(
+                "POST", f"/api/endpoints/{ep['id']}/scenes",
+                json={"name": f"s{i}", "condition": cond, "priority": 100 - i,
+                      "responsePayload": {"status_code": 200, "body": payload}}))
+        e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
+        time.sleep(2)
+        url = f"http://127.0.0.1:{free_port}/o"
+        try:
+            assert rq.post(url, json={"age": 9, "code": "AB12", "city": "x", "items": []},
+                           timeout=10).json() == {"hit": "lt"}
+            # code="AB12" 匹配 doesNotMatch 的模式 → nomatch 落空，走到后续条件
+            assert rq.post(url, json={"age": 30, "code": "low", "city": "x", "items": []},
+                           timeout=10).json() == {"hit": "nomatch"}
+            assert rq.post(url, json={"age": 30, "code": "AB12", "city": "shanghai", "items": []},
+                           timeout=10).json() == {"hit": "case"}
+            assert rq.post(url, json={"age": 30, "code": "AB12", "city": "x",
+                                      "items": [{"sku": "A-1"}]},
+                           timeout=10).json() == {"hit": "jsonpath"}
+            assert rq.post(url, json={"age": 30, "code": "AB12", "city": "x", "items": []},
+                           timeout=10).json() == {"hit": "default"}
+        finally:
+            drop_server(e2e_api, sv["id"])
+
+
+class TestWorkspaceDeletionCascade:
+    """G6：删除含运行中服务器的工作区 → 级联停机、端口释放、成员清空。"""
+
+    def test_delete_workspace_with_running_server(self, admin_api, free_port):
+        uname = f"g6_{rand()}"
+        admin_api.ok(admin_api.req("POST", "/api/users", json={
+            "username": uname, "password": "Passw0rd!", "name": "g6"}))
+        tok = admin_api.ok(admin_api.req("POST", "/api/auth/login",
+                                         json={"username": uname, "password": "Passw0rd!"}))["token"]
+        ws = admin_api.ok(admin_api.req("POST", "/api/workspaces", token=tok,
+                                        json={"name": "g6ws"}))
+        h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
+             "X-Workspace-Id": str(ws["id"])}
+        sv = rq.post(f"{API_BASE}/api/servers", headers=h, json={
+            "name": f"{PREFIX}g6", "protocol": "HTTP",
+            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}, timeout=60).json()["data"]
+        rq.post(f"{API_BASE}/api/servers/{sv['id']}/start", headers=h, timeout=60)
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            st = rq.get(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=30).json()["data"]["status"]
+            if st == "RUNNING":
+                break
+            time.sleep(0.5)
+        assert st == "RUNNING"
+        try:
+            d = rq.delete(f"{API_BASE}/api/workspaces/{ws['id']}", headers=h, timeout=60)
+            assert d.status_code == 200
+            time.sleep(1.5)
+            from conftest import port_listening
+            assert not port_listening(free_port), "workspace delete must release port"
+            w2 = rq.get(f"{API_BASE}/api/workspaces",
+                        headers={"Authorization": f"Bearer {tok}"}, timeout=30).json()["data"]
+            assert not any(x["id"] == ws["id"] for x in w2)
+        finally:
+            uid = next(u["id"] for u in admin_api.ok(
+                admin_api.req("GET", "/api/users", params={"size": 200}))["records"]
+                if u["username"] == uname)
+            admin_api.req("POST", f"/api/users/{uid}/disable")
+
+
+class TestTemplateInstantiateEdgeCases:
+    """K7：缺 workspaceId → 400；端口被占 → 自动改用可用端口。"""
+
+    def test_missing_workspace_id_rejected(self, e2e_api):
+        r = e2e_api.req("POST", "/api/templates/1/instantiate", json={"name": "x"})
+        assert r.status_code == 400
+        assert r.json()["code"] == 40001
+
+    def test_occupied_port_falls_back_to_free(self, e2e_api, free_port):
+        blocker = make_server(e2e_api, f"{PREFIX}k7blk-{free_port}", free_port)
+        try:
+            d = e2e_api.ok(e2e_api.req(
+                "POST", "/api/templates/1/instantiate",
+                json={"workspaceId": e2e_api.workspace_id,
+                      "serverName": f"{PREFIX}k7inst-{free_port}", "port": free_port}))
+            sid = d["serverId"]
+            got = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}"))
+            assert got["port"] != free_port, "occupied port hint must be replaced"
+            assert got["port"] > 0
+            drop_server(e2e_api, sid)
+        finally:
+            drop_server(e2e_api, blocker["id"])
+
+
+class TestAuditFilters:
+    """J3：审计按资源类型与操作筛选。"""
+
+    def test_filter_by_resource_and_action(self, e2e_api, free_port):
+        make_server(e2e_api, f"{PREFIX}aud-{free_port}", free_port)  # 产生 CREATE 审计
+        e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
+                               params={"resourceType": "SERVER", "size": 3}))
+        d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
+                                   params={"action": "CREATE", "size": 3}))
+        recs = d.get("records") if isinstance(d, dict) else d
+        assert recs, "CREATE audit records must exist"
+        d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
+                                    params={"action": "DELETE", "size": 3}))
+        recs2 = d2.get("records") if isinstance(d2, dict) else d2
+        assert all(r["action"] == "DELETE" for r in (recs2 or []))
+
+
+class TestLogSnapshotAfterServerDelete:
+    """I8：删除服务器后请求日志保留（serverName 快照）。"""
+
+    def test_logs_survive_server_deletion(self, e2e_api, free_port):
+        sv = make_server(e2e_api, f"{PREFIX}logsnap-{free_port}", free_port)
+        ep = e2e_api.ok(e2e_api.req(
+            "POST", f"/api/servers/{sv['id']}/endpoints",
+            json={"name": "s", "route": {"method": "GET", "path": "/s"}}))
+        e2e_api.ok(e2e_api.req("POST", f"/api/endpoints/{ep['id']}/scenes", json={
+            "name": "d", "condition": None, "priority": 0,
+            "responsePayload": {"status_code": 200, "body": {}}}))
+        e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
+        time.sleep(2)
+        rq.get(f"http://127.0.0.1:{free_port}/s", timeout=10)
+        log = None
+        for _ in range(20):
+            time.sleep(0.5)
+            d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
+            recs = d.get("records") or []
+            if recs:
+                log = recs[0]
+                break
+        assert log, "log must exist before deletion"
+        drop_server(e2e_api, sv["id"])
+        # 跨服务器日志列表仍可查到该记录（serverName 快照）
+        d2 = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
+                                    params={"traceId": log["traceId"], "size": 5}))
+        recs = d2["records"]
+        assert recs and recs[0]["serverName"], "snapshot must keep server name"
+
+
+class TestAttachmentEdgeCases:
+    """Q5：附件类型边界（支持 text/image/pdf，拒绝其他二进制）。"""
+
+    def test_unsupported_binary_rejected(self, e2e_api, free_port):
+        sv = make_server(e2e_api, f"{PREFIX}attbin-{free_port}", free_port)
+        r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload",
+                        files={"file": ("x.exe", b"MZ\x90\x00", "application/x-msdownload")})
+        assert r.status_code == 400
+        assert r.json()["code"] == 40014
+
+    def test_png_image_accepted(self, e2e_api, free_port):
+        # 1x1 PNG（最小合法头）
+        png = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                            "1f15c4890000000d49444154789c626001000000ffff030000060005"
+                            "57bfabd40000000049454e44ae426082")
+        sv = make_server(e2e_api, f"{PREFIX}attpng-{free_port}", free_port)
+        att = e2e_api.ok(e2e_api.req(
+            "POST", f"/api/servers/{sv['id']}/attachments/upload",
+            files={"file": ("p.png", png, "image/png")}))
+        assert att["contentType"] == "image/png"
+        assert att["sizeBytes"] == len(png)

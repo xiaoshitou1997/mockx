@@ -1,0 +1,27 @@
+package io.mockx.dto.endpoint;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+
+import io.mockx.enums.ResponseMode;
+
+import java.util.Map;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class UpdateEndpointRequest {
+    @NotBlank(message = "名称不能为空")
+    private String name;
+    @NotNull(message = "路由不能为空")
+    private Map<String, Object> route;
+    private Map<String, Object> requestSchema;
+    private Map<String, Object> responseSchema;
+    private ResponseMode responseMode = ResponseMode.SCENE;
+    private String scriptLanguage;
+    private String scriptContent;
+}
