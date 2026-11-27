@@ -7,13 +7,15 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.Type;
 
-import javax.persistence.Column;
-import javax.persistence.Convert;
-import javax.persistence.Entity;
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
-import javax.persistence.Lob;
-import javax.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import java.sql.Types;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Lob;
+import jakarta.persistence.Table;
 import java.util.Map;
 
 @Data
@@ -54,7 +56,7 @@ public class RequestLogEntity extends BaseEntity {
     private RequestLogStatus status;
     // 错误信息参与关键字搜索（builder.lower(errorMessage)）：PostgreSQL 下 @Lob 会映射为 oid。
     // TextType 走 LONGVARCHAR：MySQL=longtext、PostgreSQL=text、H2 兼容。
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "error_message")
     private String errorMessage;
     @Column(name = "duration_ms", nullable = false)

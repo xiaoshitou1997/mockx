@@ -2,7 +2,7 @@ package io.mockx.dto.requestlog;
 
 import lombok.Data;
 
-import javax.validation.constraints.Min;
+import jakarta.validation.constraints.Min;
 import java.util.Map;
 
 @Data

@@ -88,9 +88,9 @@ public class MockPlanValidator {
             Object body = example.get("body");
             ResponseEntity<String> response = restTemplate.exchange(url(server, requestPath, example), HttpMethod.valueOf(method),
                     new HttpEntity<>(body == null ? null : JsonUtils.write(body), headers), String.class);
-            return result(requestPath, scene, response.getStatusCodeValue(), response.getBody());
+            return result(requestPath, scene, response.getStatusCode().value(), response.getBody());
         } catch (HttpStatusCodeException e) {
-            return result(path, scene, e.getRawStatusCode(), e.getResponseBodyAsString());
+            return result(path, scene, e.getStatusCode().value(), e.getResponseBodyAsString());
         } catch (Exception e) {
             return new MockPlanSceneValidation(path, scene.getName(), FAILED, scene.getExpectedStatus(), null, null);
         }
@@ -114,7 +114,7 @@ public class MockPlanValidator {
     private String url(ServerEntity server, String path, Map<String, Object> example) {
         String host = "0.0.0.0".equals(server.getHost()) ? "127.0.0.1" : server.getHost();
         String scheme = Boolean.TRUE.equals(server.getTlsEnabled()) ? "https" : "http";
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(scheme + "://" + host + ":" + server.getPort() + path);
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(scheme + "://" + host + ":" + server.getPort() + path);
         Object query = example.get("query_params");
         if (query instanceof Map) for (Map.Entry<?, ?> entry : ((Map<?, ?>) query).entrySet()) builder.queryParam(String.valueOf(entry.getKey()), entry.getValue());
         return builder.toUriString();

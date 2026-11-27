@@ -9,7 +9,7 @@ import io.mockx.dto.scene.SceneView;
 import io.mockx.dto.scene.UpdateSceneRequest;
 import io.mockx.service.SceneService;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;

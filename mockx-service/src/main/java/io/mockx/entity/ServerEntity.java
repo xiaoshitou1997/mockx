@@ -8,12 +8,14 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.Type;
 
-import javax.persistence.Column;
-import javax.persistence.Convert;
-import javax.persistence.Entity;
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
-import javax.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import java.sql.Types;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,10 +45,10 @@ public class ServerEntity extends BaseEntity {
     @Column(name = "tls_enabled")
     private Boolean tlsEnabled;
     // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "cert_pem")
     private String certPem;
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "key_pem")
     private String keyPem;
     @Column(nullable = false)
@@ -60,7 +62,7 @@ public class ServerEntity extends BaseEntity {
     private Long workspaceId;
     @Column(name = "source_template_id")
     private Long sourceTemplateId;
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "panels_json")
     private String panelsJson;
 }

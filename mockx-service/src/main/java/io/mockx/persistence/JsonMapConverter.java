@@ -2,8 +2,8 @@ package io.mockx.persistence;
 
 import io.mockx.util.JsonUtils;
 
-import javax.persistence.AttributeConverter;
-import javax.persistence.Converter;
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
 import java.util.Map;
 
 @Converter

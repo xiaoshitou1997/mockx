@@ -4,6 +4,7 @@ import io.mockx.service.ServerManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,6 +44,22 @@ public class ProtocolScopeMigration implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        // Hibernate 7（Boot 4）起为 enum 列生成 CHECK 约束；H2 对含禁用取值的探测查询
+        // 直接抛约束违例。该约束存在即说明是协议收敛后的新装库（不可能有 MQTT 历史行），
+        // 此时迁移为 no-op；旧库（无约束）探测照常执行。
+        try {
+            migrateServers();
+        } catch (DataIntegrityViolationException e) {
+            log.info("协议范围迁移：探测查询被协议 CHECK 约束拒绝（新装库无 MQTT 历史数据），跳过 servers 块");
+        }
+        try {
+            migrateTemplates();
+        } catch (DataIntegrityViolationException e) {
+            log.info("协议范围迁移：探测查询被协议 CHECK 约束拒绝，跳过 templates 块");
+        }
+    }
+
+    private void migrateServers() {
         List<Long> ids = jdbcTemplate.queryForList(
                 "SELECT id FROM servers WHERE protocol = 'MQTT'", Long.class);
         if (!ids.isEmpty()) {
@@ -73,6 +90,9 @@ public class ProtocolScopeMigration implements ApplicationRunner {
                     servers, endpoints, scenes, requestLogs, attachments, agentRuns,
                     runOperations, conversations, messages, mockPlans);
         }
+    }
+
+    private void migrateTemplates() {
         int templates = jdbcTemplate.update("DELETE FROM template_scenes WHERE template_endpoint_id IN "
                 + "(SELECT id FROM template_endpoints WHERE template_id IN (SELECT id FROM templates WHERE protocol = 'MQTT'))");
         templates += jdbcTemplate.update(

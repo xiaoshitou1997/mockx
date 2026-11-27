@@ -5,11 +5,13 @@ import lombok.EqualsAndHashCode;
 import io.mockx.enums.AttachmentParseStatus;
 import org.hibernate.annotations.Type;
 
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
-import javax.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import java.sql.Types;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -36,7 +38,7 @@ public class AttachmentEntity extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private AttachmentParseStatus parseStatus = AttachmentParseStatus.PENDING;
     // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "parsed_text")
     private String parsedText;
 }

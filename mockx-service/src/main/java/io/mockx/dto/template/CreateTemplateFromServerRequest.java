@@ -2,7 +2,7 @@ package io.mockx.dto.template;
 
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotBlank;
 
 @Data
 public class CreateTemplateFromServerRequest {

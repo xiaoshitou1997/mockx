@@ -10,7 +10,7 @@ import io.mockx.dto.user.UpdateUserRequest;
 import io.mockx.dto.user.UserView;
 import io.mockx.service.UserService;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

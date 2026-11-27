@@ -14,7 +14,7 @@ import io.mockx.security.TokenBlacklistService;
 import io.mockx.service.AuthService;
 import io.mockx.service.UserService;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,7 +55,7 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(javax.servlet.http.HttpServletRequest request) {
+    public ApiResponse<Void> logout(jakarta.servlet.http.HttpServletRequest request) {
         // 拉黑当前 token：Redis 持久化（重启不失效），不可用时进程内兜底
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {

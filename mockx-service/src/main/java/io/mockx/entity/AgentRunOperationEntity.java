@@ -5,11 +5,13 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.Type;
 
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
-import javax.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import java.sql.Types;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Data
@@ -26,13 +28,13 @@ public class AgentRunOperationEntity extends BaseEntity {
     @Column(name = "tool_call_id", length = 128)
     private String toolCallId;
     // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(nullable = false)
     private String arguments;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AgentRunOperationStatus status;
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(nullable = false)
     private String result;
     @Column(name = "started_at")
@@ -41,7 +43,7 @@ public class AgentRunOperationEntity extends BaseEntity {
     private LocalDateTime completedAt;
     @Column(name = "error_code", length = 64)
     private String errorCode;
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "error_message")
     private String errorMessage;
 }

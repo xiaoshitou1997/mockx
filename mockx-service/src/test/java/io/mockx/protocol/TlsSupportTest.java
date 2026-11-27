@@ -2,7 +2,7 @@ package io.mockx.protocol;
 
 import io.mockx.entity.ServerEntity;
 import io.netty.handler.ssl.SslContext;
-import io.netty.handler.ssl.util.SelfSignedCertificate;
+import io.mockx.util.TestSelfSignedCertificate;
 import org.junit.jupiter.api.Test;
 
 import java.util.Base64;
@@ -35,7 +35,7 @@ class TlsSupportTest {
 
     @Test
     void sslContextBuildsWhenTlsEnabledWithValidPem() throws Exception {
-        SelfSignedCertificate ssc = new SelfSignedCertificate("localhost");
+        TestSelfSignedCertificate ssc = new TestSelfSignedCertificate("localhost");
         java.security.cert.X509Certificate cert = ssc.cert();
         java.security.PrivateKey key = ssc.key();
         String certPem = "-----BEGIN CERTIFICATE-----\n"

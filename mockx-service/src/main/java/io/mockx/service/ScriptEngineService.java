@@ -7,7 +7,7 @@ import io.mockx.service.store.ServerStoreManager;
 import io.mockx.util.JsonUtils;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.PreDestroy;
+import jakarta.annotation.PreDestroy;
 import javax.script.Bindings;
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineFactory;

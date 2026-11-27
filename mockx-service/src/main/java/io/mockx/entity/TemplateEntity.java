@@ -4,11 +4,13 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.Type;
 
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
-import javax.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import java.sql.Types;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
 
 import io.mockx.enums.Protocol;
 import io.mockx.enums.TemplateScope;
@@ -24,7 +26,7 @@ public class TemplateEntity extends BaseEntity {
 
     // 描述参与关键字搜索（LOWER(COALESCE(description,''))）：PostgreSQL 下 @Lob 会映射为 oid。
     // TextType 走 LONGVARCHAR：MySQL=longtext、PostgreSQL=text、H2 兼容。
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column
     private String description;
 
@@ -58,7 +60,7 @@ public class TemplateEntity extends BaseEntity {
     private String source = "BUILTIN";
 
     // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "panels_json")
     private String panelsJson;
 }

@@ -4,9 +4,11 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.Type;
 
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import java.sql.Types;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -22,10 +24,10 @@ public class MockPlanEntity extends BaseEntity {
     @Column(name = "endpoint_id")
     private Long endpointId;
     // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(nullable = false)
     private String contentJson;
-    @Type(type = "org.hibernate.type.TextType")
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "validation_result")
     private String validationResultJson;
 }

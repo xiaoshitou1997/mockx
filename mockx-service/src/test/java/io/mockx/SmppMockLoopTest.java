@@ -10,7 +10,7 @@ import io.mockx.protocol.smpp.SmppMessageCodec;
 import io.mockx.protocol.smpp.SmppPdu;
 import io.mockx.protocol.smpp.SmppProtocolServer;
 import io.mockx.protocol.smpp.SmppTestPdus;
-import io.netty.handler.ssl.util.SelfSignedCertificate;
+import io.mockx.util.TestSelfSignedCertificate;
 import org.junit.jupiter.api.Test;
 
 import java.io.DataInputStream;
@@ -84,7 +84,7 @@ class SmppMockLoopTest {
     @Test
     void smppsClientBindsOverTls() throws Exception {
         int port = freePort();
-        SelfSignedCertificate certificate = new SelfSignedCertificate("localhost");
+        TestSelfSignedCertificate certificate = new TestSelfSignedCertificate("localhost");
         ServerEntity entity = server(port);
         entity.setTlsEnabled(true);
         entity.setCertPem(pem("CERTIFICATE", certificate.cert().getEncoded()));

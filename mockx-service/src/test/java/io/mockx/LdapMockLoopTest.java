@@ -15,7 +15,7 @@ import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.ldap.LdapProtocolServer;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogStatus;
-import io.netty.handler.ssl.util.SelfSignedCertificate;
+import io.mockx.util.TestSelfSignedCertificate;
 import org.junit.jupiter.api.Test;
 
 import java.net.ServerSocket;
@@ -81,7 +81,7 @@ class LdapMockLoopTest {
     @Test
     void ldapsClientBindsOverTls() throws Exception {
         int port = freePort();
-        SelfSignedCertificate certificate = new SelfSignedCertificate("localhost");
+        TestSelfSignedCertificate certificate = new TestSelfSignedCertificate("localhost");
         ServerEntity entity = server(port);
         entity.setTlsEnabled(true);
         entity.setCertPem(pem("CERTIFICATE", certificate.cert().getEncoded()));
