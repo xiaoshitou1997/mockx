@@ -1,0 +1,144 @@
+# MockX 生产单机栈（腾讯云 101.43.30.100）
+# 部署：cd mockx && docker compose up -d ；配置经同目录 .env 注入（600 权限，不入 Git）
+# 中间件（MySQL/Redis/MinIO）只在栈内网络暴露，不发布宿主端口
+
+services:
+  mysql:
+    image: mysql:8.0.42
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: mockx
+      MYSQL_USER: mockx
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    # 数据库不发布端口（栈内访问），如需调试临时加 ports 并注明
+    networks: [default]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2.8-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    networks: [default]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+    logging: *logging
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio-data:/data
+    networks: [default]
+    # 控制台 9001 不发布；桶由后端启动时自动创建
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging: *logging
+    restart: unless-stopped
+
+  mockx-service:
+    # 镜像在服务器侧由 Dockerfile.delivery 构建（宿主出包，Tag 见部署记录）
+    image: mockx/service:${MOCKX_TAG}
+    build:
+      context: ./build
+      dockerfile: mockx-service/Dockerfile.delivery
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/mockx?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: mockx
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      MOCKX_REDIS_HOST: redis
+      MOCKX_REDIS_PORT: "6379"
+      MOCKX_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      MOCKX_OSS_ENDPOINT: http://minio:9000
+      MOCKX_OSS_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MOCKX_OSS_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MOCKX_OSS_BUCKET: mockx
+      MOCKX_JWT_SECRET: ${MOCKX_JWT_SECRET}
+      MOCKX_ADMIN_USERNAME: ${MOCKX_ADMIN_USERNAME}
+      MOCKX_ADMIN_PASSWORD: ${MOCKX_ADMIN_PASSWORD}
+      MOCKX_E2E_ENABLED: "false"
+      MOCKX_LLM_BASE_URL: ${MOCKX_LLM_BASE_URL:-}
+      MOCKX_LLM_API_KEY: ${MOCKX_LLM_API_KEY:-}
+      MOCKX_LLM_MODEL_ID: ${MOCKX_LLM_MODEL_ID:-}
+      TZ: Asia/Shanghai
+    ports:
+      - "9878:9878"   # API 直连（Mock Server 动态端口后续按需追加）
+    networks: [default]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+    logging: *logging
+    restart: unless-stopped
+
+  mockx-web:
+    image: mockx/web:${MOCKX_TAG}
+    build:
+      context: ./build
+      dockerfile: mockx-web/Dockerfile.delivery
+    # 对外统一由 proxy-nginx（宿主统一入口）反代 mockx.cn，经 proxy-net 联通
+    networks:
+      - default
+      - proxy-net
+    depends_on:
+      mockx-service:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  default:
+    name: mockx-net
+  proxy-net:
+    external: true
+
+volumes:
+  mysql-data:
+  redis-data:
+  minio-data:

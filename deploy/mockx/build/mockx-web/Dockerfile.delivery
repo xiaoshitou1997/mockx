@@ -1,0 +1,7 @@
+# MockX 前端交付镜像：静态 dist + nginx 反代 /api（编译归宿主）
+FROM nginx:1.27-alpine
+COPY mockx-web/dist /usr/share/nginx/html
+COPY mockx-web/nginx.delivery.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1

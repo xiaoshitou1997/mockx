@@ -1,0 +1,13 @@
+mockx.cn, www.mockx.cn {
+	encode gzip
+
+	# API 反代到栈内后端
+	handle /api/* {
+		reverse_proxy mockx-backend:9878
+	}
+
+	# 其余全部走前端静态站（SPA）
+	handle {
+		reverse_proxy mockx-frontend:80
+	}
+}
