@@ -16,6 +16,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<AuthPage />} />
+      <Route path="/oidc-callback" element={<OidcCallback />} />
       <Route path="/register" element={<AuthPage register />} />
       <Route path="/dashboard" element={<Protected permission="SERVER_LIST"><Dashboard /></Protected>} />
       <Route path="/servers" element={<Protected permission="SERVER_LIST"><Servers /></Protected>} />

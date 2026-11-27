@@ -35,6 +35,7 @@ const zhCN: Record<string, string> = {
   "Name (optional)": "姓名（可选）",
   "Register and sign in": "注册并登录",
   "Sign in": "登录",
+  "Sign in with SSO": "使用 SSO 登录",
   "Back to sign in": "返回登录",
   "Create an account": "创建账户",
   "Platform dashboard": "平台仪表盘",
