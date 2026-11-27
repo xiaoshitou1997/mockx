@@ -1,5 +1,7 @@
 package io.mockx.service;
 
+import io.mockx.common.error.CommonErrorCodeEnum;
+
 import io.mockx.enums.Protocol;
 import io.mockx.util.PageUtils;
 import io.mockx.enums.AuditAction;
@@ -11,15 +13,15 @@ import io.mockx.enums.ServerDiagnosticCode;
 import io.mockx.enums.ServerEnvironment;
 import io.mockx.enums.ServerLimitation;
 import io.mockx.enums.ServerStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.dto.server.ServerExportView;
 import io.mockx.dto.server.ServerConfig;
 import io.mockx.dto.server.ServerDiagnosticView;
 import io.mockx.dto.server.ServerHealthView;
 import io.mockx.dto.server.EndpointExportView;
 import io.mockx.dto.server.SceneExportView;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.server.ConnectionInfo;
 import io.mockx.dto.server.CreateServerRequest;
 import io.mockx.dto.server.ServerView;
@@ -36,9 +38,9 @@ import io.mockx.repository.ServerRepository;
 import io.mockx.repository.UserRepository;
 import io.mockx.security.SecurityUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -110,11 +112,11 @@ public class ServerService {
     @Transactional(readOnly = true)
     public ServerEntity getOrThrow(Long id) {
         ServerEntity server = serverRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.SERVER_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SERVER_NOT_FOUND));
         if (workspaceService != null && server.getWorkspaceId() != null) {
             workspaceService.requireRead(server.getWorkspaceId());
         } else if (!SecurityUtils.isAdmin() && !SecurityUtils.currentUserId().equals(server.getUserId())) {
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN);
         }
         return server;
     }
@@ -131,14 +133,14 @@ public class ServerService {
     @Transactional
     public ServerView create(Long workspaceId, CreateServerRequest request) {
         if (workspaceId == null) {
-            throw BizException.of(ErrorCode.WORKSPACE_REQUIRED);
+            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         }
         workspaceService.requireWrite(workspaceId);
         long userId = SecurityUtils.currentUserId();
         ensureNameAvailable(workspaceId, request.getName(), null);
         ensurePortAvailable(request.getPort(), null);
         if (request.isTlsEnabled() && (StringUtils.isBlank(request.getCertPem()) || StringUtils.isBlank(request.getKeyPem()))) {
-            throw BizException.of(ErrorCode.TLS_REQUIRES_CERT);
+            throw new ServiceException(MockxErrorCodeEnum.TLS_REQUIRES_CERT);
         }
         ServerEntity server = new ServerEntity();
         server.setName(request.getName());
@@ -197,7 +199,7 @@ public class ServerService {
             server.setKeyPem(request.getKeyPem());
         }
         if (Boolean.TRUE.equals(server.getTlsEnabled()) && (StringUtils.isBlank(server.getCertPem()) || StringUtils.isBlank(server.getKeyPem()))) {
-            throw BizException.of(ErrorCode.TLS_REQUIRES_CERT);
+            throw new ServiceException(MockxErrorCodeEnum.TLS_REQUIRES_CERT);
         }
         serverRepository.save(server);
         audit(server, AuditAction.UPDATE);
@@ -258,7 +260,7 @@ public class ServerService {
         serverManager.destroyCache(id);
     }
 
-    // readOnly 事务：PostgreSQL 下 @Lob 列（oid）的读取要求非 auto-commit 连接
+    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
     public ServerView get(Long id) {
         ServerEntity server = getOrThrow(id);
@@ -317,29 +319,35 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<ServerView> page(Long workspaceId, long page, long size, String protocol, String status,
+    public Page<ServerView> page(Long workspaceId, long page, long size, String protocol, String status,
                                        String environment, String tag, String keyword, String sort, String direction) {
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         } else if (!SecurityUtils.isAdmin()) {
-            throw BizException.of(ErrorCode.WORKSPACE_REQUIRED);
+            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         }
-        String sortProperty = "name".equals(sort) || "protocol".equals(sort) || "status".equals(sort)
-                ? sort : "createdAt";
+        // native 查询排序经 JpaSort.unsafe 原样注入（带引号小写列名 + s. 别名）：
+        // 普通 Sort 属性会被 QueryUtils 拒绝引号片段，H2/PG 双方言下须精确列名匹配（见 ServerRepository.findPage）
+        String sortColumn = "name".equals(sort) || "protocol".equals(sort) || "status".equals(sort)
+                ? sort : "created_at";
         Sort.Direction sortDirection = "asc".equalsIgnoreCase(direction) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Pageable pageable = PageUtils.of(page, size,
-                Sort.by(sortDirection, sortProperty).and(Sort.by(Sort.Direction.ASC, "id")));
+                JpaSort.unsafe(sortDirection, "s.\"" + sortColumn + "\"")
+                        .and(JpaSort.unsafe(Sort.Direction.ASC, "s.\"id\"")));
         ServerStatus serverStatus = StringUtils.isBlank(status) ? null : ServerStatus.valueOf(status);
         Protocol serverProtocol = parseProtocol(protocol);
         ServerEnvironment serverEnvironment = StringUtils.isBlank(environment) ? null : ServerEnvironment.valueOf(environment);
-        Page<ServerEntity> result = serverRepository.findPage(serverProtocol, serverStatus, serverEnvironment,
+        // native 查询枚举参数按 ordinal 绑定（native 不看 @Enumerated）：以 name() 字符串进 SQL
+        var result = serverRepository.findPage(serverProtocol == null ? null : serverProtocol.name(),
+                serverStatus == null ? null : serverStatus.name(),
+                serverEnvironment == null ? null : serverEnvironment.name(),
                 StringUtils.trimToNull(tag), SecurityUtils.isAdmin() ? null : workspaceId,
                 StringUtils.trimToNull(keyword), pageable);
         Map<Long, String> userNames = resolveUserNames(result.getContent());
         List<ServerView> views = result.getContent().stream()
                 .map(s -> toView(s, userNames.get(s.getUserId())))
                 .collect(Collectors.toList());
-        return new PageResult<>(result.getTotalElements(), page, size, views);
+        return new Page<>(views, result.getTotalElements());
     }
 
     private Map<Long, String> resolveUserNames(List<ServerEntity> servers) {
@@ -354,13 +362,13 @@ public class ServerService {
 
     private void ensureNameAvailable(long workspaceId, String name, Long excludeId) {
         if (serverRepository.countByUserIdAndName(workspaceId, name, excludeId) > 0) {
-            throw BizException.of(ErrorCode.SERVER_NAME_EXISTS);
+            throw new ServiceException(MockxErrorCodeEnum.SERVER_NAME_EXISTS);
         }
     }
 
     private void ensurePortAvailable(Integer port, Long excludeId) {
         if (serverRepository.countByPort(port, excludeId) > 0) {
-            throw BizException.ofArgs(ErrorCode.PORT_IN_USE, String.valueOf(port));
+            throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE, String.valueOf(port));
         }
     }
 
@@ -371,7 +379,7 @@ public class ServerService {
         try {
             return Protocol.valueOf(protocol);
         } catch (IllegalArgumentException e) {
-            throw BizException.of(ErrorCode.PROTOCOL_NOT_SUPPORTED);
+            throw new ServiceException(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
         }
     }
 
@@ -515,14 +523,14 @@ public class ServerService {
     @Transactional
     public ServerView importConfig(Long workspaceId, ServerExportView config) {
         if (workspaceId == null) {
-            throw BizException.of(ErrorCode.WORKSPACE_REQUIRED);
+            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         }
         workspaceService.requireWrite(workspaceId);
         // 前置校验：畸形导入（缺 server 段/名称/协议）返回 400 而非 500
         if (config == null || config.getServer() == null
                 || StringUtils.isBlank(config.getServer().getName())
                 || config.getServer().getProtocol() == null) {
-            throw BizException.of(ErrorCode.BAD_REQUEST);
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
         }
         ServerConfig serverConfig = config.getServer();
         String name = serverConfig.getName();
@@ -539,7 +547,7 @@ public class ServerService {
             protocol = Protocol.valueOf(serverConfig.getProtocol());
         } catch (IllegalArgumentException e) {
             // 协议白名单外（含已移除的 MQTT）显式 400，不落 BAD_REQUEST 笼统错误
-            throw BizException.of(ErrorCode.PROTOCOL_NOT_SUPPORTED);
+            throw new ServiceException(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
         }
         server.setProtocol(protocol);
         server.setHost(normalizeHost(serverConfig.getHost()));
@@ -591,7 +599,7 @@ public class ServerService {
         for (int p = 9000; p < 10000; p++) {
             if (serverRepository.countByPort(p, null) == 0) return p;
         }
-        throw BizException.of(ErrorCode.PORT_IN_USE);
+        throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE);
     }
 
     public void markRestartRequired(ServerEntity server) {

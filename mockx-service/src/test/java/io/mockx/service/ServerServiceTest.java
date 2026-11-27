@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.UserEntity;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.server.ConnectionInfo;
 import io.mockx.dto.server.CreateServerRequest;
 import io.mockx.dto.server.EndpointExportView;
@@ -25,8 +25,8 @@ import io.mockx.enums.RuntimeServerStatus;
 import io.mockx.enums.ServerEnvironment;
 import io.mockx.enums.ResponseMode;
 import io.mockx.enums.ServerStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -39,6 +39,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -98,16 +99,16 @@ class ServerServiceTest {
     @Test
     void getOrThrowMissingThrowsNotFound() {
         when(serverRepository.findById(1L)).thenReturn(Optional.empty());
-        BizException e = assertThrows(BizException.class, () -> service().getOrThrow(1L));
-        assertEquals(ErrorCode.SERVER_NOT_FOUND, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().getOrThrow(1L));
+        assertEquals(MockxErrorCodeEnum.SERVER_NOT_FOUND, e.getErrorCode());
     }
 
     @Test
     void getOrThrowRejectsNonOwnerLegacyServer() {
         authenticate(9L, false);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, null, ServerStatus.STOPPED)));
-        BizException e = assertThrows(BizException.class, () -> service().getOrThrow(1L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().getOrThrow(1L));
+        assertEquals(MockxErrorCodeEnum.SERVER_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
@@ -130,46 +131,46 @@ class ServerServiceTest {
         // 2026-09-20 裁决：admin 纯管理角色——requireWrite 一律拒绝 admin
         authenticate(1L, true);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, 5L, ServerStatus.STOPPED)));
-        org.mockito.Mockito.doThrow(BizException.of(ErrorCode.FORBIDDEN))
+        org.mockito.Mockito.doThrow(new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN))
                 .when(workspaceService).requireWrite(5L);
-        BizException e = assertThrows(BizException.class, () -> service().getWritableOrThrow(1L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().getWritableOrThrow(1L));
+        assertEquals(MockxErrorCodeEnum.SERVER_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
     void createRejectsWhenWorkspaceNotWritable() {
         // 2026-09-20 裁决：admin 无业务写权限——建服务器在 requireWrite 处被拒
         authenticate(1L, true);
-        org.mockito.Mockito.doThrow(BizException.of(ErrorCode.FORBIDDEN))
+        org.mockito.Mockito.doThrow(new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN))
                 .when(workspaceService).requireWrite(5L);
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.SERVER_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
     void createRejectsNullWorkspace() {
         authenticate(2L, false);
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().create(null, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)));
-        assertEquals(ErrorCode.WORKSPACE_REQUIRED, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_REQUIRED, e.getErrorCode());
     }
 
     @Test
     void createRejectsTlsWithoutCertificate() {
         authenticate(2L, false);
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, true, null, null)));
-        assertEquals(ErrorCode.TLS_REQUIRES_CERT, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.TLS_REQUIRES_CERT, e.getErrorCode());
     }
 
     @Test
     void createRejectsDuplicateName() {
         authenticate(2L, false);
         when(serverRepository.countByUserIdAndName(5L, "s", null)).thenReturn(1L);
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)));
-        assertEquals(ErrorCode.SERVER_NAME_EXISTS, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.SERVER_NAME_EXISTS, e.getErrorCode());
     }
 
     @Test
@@ -177,9 +178,9 @@ class ServerServiceTest {
         authenticate(2L, false);
         when(serverRepository.countByUserIdAndName(5L, "s", null)).thenReturn(0L);
         when(serverRepository.countByPort(9000, null)).thenReturn(1L);
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)));
-        assertEquals(ErrorCode.PORT_IN_USE, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.PORT_IN_USE, e.getErrorCode());
     }
 
     @Test
@@ -238,9 +239,9 @@ class ServerServiceTest {
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         when(serverRepository.countByUserIdAndName(5L, "s2", 1L)).thenReturn(0L);
 
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().update(1L, new UpdateServerRequest("s2", null, null, null, null, null, null, true, null, null)));
-        assertEquals(ErrorCode.TLS_REQUIRES_CERT, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.TLS_REQUIRES_CERT, e.getErrorCode());
     }
 
     @Test
@@ -312,9 +313,9 @@ class ServerServiceTest {
                 "mqtt-legacy", null, null, null, "MQTT", "0.0.0.0", 1883, false, null);
         ServerExportView config = new ServerExportView(serverConfig, Collections.emptyList());
 
-        BizException e = assertThrows(BizException.class, () -> service().importConfig(5L, config));
+        ServiceException e = assertThrows(ServiceException.class, () -> service().importConfig(5L, config));
 
-        assertEquals(ErrorCode.PROTOCOL_NOT_SUPPORTED, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED, e.getErrorCode());
         verify(serverRepository, never()).save(any(ServerEntity.class));
     }
 
@@ -322,10 +323,10 @@ class ServerServiceTest {
     void pageRejectsUnknownProtocolParam() {
         authenticate(1L, false);
 
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().page(5L, 1, 10, "MQTT", null, null, null, null, null, null));
 
-        assertEquals(ErrorCode.PROTOCOL_NOT_SUPPORTED, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED, e.getErrorCode());
     }
 
     @Test
@@ -401,26 +402,26 @@ class ServerServiceTest {
     @Test
     void pageRejectsNonAdminWithoutWorkspace() {
         authenticate(2L, false);
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> service().page(null, 1, 10, null, null, null, null, null, "createdAt", "desc"));
-        assertEquals(ErrorCode.WORKSPACE_REQUIRED, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_REQUIRED, e.getErrorCode());
     }
 
     @Test
     void pageReturnsViewsForAdminWithoutWorkspace() {
         authenticate(1L, true);
         ServerEntity s = server(1L, 2L, null, ServerStatus.RUNNING);
-        Pageable pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt")
-                .and(Sort.by(Sort.Direction.ASC, "id")));
+        Pageable pageable = PageRequest.of(0, 10, JpaSort.unsafe(Sort.Direction.DESC, "s.\"created_at\"")
+                .and(JpaSort.unsafe(Sort.Direction.ASC, "s.\"id\"")));
         when(serverRepository.findPage(null, null, null, null, null, null, pageable))
                 .thenReturn(new PageImpl<>(Collections.singletonList(s), pageable, 1));
         UserEntity u = new UserEntity(); u.setId(2L); u.setName("alice");
         when(userRepository.findByIdIn(Collections.singletonList(2L))).thenReturn(Collections.singletonList(u));
 
-        PageResult<ServerView> result = service().page(null, 1, 10, null, null, null, null, null, "createdAt", "desc");
+        Page<ServerView> result = service().page(null, 1, 10, null, null, null, null, null, "createdAt", "desc");
 
-        assertEquals(1, result.getRecords().size());
-        assertEquals("alice", result.getRecords().get(0).getUserName());
+        assertEquals(1, result.getRows().size());
+        assertEquals("alice", result.getRows().get(0).getUserName());
     }
 
     @Test
