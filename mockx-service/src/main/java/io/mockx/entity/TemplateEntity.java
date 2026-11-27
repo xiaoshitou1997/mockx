@@ -25,7 +25,7 @@ public class TemplateEntity extends BaseEntity {
     private String name;
 
     // 描述参与关键字搜索（LOWER(COALESCE(description,''))）：PostgreSQL 下 @Lob 会映射为 oid。
-    // TextType 走 LONGVARCHAR：MySQL=longtext、PostgreSQL=text、H2 兼容。
+    // LONGVARCHAR：PostgreSQL=text、H2 兼容，可事务外读取。
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column
     private String description;

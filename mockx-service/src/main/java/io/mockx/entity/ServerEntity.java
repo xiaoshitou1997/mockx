@@ -33,7 +33,10 @@ public class ServerEntity extends BaseEntity {
     private ServerEnvironment environment;
     // 标签需参与 lower()/like 过滤：不能用 @Lob（PostgreSQL 下映射为 oid，lower(oid) 不存在）；
     // TextType 又不能与 AttributeConverter 同时使用（Hibernate 注解约束），故按定长字符串存储。
+    // @JdbcType 强钉 VARCHAR：Hibernate 7 对 Collection 域 AttributeConverter 推断为 bytea 绑定
+    // （lower(bytea) 无此函数），@JdbcTypeCode 会被 converter 推断覆盖，须用注解引用具体 JdbcType
     @Column(length = 4096)
+    @org.hibernate.annotations.JdbcType(org.hibernate.type.descriptor.jdbc.VarcharJdbcType.class)
     @Convert(converter = StringListConverter.class)
     private List<String> tags = new ArrayList<>();
     @Column(nullable = false)

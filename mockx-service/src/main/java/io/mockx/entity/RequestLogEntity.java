@@ -5,8 +5,6 @@ import io.mockx.persistence.JsonMapConverter;
 import io.mockx.protocol.log.RequestLogStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.hibernate.annotations.Type;
-
 import org.hibernate.annotations.JdbcTypeCode;
 import java.sql.Types;
 import jakarta.persistence.Column;
@@ -14,7 +12,6 @@ import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.util.Map;
 
@@ -44,18 +41,18 @@ public class RequestLogEntity extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private Protocol protocol;
     @Convert(converter = JsonMapConverter.class)
-    @Lob
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "request_payload", nullable = false)
     private Map<String, Object> requestPayload;
     @Convert(converter = JsonMapConverter.class)
-    @Lob
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "response_payload")
     private Map<String, Object> responsePayload;
     @Column(nullable = false, length = 32)
     @Enumerated(EnumType.STRING)
     private RequestLogStatus status;
     // 错误信息参与关键字搜索（builder.lower(errorMessage)）：PostgreSQL 下 @Lob 会映射为 oid。
-    // TextType 走 LONGVARCHAR：MySQL=longtext、PostgreSQL=text、H2 兼容。
+    // LONGVARCHAR：PostgreSQL=text、H2 兼容，可事务外读取。
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "error_message")
     private String errorMessage;

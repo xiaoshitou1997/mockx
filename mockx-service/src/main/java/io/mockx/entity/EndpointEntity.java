@@ -4,8 +4,6 @@ import io.mockx.persistence.JsonMapConverter;
 import io.mockx.enums.ResponseMode;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.hibernate.annotations.Type;
-
 import org.hibernate.annotations.JdbcTypeCode;
 import java.sql.Types;
 import jakarta.persistence.Column;
@@ -13,7 +11,6 @@ import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.util.Map;
 
@@ -28,15 +25,15 @@ public class EndpointEntity extends BaseEntity {
     @Column(nullable = false)
     private String name;
     @Convert(converter = JsonMapConverter.class)
-    @Lob
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "route")
     private Map<String, Object> route;
     @Convert(converter = JsonMapConverter.class)
-    @Lob
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "request_schema")
     private Map<String, Object> requestSchema;
     @Convert(converter = JsonMapConverter.class)
-    @Lob
+    @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "response_schema")
     private Map<String, Object> responseSchema;
     @Enumerated(EnumType.STRING)
