@@ -64,7 +64,7 @@ class Api:
     # ---- 认证 ----
     def login(self, username, password):
         r = self.req("POST", "/api/auth/login", json={"username": username, "password": password})
-        assert r.status_code == 200 and r.json()["code"] == 0, f"login failed: {r.text[:200]}"
+        assert r.status_code == 200 and r.json()["code"] == "OK", f"login failed: {r.text[:200]}"
         data = r.json()["data"]
         self.token = data["token"]
         # 自动解析默认工作区（多数接口要求 X-Workspace-Id）；
@@ -72,12 +72,12 @@ class Api:
         self.workspace_id = None
         try:
             wr = self.req("GET", "/api/workspaces")
-            wdata = wr.json().get("data") or []
+            wdata = wr.json().get("data", {}).get("rows") or []
             if wdata:
                 self.workspace_id = wdata[0]["id"]
             else:
                 cr = self.req("POST", "/api/workspaces", json={"name": "E2E-默认"})
-                if cr.status_code == 200 and cr.json().get("code") == 0:
+                if cr.status_code == 200 and cr.json().get("code") == "OK":
                     created = cr.json()["data"]
                     self.workspace_id = created["id"] if isinstance(created, dict) else created
         except Exception:
@@ -104,7 +104,7 @@ class Api:
         try:
             r = self.req("GET", "/api/servers", params={"size": 100}, token=token)
             data = r.json().get("data") or {}
-            items = data.get("records") if isinstance(data, dict) else data
+            items = data.get("rows") if isinstance(data, dict) else data
             for sv in items or []:
                 name = sv.get("name") or ""
                 if name.startswith("E2E-"):
@@ -181,12 +181,12 @@ def _db_connect_args():
 
 
 def _db_connect():
-    """直连被测库，供应商可切换：MOCKX_DB_VENDOR=postgres 用 psycopg2，默认 MySQL(pymysql)。"""
-    if os.environ.get("MOCKX_DB_VENDOR", "mysql").lower() == "postgres":
+    """直连被测库：默认 PostgreSQL（MOCKX_DB_VENDOR=mysql 切回 MySQL 仅作兼容）。"""
+    if os.environ.get("MOCKX_DB_VENDOR", "postgres").lower() == "postgres":
         import psycopg2
         return psycopg2.connect(
             host=os.environ.get("MOCKX_DB_HOST", "127.0.0.1"),
-            port=int(os.environ.get("MOCKX_DB_PORT", "5432")),
+            port=int(os.environ.get("MOCKX_DB_PORT", "15432")),
             user=os.environ.get("MOCKX_DB_USER", "infra"),
             password=os.environ.get("MOCKX_DB_PASSWORD", ""),
             dbname="mockx", connect_timeout=3)
@@ -203,9 +203,9 @@ def _db_used_ports():
     try:
         conn = _db_connect()
     except Exception as exc:
-        vendor = os.environ.get("MOCKX_DB_VENDOR", "mysql").lower()
+        vendor = os.environ.get("MOCKX_DB_VENDOR", "postgres").lower()
         host = os.environ.get("MOCKX_DB_HOST", "127.0.0.1")
-        port = os.environ.get("MOCKX_DB_PORT", "5432" if vendor == "postgres" else "3306")
+        port = os.environ.get("MOCKX_DB_PORT", "15432" if vendor == "postgres" else "3306")
         raise RuntimeError(
             "无法连接被测数据库（vendor={} {}:{}）：直连库用于状态断言与端口分配，"
             "连不上会选中后端已占用端口并引发批量 409。"
@@ -258,7 +258,7 @@ def used_ports(e2e_api):
     used = set()
     try:
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 200}))
-        for sv in (d.get("records") or []):
+        for sv in (d.get("rows") or []):
             if sv.get("port"):
                 used.add(sv["port"])
     except Exception:

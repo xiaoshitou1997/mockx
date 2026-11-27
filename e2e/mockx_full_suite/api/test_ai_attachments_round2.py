@@ -67,7 +67,7 @@ class TestMultipartAndMultimodal:
                        files={"files": ("api-spec.md", "接口: GET /orders/list".encode("utf-8"),
                                         "text/markdown")},
                        timeout=180)
-            if r.status_code == 400 and r.json().get("code") in (40030, 40005):
+            if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
                 pytest.skip("LLM 上游异常")
             assert r.status_code == 200, f"multipart chat failed: {r.text[:200]}"
             msg = r.json()["data"]
@@ -88,7 +88,7 @@ class TestMultipartAndMultimodal:
                        data={"content": "图里是什么？简短回答。", "mode": "BUILD"},
                        files={"files": ("dot.png", _png_1px(), "image/png")},
                        timeout=180)
-            if r.status_code == 400 and r.json().get("code") in (40030, 40005):
+            if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
                 pytest.skip("LLM 上游不支持当前图片输入")
             assert r.status_code == 200, f"vision chat failed: {r.status_code} {r.text[:200]}"
             msg = r.json()["data"]

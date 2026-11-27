@@ -122,7 +122,7 @@ class TestSceneCrud:
             "name": "x", "condition": None, "priority": 0, "responsePayload": {}})
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != 0
+            assert r.json()["code"] != "OK"
 
 
 class TestHttpMockLoop:
@@ -147,7 +147,7 @@ class TestHttpMockLoop:
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}/requests",
                                        params={"size": 10}))
-            logs = d.get("records") or []
+            logs = d.get("rows") or []
             if logs:
                 break
         assert logs, "request log should be recorded"

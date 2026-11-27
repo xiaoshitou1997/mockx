@@ -49,7 +49,7 @@ def wait_status(api, sid, want, tries=30, delay=0.5):
 
 def list_items(api, **params):
     d = api.ok(api.req("GET", "/api/servers", params=params or None), "list servers")
-    items = d.get("records") if isinstance(d, dict) else d
+    items = d.get("rows") if isinstance(d, dict) else d
     return items or []
 
 
@@ -73,14 +73,14 @@ class TestServerCrud:
             "name": f"{PREFIX}mqtt-reject-{free_port}", "protocol": "MQTT",
             "host": "127.0.0.1", "port": free_port, "tlsEnabled": False})
         assert r.status_code == 400
-        assert r.json()["code"] == 40029
+        assert r.json()["code"] == "PROTOCOL_NOT_SUPPORTED"
 
     def test_create_unknown_protocol_rejected(self, e2e_api, free_port):
         r = e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}unknown-proto-{free_port}", "protocol": "X400",
             "host": "127.0.0.1", "port": free_port, "tlsEnabled": False})
         assert r.status_code == 400
-        assert r.json()["code"] == 40029
+        assert r.json()["code"] == "PROTOCOL_NOT_SUPPORTED"
 
     def test_create_duplicate_name_rejected_409(self, e2e_api, free_port):
         name = f"{PREFIX}dup-{free_port}"
@@ -90,7 +90,7 @@ class TestServerCrud:
             "port": free_port + 100, "tlsEnabled": False
         })
         assert r.status_code == 409
-        assert r.json()["code"] == 42001
+        assert r.json()["code"] == "SERVER_NAME_EXISTS"
         delete_server(e2e_api, sv["id"])
 
     def test_create_duplicate_port_rejected_409(self, e2e_api, free_port):
@@ -100,7 +100,7 @@ class TestServerCrud:
             "host": "127.0.0.1", "port": free_port, "tlsEnabled": False
         })
         assert r.status_code == 409
-        assert r.json()["code"] == 42002
+        assert r.json()["code"] == "PORT_IN_USE"
         delete_server(e2e_api, s1["id"])
 
     def test_create_invalid_protocol_rejected(self, e2e_api, free_port):
@@ -140,13 +140,13 @@ class TestServerCrud:
 
     def test_get_missing_server(self, e2e_api):
         r = e2e_api.req("GET", "/api/servers/999999")
-        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != 0)
+        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != "OK")
 
     def test_delete_missing_server(self, e2e_api):
         r = e2e_api.req("DELETE", "/api/servers/999999")
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != 0
+            assert r.json()["code"] != "OK"
 
 
 class TestServerLifecycle:
@@ -191,7 +191,7 @@ class TestServerLifecycle:
             "host": "127.0.0.1", "port": free_port, "tlsEnabled": False
         })
         assert r.status_code == 409
-        assert r.json()["code"] == 42002
+        assert r.json()["code"] == "PORT_IN_USE"
         delete_server(e2e_api, s1["id"])
 
 
@@ -209,7 +209,7 @@ class TestServerClone:
 
     def test_clone_missing_server(self, e2e_api):
         r = e2e_api.req("POST", "/api/servers/999999/clone")
-        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != 0)
+        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != "OK")
 
 
 class TestServerExportImport:
@@ -250,7 +250,7 @@ class TestServerExportImport:
             "endpoints": []}
         r = e2e_api.req("POST", "/api/servers/import", json=payload)
         assert r.status_code == 400
-        assert r.json()["code"] == 40029
+        assert r.json()["code"] == "PROTOCOL_NOT_SUPPORTED"
 
     def test_import_empty_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/servers/import", json={})

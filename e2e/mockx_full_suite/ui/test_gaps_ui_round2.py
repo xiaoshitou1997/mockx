@@ -108,13 +108,13 @@ class TestUsersPageInteractions:
         row.get_by_role("button", name="禁用").click()
         page.wait_for_timeout(1000)
         users = api.ok(api.req("GET", f"/api/users?keyword={uname}"))
-        rec = (users.get("records") or [])[0]
+        rec = (users.get("rows") or [])[0]
         assert rec["status"] == "DISABLED", f"UI 禁用应落库: {rec}"
         page.wait_for_timeout(500)
         row = page.locator("tr", has_text=uname).first
         row.get_by_role("button", name="启用").click()
         page.wait_for_timeout(1000)
-        rec = (api.ok(api.req("GET", f"/api/users?keyword={uname}")).get("records") or [])[0]
+        rec = (api.ok(api.req("GET", f"/api/users?keyword={uname}")).get("rows") or [])[0]
         assert rec["status"] == "ENABLED", f"UI 启用应落库: {rec}"
 
 
@@ -195,7 +195,7 @@ class TestServerStatusFilterAndImport:
             page.locator("input[type=file]").first.set_input_files(str(f))
             page.wait_for_timeout(2000)
             imported_list = api.ok(api.req("GET", "/api/servers", params={"keyword": config["server"]["name"]}))
-            records = imported_list.get("records") or []
+            records = imported_list.get("rows") or []
             assert any(r["name"] == config["server"]["name"] for r in records),                 f"导入的服务器应出现在列表: {config['server']['name']}"
             imported = next((r for r in records if r["name"] == config["server"]["name"]), None)
         finally:

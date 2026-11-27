@@ -1,16 +1,9 @@
 # -*- coding: utf-8 -*-
-"""UI：登录/注册/路由守卫/Shell 导航/主题/语言/账户菜单/移动端。"""
-import random
-import string
-import re
+"""UI：登录/路由守卫/Shell 导航/主题/语言/账户菜单/移动端（本地注册通道已移除）。"""
 
 from conftest import WEB, login_via_ui
 
 NAV_ITEMS = ["仪表盘", "服务器", "请求日志", "审计日志", "对话", "模板"]
-
-
-def rand(n=6):
-    return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
 
 
 class TestAuthPages:
@@ -46,45 +39,11 @@ class TestAuthPages:
         assert page.get_by_text("E2E Test User").first.is_visible()
         page.keyboard.press("Escape")
 
-    def test_register_page_fields(self, page):
+    def test_register_route_removed_shows_not_found(self, page):
+        # 本地自注册通道已移除（OIDC 联邦登录为唯一用户认证通道）：/register 路由下线，落品牌化 404 页
         page.goto(f"{WEB}/register", wait_until="networkidle")
-        # 注册表单：用户名 + 姓名(可选) + 密码，仅一个密码框
-        assert page.locator("input[type=text]").count() == 2
-        assert page.locator("input[type=password]").count() == 1
-        assert page.get_by_role("button", name="注册并登录").is_visible()
-
-    def test_login_register_navigation(self, page):
-        page.goto(f"{WEB}/login", wait_until="networkidle")
-        # 新 auth 页：跳转链接为 Link（注册账户 / 返回登录）
-        page.get_by_text("注册账户").last.click()
-        page.wait_for_url("**/register**")
-        page.get_by_text("返回登录").last.click()
-        page.wait_for_url("**/login**")
-
-    def test_register_duplicate_shows_error(self, page):
-        page.goto(f"{WEB}/register", wait_until="networkidle")
-        texts = page.locator("input[type=text]")
-        texts.nth(0).fill("e2e")           # 用户名
-        texts.nth(1).fill("重复注册测试")    # 姓名
-        page.locator("input[type=password]").fill("Passw0rd!")
-        page.get_by_role("button", name="注册并登录").click()
-        page.wait_for_timeout(2500)
-        assert "/register" in page.url
-
-    def test_register_success_flow(self, page):
-        uname = f"euireg_{rand()}"
-        page.goto(f"{WEB}/register", wait_until="networkidle")
-        texts = page.locator("input[type=text]")
-        texts.nth(0).fill(uname)
-        texts.nth(1).fill("UI注册")
-        page.locator("input[type=password]").fill("Passw0rd!")
-        page.get_by_role("button", name="注册并登录").click()
-        # 新用户无 SERVER_LIST 之外权限但默认角色含；注册即登录 → 跳 /servers
-        page.wait_for_url("**/servers**", timeout=15000)
-        page.locator("button[aria-label='账户菜单']").click()
-        page.wait_for_timeout(600)
-        assert page.get_by_text("UI注册").first.is_visible()
-        page.keyboard.press("Escape")
+        page.wait_for_timeout(1200)
+        assert "404" in page.inner_text("body")
 
     def test_logged_in_login_page_still_reloginable(self, page):
         # 实测行为：已登录访问 /login 不强制跳转，再次提交登录可进入应用
@@ -146,7 +105,7 @@ class TestShell:
         page = ui
         page.locator("button[aria-label='账户菜单']").click()
         page.wait_for_timeout(800)
-        # 账户 popover：改密 + 退出（ButtonBase 文本按钮）
+        # 账户 popover：仅退出登录（改密入口已移除——管理员口令 = env 重启变更）
         page.get_by_text("退出登录").last.click()
         page.wait_for_url("**/login**", timeout=10000)
         # 登出后受保护路由回登录页
@@ -180,7 +139,7 @@ class TestShell:
         page = ui
         # 工作区选择器显示当前工作区名（不写死名字，适配重建后的默认工作区）
         name = str(e2e_api.workspace_id)
-        ws_list = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))
+        ws_list = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["rows"]
         ws_name = next((w["name"] for w in ws_list if w["id"] == e2e_api.workspace_id), None)
         assert ws_name, "session workspace must exist"
         assert page.get_by_text(ws_name).first.is_visible()

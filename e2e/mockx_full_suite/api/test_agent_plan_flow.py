@@ -48,7 +48,7 @@ class TestAgentMockPlanFlow:
                                          "场景 default：无条件，期望 200，响应 body 包含字段 ok。"
                                          "请提交方案。"},
                        timeout=300)
-            if r.status_code == 400 and r.json().get("code") in (40030, 40005):
+            if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
                 pytest.skip("LLM 不可用（未配置/上游限流），跳过")
             assert r.status_code == 200, f"chat failed: {r.text[:200]}"
 

@@ -106,7 +106,7 @@ class TestWorkspaceDeletionCascade:
             assert not any(x["id"] == ws["id"] for x in w2)
         finally:
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"size": 200}))["records"]
+                admin_api.req("GET", "/api/users", params={"size": 200}))["rows"]
                 if u["username"] == uname)
             admin_api.req("POST", f"/api/users/{uid}/disable")
 
@@ -117,7 +117,7 @@ class TestTemplateInstantiateEdgeCases:
     def test_missing_workspace_id_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/templates/1/instantiate", json={"name": "x"})
         assert r.status_code == 400
-        assert r.json()["code"] == 40001
+        assert r.json()["code"] == "WORKSPACE_REQUIRED"
 
     def test_occupied_port_falls_back_to_free(self, e2e_api, free_port):
         blocker = make_server(e2e_api, f"{PREFIX}k7blk-{free_port}", free_port)
@@ -144,11 +144,11 @@ class TestAuditFilters:
                                params={"resourceType": "SERVER", "size": 3}))
         d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
                                    params={"action": "CREATE", "size": 3}))
-        recs = d.get("records") if isinstance(d, dict) else d
+        recs = d.get("rows") if isinstance(d, dict) else d
         assert recs, "CREATE audit records must exist"
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
                                     params={"action": "DELETE", "size": 3}))
-        recs2 = d2.get("records") if isinstance(d2, dict) else d2
+        recs2 = d2.get("rows") if isinstance(d2, dict) else d2
         assert all(r["action"] == "DELETE" for r in (recs2 or []))
 
 
@@ -170,7 +170,7 @@ class TestLogSnapshotAfterServerDelete:
         for _ in range(20):
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
-            recs = d.get("records") or []
+            recs = d.get("rows") or []
             if recs:
                 log = recs[0]
                 break
@@ -179,7 +179,7 @@ class TestLogSnapshotAfterServerDelete:
         # 跨服务器日志列表仍可查到该记录（serverName 快照）
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
                                     params={"traceId": log["traceId"], "size": 5}))
-        recs = d2["records"]
+        recs = d2["rows"]
         assert recs and recs[0]["serverName"], "snapshot must keep server name"
 
 
@@ -191,7 +191,7 @@ class TestAttachmentEdgeCases:
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload",
                         files={"file": ("x.exe", b"MZ\x90\x00", "application/x-msdownload")})
         assert r.status_code == 400
-        assert r.json()["code"] == 40014
+        assert r.json()["code"] == "ATTACHMENT_UNSUPPORTED"
 
     def test_png_image_accepted(self, e2e_api, free_port):
         # 1x1 PNG（最小合法头）

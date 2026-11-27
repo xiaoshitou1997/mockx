@@ -93,9 +93,9 @@ def run():
         user.wait_for_timeout(1200)
         # 幂等清理：删掉上轮遗留的 J3/J4 服务器（含 RUNNING），避免重名 409 与端口占用
         _l = requests.post(f"{API}/api/auth/login", json={"username": "e2e", "password": "changeme123"}, timeout=10).json()["data"]["token"]
-        _w = requests.get(f"{API}/api/workspaces", headers={"Authorization": f"Bearer {_l}"}, timeout=10).json()["data"]
+        _w = requests.get(f"{API}/api/workspaces", headers={"Authorization": f"Bearer {_l}"}, timeout=10).json()["data"]["rows"]
         jh = {"Authorization": f"Bearer {_l}", "X-Workspace-Id": str(_w[0]["id"])}
-        cleanup = requests.get(f"{API}/api/servers", headers=jh, params={"size": 100}, timeout=10).json()["data"]["records"]
+        cleanup = requests.get(f"{API}/api/servers", headers=jh, params={"size": 100}, timeout=10).json()["data"]["rows"]
         for leftover in cleanup:
             if leftover["name"].startswith(("J3-演示", "J4-实例")):
                 if leftover["status"] == "RUNNING":

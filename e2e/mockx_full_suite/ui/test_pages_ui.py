@@ -181,7 +181,7 @@ class TestTemplatesPage:
         page.wait_for_url("**/servers/*", timeout=15000)
         # 清理：按 E2E 前缀名删除实例化产物，避免污染其他用例
         lst = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"keyword": f"{PREFIX}tplui", "size": 20}))
-        for row in (lst.get("records") or []):
+        for row in (lst.get("rows") or []):
             e2e_api.req("DELETE", f"/api/servers/{row['id']}")
 
 

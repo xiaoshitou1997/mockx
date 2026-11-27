@@ -40,12 +40,12 @@
 | AUTH-02 | 错误密码/未知用户/缺字段登录被拒 | POST /login | P0 | ✅ |
 | AUTH-03 | 无 token/伪造/畸形 JWT 401 | JwtAuthenticationFilter | P0 | ✅ |
 | AUTH-04 | **JWT 自然过期后 401 + UI 跳登录**（`MOCKX_JWT_EXPIRE_MINUTES=1` 实测） | mockx.jwt.expire-minutes | P1 | ✅ |
-| AUTH-05 | 缺 X-Workspace-Id 400/40001 | SecurityFilter | P0 | ✅ |
-| AUTH-06 | 注册成功自动登录；重复/弱密码被拒 | POST /register | P0 | ✅ |
-| AUTH-07 | 改密旧密码失效；旧密码错误被拒 | POST /change-password | P1 | ✅ |
+| AUTH-05 | 缺 X-Workspace-Id 400/WORKSPACE_REQUIRED | SecurityFilter | P0 | ✅ |
+| AUTH-06 | 本地注册通道移除回归：匿名建号 401/COMMON_UNAUTHORIZED，带会话访问端点 404 | POST /register（已下线） | P0 | ✅（V2.10 改写为通道移除防线） |
+| AUTH-07 | 自助改密通道移除回归：匿名/带会话访问均不可用（改密=env 重启） | POST /change-password（已下线） | P1 | ✅（V2.10 改写为通道移除防线） |
 | AUTH-08 | 登出后 token 失效（Redis 黑名单） | POST /logout | P0 | ✅ |
 | AUTH-09 | GET /auth/me 返回用户与权限 | GET /me | P0 | ✅ |
-| AUTH-10 | UI 登录/注册页校验、错误提示、按角色跳转 | AuthPage | P0 | ✅ |
+| AUTH-10 | UI 登录页校验、错误提示、按角色跳转；/register 路由下线落 404 页 | AuthPage | P0 | ✅ |
 | AUTH-11 | 被禁用用户登录被拒 | POST /login | P1 | ✅ |
 
 ## 2. 权限与越权（PERM）
@@ -64,7 +64,7 @@
 
 | ID | 场景 | 来源 | 优先级 | 状态 |
 |----|------|------|--------|------|
-| SRV-01 | 8 种协议各创建服务器（6 种由 servers 套件 + LDAP/RADIUS 由长尾套件验证）；白名单外协议（含已移除的 MQTT）创建/导入 → 400/40029 | POST | P0 | ✅ |
+| SRV-01 | 8 种协议各创建服务器（6 种由 servers 套件 + LDAP/RADIUS 由长尾套件验证）；白名单外协议（含已移除的 MQTT）创建/导入 → 400/PROTOCOL_NOT_SUPPORTED | POST | P0 | ✅ |
 | SRV-02 | 缺名/非法协议/端口越界/同名 409/同端口 409 | CreateServerRequest | P0 | ✅ |
 | SRV-03 | 启停/重启状态机 + health 诊断 | start/stop/restart/health | P0 | ✅ |
 | SRV-04 | GET /{id}/connection 连接信息 | ServerController:105 | P1 | ✅ |
@@ -180,10 +180,10 @@
 | AI-02 | 发消息（BUILD/PLAN）真实 LLM 回复；多轮上下文 | POST /messages | P0 | ✅ |
 | AI-03 | 空状态返回 null | GET latest | P2 | ✅ |
 | AI-04 | multipart 混合发送（消息+附件）；continue 续跑 | multipart /messages, /continue | P1 | ✅（continue 由存量套件覆盖） |
-| AI-05 | 附件上传 MinIO/列表/下载/解析 READY/exe 40014/20MB/**PNG vision/PDF 上传解析** | AttachmentController | P1 | ✅ |
+| AI-05 | 附件上传 MinIO/列表/下载/解析 READY/exe ATTACHMENT_UNSUPPORTED/20MB/**PNG vision/PDF 上传解析** | AttachmentController | P1 | ✅ |
 | AI-06 | Agent 工具调用（get_server_info/submit_mock_plan）+ run 落库 | agent-runs | P1 | ✅ run cancel 收口：BUILD 运行中取消→run CANCELLED+计划 CANCELLED 级联、非 RUNNING 取消 404（`api/test_closure_partial.py`）；「上限暂停」（AgentResult.paused）无任何触发路径=未实现特性，非缺陷 |
 | AI-07 | Mock 计划全链路：提交→DRAFT→approve→APPLIED→端点生成→validate（后置校验） | mock-plans | P0 | ✅ |
-| AI-08 | LLM capabilities 结构；上游异常反馈 400/40030 | GET /llm/capabilities | P2 | ✅ |
+| AI-08 | LLM capabilities 结构；上游异常反馈 400/LLM_UPSTREAM_ERROR | GET /llm/capabilities | P2 | ✅ |
 | AI-09 | UI 发消息看回复/上传附件/对话列表搜索归档 | mockx-web Conversations | P1 | ✅（计划确认弹窗由 API 侧 AI-07 覆盖） |
 | AI-10 | **vision 请求形状**（image_url 嵌套对象）——🐛 #3 修复回归 | ChatContentPart | P1 | 🐛→✅ |
 
@@ -230,7 +230,7 @@
 | EDGE-03 | 超长名称/emoji/特殊字符 | 各创建端点 | P2 | ✅ |
 | EDGE-04 | 并发建服务器/并发启停/30 并发请求同一 mock | ServerManager | P1 | ✅ |
 | EDGE-05 | 注入类输入按字面存储与匹配，无 5xx 无副作用 | 各端点 | P1 | ✅ |
-| EDGE-06 | 附件类型边界（png/exe 40014/20MB） | AttachmentParser | P2 | ✅ |
+| EDGE-06 | 附件类型边界（png/exe ATTACHMENT_UNSUPPORTED/20MB） | AttachmentParser | P2 | ✅ |
 | EDGE-07 | **缺失 multipart part 返回 400**（原 500）——🐛 #4 修复回归 | GlobalExceptionHandler | P2 | 🐛→✅ |
 
 ---

@@ -39,7 +39,7 @@ class TestAdminCrossWorkspaceView:
                        headers={"Authorization": f"Bearer {admin_api.token}"},
                        params={"size": 100}, timeout=10)
             assert r.status_code == 200, "admin without ws header must see all servers"
-            recs = r.json()["data"]["records"]
+            recs = r.json()["data"]["rows"]
             assert any(s["id"] == sv["id"] for s in recs), "must include e2e's server"
         finally:
             drop_server(e2e_api, sv["id"])
@@ -90,14 +90,14 @@ class TestLogAdvancedFilters:
         for _ in range(20):
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
-            recs = d.get("records") or []
+            recs = d.get("rows") or []
             if recs:
                 log = recs[0]
                 break
         assert log, "log must be recorded"
         d = e2e_api.ok(e2e_api.req(
             "GET", "/api/request-logs", params={"traceId": log["traceId"], "size": 5}))
-        recs = d["records"]
+        recs = d["rows"]
         assert recs and all(l["traceId"] == log["traceId"] for l in recs)
 
     def test_time_range_filter(self, e2e_api, free_port):
@@ -118,7 +118,7 @@ class TestLogAdvancedFilters:
     def test_protocol_filter(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
                                    params={"protocol": "HTTP", "size": 3}))
-        assert all(l["protocol"] == "HTTP" for l in d["records"])
+        assert all(l["protocol"] == "HTTP" for l in d["rows"])
 
 
 class TestDeepMasking:
@@ -137,7 +137,7 @@ class TestDeepMasking:
         for _ in range(20):
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
-            recs = d.get("records") or []
+            recs = d.get("rows") or []
             if recs:
                 log = recs[0]
                 break
@@ -174,7 +174,7 @@ class TestWorkspaceMemberRemoval:
             assert rq.get(f"{API_BASE}/api/servers", headers=mh, timeout=10).status_code == 200
             # owner 移除成员
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"size": 200}))["records"]
+                admin_api.req("GET", "/api/users", params={"size": 200}))["rows"]
                 if u["username"] == mname)
             admin_api.ok(admin_api.req("DELETE", f"/api/workspaces/{wid}/members/{uid}",
                                        token=otok))
@@ -184,7 +184,7 @@ class TestWorkspaceMemberRemoval:
             for n in (oname, mname):
                 try:
                     u = next(u["id"] for u in admin_api.ok(
-                        admin_api.req("GET", "/api/users", params={"size": 200}))["records"]
+                        admin_api.req("GET", "/api/users", params={"size": 200}))["rows"]
                         if u["username"] == n)
                     admin_api.req("POST", f"/api/users/{u}/disable")
                 except StopIteration:

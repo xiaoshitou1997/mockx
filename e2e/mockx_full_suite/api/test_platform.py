@@ -32,10 +32,10 @@ class TestWorkspace:
         wid = ws["id"] if isinstance(ws, dict) else ws
         e2e_api.ok(e2e_api.req("PUT", f"/api/workspaces/{wid}",
                                json={"name": name + "-r"}), "rename")
-        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))
+        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["rows"]
         assert any(x["id"] == wid for x in items)
         e2e_api.ok(e2e_api.req("DELETE", f"/api/workspaces/{wid}"), "delete ws")
-        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))
+        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["rows"]
         assert not any(x["id"] == wid for x in items)
 
     def test_create_workspace_missing_name_rejected(self, e2e_api):
@@ -143,7 +143,7 @@ class TestUserManagement:
 
 class TestRoles:
     def test_admin_lists_roles_and_permissions(self, admin_api):
-        d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")
+        d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["rows"]["rows"]["rows"]["rows"]
         assert len(records(d) if isinstance(d, list) is False else d) >= 2
         perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"), "permissions")
         assert perms  # 非空
@@ -180,7 +180,7 @@ class TestApiKey:
         d = e2e_api.ok(e2e_api.req("POST", "/api/api-keys", json={"name": f"{PREFIX}key-{rand()}"}))
         kid = d["id"]
         assert d.get("key", "").startswith("mk_"), "plaintext key shown once"
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/api-keys"))
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/api-keys"))["rows"]["rows"]["rows"]["rows"]
         assert any(x["id"] == kid for x in lst)
         assert all(not x.get("key") for x in lst), "list must not leak keys"
         # 删除是软删除：仍 200，但 active 状态不再可用（列表仍可见）
@@ -190,7 +190,7 @@ class TestApiKey:
         r = e2e_api.req("DELETE", "/api/api-keys/999999")
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != 0
+            assert r.json()["code"] != "OK"
 
 
 class TestScriptsAndLlm:
@@ -201,7 +201,7 @@ class TestScriptsAndLlm:
     def test_llm_capabilities_shape(self, e2e_api):
         r = e2e_api.req("GET", "/api/llm/capabilities")
         assert r.status_code == 200
-        assert r.json()["code"] == 0
+        assert r.json()["code"] == "OK"
 
 
 class TestDiameterDictionary:

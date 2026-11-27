@@ -64,7 +64,7 @@ class TestTlsServer:
                          tlsEnabled=True, certPem="not-a-cert", keyPem="not-a-key")
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/start")
         assert r.status_code in (400, 500)
-        assert r.json()["code"] == 42004
+        assert r.json()["code"] == "SERVER_START_FAILED"
         d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}"))
         assert d["status"] != "RUNNING"
 
@@ -76,33 +76,34 @@ class TestListEdges:
         sv = make_server(e2e_api, f"{PREFIX}filt-st-{free_port}", free_port)
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers",
                                    params={"status": "STOPPED", "size": 50}))
-        assert all(s["status"] == "STOPPED" for s in d["records"])
+        assert all(s["status"] == "STOPPED" for s in d["rows"])
         drop_server(e2e_api, sv["id"])
 
     def test_pagination_size_1(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"page": 1, "size": 1}))
-        assert d["size"] == 1
-        assert len(d["records"]) <= 1
+        assert len(d["rows"]) <= 1
 
     def test_pagination_page_0_treated_as_first(self, e2e_api):
         # 实测：page=0 不报错，按默认页返回
         r = e2e_api.req("GET", "/api/servers", params={"page": 0, "size": 5})
         assert r.status_code == 200
 
-    def test_pagination_huge_size_not_capped_silently(self, e2e_api):
-        # 实测：size=1000 原样返回 size=1000（未被 maximumPageSize 截断——仅日志接口受 settings 限制）
+    def test_pagination_huge_size_capped(self, e2e_api):
+        # 规范对齐（2026-11-27）：size 上限 100（PageUtils 统一钳制），超大 size 截断到上限，
+        # 防止 size=999999 变相无界拖取
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 1000}))
-        assert d["size"] == 1000
+        # 分页结构不回显 size：钳制语义以行数上限断言（PageUtils ≤100 由单测覆盖）
+        assert len(d["rows"]) <= 100
 
     def test_non_numeric_page_rejected(self, e2e_api):
         r = e2e_api.req("GET", "/api/servers", params={"page": "abc"})
         assert r.status_code == 400
-        assert r.json()["code"] == 40000
+        assert r.json()["code"] == "COMMON_PARAM_INVALID"
 
     def test_sort_direction_asc(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers",
                                    params={"size": 10, "sort": "id", "direction": "asc"}))
-        ids = [s["id"] for s in d["records"]]
+        ids = [s["id"] for s in d["rows"]]
         assert ids == sorted(ids)
 
     def test_long_name_and_emoji_accepted(self, e2e_api, free_port):
@@ -120,7 +121,7 @@ class TestLogFilters:
     def test_filter_by_status(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
                                    params={"status": "MATCHED", "size": 3}))
-        assert all(l["status"] == "MATCHED" for l in d["records"])
+        assert all(l["status"] == "MATCHED" for l in d["rows"])
 
     def test_filter_by_endpoint(self, e2e_api, free_port):
         sv = make_server(e2e_api, f"{PREFIX}logf-{free_port}", free_port)
@@ -135,11 +136,11 @@ class TestLogFilters:
         time.sleep(1.5)
         d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests",
                                    params={"endpointId": ep["id"], "size": 10}))
-        recs = d.get("records") or []
+        recs = d.get("rows") or []
         assert recs and all(l.get("endpointId") == ep["id"] for l in recs)
         d2 = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests",
                                     params={"status": "SCENE_MISS", "size": 10}))
-        assert all(l["status"] == "SCENE_MISS" for l in (d2.get("records") or []))
+        assert all(l["status"] == "SCENE_MISS" for l in (d2.get("rows") or []))
 
 
 class TestTemplateManagement:
@@ -153,11 +154,11 @@ class TestTemplateManagement:
                                    json={"name": f"{PREFIX}模板-{free_port}"}))
         tid = d["serverId"]
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"size": 100}))
-        items = lst.get("records") if isinstance(lst, dict) else lst
+        items = lst.get("rows") if isinstance(lst, dict) else lst
         assert any(t["id"] == tid for t in items)
         e2e_api.ok(e2e_api.req("DELETE", f"/api/templates/{tid}"), "delete template")
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"size": 100}))
-        items = lst.get("records") if isinstance(lst, dict) else lst
+        items = lst.get("rows") if isinstance(lst, dict) else lst
         assert not any(t["id"] == tid for t in items)
         drop_server(e2e_api, sv["id"])
 

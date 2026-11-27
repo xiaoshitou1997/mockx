@@ -56,7 +56,7 @@ class TestConversationCrud:
         lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))
         assert any(x["id"] == cid for x in lst)
         pg = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 5}))
-        assert "records" in pg and "total" in pg
+        assert "rows" in pg and "total" in pg
         # 空消息列表 / 无 agent-run / 无 mock-plan
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/messages")) == []
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/agent-runs/latest")) is None
@@ -81,7 +81,7 @@ class TestConversationCrud:
         r = e2e_api.req("POST", "/api/servers/999999/conversations", json={"title": "x"})
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != 0
+            assert r.json()["code"] != "OK"
 
 
 class TestRealLlmChat:
@@ -93,7 +93,7 @@ class TestRealLlmChat:
                                    json={"title": "chat"}))
         r = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                         json={"content": "请只回复两个字：收到"}, timeout=120)
-        if r.status_code == 400 and r.json().get("code") in (40030, 40005):
+        if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
             pytest.skip("LLM 上游限流（免费额度耗尽），跳过")
         msg = e2e_api.ok(r, "chat")
         assert msg["role"] == "assistant"
@@ -115,7 +115,7 @@ class TestRealLlmChat:
                                    json={"title": "agent"}))
         r = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                         json={"content": "查看当前服务器有哪些端点和场景？"}, timeout=180)
-        if r.status_code == 400 and r.json().get("code") in (40030, 40005):
+        if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
             pytest.skip("LLM 上游限流（免费额度耗尽），跳过")
         e2e_api.ok(r, "agent chat")
         # agent-run 已记录且包含 get_server_info 工具调用
@@ -131,11 +131,11 @@ class TestRealLlmChat:
                                    json={"title": "multi"}))
         r0 = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                          json={"content": "我的服务器叫什么名字？"}, timeout=180)
-        if r0.status_code == 400 and r0.json().get("code") in (40030, 40005):
+        if r0.status_code == 400 and r0.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
             pytest.skip("LLM 不可用（未配置/上游限流），跳过")
         r = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                         json={"content": "它的协议和端口是多少？"}, timeout=180)
-        if r.status_code == 400 and r.json().get("code") in (40030, 40005):
+        if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
             pytest.skip("LLM 不可用（未配置/上游限流），跳过")
         msg = e2e_api.ok(r, "second turn")
         # 第二轮能结合上下文（端口出现在回答，或经由工具调用结果获得）
@@ -205,7 +205,7 @@ class TestAttachments:
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload", files=files)
         assert r.status_code in (200, 400)
         if r.status_code == 200:
-            assert r.json()["code"] != 0 or r.json()["data"]["sizeBytes"] == 0
+            assert r.json()["code"] != "OK" or r.json()["data"]["sizeBytes"] == 0
         drop_server(e2e_api, sv["id"])
 
 
