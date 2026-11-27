@@ -1,7 +1,7 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.ApiResponse;
+import io.mockx.common.web.Page;
 import io.mockx.dto.audit.AuditLogView;
 import io.mockx.enums.AuditAction;
 import io.mockx.enums.AuditResourceType;
@@ -26,7 +26,7 @@ public class AuditLogController {
 
     @GetMapping
     @RequirePermission(Permission.AUDIT_VIEW)
-    public ApiResponse<PageResult<AuditLogView>> page(
+    public ApiResponse<Page<AuditLogView>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "20") long size,

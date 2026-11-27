@@ -2,6 +2,8 @@ package io.mockx;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.mockx.common.web.ApiResponse;
+import io.mockx.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -32,6 +34,10 @@ class AgentIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    /** 建号走管理员路径 UserService.register（自注册端点已移除）；登录走 /api/auth/login 取会话。 */
+    @Autowired
+    private UserService userService;
+
     @Test
     void agentCreatesEndpointAndPersistsRunThroughHttpApi() throws Exception {
         String token = registerAndGetToken();
@@ -61,9 +67,10 @@ class AgentIntegrationTest {
 
     private String registerAndGetToken() throws Exception {
         String username = "agent" + System.nanoTime();
-        MvcResult result = mockMvc.perform(post("/api/auth/register")
+        userService.register(username, "agent-test-password", "Agent Test");
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"agent-test-password\",\"name\":\"Agent Test\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"agent-test-password\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         return body(result).path("data").path("token").asText();

@@ -36,14 +36,15 @@ class ServerStartupInitializerTest {
     }
 
     @Test
-    void startAndApplyRunInTransactionForPostgresLobReads() throws Exception {
-        // PostgreSQL 下 Endpoint/Scene 的 Map 字段为 @Lob(oid)，无事务读取会抛
-        // "Large Objects may not be used in auto-commit mode"：
-        // start 由启动恢复调用（无外层事务），apply 由 afterCommit 回调触发。
+    void applyStaysTransactionalAndStartRunsOutsideTransaction() throws Exception {
+        // 大文本列已走 LONGVARCHAR/text（方言层映射，无 oid 事务约束）：
+        // start 在事务外执行 Netty bind（事务内不做网络 IO），状态写入经 ServerStatusStore 独立小事务；
+        // apply 由 afterCommit 回调触发（无外层事务），保持 REQUIRES_NEW 只读事务。
         Method start = ServerManager.class.getMethod("start", ServerEntity.class);
         Method apply = ServerManager.class.getMethod("apply", ServerEntity.class);
-        assertNotNull(start.getAnnotation(Transactional.class), "start 必须开启事务");
-        assertNotNull(apply.getAnnotation(Transactional.class), "apply 必须开启事务");
+        org.junit.jupiter.api.Assertions.assertNull(start.getAnnotation(Transactional.class),
+                "start 不得包整段事务（bind 须在事务外执行）");
+        assertNotNull(apply.getAnnotation(Transactional.class), "apply 保持独立只读事务");
     }
 
     private static ServerEntity server(long id) {

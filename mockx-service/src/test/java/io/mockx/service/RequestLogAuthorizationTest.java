@@ -1,12 +1,13 @@
 package io.mockx.service;
 
-import io.mockx.dto.PageResult;
+import io.mockx.config.RequestLogProperties;
+import io.mockx.common.web.Page;
 import io.mockx.dto.requestlog.RequestLogQuery;
 import io.mockx.dto.requestlog.RequestLogView;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.enums.Protocol;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.log.RequestLogStatus;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
@@ -64,7 +65,8 @@ class RequestLogAuthorizationTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null));
         service = new RequestLogService(requestLogRepository, requestLogExecutor, serverRepository,
-                endpointRepository, sceneRepository, serverService, workspaceService);
+                endpointRepository, sceneRepository, serverService, workspaceService,
+                new RequestLogProperties());
     }
 
     @AfterEach
@@ -79,32 +81,32 @@ class RequestLogAuthorizationTest {
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity)));
         when(serverRepository.findAllById(Collections.singletonList(11L))).thenReturn(Collections.emptyList());
 
-        PageResult<RequestLogView> result = service.page(3L, new RequestLogQuery());
+        Page<RequestLogView> result = service.page(3L, new RequestLogQuery());
 
         verify(workspaceService).requireRead(3L);
-        assertEquals("checkout-mock", result.getRecords().get(0).getServerName());
-        assertFalse(result.getRecords().get(0).isServerAvailable());
+        assertEquals("checkout-mock", result.getRows().get(0).getServerName());
+        assertFalse(result.getRows().get(0).isServerAvailable());
     }
 
     @Test
     void detailRejectsLogFromAnotherWorkspace() {
         when(requestLogRepository.findById(91L)).thenReturn(Optional.of(requestLog(4L, 11L)));
 
-        BizException exception = assertThrows(BizException.class,
+        ServiceException exception = assertThrows(ServiceException.class,
                 () -> service.getInWorkspace(3L, 91L));
 
-        assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN, exception.getErrorCode());
     }
 
     @Test
     void serverDetailRejectsLogThatBelongsToAnotherServer() {
         when(requestLogRepository.findById(91L)).thenReturn(Optional.of(requestLog(3L, 12L)));
 
-        BizException exception = assertThrows(BizException.class,
+        ServiceException exception = assertThrows(ServiceException.class,
                 () -> service.getForServer(11L, 91L));
 
         verify(serverService).getOrThrow(11L);
-        assertEquals(ErrorCode.REQUEST_LOG_NOT_FOUND, exception.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND, exception.getErrorCode());
     }
 
     @SuppressWarnings("unchecked")

@@ -4,8 +4,8 @@ import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
 import io.mockx.enums.AgentMode;
 import io.mockx.enums.AgentRunStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.ConversationRepository;
 import org.springframework.stereotype.Service;
@@ -24,10 +24,10 @@ public class AgentRunService {
     @Transactional
     public AgentRunEntity create(ConversationEntity conversation, AgentMode mode, Long mockPlanId) {
         conversationRepository.findByIdForUpdate(conversation.getId())
-                .orElseThrow(() -> BizException.of(ErrorCode.NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.AGENT_RUN_NOT_FOUND));
         if (agentRunRepository.existsByConversationIdAndStatus(conversation.getId(), AgentRunStatus.RUNNING)) {
             // PLAN/BUILD 一律互斥：同会话并发多个 Agent 会交错写消息与操作记录（2026-09-15 走查裁决）
-            throw BizException.of(ErrorCode.AGENT_RUN_ACTIVE);
+            throw new ServiceException(MockxErrorCodeEnum.AGENT_RUN_ACTIVE);
         }
         AgentRunEntity run = new AgentRunEntity();
         run.setConversationId(conversation.getId());

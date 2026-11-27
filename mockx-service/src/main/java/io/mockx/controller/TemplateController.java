@@ -1,11 +1,12 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
-import io.mockx.dto.PageResult;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.web.ApiResponse;
+import io.mockx.common.web.Page;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.dto.template.InstantiateResultView;
 import io.mockx.dto.template.CreateTemplateFromServerRequest;
+import io.mockx.dto.template.InstantiateTemplateRequest;
 import io.mockx.dto.template.ServerTemplate;
 import io.mockx.dto.template.TemplateDetailEndpointView;
 import io.mockx.dto.template.TemplateDetailSceneView;
@@ -31,7 +32,6 @@ import jakarta.validation.Valid;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
@@ -46,18 +46,18 @@ public class TemplateController {
 
     @GetMapping
     @RequirePermission(Permission.TEMPLATE_VIEW)
-    public ApiResponse<PageResult<TemplateSummaryView>> list(
+    public ApiResponse<Page<TemplateSummaryView>> list(
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "12") long size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String protocol,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String scope) {
-        PageResult<TemplateEntity> result = templateService.page(page, size, keyword, protocol, category, scope);
-        List<TemplateSummaryView> views = result.getRecords().stream()
+        Page<TemplateEntity> result = templateService.page(page, size, keyword, protocol, category, scope);
+        List<TemplateSummaryView> views = result.getRows().stream()
                 .map(this::toSummary)
                 .collect(Collectors.toList());
-        return ApiResponse.ok(new PageResult<>(result.getTotal(), result.getPage(), result.getSize(), views));
+        return ApiResponse.ok(new Page<>(views, result.getTotal()));
     }
 
     @GetMapping("/{id}")
@@ -93,15 +93,12 @@ public class TemplateController {
     @PostMapping("/{id}/instantiate")
     @RequirePermission(Permission.TEMPLATE_INSTANTIATE)
     public ApiResponse<InstantiateResultView> instantiate(@PathVariable Long id,
-                                                          @RequestBody(required = false) Map<String, Object> body) {
+                                                          @Valid @RequestBody(required = false) InstantiateTemplateRequest request) {
         // 缺 workspaceId / 类型不符时返回 400 而非 NPE 500
-        if (body == null || !(body.get("workspaceId") instanceof Number)) {
-            throw BizException.of(ErrorCode.WORKSPACE_REQUIRED);
+        if (request == null || request.getWorkspaceId() == null) {
+            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         }
-        Long workspaceId = ((Number) body.get("workspaceId")).longValue();
-        String serverName = body.get("serverName") instanceof String ? (String) body.get("serverName") : null;
-        Integer portHint = body.get("port") instanceof Number ? ((Number) body.get("port")).intValue() : null;
-        Long serverId = templateService.instantiate(id, workspaceId, serverName, portHint);
+        Long serverId = templateService.instantiate(id, request.getWorkspaceId(), request.getServerName(), request.getPort());
         return ApiResponse.ok(new InstantiateResultView(serverId));
     }
 

@@ -1,5 +1,9 @@
 package io.mockx.service;
 
+import io.mockx.exception.MockxErrorCodeEnum;
+
+import io.mockx.common.error.ServiceException;
+
 import io.mockx.dto.endpoint.CreateEndpointRequest;
 import io.mockx.dto.endpoint.EndpointView;
 import io.mockx.dto.endpoint.UpdateEndpointRequest;
@@ -121,15 +125,15 @@ public class MockxAgentTools {
             }
             return JsonUtils.write(result);
         } catch (Exception e) {
-            String message = e instanceof io.mockx.exception.BizException
-                    ? ((io.mockx.exception.BizException) e).getErrorCode().name() : e.getMessage();
+            String message = e instanceof ServiceException
+                    ? ((ServiceException) e).getErrorCode().code() : e.getMessage();
             return JsonUtils.write(ToolExecutionResult.fail(message));
         }
     }
 
     private void validateScope(String functionName, Map<String, Object> args, Long serverId, Long scopedEndpointId) {
         if ("get_server_info".equals(functionName) || "create_endpoint".equals(functionName)) {
-            if (asLong(args.get("server_id")) != serverId) throw io.mockx.exception.BizException.of(io.mockx.exception.ErrorCode.FORBIDDEN);
+            if (asLong(args.get("server_id")) != serverId) throw new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN);
             return;
         }
         if (functionName.endsWith("endpoint")) {
@@ -146,7 +150,7 @@ public class MockxAgentTools {
 
     private void requireEndpointScope(EndpointEntity endpoint, Long serverId, Long scopedEndpointId) {
         if (!serverId.equals(endpoint.getServerId()) || (scopedEndpointId != null && !scopedEndpointId.equals(endpoint.getId()))) {
-            throw io.mockx.exception.BizException.of(io.mockx.exception.ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.ENDPOINT_FORBIDDEN);
         }
     }
 

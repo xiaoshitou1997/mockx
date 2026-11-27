@@ -3,8 +3,8 @@ package io.mockx.service;
 import io.mockx.dto.apikey.ApiKeyCreatedView;
 import io.mockx.dto.apikey.ApiKeyView;
 import io.mockx.entity.ApiKeyEntity;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.ApiKeyRepository;
 import io.mockx.security.SecurityUtils;
 import org.springframework.stereotype.Service;
@@ -56,9 +56,9 @@ public class ApiKeyService {
     @Transactional
     public void revoke(Long id) {
         ApiKeyEntity key = apiKeyRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.API_KEY_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.API_KEY_NOT_FOUND));
         if (!key.getUserId().equals(SecurityUtils.currentUserId())) {
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.API_KEY_FORBIDDEN);
         }
         key.setActive(false);
         apiKeyRepository.save(key);

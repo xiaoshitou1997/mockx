@@ -7,8 +7,8 @@ import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.Protocol;
 import io.mockx.enums.ServerStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
 import io.mockx.protocol.log.RequestLogSink;
 import io.mockx.protocol.response.EndpointResponseResolver;
@@ -18,18 +18,19 @@ import io.mockx.repository.ServerRepository;
 import io.mockx.service.cache.ServerCacheManager;
 import io.mockx.service.store.ServerStoreManager;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 /**
  * 平台侧 ProtocolServer 注册表 + 运行编排：按 serverId 持有运行中的 ProtocolServer 实例，
@@ -43,6 +44,7 @@ public class ServerManager {
     private final EndpointRepository endpointRepository;
     private final SceneRepository sceneRepository;
     private final ServerRepository serverRepository;
+    private final ServerStatusStore serverStatusStore;
     private final RequestLogSink requestLogSink;
     private final EndpointResponseResolver responseResolver;
     private final ServerCacheManager serverCacheManager;
@@ -52,6 +54,7 @@ public class ServerManager {
     public ServerManager(EndpointRepository endpointRepository,
                          SceneRepository sceneRepository,
                          ServerRepository serverRepository,
+                         ServerStatusStore serverStatusStore,
                          RequestLogSink requestLogSink,
                          EndpointResponseResolver responseResolver,
                          ServerCacheManager serverCacheManager,
@@ -59,15 +62,15 @@ public class ServerManager {
         this.endpointRepository = endpointRepository;
         this.sceneRepository = sceneRepository;
         this.serverRepository = serverRepository;
+        this.serverStatusStore = serverStatusStore;
         this.requestLogSink = requestLogSink;
         this.responseResolver = responseResolver;
         this.serverCacheManager = serverCacheManager;
         this.serverStoreManager = serverStoreManager;
     }
 
-    // 事务内读取 Endpoint/Scene（PostgreSQL 下 Map 字段为 @Lob/oid）；
-    // ServerStartupInitializer 在启动恢复时无外层事务，必须在此开启。
-    @Transactional
+    // 事务边界：状态写入经 ServerStatusStore 独立小事务；Netty bind 与端点装配在事务外执行，
+    // ServerStartupInitializer 在启动恢复时无外层事务，本方法不依赖调用方事务。
     public synchronized void start(ServerEntity server) {
         if (runningServers.containsKey(server.getId())) {
             return;
@@ -76,35 +79,31 @@ public class ServerManager {
         try {
             protocol = server.getProtocol();
         } catch (IllegalArgumentException e) {
-            throw BizException.ofArgs(ErrorCode.SERVER_START_FAILED, server.getProtocol().name());
+            throw new ServiceException(MockxErrorCodeEnum.SERVER_START_FAILED, server.getProtocol().name());
         }
         ProtocolServer ps = null;
         try {
-            serverRepository.updateStatus(server.getId(), ServerStatus.STARTING);
+            serverStatusStore.update(server.getId(), ServerStatus.STARTING);
             ps = protocol.getPsClass().getConstructor(ServerEntity.class).newInstance(server);
             ps.setRequestLogSink(requestLogSink);
             ps.setResponseResolver(responseResolver);
             applyTo(server, ps);
             ps.start();
+            runningServers.put(server.getId(), ps);
+            serverStatusStore.update(server.getId(), ServerStatus.RUNNING);
         } catch (BindException e) {
-            serverRepository.updateStatus(server.getId(), ServerStatus.ERROR);
-            throw BizException.ofArgs(ErrorCode.PORT_IN_USE, String.valueOf(server.getPort()));
+            if (ps != null) {
+                ps.stop();
+            }
+            serverStatusStore.update(server.getId(), ServerStatus.ERROR);
+            throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE, String.valueOf(server.getPort()));
         } catch (Exception e) {
             if (ps != null) {
                 ps.stop();
             }
-            serverRepository.updateStatus(server.getId(), ServerStatus.ERROR);
+            serverStatusStore.update(server.getId(), ServerStatus.ERROR);
             log.error("Server 启动失败: id={}", server.getId(), e);
-            throw BizException.ofArgs(ErrorCode.SERVER_START_FAILED, e.getMessage());
-        }
-        try {
-            runningServers.put(server.getId(), ps);
-            serverRepository.updateStatus(server.getId(), ServerStatus.RUNNING);
-        } catch (Exception e) {
-            ps.stop();
-            serverRepository.updateStatus(server.getId(), ServerStatus.ERROR);
-            log.error("Server 配置应用失败: id={}", server.getId(), e);
-            throw BizException.ofArgs(ErrorCode.SERVER_START_FAILED, e.getMessage());
+            throw new ServiceException(MockxErrorCodeEnum.SERVER_START_FAILED, e.getMessage());
         }
     }
 
@@ -113,7 +112,7 @@ public class ServerManager {
         if (ps != null) {
             ps.stop();
         }
-        serverRepository.updateStatus(server.getId(), ServerStatus.STOPPED);
+        serverStatusStore.update(server.getId(), ServerStatus.STOPPED);
         // 缓存清理是防御性动作：Redis 抖动不应使 stop/delete 整体失败（键有 TTL 兜底）
         try {
             serverCacheManager.clear(server.getId());
@@ -134,7 +133,6 @@ public class ServerManager {
         }
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public synchronized void restart(ServerEntity server) {
         stop(server);
         start(server);
@@ -146,8 +144,7 @@ public class ServerManager {
      * 注意：CoAP 和 gRPC 的方法/资源在 {@code start()} 时注册，新增 Endpoint 仍需手动 stop→start，
      * 但已有 Endpoint 的 Scene 变更（条件、响应体、故障注入等）可热更新。
      */
-    // 独立只读事务：apply 由 Service 的 afterCommit 回调触发，此时无活动事务；
-    // PostgreSQL 下 Endpoint/Scene 的 Map 字段为 @Lob（oid），读取要求非 auto-commit 连接。
+    // 独立只读事务：apply 由 Service 的 afterCommit 回调触发，此时无活动事务，REQUIRES_NEW 保证读取有明确事务边界。
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public synchronized void apply(ServerEntity server) {
         ProtocolServer ps = runningServers.get(server.getId());
@@ -195,8 +192,12 @@ public class ServerManager {
     private void applyTo(ServerEntity server, ProtocolServer protocolServer) {
         List<EndpointEntity> endpoints = endpointRepository.findByServerIdOrderByIdDesc(server.getId());
         Map<Long, List<SceneEntity>> scenesByEndpointId = new HashMap<>();
-        for (EndpointEntity endpoint : endpoints) {
-            scenesByEndpointId.put(endpoint.getId(), sceneRepository.findByEndpointIdOrderByIdAsc(endpoint.getId()));
+        if (!endpoints.isEmpty()) {
+            // 单次 IN 批量取场景，替代逐 endpoint 循环单查（N+1）
+            List<Long> endpointIds = endpoints.stream().map(EndpointEntity::getId).collect(Collectors.toList());
+            for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
+                scenesByEndpointId.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(scene);
+            }
         }
         protocolServer.apply(endpoints, scenesByEndpointId);
     }

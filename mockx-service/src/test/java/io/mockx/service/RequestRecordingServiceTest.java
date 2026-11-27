@@ -5,8 +5,8 @@ import io.mockx.dto.requestlog.RecordedStub;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.entity.SceneEntity;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.repository.SceneRepository;
@@ -100,8 +100,8 @@ class RequestRecordingServiceTest {
         RequestLogEntity log = log(payloadWithRoute(), Protocol.HTTP, 2L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
-        BizException e = assertThrows(BizException.class, () -> service().record(1L, 11L));
-        assertEquals(ErrorCode.ONLY_RECORD_OWN_SERVER, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().record(1L, 11L));
+        assertEquals(MockxErrorCodeEnum.ONLY_RECORD_OWN_SERVER, e.getErrorCode());
     }
 
     @Test
@@ -128,16 +128,16 @@ class RequestRecordingServiceTest {
         RequestLogEntity log = log(mapOf("body", "x"), Protocol.HTTP, 1L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
-        BizException e = assertThrows(BizException.class, () -> service().record(1L, 11L));
-        assertEquals(ErrorCode.NO_RECORDABLE_ROUTE, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().record(1L, 11L));
+        assertEquals(MockxErrorCodeEnum.NO_RECORDABLE_ROUTE, e.getErrorCode());
     }
 
     @Test
     void recordThrowsWhenLogNotFound() {
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(99L)).thenReturn(Optional.empty());
-        BizException e = assertThrows(BizException.class, () -> service().record(1L, 99L));
-        assertEquals(ErrorCode.REQUEST_LOG_NOT_FOUND, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().record(1L, 99L));
+        assertEquals(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND, e.getErrorCode());
     }
 
     @Test

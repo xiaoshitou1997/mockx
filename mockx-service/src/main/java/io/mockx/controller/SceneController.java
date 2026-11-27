@@ -1,9 +1,9 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.scene.CreateSceneRequest;
 import io.mockx.dto.scene.SceneView;
 import io.mockx.dto.scene.UpdateSceneRequest;
@@ -40,13 +40,15 @@ public class SceneController {
 
     @GetMapping("/api/endpoints/{endpointId}/scenes")
     @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<List<SceneView>> list(@PathVariable Long endpointId) {
-        return ApiResponse.ok(sceneService.listByEndpoint(endpointId));
+    public ApiResponse<Page<SceneView>> list(@PathVariable Long endpointId) {
+        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+        var rows = sceneService.listByEndpoint(endpointId);
+        return ApiResponse.ok(new Page<>(rows, rows.size()));
     }
 
     @GetMapping("/api/endpoints/{endpointId}/scenes/page")
     @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<PageResult<SceneView>> page(@PathVariable Long endpointId,
+    public ApiResponse<Page<SceneView>> page(@PathVariable Long endpointId,
                                                    @RequestParam(defaultValue = "1") long page,
                                                    @RequestParam(defaultValue = "10") long size) {
         return ApiResponse.ok(sceneService.pageByEndpoint(endpointId, page, size));

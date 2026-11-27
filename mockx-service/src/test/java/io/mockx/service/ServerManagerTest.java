@@ -21,14 +21,16 @@ class ServerManagerTest {
 
     @Test
     void stopToleratesCacheCleanupFailure() {
-        ServerRepository serverRepository = mock(ServerRepository.class);
+        ServerStatusStore serverStatusStore = mock(ServerStatusStore.class);
         ServerCacheManager cacheManager = mock(ServerCacheManager.class);
         doThrow(new RuntimeException("redis down")).when(cacheManager).clear(anyLong());
-        ServerManager manager = manager(serverRepository, cacheManager, mock(ServerStoreManager.class));
+        ServerManager manager = manager(mock(ServerRepository.class), serverStatusStore, cacheManager,
+                mock(ServerStoreManager.class));
 
         assertDoesNotThrow(() -> manager.stop(server(7L)));
 
-        verify(serverRepository).updateStatus(7L, ServerStatus.STOPPED);
+        // 状态写入经 ServerStatusStore 独立小事务（REQUIRES_NEW），不再直连 repository
+        verify(serverStatusStore).update(7L, ServerStatus.STOPPED);
     }
 
     @Test
@@ -36,16 +38,19 @@ class ServerManagerTest {
         ServerCacheManager cacheManager = mock(ServerCacheManager.class);
         ServerStoreManager storeManager = mock(ServerStoreManager.class);
         doThrow(new RuntimeException("redis down")).when(cacheManager).evict(anyLong());
-        ServerManager manager = manager(mock(ServerRepository.class), cacheManager, storeManager);
+        ServerManager manager = manager(mock(ServerRepository.class), mock(ServerStatusStore.class), cacheManager,
+                storeManager);
 
         assertDoesNotThrow(() -> manager.destroyCache(7L));
     }
 
     private static ServerManager manager(ServerRepository serverRepository,
+                                         ServerStatusStore serverStatusStore,
                                          ServerCacheManager cacheManager,
                                          ServerStoreManager storeManager) {
         return new ServerManager(mock(EndpointRepository.class), mock(SceneRepository.class), serverRepository,
-                mock(RequestLogSink.class), mock(EndpointResponseResolver.class), cacheManager, storeManager);
+                serverStatusStore, mock(RequestLogSink.class), mock(EndpointResponseResolver.class),
+                cacheManager, storeManager);
     }
 
     private static ServerEntity server(long id) {

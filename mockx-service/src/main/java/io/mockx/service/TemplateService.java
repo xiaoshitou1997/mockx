@@ -1,7 +1,9 @@
 package io.mockx.service;
 
+import io.mockx.common.error.CommonErrorCodeEnum;
+
 import com.fasterxml.jackson.core.type.TypeReference;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.template.EndpointTemplate;
 import io.mockx.dto.template.CreateTemplateFromServerRequest;
 import io.mockx.dto.template.PanelTemplate;
@@ -18,8 +20,8 @@ import io.mockx.enums.Protocol;
 import io.mockx.enums.ResponseMode;
 import io.mockx.enums.ServerStatus;
 import io.mockx.enums.TemplateScope;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -29,7 +31,6 @@ import io.mockx.repository.TemplateSceneRepository;
 import io.mockx.security.SecurityUtils;
 import io.mockx.util.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -70,9 +71,9 @@ public class TemplateService {
         this.workspaceService = workspaceService;
     }
 
-    // readOnly 事务：PostgreSQL 下 @Lob 列（oid）的读取要求非 auto-commit 连接
+    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
-    public PageResult<TemplateEntity> page(long page, long size, String keyword, String protocol,
+    public Page<TemplateEntity> page(long page, long size, String keyword, String protocol,
                                            String category, String scope) {
         long normalizedPage = Math.max(1, page);
         long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, size));
@@ -80,12 +81,12 @@ public class TemplateService {
                 Sort.by(Sort.Order.asc("category"), Sort.Order.asc("name"), Sort.Order.asc("id")));
         Protocol protocolFilter = parseProtocol(protocol);
         TemplateScope scopeFilter = parseScope(scope);
-        Page<TemplateEntity> result = templateRepository.findPage(
+        var result = templateRepository.findPage(
                 Collections.singletonList(TemplateScope.SYSTEM), TemplateScope.USER,
                 SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
                 StringUtils.trimToNull(keyword), protocolFilter, StringUtils.trimToNull(category),
                 scopeFilter, pageable);
-        return new PageResult<>(result.getTotalElements(), normalizedPage, normalizedSize, result.getContent());
+        return new Page<>(result.getContent(), result.getTotalElements());
     }
 
     private Protocol parseProtocol(String protocol) {
@@ -95,7 +96,7 @@ public class TemplateService {
         try {
             return Protocol.valueOf(protocol.trim().toUpperCase());
         } catch (IllegalArgumentException exception) {
-            throw BizException.of(ErrorCode.BAD_REQUEST);
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
         }
     }
 
@@ -106,13 +107,13 @@ public class TemplateService {
         try {
             return TemplateScope.valueOf(scope.trim().toUpperCase());
         } catch (IllegalArgumentException exception) {
-            throw BizException.of(ErrorCode.BAD_REQUEST);
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
         }
     }
 
     public TemplateEntity getOrThrow(Long id) {
         return templateRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.TEMPLATE_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.TEMPLATE_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
@@ -221,12 +222,12 @@ public class TemplateService {
     @Transactional
     public Long importTemplate(ServerTemplate dto) {
         // 畸形导入前置校验（对齐 ServerService.importConfig 的 400/40000 先例）：缺名/缺协议直插 DB
-        // 会触发非空约束，MySQL 侧表现不稳定、PostgreSQL 侧为未处理 500
+        // 会触发非空约束、变成未处理 500
         if (dto == null || StringUtils.isBlank(dto.getName())) {
-            throw BizException.ofArgs(ErrorCode.BAD_REQUEST, "模板名不能为空");
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
         }
         if (StringUtils.isBlank(dto.getProtocol())) {
-            throw BizException.ofArgs(ErrorCode.BAD_REQUEST, "模板协议不能为空");
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
         }
         Long userId = SecurityUtils.currentUserId();
         TemplateEntity existed = templateRepository.findByNameAndScope(dto.getName().trim(), TemplateScope.USER).orElse(null);
@@ -250,7 +251,7 @@ public class TemplateService {
     @Transactional
     public Long createFromServer(Long serverId, CreateTemplateFromServerRequest request) {
         ServerEntity server = serverRepository.findById(serverId)
-                .orElseThrow(() -> BizException.of(ErrorCode.SERVER_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SERVER_NOT_FOUND));
         // 2026-09-20 裁决：admin 为纯管理角色（TEMPLATE_IMPORT 权限已在控制器拦截，admin 不会到达此处）；
         // 保持原 requireRead 语义
         workspaceService.requireRead(server.getWorkspaceId());
@@ -299,11 +300,11 @@ public class TemplateService {
     public void delete(Long id) {
         TemplateEntity t = getOrThrow(id);
         if (t.getScope() == TemplateScope.SYSTEM) {
-            throw BizException.of(ErrorCode.SYSTEM_TEMPLATE_CANNOT_DELETE);
+            throw new ServiceException(MockxErrorCodeEnum.SYSTEM_TEMPLATE_CANNOT_DELETE);
         }
         if (t.getScope() == TemplateScope.USER && !SecurityUtils.currentUserId().equals(t.getUserId())) {
             // 2026-09-20 裁决：admin 不再代删他人模板，仅模板所有者可删
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.TEMPLATE_FORBIDDEN);
         }
         List<TemplateEndpointEntity> endpoints = templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(id);
         for (TemplateEndpointEntity e : endpoints) {
@@ -383,7 +384,7 @@ public class TemplateService {
         for (int p = 9000; p < 10000; p++) {
             if (serverRepository.countByPort(p, null) == 0) return p;
         }
-        throw BizException.of(ErrorCode.PORT_IN_USE);
+        throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE);
     }
 
     private String serializePanels(ServerTemplate dto) {

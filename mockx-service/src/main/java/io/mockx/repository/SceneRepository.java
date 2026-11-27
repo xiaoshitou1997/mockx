@@ -13,6 +13,9 @@ public interface SceneRepository extends JpaRepository<SceneEntity, Long> {
 
     List<SceneEntity> findByEndpointIdOrderByIdAsc(Long endpointId);
 
+    /** 批量按 endpoint 取场景（消除逐 endpoint 循环单查），按 id 升序保证组内顺序稳定。 */
+    List<SceneEntity> findByEndpointIdInOrderByIdAsc(java.util.Collection<Long> endpointIds);
+
     Page<SceneEntity> findByEndpointId(Long endpointId, Pageable pageable);
 
     void deleteByEndpointId(Long endpointId);

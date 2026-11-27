@@ -1,9 +1,9 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.user.CreateUserRequest;
 import io.mockx.dto.user.ResetPasswordRequest;
 import io.mockx.dto.user.UpdateUserRequest;
@@ -64,7 +64,7 @@ public class UserController {
 
     @GetMapping
     @RequirePermission(Permission.USER_VIEW)
-    public ApiResponse<PageResult<UserView>> page(
+    public ApiResponse<Page<UserView>> page(
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String status,

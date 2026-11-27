@@ -1,9 +1,9 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.endpoint.CreateEndpointRequest;
 import io.mockx.dto.endpoint.EndpointView;
 import io.mockx.dto.endpoint.UpdateEndpointRequest;
@@ -40,13 +40,15 @@ public class EndpointController {
 
     @GetMapping("/api/servers/{serverId}/endpoints")
     @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<List<EndpointView>> list(@PathVariable Long serverId) {
-        return ApiResponse.ok(endpointService.listByServer(serverId));
+    public ApiResponse<Page<EndpointView>> list(@PathVariable Long serverId) {
+        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+        var rows = endpointService.listByServer(serverId);
+        return ApiResponse.ok(new Page<>(rows, rows.size()));
     }
 
     @GetMapping("/api/servers/{serverId}/endpoints/page")
     @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<PageResult<EndpointView>> page(@PathVariable Long serverId,
+    public ApiResponse<Page<EndpointView>> page(@PathVariable Long serverId,
                                                       @RequestParam(defaultValue = "1") long page,
                                                       @RequestParam(defaultValue = "10") long size) {
         return ApiResponse.ok(endpointService.pageByServer(serverId, page, size));

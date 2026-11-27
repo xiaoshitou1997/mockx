@@ -12,8 +12,8 @@ import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.Protocol;
 import io.mockx.enums.ServerStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 
 import io.mockx.protocol.log.RequestLogStatus;
 import io.mockx.repository.EndpointRepository;
@@ -68,11 +68,11 @@ public class DashboardService {
         this.workspaceService = workspaceService;
     }
 
-    // readOnly 事务：PostgreSQL 下 @Lob 列（oid）的读取要求非 auto-commit 连接
+    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
     public DashboardView admin(int requestedRangeHours) {
         if (!SecurityUtils.isAdmin()) {
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.ENDPOINT_FORBIDDEN);
         }
         int rangeHours = normalizeRange(requestedRangeHours);
         LocalDateTime rangeStart = rangeStart(rangeHours);
@@ -81,13 +81,13 @@ public class DashboardService {
                 serverRepository.countByStatus(ServerStatus.RUNNING), endpointRepository.count(), sceneRepository.count(),
                 requestLogRepository.count(), requestLogRepository.countByStatus(RequestLogStatus.MATCHED),
                 requestLogRepository.findLatest(), null, rangeHours, rangeStart, rangeLogs,
-                serverRepository.findAll());
+                serverNameMap(serverRepository.findAllNames()));
     }
 
     @Transactional(readOnly = true)
     public DashboardView mine(Long workspaceId, int requestedRangeHours) {
         if (workspaceId == null) {
-            throw BizException.of(ErrorCode.WORKSPACE_REQUIRED);
+            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         }
         workspaceService.requireRead(workspaceId);
         int rangeHours = normalizeRange(requestedRangeHours);
@@ -99,7 +99,14 @@ public class DashboardService {
                 requestLogRepository.countByWorkspaceId(workspaceId),
                 requestLogRepository.countByWorkspaceIdAndStatus(workspaceId, RequestLogStatus.MATCHED),
                 requestLogRepository.findLatestByWorkspaceId(workspaceId), null, rangeHours, rangeStart, rangeLogs,
-                serverRepository.findByUserAndStatus(workspaceId, null));
+                serverRepository.findByUserAndStatus(workspaceId, null).stream()
+                        .collect(Collectors.toMap(ServerEntity::getId, ServerEntity::getName, (left, right) -> left)));
+    }
+
+    /** 名称映射只取 id/name 两列：admin 全表走投影查询，mine 为工作区有界集。 */
+    private Map<Long, String> serverNameMap(List<ServerRepository.ServerNameView> servers) {
+        return servers.stream().collect(Collectors.toMap(
+                ServerRepository.ServerNameView::getId, ServerRepository.ServerNameView::getName, (left, right) -> left));
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +122,7 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardView endpoint(Long endpointId) {
         EndpointEntity endpoint = endpointRepository.findById(endpointId)
-                .orElseThrow(() -> BizException.of(ErrorCode.ENDPOINT_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ENDPOINT_NOT_FOUND));
         ServerEntity server = serverService.getOrThrow(endpoint.getServerId());
         long requests = requestLogRepository.countByEndpointId(endpointId);
         long matched = requestLogRepository.countByEndpointIdAndStatus(endpointId, RequestLogStatus.MATCHED);
@@ -136,9 +143,7 @@ public class DashboardService {
     private DashboardView view(long users, long servers, long runningServers, long endpoints, long scenes,
                                long requests, long matchedRequests, LocalDateTime lastRequestAt,
                                ProtocolOverviewView protocolOverview, int rangeHours, LocalDateTime rangeStart,
-                               List<DashboardLogRow> rangeLogs, List<ServerEntity> scopedServers) {
-        Map<Long, String> serverNames = scopedServers.stream().collect(Collectors.toMap(
-                ServerEntity::getId, ServerEntity::getName, (left, right) -> left));
+                               List<DashboardLogRow> rangeLogs, Map<Long, String> serverNames) {
         return new DashboardView(users, servers, runningServers, endpoints, scenes, requests,
                 matchedRequests, requests - matchedRequests, lastRequestAt, protocolOverview, rangeHours,
                 trend(rangeHours, rangeStart, rangeLogs), statusBreakdown(rangeLogs), protocolBreakdown(rangeLogs),

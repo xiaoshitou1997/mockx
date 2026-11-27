@@ -7,8 +7,8 @@ import io.minio.MakeBucketArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.PutObjectArgs;
 import io.mockx.config.OssProperties;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -44,7 +44,7 @@ public class S3CompatibleClient {
                     .contentType(contentType)
                     .build());
         } catch (Exception e) {
-            throw BizException.ofArgs(ErrorCode.OSS_WRITE_FAILED, e.getMessage());
+            throw new ServiceException(MockxErrorCodeEnum.OSS_WRITE_FAILED, e.getMessage());
         }
     }
 
@@ -72,7 +72,7 @@ public class S3CompatibleClient {
                 .build())) {
             return StreamUtils.copyToByteArray(input);
         } catch (Exception e) {
-            throw BizException.ofArgs(ErrorCode.OSS_READ_FAILED, e.getMessage());
+            throw new ServiceException(MockxErrorCodeEnum.OSS_READ_FAILED, e.getMessage());
         }
     }
 
@@ -80,7 +80,7 @@ public class S3CompatibleClient {
         String access = properties.getAccessKey();
         String secret = properties.getSecretKey();
         if (StringUtils.isBlank(properties.getBucket()) || StringUtils.isBlank(properties.getEndpoint()) || StringUtils.isBlank(access) || StringUtils.isBlank(secret))
-            throw BizException.of(ErrorCode.OSS_NOT_CONFIGURED);
+            throw new ServiceException(MockxErrorCodeEnum.OSS_NOT_CONFIGURED);
         return minioClient != null ? minioClient : MinioClient.builder().endpoint(properties.getEndpoint()).credentials(access, secret).build();
     }
 }

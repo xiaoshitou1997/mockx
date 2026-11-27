@@ -2,12 +2,14 @@ package io.mockx;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.entity.PermissionEntity;
 import io.mockx.entity.RoleEntity;
 import io.mockx.dto.role.UpdateRolePermissionsRequest;
 import io.mockx.enums.Permission;
 import io.mockx.repository.PermissionRepository;
 import io.mockx.repository.RoleRepository;
+import io.mockx.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -35,7 +37,6 @@ class MockxSystemIntegrationTest {
 
     private static final String API_AUTH_ME = "/api/auth/me";
     private static final String API_AUTH_LOGIN = "/api/auth/login";
-    private static final String API_AUTH_REGISTER = "/api/auth/register";
     private static final String API_SERVERS = "/api/servers";
     private static final String API_ROLES = "/api/roles";
     private static final String API_USERS = "/api/users";
@@ -56,26 +57,32 @@ class MockxSystemIntegrationTest {
     @Autowired
     private RoleRepository roleRepository;
 
+    /** 建号走管理员路径 UserService.register（自注册端点已移除）；登录走 /api/auth/login 取会话。 */
+    @Autowired
+    private UserService userService;
+
     @Test
     void rejectsUnauthenticatedRequests() throws Exception {
         mockMvc.perform(get(API_AUTH_ME))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(40100));
+                .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
     }
 
     @Test
-    void returnsValidationAndAuthenticationErrors() throws Exception {
-        mockMvc.perform(post(API_AUTH_REGISTER)
+    void rejectsRemovedLocalRegisterChannelAndFailsLoginWithUnifiedCode() throws Exception {
+        // 本地自注册通道已移除（OIDC 联邦登录为唯一用户认证通道）：匿名建号请求按未认证拒绝
+        mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"ab\",\"password\":\"short\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40000));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
 
+        // 登录失败统一 COMMON_LOGIN_FAILED，不区分「用户不存在」与「密码错误」（防账号枚举）
         mockMvc.perform(post(API_AUTH_LOGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"missing\",\"password\":\"wrong\"}"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(40104));
+                .andExpect(jsonPath("$.code").value("COMMON_LOGIN_FAILED"));
     }
 
     @Test
@@ -92,7 +99,7 @@ class MockxSystemIntegrationTest {
 
         mockMvc.perform(get(API_USERS).header(AUTHORIZATION, BEARER_PREFIX + token))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40300));
+                .andExpect(jsonPath("$.code").value("COMMON_FORBIDDEN"));
 
         RoleEntity userRole = roleRepository.findByName("USER").orElseThrow(AssertionError::new);
         assertTrue(userRole.getPermissions().stream()
@@ -112,7 +119,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validServer))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40001));
+                .andExpect(jsonPath("$.code").value("WORKSPACE_REQUIRED"));
 
         mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
@@ -120,7 +127,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(serverRequest("system-server-invalid-port", 0)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40000));
+                .andExpect(jsonPath("$.code").value("COMMON_PARAM_INVALID"));
 
         mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
@@ -136,7 +143,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(serverRequest("system-server-two", port)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(42002));
+                .andExpect(jsonPath("$.code").value("PORT_IN_USE"));
     }
 
     @Test
@@ -172,7 +179,7 @@ class MockxSystemIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(serverRequest("permission-denied-server", 48080)))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(40300));
+                    .andExpect(jsonPath("$.code").value("COMMON_FORBIDDEN"));
         } finally {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
                             API_ROLES + "/" + userRole.getId() + "/permissions")
@@ -183,8 +190,10 @@ class MockxSystemIntegrationTest {
         }
     }
 
+    /** 注册走管理员路径（自注册端点已移除）：建号后经 /api/auth/login 换会话。 */
     private String registerAndGetToken(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post(API_AUTH_REGISTER)
+        userService.register(username, password, username);
+        MvcResult result = mockMvc.perform(post(API_AUTH_LOGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())

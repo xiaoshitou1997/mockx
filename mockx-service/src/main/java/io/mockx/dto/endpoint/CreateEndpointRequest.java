@@ -15,9 +15,9 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateEndpointRequest {
-    @NotBlank(message = "名称不能为空")
+    @NotBlank
     private String name;
-    @NotNull(message = "路由不能为空")
+    @NotNull
     private Map<String, Object> route;
     private Map<String, Object> requestSchema;
     private Map<String, Object> responseSchema;

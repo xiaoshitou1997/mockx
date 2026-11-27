@@ -8,7 +8,6 @@ import io.mockx.enums.ServerStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +32,7 @@ class ConversationRepositoryTest {
         // Server 已删除（级联清理上线前遗留的孤儿会话）
         saveConversation("Orphan conversation", 999_999L);
 
-        Page<ConversationEntity> result = conversationRepository.searchByUserId(
+        var result = conversationRepository.searchByUserId(
                 USER_ID, "", null, PageRequest.of(0, 10));
 
         assertEquals(1, result.getTotalElements());

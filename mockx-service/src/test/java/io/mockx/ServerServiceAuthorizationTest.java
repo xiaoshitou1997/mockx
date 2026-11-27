@@ -1,8 +1,12 @@
 package io.mockx;
 
+import io.mockx.common.error.CommonErrorCodeEnum;
+
+import io.mockx.common.error.ErrorCode;
+
 import io.mockx.entity.ServerEntity;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -69,7 +73,7 @@ class ServerServiceAuthorizationTest {
     @Test
     void otherUserCannotReadServer() {
         authenticate(2L, "USER");
-        assertError(ErrorCode.FORBIDDEN, () -> service.getOrThrow(10L));
+        assertError(MockxErrorCodeEnum.SERVER_FORBIDDEN, () -> service.getOrThrow(10L));
     }
 
     @Test
@@ -84,7 +88,7 @@ class ServerServiceAuthorizationTest {
         authenticate(99L, "ADMIN");
         io.mockx.service.WorkspaceService workspaceService =
                 org.mockito.Mockito.mock(io.mockx.service.WorkspaceService.class);
-        org.mockito.Mockito.doThrow(new BizException(ErrorCode.FORBIDDEN))
+        org.mockito.Mockito.doThrow(new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN))
                 .when(workspaceService).requireWrite(5L);
         ServerEntity wsServer = new ServerEntity();
         wsServer.setId(11L);
@@ -93,19 +97,19 @@ class ServerServiceAuthorizationTest {
         when(serverRepository.findById(11L)).thenReturn(Optional.of(wsServer));
         ServerService full = new ServerService(serverRepository, endpointRepository, sceneRepository,
                 userRepository, serverManager, workspaceService);
-        assertError(ErrorCode.FORBIDDEN, () -> full.getWritableOrThrow(11L));
+        assertError(MockxErrorCodeEnum.SERVER_FORBIDDEN, () -> full.getWritableOrThrow(11L));
     }
 
     @Test
     void unauthenticatedRequestIsRejected() {
-        assertError(ErrorCode.UNAUTHORIZED, () -> service.getOrThrow(10L));
+        assertError(CommonErrorCodeEnum.COMMON_UNAUTHORIZED, () -> service.getOrThrow(10L));
     }
 
     @Test
     void missingServerReturnsNotFound() {
         authenticate(1L, "USER");
         when(serverRepository.findById(11L)).thenReturn(Optional.empty());
-        assertError(ErrorCode.SERVER_NOT_FOUND, () -> service.getOrThrow(11L));
+        assertError(MockxErrorCodeEnum.SERVER_NOT_FOUND, () -> service.getOrThrow(11L));
     }
 
     private void authenticate(Long userId, String role) {
@@ -115,7 +119,7 @@ class ServerServiceAuthorizationTest {
     }
 
     private void assertError(ErrorCode expected, Runnable action) {
-        BizException exception = assertThrows(BizException.class, action::run);
+        ServiceException exception = assertThrows(ServiceException.class, action::run);
         assertEquals(expected, exception.getErrorCode());
     }
 }

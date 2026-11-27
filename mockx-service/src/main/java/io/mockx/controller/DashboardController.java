@@ -1,6 +1,6 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
 import io.mockx.dto.dashboard.DashboardView;

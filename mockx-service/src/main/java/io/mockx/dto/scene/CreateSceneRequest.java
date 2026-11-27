@@ -12,10 +12,10 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateSceneRequest {
-    @NotBlank(message = "名称不能为空")
+    @NotBlank
     private String name;
     private Map<String, Object> condition;
     private Integer priority = 0;
-    @NotNull(message = "响应不能为空")
+    @NotNull
     private Map<String, Object> responsePayload;
 }

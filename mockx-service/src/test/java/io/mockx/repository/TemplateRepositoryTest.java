@@ -6,7 +6,6 @@ import io.mockx.enums.TemplateScope;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 import java.util.Collections;
@@ -29,14 +28,14 @@ class TemplateRepositoryTest {
         save("Other API", "billing workflow", Protocol.HTTP, "web", TemplateScope.USER, 8L);
         save("Billing CoAP", "system template", Protocol.COAP, "iot", TemplateScope.SYSTEM, null);
 
-        Page<TemplateEntity> firstPage = templateRepository.findPage(
+        var firstPage = templateRepository.findPage(
                 Collections.singletonList(TemplateScope.SYSTEM), TemplateScope.USER, 7L,
                 "billing", Protocol.HTTP, "web", null, PageRequest.of(0, 1));
 
         assertEquals(2, firstPage.getTotalElements());
         assertEquals(1, firstPage.getContent().size());
 
-        Page<TemplateEntity> personal = templateRepository.findPage(
+        var personal = templateRepository.findPage(
                 Collections.singletonList(TemplateScope.SYSTEM), TemplateScope.USER, 7L,
                 "billing", Protocol.HTTP, "web", TemplateScope.USER, PageRequest.of(0, 10));
 

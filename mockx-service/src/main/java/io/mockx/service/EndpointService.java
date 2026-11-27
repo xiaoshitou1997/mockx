@@ -5,9 +5,9 @@ import io.mockx.util.PageUtils;
 import io.mockx.enums.AuditAction;
 import io.mockx.enums.AuditResourceType;
 import io.mockx.enums.ResponseMode;
-import io.mockx.dto.PageResult;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.web.Page;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.dto.endpoint.CreateEndpointRequest;
 import io.mockx.dto.endpoint.EndpointView;
 import io.mockx.dto.endpoint.UpdateEndpointRequest;
@@ -17,7 +17,6 @@ import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -65,14 +64,14 @@ public class EndpointService {
     @Transactional(readOnly = true)
     public EndpointEntity getOrThrow(Long id) {
         EndpointEntity endpoint = endpointRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.ENDPOINT_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ENDPOINT_NOT_FOUND));
         serverService.getOrThrow(endpoint.getServerId());
         return endpoint;
     }
 
     public EndpointEntity getWritableOrThrow(Long id) {
         EndpointEntity endpoint = endpointRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.ENDPOINT_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ENDPOINT_NOT_FOUND));
         serverService.getWritableOrThrow(endpoint.getServerId());
         return endpoint;
     }
@@ -133,7 +132,7 @@ public class EndpointService {
         afterCommit(() -> serverManager.apply(server));
     }
 
-    // readOnly 事务：PostgreSQL 下 @Lob 列（oid）的读取要求非 auto-commit 连接
+    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
     public List<EndpointView> listByServer(Long serverId) {
         serverService.getOrThrow(serverId);
@@ -142,12 +141,11 @@ public class EndpointService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<EndpointView> pageByServer(Long serverId, long page, long size) {
+    public Page<EndpointView> pageByServer(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<EndpointEntity> result = endpointRepository.findByServerId(serverId, pageable);
-        return new PageResult<>(result.getTotalElements(), page, size,
-                result.getContent().stream().map(this::toView).collect(Collectors.toList()));
+        var result = endpointRepository.findByServerId(serverId, pageable);
+        return new Page<>(result.getContent().stream().map(this::toView).collect(Collectors.toList()), result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
@@ -165,7 +163,7 @@ public class EndpointService {
                 continue;
             }
             if (protocol.routesOverlap(route, other.getRoute())) {
-                throw BizException.of(ErrorCode.ROUTE_CONFLICT);
+                throw new ServiceException(MockxErrorCodeEnum.ROUTE_CONFLICT);
             }
         }
     }
@@ -183,10 +181,10 @@ public class EndpointService {
         }
         if (StringUtils.isBlank(scriptLanguage)
                 || StringUtils.isBlank(scriptContent)) {
-            throw BizException.of(ErrorCode.SCRIPT_REQUIRES_LANG_CONTENT);
+            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
         }
         if (!scriptEngineService.supportedLanguages().contains(scriptLanguage)) {
-            throw BizException.ofArgs(ErrorCode.SCRIPT_LANGUAGE_UNAVAILABLE, scriptLanguage);
+            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, scriptLanguage);
         }
     }
 

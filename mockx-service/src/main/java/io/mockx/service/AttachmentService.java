@@ -5,8 +5,8 @@ import io.mockx.dto.llm.CreateAttachmentRequest;
 import io.mockx.dto.llm.UserAttachmentView;
 import io.mockx.entity.AttachmentEntity;
 import io.mockx.enums.AttachmentParseStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AttachmentRepository;
 import io.mockx.security.SecurityUtils;
 import org.springframework.stereotype.Service;
@@ -62,11 +62,11 @@ public class AttachmentService {
 
     private AttachmentView upload(Long serverId, Long conversationId, Long messageId, MultipartFile file) {
         if (file == null || file.isEmpty() || file.getSize() > 20L * 1024 * 1024)
-            throw BizException.of(ErrorCode.ATTACHMENT_SIZE_LIMIT);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_SIZE_LIMIT);
         String name = file.getOriginalFilename() == null ? "document" : file.getOriginalFilename();
         String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
         if (!isSupportedAttachment(contentType, name))
-            throw BizException.of(ErrorCode.ATTACHMENT_UNSUPPORTED);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_UNSUPPORTED);
         String objectKey = "mockx/" + SecurityUtils.currentUserId() + "/" + serverId + "/" + UUID.randomUUID() + "-" + name.replaceAll("[^A-Za-z0-9._-]", "_");
         boolean uploaded = false;
         try {
@@ -88,7 +88,7 @@ public class AttachmentService {
             return toView(attachmentRepository.save(entity));
         } catch (Exception e) {
             if (uploaded) s3CompatibleClient.remove(objectKey);
-            throw BizException.ofArgs(ErrorCode.ATTACHMENT_PARSE_FAILED, e.getMessage());
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED, e.getMessage());
         }
     }
 
@@ -127,9 +127,9 @@ public class AttachmentService {
 
     public AttachmentEntity currentUserAttachment(Long id) {
         AttachmentEntity attachment = attachmentRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.ATTACHMENT_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ATTACHMENT_NOT_FOUND));
         if (!SecurityUtils.currentUserId().equals(attachment.getUserId())) {
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_FORBIDDEN);
         }
         return attachment;
     }

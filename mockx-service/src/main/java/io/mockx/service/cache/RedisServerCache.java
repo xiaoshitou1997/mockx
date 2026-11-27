@@ -1,11 +1,12 @@
 package io.mockx.service.cache;
 
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.util.CollectionUtils;
 import io.mockx.util.JsonUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -13,6 +14,8 @@ public class RedisServerCache implements ServerCache {
 
     private static final String PREFIX = "mockx:cache:";
     private static final int DEFAULT_TTL_SECONDS = 3600;
+    /** SCAN 单批扫描量：增量遍历，避免 KEYS 阻塞生产 Redis。 */
+    private static final long SCAN_BATCH_SIZE = 500;
 
     private final StringRedisTemplate redis;
     private final long serverId;
@@ -51,11 +54,9 @@ public class RedisServerCache implements ServerCache {
 
     @Override
     public Set<String> keys() {
-        Set<String> keys = redis.keys(key(serverId, "*"));
         Set<String> result = new HashSet<>();
-        if (keys == null) return result;
         String prefix = key(serverId, "");
-        for (String fullKey : keys) {
+        for (String fullKey : scanKeys(key(serverId, "*"))) {
             result.add(fullKey.startsWith(prefix) ? fullKey.substring(prefix.length()) : fullKey);
         }
         return result;
@@ -63,7 +64,17 @@ public class RedisServerCache implements ServerCache {
 
     @Override
     public void clear() {
-        Set<String> keys = redis.keys(key(serverId, "*"));
+        Set<String> keys = scanKeys(key(serverId, "*"));
         if (!CollectionUtils.isEmpty(keys)) redis.delete(keys);
+    }
+
+    private Set<String> scanKeys(String pattern) {
+        Set<String> result = new HashSet<>();
+        try (Cursor<String> cursor = redis.scan(ScanOptions.scanOptions().match(pattern).count(SCAN_BATCH_SIZE).build())) {
+            while (cursor.hasNext()) {
+                result.add(cursor.next());
+            }
+        }
+        return result;
     }
 }

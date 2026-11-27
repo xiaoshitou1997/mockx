@@ -1,6 +1,6 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;

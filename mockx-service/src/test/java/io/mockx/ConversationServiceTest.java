@@ -22,8 +22,8 @@ import io.mockx.entity.ServerEntity;
 import io.mockx.enums.AttachmentParseStatus;
 import io.mockx.enums.ConversationStatus;
 import io.mockx.enums.AgentMode;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.ConversationMessageRepository;
 import io.mockx.repository.ConversationRepository;
 import io.mockx.repository.AttachmentRepository;
@@ -36,7 +36,7 @@ import io.mockx.service.AttachmentService;
 import io.mockx.service.AgentRunService;
 import io.mockx.service.EndpointService;
 import io.mockx.service.MockxAgentTools;
-import io.mockx.service.OpenAiCompatibleClient;
+import io.mockx.service.LlmChatClient;
 import io.mockx.service.PromptManager;
 import io.mockx.service.ServerService;
 import io.mockx.service.MockPlanService;
@@ -75,7 +75,7 @@ class ConversationServiceTest {
         ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
         ServerService serverService = mock(ServerService.class);
-        OpenAiCompatibleClient client = mock(OpenAiCompatibleClient.class);
+        LlmChatClient client = mock(LlmChatClient.class);
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.emptyList());
@@ -104,7 +104,7 @@ class ConversationServiceTest {
         ConversationRepository conversationRepository = mock(ConversationRepository.class);
         ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
-        OpenAiCompatibleClient client = mock(OpenAiCompatibleClient.class);
+        LlmChatClient client = mock(LlmChatClient.class);
         ServerService serverService = mock(ServerService.class);
         ConversationMessageEntity message = new ConversationMessageEntity();
         message.setId(20L);
@@ -148,7 +148,7 @@ class ConversationServiceTest {
         ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
         ServerService serverService = mock(ServerService.class);
-        OpenAiCompatibleClient client = mock(OpenAiCompatibleClient.class);
+        LlmChatClient client = mock(LlmChatClient.class);
         MockxAgentTools agentTools = mock(MockxAgentTools.class);
         LlmProperties properties = new LlmProperties();
         AtomicInteger calls = new AtomicInteger();
@@ -178,7 +178,7 @@ class ConversationServiceTest {
         ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
         ServerService serverService = mock(ServerService.class);
-        OpenAiCompatibleClient client = mock(OpenAiCompatibleClient.class);
+        LlmChatClient client = mock(LlmChatClient.class);
         MockxAgentTools agentTools = mock(MockxAgentTools.class);
         AgentRunRepository agentRunRepository = mock(AgentRunRepository.class);
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
@@ -209,7 +209,7 @@ class ConversationServiceTest {
         ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
         ServerService serverService = mock(ServerService.class);
-        OpenAiCompatibleClient client = mock(OpenAiCompatibleClient.class);
+        LlmChatClient client = mock(LlmChatClient.class);
         AgentRunRepository agentRunRepository = mock(AgentRunRepository.class);
         MockPlanService mockPlanService = mock(MockPlanService.class);
         MockPlanView plan = new MockPlanView(8L, MockPlanView.STATUS_DRAFT, new MockPlan(), null, null, null);
@@ -247,7 +247,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
-                mock(OpenAiCompatibleClient.class), mock(EndpointService.class), mock(AttachmentService.class),
+                mock(LlmChatClient.class), mock(EndpointService.class), mock(AttachmentService.class),
                 new LlmProperties(), mock(MockxAgentTools.class), agentRunRepository, mock(AgentRunService.class),
                 mock(AgentRunOperationRepository.class), new PromptManager(), mock(MockPlanService.class));
 
@@ -263,7 +263,7 @@ class ConversationServiceTest {
         ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
         ServerService serverService = mock(ServerService.class);
-        OpenAiCompatibleClient client = mock(OpenAiCompatibleClient.class);
+        LlmChatClient client = mock(LlmChatClient.class);
         LlmProperties properties = new LlmProperties();
         properties.setContextSummaryMessageLimit(2);
         properties.setContextSummaryRecentMessages(1);
@@ -293,7 +293,7 @@ class ConversationServiceTest {
         ConversationRepository conversationRepository = mock(ConversationRepository.class);
         ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
-        OpenAiCompatibleClient client = mock(OpenAiCompatibleClient.class);
+        LlmChatClient client = mock(LlmChatClient.class);
         ServerService serverService = mock(ServerService.class);
         ConversationMessageEntity message = new ConversationMessageEntity();
         message.setId(20L);
@@ -313,9 +313,9 @@ class ConversationServiceTest {
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
                 mock(EndpointRepository.class), serverService, client);
 
-        BizException exception = assertThrows(BizException.class, () -> service.chat(6L, chatRequest("Use this image")));
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.chat(6L, chatRequest("Use this image")));
 
-        assertEquals(ErrorCode.LLM_NO_VISION, exception.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.LLM_NO_VISION, exception.getErrorCode());
         verify(client, never()).chat(any());
     }
 
@@ -332,11 +332,11 @@ class ConversationServiceTest {
         when(serverService.getOrThrow(4L)).thenReturn(server);
         authenticate();
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
-                mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService, mock(OpenAiCompatibleClient.class));
+                mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService, mock(LlmChatClient.class));
 
         assertEquals("Paged conversation",
                 service.pageUserConversations(1, 10, " payments ", ConversationStatus.ACTIVE)
-                        .getRecords().get(0).getTitle());
+                        .getRows().get(0).getTitle());
     }
 
     @Test
@@ -349,7 +349,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
-                mock(OpenAiCompatibleClient.class));
+                mock(LlmChatClient.class));
         UpdateConversationRequest request = new UpdateConversationRequest();
         request.setTitle("  Renamed conversation  ");
 
@@ -368,7 +368,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
-                mock(OpenAiCompatibleClient.class));
+                mock(LlmChatClient.class));
 
         assertEquals(ConversationStatus.ARCHIVED, service.archive(6L).getStatus());
         assertEquals(ConversationStatus.ACTIVE, service.restore(6L).getStatus());
@@ -387,12 +387,12 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = service(conversationRepository, messageRepository,
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
-                mock(OpenAiCompatibleClient.class));
+                mock(LlmChatClient.class));
 
-        BizException exception = assertThrows(BizException.class,
+        ServiceException exception = assertThrows(ServiceException.class,
                 () -> service.chat(6L, chatRequest("Continue")));
 
-        assertEquals(ErrorCode.CONVERSATION_ARCHIVED, exception.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.CONVERSATION_ARCHIVED, exception.getErrorCode());
         verify(messageRepository, never()).save(any());
     }
 
@@ -414,7 +414,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
-                mock(OpenAiCompatibleClient.class), mock(EndpointService.class), attachmentService,
+                mock(LlmChatClient.class), mock(EndpointService.class), attachmentService,
                 new LlmProperties(), mock(MockxAgentTools.class), agentRunRepository, mock(AgentRunService.class), operationRepository,
                 new PromptManager(), mockPlanService);
 
@@ -433,7 +433,7 @@ class ConversationServiceTest {
                                                 AttachmentRepository attachmentRepository,
                                                EndpointRepository endpointRepository,
                                                 ServerService serverService,
-                                                OpenAiCompatibleClient client) {
+                                                LlmChatClient client) {
         return new ConversationService(conversationRepository, messageRepository, attachmentRepository,
                 endpointRepository, serverService, client, mock(EndpointService.class), mock(AttachmentService.class),
                 new LlmProperties(), mock(MockxAgentTools.class), mock(AgentRunRepository.class), agentRunService(), mock(AgentRunOperationRepository.class), new PromptManager(), mock(MockPlanService.class));
@@ -444,7 +444,7 @@ class ConversationServiceTest {
                                                 AttachmentRepository attachmentRepository,
                                                 EndpointRepository endpointRepository,
                                                 ServerService serverService,
-                                                OpenAiCompatibleClient client,
+                                                LlmChatClient client,
                                                 LlmProperties properties,
                                                 MockxAgentTools agentTools) {
         return new ConversationService(conversationRepository, messageRepository, attachmentRepository,

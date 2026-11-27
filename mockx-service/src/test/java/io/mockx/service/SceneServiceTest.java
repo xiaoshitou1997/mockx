@@ -7,9 +7,9 @@ import java.util.Arrays;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.dto.scene.CreateSceneRequest;
 import io.mockx.dto.scene.SceneView;
-import io.mockx.dto.PageResult;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.web.Page;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.Protocol;
@@ -102,8 +102,8 @@ class SceneServiceTest {
 
         CreateSceneRequest request = new CreateSceneRequest();
         request.setName("sc"); request.setCondition(mapOf("env", "prod")); request.setResponsePayload(mapOf("p", 1));
-        BizException e = assertThrows(BizException.class, () -> service().create(1L, request));
-        assertEquals(ErrorCode.SCENE_MATCH_CONFLICT, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, request));
+        assertEquals(MockxErrorCodeEnum.SCENE_MATCH_CONFLICT, e.getErrorCode());
     }
 
     @Test
@@ -117,8 +117,8 @@ class SceneServiceTest {
 
         CreateSceneRequest req = new CreateSceneRequest();
         req.setName("bad"); req.setCondition(mapOf("body", mapOf("unknown_field", 1))); req.setResponsePayload(mapOf("body", mapOf()));
-        BizException e = assertThrows(BizException.class, () -> service().create(1L, req));
-        assertEquals(ErrorCode.SCHEMA_VIOLATION, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, req));
+        assertEquals(MockxErrorCodeEnum.SCHEMA_VIOLATION, e.getErrorCode());
     }
 
     @Test
@@ -151,15 +151,15 @@ class SceneServiceTest {
 
         CreateSceneRequest req = new CreateSceneRequest();
         req.setName("bad"); req.setCondition(mapOf("query_params", mapOf("bogus", 1))); req.setResponsePayload(mapOf("payload", 1));
-        BizException e = assertThrows(BizException.class, () -> service().create(1L, req));
-        assertEquals(ErrorCode.SCHEMA_VIOLATION, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, req));
+        assertEquals(MockxErrorCodeEnum.SCHEMA_VIOLATION, e.getErrorCode());
     }
 
     @Test
     void getThrowsWhenSceneMissing() {
         when(sceneRepository.findById(7L)).thenReturn(Optional.empty());
-        BizException e = assertThrows(BizException.class, () -> service().get(7L));
-        assertEquals(ErrorCode.SCENE_NOT_FOUND, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().get(7L));
+        assertEquals(MockxErrorCodeEnum.SCENE_NOT_FOUND, e.getErrorCode());
     }
 
     @Test
@@ -192,9 +192,9 @@ class SceneServiceTest {
         when(sceneRepository.findByEndpointId(1L, pageable))
                 .thenReturn(new PageImpl<>(Collections.singletonList(scene), pageable, 1));
 
-        PageResult<SceneView> result = service().pageByEndpoint(1L, 1, 10);
+        Page<SceneView> result = service().pageByEndpoint(1L, 1, 10);
 
-        assertEquals(50, result.getRecords().get(0).getPriority());
+        assertEquals(50, result.getRows().get(0).getPriority());
         verify(sceneRepository).findByEndpointId(1L, pageable);
     }
 

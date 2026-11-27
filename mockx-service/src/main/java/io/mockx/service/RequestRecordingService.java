@@ -5,8 +5,8 @@ import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.enums.ResponseMode;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.repository.SceneRepository;
@@ -40,9 +40,9 @@ public class RequestRecordingService {
     public RecordedStub record(long serverId, long requestLogId) {
         serverService.getWritableOrThrow(serverId);
         RequestLogEntity log = requestLogRepository.findById(requestLogId)
-                .orElseThrow(() -> BizException.of(ErrorCode.REQUEST_LOG_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND));
         if (!Long.valueOf(serverId).equals(log.getServerId())) {
-            throw BizException.of(ErrorCode.ONLY_RECORD_OWN_SERVER);
+            throw new ServiceException(MockxErrorCodeEnum.ONLY_RECORD_OWN_SERVER);
         }
         return recordSingle(serverId, log);
     }
@@ -114,7 +114,7 @@ public class RequestRecordingService {
     private Map<String, Object> routeOf(RequestLogEntity log) {
         Object route = log.getRequestPayload().get("route");
         if (!(route instanceof Map<?, ?>)) {
-            throw BizException.of(ErrorCode.NO_RECORDABLE_ROUTE);
+            throw new ServiceException(MockxErrorCodeEnum.NO_RECORDABLE_ROUTE);
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.putAll((Map<String, Object>) route);

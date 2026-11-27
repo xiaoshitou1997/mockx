@@ -1,5 +1,9 @@
 package io.mockx.service;
 
+import io.mockx.exception.MockxErrorCodeEnum;
+
+import io.mockx.common.error.ServiceException;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -94,30 +98,32 @@ class ScriptEngineServiceTest {
 
     @Test
     void executeThrowsForUnknownLanguage() {
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        io.mockx.common.error.ServiceException e = assertThrows(io.mockx.common.error.ServiceException.class,
                 () -> service().execute("nonexistent-lang", "x", "HTTP", new LinkedHashMap<>()));
-        assertTrue(e.getMessage().contains("脚本语言不可用"));
+        assertEquals(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, e.getErrorCode());
     }
 
     @Test
     void executeThrowsWhenScriptThrows() {
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        io.mockx.common.error.ServiceException e = assertThrows(io.mockx.common.error.ServiceException.class,
                 () -> service().execute("js", "throw new Error('boom');", "HTTP", new LinkedHashMap<>()));
-        assertTrue(e.getCause() != null);
+        assertEquals(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED, e.getErrorCode());
     }
 
     @Test
     void executeThrowsWhenScriptTimesOut() {
         long start = System.currentTimeMillis();
-        assertThrows(IllegalStateException.class,
+        io.mockx.common.error.ServiceException e = assertThrows(io.mockx.common.error.ServiceException.class,
                 () -> service().execute("js", "java.lang.Thread.sleep(100000);", "HTTP", new LinkedHashMap<>()));
         long elapsed = System.currentTimeMillis() - start;
+        assertEquals(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT, e.getErrorCode());
         assertTrue(elapsed >= 1900, "应受 2s 超时约束，实际 " + elapsed + "ms");
     }
 
     @Test
     void executeThrowsWhenResultNotAMap() {
-        assertThrows(IllegalStateException.class,
+        io.mockx.common.error.ServiceException e = assertThrows(io.mockx.common.error.ServiceException.class,
                 () -> service().execute("js", "response = 'just a string';", "HTTP", new LinkedHashMap<>()));
+        assertEquals(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED, e.getErrorCode());
     }
 }

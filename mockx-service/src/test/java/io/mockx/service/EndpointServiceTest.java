@@ -7,8 +7,8 @@ import io.mockx.dto.endpoint.CreateEndpointRequest;
 import io.mockx.dto.endpoint.EndpointView;
 import io.mockx.dto.endpoint.UpdateEndpointRequest;
 import io.mockx.enums.ResponseMode;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.repository.EndpointRepository;
@@ -90,8 +90,8 @@ class EndpointServiceTest {
         other.setId(9L); other.setRoute(mapOf("method", "POST", "path", "/a"));
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.singletonList(other));
 
-        BizException e = assertThrows(BizException.class, () -> service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a"))));
-        assertEquals(ErrorCode.ROUTE_CONFLICT, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a"))));
+        assertEquals(MockxErrorCodeEnum.ROUTE_CONFLICT, e.getErrorCode());
     }
 
     @Test
@@ -101,8 +101,8 @@ class EndpointServiceTest {
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
 
         CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseMode.SCRIPT, null, null);
-        BizException e = assertThrows(BizException.class, () -> service().create(1L, r));
-        assertEquals(ErrorCode.SCRIPT_REQUIRES_LANG_CONTENT, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, r));
+        assertEquals(MockxErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT, e.getErrorCode());
         verify(endpointRepository, never()).save(any());
     }
 
@@ -114,8 +114,8 @@ class EndpointServiceTest {
         when(scriptEngineService.supportedLanguages()).thenReturn(Collections.singletonList("js"));
 
         CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseMode.SCRIPT, "python", "x");
-        BizException e = assertThrows(BizException.class, () -> service().create(1L, r));
-        assertEquals(ErrorCode.SCRIPT_LANGUAGE_UNAVAILABLE, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, r));
+        assertEquals(MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, e.getErrorCode());
     }
 
     @Test
@@ -136,8 +136,8 @@ class EndpointServiceTest {
     @Test
     void getThrowsWhenEndpointMissing() {
         when(endpointRepository.findById(7L)).thenReturn(Optional.empty());
-        BizException e = assertThrows(BizException.class, () -> service().get(7L));
-        assertEquals(ErrorCode.ENDPOINT_NOT_FOUND, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().get(7L));
+        assertEquals(MockxErrorCodeEnum.ENDPOINT_NOT_FOUND, e.getErrorCode());
     }
 
     @Test

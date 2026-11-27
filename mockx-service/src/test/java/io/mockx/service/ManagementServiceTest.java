@@ -12,8 +12,8 @@ import io.mockx.dto.server.ManagementOverviewView;
 import io.mockx.enums.ServerStatus;
 import io.mockx.enums.Protocol;
 import io.mockx.entity.ServerEntity;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
 import io.mockx.repository.ServerRepository;
 import org.junit.jupiter.api.Test;
@@ -50,9 +50,9 @@ class ManagementServiceTest {
     @Test
     void overviewThrowsWhenServerMissing() {
         when(serverRepository.findById(9L)).thenReturn(Optional.empty());
-        BizException e = assertThrows(BizException.class,
+        ServiceException e = assertThrows(ServiceException.class,
                 () -> new ManagementService(serverRepository, serverCacheManager, serverStoreManager, requestLogService).overview(9L, 10));
-        assertEquals(ErrorCode.SERVER_NOT_FOUND, e.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.SERVER_NOT_FOUND, e.getErrorCode());
     }
 
     @Test

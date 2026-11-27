@@ -6,8 +6,8 @@ import io.mockx.dto.dashboard.DashboardView;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.ServerStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.log.RequestLogStatus;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
@@ -124,9 +124,10 @@ class DashboardServiceTest {
     void otherUserCannotViewEndpointDashboard() {
         authenticate(2L, "USER");
 
-        BizException exception = assertThrows(BizException.class, () -> service.endpoint(20L));
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.endpoint(20L));
 
-        assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
+        // 无工作区 Server 的越权读在 ServerService.getOrThrow 归属校验处拒绝（SERVER_FORBIDDEN）
+        assertEquals(MockxErrorCodeEnum.SERVER_FORBIDDEN, exception.getErrorCode());
         verifyNoInteractions(requestLogRepository);
     }
 
@@ -168,9 +169,9 @@ class DashboardServiceTest {
     void mineRequiresWorkspaceContext() {
         authenticate(2L, "USER");
 
-        BizException exception = assertThrows(BizException.class, () -> service.mine(null, 168));
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.mine(null, 168));
 
-        assertEquals(ErrorCode.WORKSPACE_REQUIRED, exception.getErrorCode());
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_REQUIRED, exception.getErrorCode());
         verifyNoInteractions(workspaceService, requestLogRepository);
     }
 
@@ -186,7 +187,7 @@ class DashboardServiceTest {
         when(requestLogRepository.countByStatus(RequestLogStatus.MATCHED)).thenReturn(80L);
         when(requestLogRepository.findDashboardSince(any(LocalDateTime.class)))
                 .thenReturn(Collections.emptyList());
-        when(serverRepository.findAll()).thenReturn(Collections.emptyList());
+        when(serverRepository.findAllNames()).thenReturn(Collections.emptyList());
 
         DashboardView view = service.admin(168);
 

@@ -7,8 +7,8 @@ import io.mockx.dto.server.ManagementOverviewView;
 import io.mockx.dto.server.ServerSummaryView;
 import io.mockx.dto.requestlog.RequestLogView;
 import io.mockx.entity.ServerEntity;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
 import io.mockx.repository.ServerRepository;
 import io.mockx.service.cache.ServerCacheManager;
@@ -59,7 +59,7 @@ public class ManagementService {
 
     public ManagementOverviewView overview(long serverId, int logLimit) {
         ServerEntity server = serverService == null
-                ? serverRepository.findById(serverId).orElseThrow(() -> BizException.of(ErrorCode.SERVER_NOT_FOUND))
+                ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SERVER_NOT_FOUND))
                 : serverService.getOrThrow(serverId);
 
         ServerSummaryView serverView = new ServerSummaryView(

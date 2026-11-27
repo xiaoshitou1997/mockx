@@ -1,6 +1,6 @@
 package io.mockx.service;
 
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.audit.AuditLogView;
 import io.mockx.entity.AuditLogEntity;
 import io.mockx.enums.AuditAction;
@@ -71,11 +71,11 @@ class AuditLogServiceTest {
         when(auditLogRepository.findPage(5L, AuditAction.UPDATE, AuditResourceType.ENDPOINT,
                 "orders", pageable)).thenReturn(new PageImpl<>(Collections.singletonList(audit), pageable, 1));
 
-        PageResult<AuditLogView> result = service.page(5L, 1, 20, AuditAction.UPDATE,
+        Page<AuditLogView> result = service.page(5L, 1, 20, AuditAction.UPDATE,
                 AuditResourceType.ENDPOINT, " orders ");
 
         verify(workspaceService).requireRead(5L);
-        assertEquals("orders", result.getRecords().get(0).getResourceName());
+        assertEquals("orders", result.getRows().get(0).getResourceName());
     }
 
     private void authenticate() {

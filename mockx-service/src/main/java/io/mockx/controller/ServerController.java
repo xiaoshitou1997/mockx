@@ -1,12 +1,12 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
 import io.mockx.dto.server.ManagementOverviewView;
 import io.mockx.dto.server.RecordAllResultView;
 import io.mockx.dto.server.ServerExportView;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.server.ConnectionInfo;
 import io.mockx.dto.server.CreateServerRequest;
 import io.mockx.dto.server.ServerView;
@@ -145,7 +145,7 @@ public class ServerController {
 
     @GetMapping
     @RequirePermission(Permission.SERVER_LIST)
-    public ApiResponse<PageResult<ServerView>> page(
+    public ApiResponse<Page<ServerView>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size,
@@ -162,7 +162,7 @@ public class ServerController {
 
     @GetMapping("/{id}/requests")
     @RequirePermission(Permission.REQUEST_LOG_VIEW)
-    public ApiResponse<PageResult<RequestLogView>> requestLogs(
+    public ApiResponse<Page<RequestLogView>> requestLogs(
             @PathVariable Long id,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "20") long size,

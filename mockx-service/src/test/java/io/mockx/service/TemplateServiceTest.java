@@ -1,6 +1,6 @@
 package io.mockx.service;
 
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.template.EndpointTemplate;
 import io.mockx.dto.template.SceneTemplate;
 import io.mockx.dto.template.ServerTemplate;
@@ -12,8 +12,8 @@ import io.mockx.entity.TemplateSceneEntity;
 import io.mockx.enums.Protocol;
 import io.mockx.enums.ResponseMode;
 import io.mockx.enums.TemplateScope;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -90,7 +90,7 @@ class TemplateServiceTest {
                 eq(TemplateScope.USER), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(mine)));
 
-        PageResult<TemplateEntity> result = service().page(
+        Page<TemplateEntity> result = service().page(
                 2, 25, " billing ", "http", " web ", "user");
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -98,9 +98,8 @@ class TemplateServiceTest {
                 eq(TemplateScope.USER), eq(2L), eq("billing"), eq(Protocol.HTTP), eq("web"),
                 eq(TemplateScope.USER), pageable.capture());
         assertEquals(1, result.getTotal());
-        assertEquals(2, result.getPage());
-        assertEquals(25, result.getSize());
-        assertEquals(mine, result.getRecords().get(0));
+        // 分页结构不回显 page/size：参数语义由 Pageable 捕获断言承担（pageNumber 0 基 + 钳制后 pageSize）
+        assertEquals(mine, result.getRows().get(0));
         assertEquals(1, pageable.getValue().getPageNumber());
         assertEquals(25, pageable.getValue().getPageSize());
     }
@@ -113,18 +112,22 @@ class TemplateServiceTest {
                 eq(TemplateScope.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
-        PageResult<TemplateEntity> result = service().page(0, 0, null, null, null, null);
+        Page<TemplateEntity> result = service().page(0, 0, null, null, null, null);
 
-        assertEquals(1, result.getRecords().size());
-        assertEquals(1, result.getPage());
-        assertEquals(1, result.getSize());
+        assertEquals(1, result.getRows().size());
+        // page=0/size=0 经 PageUtils 归一为 page=1/size=1（Pageable 0 基：pageNumber=0、pageSize=1）
+        ArgumentCaptor<Pageable> normalized = ArgumentCaptor.forClass(Pageable.class);
+        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScope.SYSTEM)),
+                eq(TemplateScope.USER), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
+        assertEquals(0, normalized.getValue().getPageNumber());
+        assertEquals(1, normalized.getValue().getPageSize());
     }
 
     @Test
     void getOrThrowMissingThrowsNotFound() {
         when(templateRepository.findById(7L)).thenReturn(Optional.empty());
-        BizException e = assertThrows(BizException.class, () -> service().getOrThrow(7L));
-        assertEquals(ErrorCode.TEMPLATE_NOT_FOUND, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().getOrThrow(7L));
+        assertEquals(MockxErrorCodeEnum.TEMPLATE_NOT_FOUND, e.getErrorCode());
     }
 
     @Test
@@ -224,8 +227,8 @@ class TemplateServiceTest {
         when(serverRepository.countByUserIdAndName(eq(5L), any(), any())).thenReturn(0L);
         when(serverRepository.countByPort(anyInt(), any())).thenReturn(1L);
 
-        BizException e = assertThrows(BizException.class, () -> service().instantiate(1L, 5L, "svc", 9000));
-        assertEquals(ErrorCode.PORT_IN_USE, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().instantiate(1L, 5L, "svc", 9000));
+        assertEquals(MockxErrorCodeEnum.PORT_IN_USE, e.getErrorCode());
     }
 
     @Test
@@ -276,8 +279,8 @@ class TemplateServiceTest {
     @Test
     void deleteRejectsSystemTemplate() {
         when(templateRepository.findById(1L)).thenReturn(Optional.of(template(1L, "s", Protocol.HTTP, null, TemplateScope.SYSTEM)));
-        BizException e = assertThrows(BizException.class, () -> service().delete(1L));
-        assertEquals(ErrorCode.SYSTEM_TEMPLATE_CANNOT_DELETE, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().delete(1L));
+        assertEquals(MockxErrorCodeEnum.SYSTEM_TEMPLATE_CANNOT_DELETE, e.getErrorCode());
     }
 
     @Test
@@ -286,8 +289,8 @@ class TemplateServiceTest {
         TemplateEntity t = template(1L, "s", Protocol.HTTP, null, TemplateScope.USER);
         t.setUserId(1L);
         when(templateRepository.findById(1L)).thenReturn(Optional.of(t));
-        BizException e = assertThrows(BizException.class, () -> service().delete(1L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().delete(1L));
+        assertEquals(MockxErrorCodeEnum.TEMPLATE_FORBIDDEN, e.getErrorCode());
     }
 
     @Test

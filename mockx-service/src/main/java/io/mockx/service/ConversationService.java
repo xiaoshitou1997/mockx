@@ -1,8 +1,7 @@
 package io.mockx.service;
 
-import org.springframework.data.domain.Page;
 import org.springframework.util.CollectionUtils;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.llm.AgentResult;
 import io.mockx.dto.llm.AgentRunView;
 import io.mockx.dto.llm.MockPlan;
@@ -36,8 +35,8 @@ import io.mockx.enums.AgentRunStatus;
 import io.mockx.enums.AgentMode;
 import io.mockx.enums.AgentRunOperationStatus;
 import io.mockx.enums.ConversationStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.ConversationMessageRepository;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.AgentRunOperationRepository;
@@ -53,6 +52,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
@@ -73,7 +73,7 @@ public class ConversationService {
     private final AttachmentRepository attachmentRepository;
     private final EndpointRepository endpointRepository;
     private final ServerService serverService;
-    private final OpenAiCompatibleClient client;
+    private final LlmChatClient client;
     private final EndpointService endpointService;
     private final AttachmentService attachmentService;
     private final LlmProperties llmProperties;
@@ -90,7 +90,7 @@ public class ConversationService {
                                AttachmentRepository attachmentRepository,
                                EndpointRepository endpointRepository,
                                ServerService serverService,
-                               OpenAiCompatibleClient client,
+                               LlmChatClient client,
                                EndpointService endpointService,
                                AttachmentService attachmentService,
                                LlmProperties llmProperties,
@@ -121,17 +121,17 @@ public class ConversationService {
     public ConversationView createConversation(Long serverId, Long endpointId, CreateConversationRequest request) {
         // 2026-09-20 裁决：admin 为纯管理角色，不参与业务对话（收回 2026-09"兼具普通用户"裁决）
         if (SecurityUtils.isAdmin())
-            throw BizException.of(ErrorCode.ADMIN_CANNOT_CREATE_CONVERSATION);
+            throw new ServiceException(MockxErrorCodeEnum.ADMIN_CANNOT_CREATE_CONVERSATION);
         Long resolvedServerId = serverId;
         Long resolvedEndpointId = endpointId != null ? endpointId : request.getEndpointId();
         if (resolvedEndpointId != null) {
             EndpointEntity endpoint = endpointService.getOrThrow(resolvedEndpointId);
             resolvedServerId = endpoint.getServerId();
             if (serverId != null && !serverId.equals(resolvedServerId)) {
-                throw BizException.of(ErrorCode.ENDPOINT_NOT_BELONG_TO_SERVER);
+                throw new ServiceException(MockxErrorCodeEnum.ENDPOINT_NOT_BELONG_TO_SERVER);
             }
         } else if (resolvedServerId == null) {
-            throw BizException.of(ErrorCode.NEED_SERVER_OR_ENDPOINT);
+            throw new ServiceException(MockxErrorCodeEnum.NEED_SERVER_OR_ENDPOINT);
         } else {
             serverService.getOrThrow(resolvedServerId);
         }
@@ -143,24 +143,31 @@ public class ConversationService {
         return toView(conversationRepository.save(entity));
     }
 
+    /** 侧栏会话列表单次返回上限；更大规模走分页接口（pageConversations）。 */
+    private static final int LIST_LIMIT = 200;
+
     public List<ConversationView> listConversations(Long serverId) {
         serverService.getOrThrow(serverId);
         Long userId = SecurityUtils.currentUserId();
-        return conversationRepository.findByServerIdOrderByIdDesc(serverId).stream().filter(c -> userId.equals(c.getUserId()))
-                .map(this::toView).collect(Collectors.toList());
+        // 用户本人会话 + 数量上限（有界列表），替代旧实现的全量拉取后内存过滤
+        return conversationRepository
+                .findByServerIdAndUserId(serverId, userId, PageRequest.of(0, LIST_LIMIT))
+                .getContent().stream().map(this::toView).collect(Collectors.toList());
     }
 
-    public PageResult<ConversationView> pageConversations(Long serverId, long page, long size) {
+    public Page<ConversationView> pageConversations(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<ConversationEntity> result = conversationRepository
+        var result = conversationRepository
                 .findByServerIdAndUserId(serverId, SecurityUtils.currentUserId(), pageable);
-        return new PageResult<>(result.getTotalElements(), page, size,
-                result.getContent().stream().map(this::toView).collect(Collectors.toList()));
+        return new Page<>(result.getContent().stream().map(this::toView).collect(Collectors.toList()), result.getTotalElements());
     }
 
     public List<UserConversationView> listUserConversations() {
-        List<ConversationEntity> conversations = conversationRepository.findByUserIdOrderByIdDesc(SecurityUtils.currentUserId());
+        // 有界列表：跨服务器侧栏最多返回最近 LIST_LIMIT 条，更早会话走分页接口
+        List<ConversationEntity> conversations = conversationRepository
+                .findByUserId(SecurityUtils.currentUserId(), PageRequest.of(0, LIST_LIMIT))
+                .getContent();
         List<Long> endpointIds = conversations.stream().map(ConversationEntity::getEndpointId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
         Map<Long, String> endpointNames = endpointIds.isEmpty() ? Collections.<Long, String>emptyMap()
                 : endpointRepository.findAllById(endpointIds).stream().collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
@@ -178,15 +185,15 @@ public class ConversationService {
                 .orElse(Collections.<Long, String>emptyMap());
         UserConversationView view = userConversationView(conversation, endpointNames);
         if (view == null) {
-            throw BizException.of(ErrorCode.CONVERSATION_SERVER_NOT_FOUND);
+            throw new ServiceException(MockxErrorCodeEnum.CONVERSATION_SERVER_NOT_FOUND);
         }
         return view;
     }
 
-    public PageResult<UserConversationView> pageUserConversations(long page, long size, String keyword,
+    public Page<UserConversationView> pageUserConversations(long page, long size, String keyword,
                                                                    ConversationStatus status) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<ConversationEntity> result = conversationRepository
+        var result = conversationRepository
                 .searchByUserId(SecurityUtils.currentUserId(), StringUtils.trimToEmpty(keyword), status, pageable);
         List<Long> endpointIds = result.getContent().stream().map(ConversationEntity::getEndpointId)
                 .filter(Objects::nonNull).distinct().collect(Collectors.toList());
@@ -196,7 +203,7 @@ public class ConversationService {
         List<UserConversationView> views = result.getContent().stream()
                 .map(conversation -> userConversationView(conversation, endpointNames))
                 .filter(Objects::nonNull).collect(Collectors.toList());
-        return new PageResult<>(result.getTotalElements(), page, size, views);
+        return new Page<>(views, result.getTotalElements());
     }
 
     @Transactional
@@ -246,8 +253,8 @@ public class ConversationService {
                     serverService.getOrThrow(conversation.getServerId()).getName(), conversation.getEndpointId(),
                     conversation.getEndpointId() == null ? null : endpointNames.get(conversation.getEndpointId()),
                     conversation.getTitle(), conversation.getStatus(), conversation.getCreatedAt(), conversation.getUpdatedAt());
-        } catch (BizException ex) {
-            if (ex.getErrorCode() == ErrorCode.SERVER_NOT_FOUND) {
+        } catch (ServiceException ex) {
+            if (ex.getErrorCode() == MockxErrorCodeEnum.SERVER_NOT_FOUND) {
                 return null;
             }
             throw ex;
@@ -262,7 +269,7 @@ public class ConversationService {
 
     public MessageView chatWithAttachments(Long conversationId, String content, List<MultipartFile> files, AgentMode mode) {
         if (StringUtils.isBlank(content) && (CollectionUtils.isEmpty(files))) {
-            throw BizException.of(ErrorCode.MESSAGE_OR_ATTACHMENT_REQUIRED);
+            throw new ServiceException(MockxErrorCodeEnum.MESSAGE_OR_ATTACHMENT_REQUIRED);
         }
         ConversationEntity conversation = activeConversationForCurrentUser(conversationId);
         ConversationMessageEntity message = saveMessage(conversation, "user", StringUtils.defaultIfBlank(content, ""));
@@ -304,9 +311,9 @@ public class ConversationService {
     public void cancelAgentRun(Long conversationId, Long runId) {
         activeConversationForCurrentUser(conversationId);
         AgentRunEntity run = agentRunRepository.findByIdAndConversationId(runId, conversationId)
-                .orElseThrow(() -> BizException.of(ErrorCode.NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.MESSAGE_NOT_FOUND));
         if (run.getStatus() != AgentRunStatus.RUNNING) {
-            throw BizException.of(ErrorCode.NOT_FOUND);
+            throw new ServiceException(MockxErrorCodeEnum.MESSAGE_NOT_FOUND);
         }
         run.setStatus(AgentRunStatus.CANCELLED);
         agentRunRepository.save(run);
@@ -615,7 +622,7 @@ public class ConversationService {
         for (AttachmentEntity attachment : attachments) {
             if (isImage(attachment)) {
                 if (!client.supportsVision()) {
-                    throw BizException.of(ErrorCode.LLM_NO_VISION);
+                    throw new ServiceException(MockxErrorCodeEnum.LLM_NO_VISION);
                 }
                 parts.add(imagePart(attachment));
             } else {
@@ -658,7 +665,7 @@ public class ConversationService {
     }
 
     private ConversationEntity conversationForCurrentUser(Long id) {
-        ConversationEntity entity = conversationRepository.findById(id).orElseThrow(() -> BizException.of(ErrorCode.CONVERSATION_NOT_FOUND));
+        ConversationEntity entity = conversationRepository.findById(id).orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.CONVERSATION_NOT_FOUND));
         ensureCurrentUser(entity.getUserId());
         serverService.getOrThrow(entity.getServerId());
         return entity;
@@ -667,14 +674,14 @@ public class ConversationService {
     private ConversationEntity activeConversationForCurrentUser(Long id) {
         ConversationEntity conversation = conversationForCurrentUser(id);
         if (conversation.getStatus() == ConversationStatus.ARCHIVED) {
-            throw BizException.of(ErrorCode.CONVERSATION_ARCHIVED);
+            throw new ServiceException(MockxErrorCodeEnum.CONVERSATION_ARCHIVED);
         }
         return conversation;
     }
 
     private void ensureCurrentUser(Long userId) {
         if (!SecurityUtils.currentUserId().equals(userId)) {
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.CONVERSATION_FORBIDDEN);
         }
     }
 
@@ -751,7 +758,7 @@ public class ConversationService {
             plan = JsonUtils.convertValue(values.get("plan"), MockPlan.class);
         } catch (IllegalArgumentException e) {
             // 模型生成的字段类型不符（如把对象字段生成为数组）时返回明确业务错误而非 500
-            throw BizException.of(ErrorCode.MOCK_PLAN_INVALID);
+            throw new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_INVALID);
         }
         return mockPlanService.createDraft(conversation, plan);
     }

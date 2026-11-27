@@ -23,7 +23,7 @@ class HealthControllerTest {
     void healthIsPubliclyReachable() throws Exception {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.code").value("OK"))
                 .andExpect(jsonPath("$.data.status").value("UP"));
     }
 }

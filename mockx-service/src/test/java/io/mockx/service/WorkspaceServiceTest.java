@@ -5,8 +5,8 @@ import io.mockx.entity.UserEntity;
 import io.mockx.entity.WorkspaceEntity;
 import io.mockx.entity.WorkspaceMemberEntity;
 import io.mockx.enums.WorkspaceMemberRole;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -74,15 +74,15 @@ class WorkspaceServiceTest {
     void createRejectsAdmin() {
         // 2026-09-20 裁决：admin 为纯管理角色，不创建业务工作区
         authenticate(1L, true);
-        BizException e = assertThrows(BizException.class, () -> service().create("admin-ws"));
-        assertEquals(ErrorCode.ADMIN_CANNOT_CREATE_WORKSPACE, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create("admin-ws"));
+        assertEquals(MockxErrorCodeEnum.ADMIN_CANNOT_CREATE_WORKSPACE, e.getErrorCode());
     }
 
     @Test
     void createRejectsBlankName() {
         authenticate(2L, false);
-        BizException e = assertThrows(BizException.class, () -> service().create("   "));
-        assertEquals(ErrorCode.WORKSPACE_NAME_EMPTY, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().create("   "));
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_NAME_EMPTY, e.getErrorCode());
     }
 
     @Test
@@ -90,10 +90,14 @@ class WorkspaceServiceTest {
         authenticate(2L, false);
         when(workspaceRepository.save(any(WorkspaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        WorkspaceEntity w = service().create("  my-ws  ");
+        WorkspaceView w = service().create("  my-ws  ");
 
         assertEquals("my-ws", w.getName());
-        assertEquals(2L, w.getUserId());
+        assertEquals("OWNER", w.getRole());
+        // 所有者归属在落库实体上：捕获 save 实体验证 userId
+        org.mockito.ArgumentCaptor<WorkspaceEntity> captor = org.mockito.ArgumentCaptor.forClass(WorkspaceEntity.class);
+        org.mockito.Mockito.verify(workspaceRepository).save(captor.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(2L, captor.getValue().getUserId());
     }
 
     @Test
@@ -101,16 +105,16 @@ class WorkspaceServiceTest {
         // 2026-09-20 裁决：requireOwner 只认所有权，admin 非所有者一律拒绝
         authenticate(1L, true);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 2L)));
-        BizException e = assertThrows(BizException.class, () -> service().requireOwner(5L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().requireOwner(5L));
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
     void requireOwnerRejectsNonOwner() {
         authenticate(9L, false);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
-        BizException e = assertThrows(BizException.class, () -> service().requireOwner(5L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().requireOwner(5L));
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
@@ -124,8 +128,8 @@ class WorkspaceServiceTest {
     void requireWriteRejectsAdminEvenAsMember() {
         // 2026-09-20 裁决：admin 只读，即使被加为工作区成员也不可写
         authenticate(1L, true);
-        BizException e = assertThrows(BizException.class, () -> service().requireWrite(5L));
-        assertEquals(ErrorCode.ADMIN_ONLY_VIEW, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().requireWrite(5L));
+        assertEquals(MockxErrorCodeEnum.ADMIN_ONLY_VIEW, e.getErrorCode());
     }
 
     @Test
@@ -135,8 +139,8 @@ class WorkspaceServiceTest {
         WorkspaceMemberEntity member = new WorkspaceMemberEntity();
         member.setRole(WorkspaceMemberRole.VIEWER);
         when(memberRepository.findByWorkspaceIdAndUserId(5L, 9L)).thenReturn(Optional.of(member));
-        BizException e = assertThrows(BizException.class, () -> service().requireWrite(5L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().requireWrite(5L));
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
@@ -154,8 +158,8 @@ class WorkspaceServiceTest {
         authenticate(9L, false);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
         when(memberRepository.findByWorkspaceIdAndUserId(5L, 9L)).thenReturn(Optional.empty());
-        BizException e = assertThrows(BizException.class, () -> service().requireRead(5L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().requireRead(5L));
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
@@ -168,8 +172,8 @@ class WorkspaceServiceTest {
     void addMemberRejectsInvalidRole() {
         authenticate(1L, false);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
-        BizException e = assertThrows(BizException.class, () -> service().addMember(5L, "bob", "SUPERUSER"));
-        assertEquals(ErrorCode.INVALID_WORKSPACE_ROLE, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().addMember(5L, "bob", "SUPERUSER"));
+        assertEquals(MockxErrorCodeEnum.INVALID_WORKSPACE_ROLE, e.getErrorCode());
     }
 
     @Test
@@ -177,8 +181,8 @@ class WorkspaceServiceTest {
         authenticate(1L, false);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
         when(userRepository.findByUsername("ghost")).thenReturn(null);
-        BizException e = assertThrows(BizException.class, () -> service().addMember(5L, "ghost", "EDITOR"));
-        assertEquals(ErrorCode.USER_NOT_FOUND, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().addMember(5L, "ghost", "EDITOR"));
+        assertEquals(MockxErrorCodeEnum.USER_NOT_FOUND, e.getErrorCode());
     }
 
     @Test
@@ -198,8 +202,8 @@ class WorkspaceServiceTest {
     void renameRejectsBlankName() {
         authenticate(1L, false);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
-        BizException e = assertThrows(BizException.class, () -> service().rename(5L, ""));
-        assertEquals(ErrorCode.WORKSPACE_NAME_EMPTY, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().rename(5L, ""));
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_NAME_EMPTY, e.getErrorCode());
     }
 
     @Test
@@ -208,25 +212,26 @@ class WorkspaceServiceTest {
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
         when(workspaceRepository.save(any(WorkspaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        WorkspaceEntity w = service().rename(5L, "  new-name  ");
+        WorkspaceView w = service().rename(5L, "  new-name  ");
 
         assertEquals("new-name", w.getName());
+        assertEquals("OWNER", w.getRole());
     }
 
     @Test
     void removeMemberRejectsNonOwnerNonSelf() {
         authenticate(9L, false);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
-        BizException e = assertThrows(BizException.class, () -> service().removeMember(5L, 7L));
-        assertEquals(ErrorCode.FORBIDDEN, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().removeMember(5L, 7L));
+        assertEquals(MockxErrorCodeEnum.WORKSPACE_FORBIDDEN, e.getErrorCode());
     }
 
     @Test
     void removeMemberRejectsOwnerRemovingSelf() {
         authenticate(1L, false);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
-        BizException e = assertThrows(BizException.class, () -> service().removeMember(5L, 1L));
-        assertEquals(ErrorCode.CANNOT_REMOVE_OWNER, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().removeMember(5L, 1L));
+        assertEquals(MockxErrorCodeEnum.CANNOT_REMOVE_OWNER, e.getErrorCode());
     }
 
     @Test
@@ -247,8 +252,8 @@ class WorkspaceServiceTest {
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
         UserEntity target = new UserEntity(); target.setId(1L);
         when(userRepository.findByUsername("u1")).thenReturn(target);
-        BizException e = assertThrows(BizException.class, () -> service().transferOwnership(5L, "u1"));
-        assertEquals(ErrorCode.CANNOT_TRANSFER_TO_SELF, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, () -> service().transferOwnership(5L, "u1"));
+        assertEquals(MockxErrorCodeEnum.CANNOT_TRANSFER_TO_SELF, e.getErrorCode());
     }
 
     @Test

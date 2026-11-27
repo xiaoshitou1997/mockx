@@ -1,9 +1,10 @@
 package io.mockx.service;
 
 import org.apache.commons.lang3.StringUtils;
+import io.mockx.config.RequestLogProperties;
 import io.mockx.protocol.log.RequestLogStatus;
 import io.mockx.util.PageUtils;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.requestlog.RequestLogQuery;
 import io.mockx.dto.requestlog.RequestLogSettingsView;
 import io.mockx.dto.requestlog.RequestLogView;
@@ -11,8 +12,8 @@ import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
 import io.mockx.repository.EndpointRepository;
@@ -22,10 +23,8 @@ import io.mockx.repository.ServerRepository;
 import io.mockx.security.SecurityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.TaskRejectedException;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -60,13 +59,12 @@ public class RequestLogService implements RequestLogSink {
     private final SceneRepository sceneRepository;
     private final ServerService serverService;
     private final WorkspaceService workspaceService;
+    private final RequestLogProperties requestLogProperties;
 
-    @Value("${mockx.request-log.retention-hours:168}")
-    private int retentionHours;
-
+    /** 测试便捷构造：保留期显式按历史默认 168h 设定（夹具语义，非生产默认值）。 */
     public RequestLogService(RequestLogRepository requestLogRepository,
                              ThreadPoolTaskExecutor requestLogExecutor) {
-        this(requestLogRepository, requestLogExecutor, null, null, null, null, null);
+        this(requestLogRepository, requestLogExecutor, null, null, null, null, null, retentionHoursOf(168));
     }
 
     @Autowired
@@ -76,7 +74,8 @@ public class RequestLogService implements RequestLogSink {
                              EndpointRepository endpointRepository,
                              SceneRepository sceneRepository,
                              ServerService serverService,
-                             WorkspaceService workspaceService) {
+                             WorkspaceService workspaceService,
+                             RequestLogProperties requestLogProperties) {
         this.requestLogRepository = requestLogRepository;
         this.requestLogExecutor = requestLogExecutor;
         this.serverRepository = serverRepository;
@@ -84,41 +83,46 @@ public class RequestLogService implements RequestLogSink {
         this.sceneRepository = sceneRepository;
         this.serverService = serverService;
         this.workspaceService = workspaceService;
+        this.requestLogProperties = requestLogProperties;
+    }
+
+    private static RequestLogProperties retentionHoursOf(int hours) {
+        RequestLogProperties properties = new RequestLogProperties();
+        properties.setRetentionHours(hours);
+        return properties;
     }
 
     @Scheduled(fixedRate = 3600000)
     @Transactional
     public void cleanupOldLogs() {
-        LocalDateTime before = LocalDateTime.now().minusHours(retentionHours);
+        LocalDateTime before = LocalDateTime.now().minusHours(requestLogProperties.getRetentionHours());
         int deleted = requestLogRepository.deleteOlderThan(before);
         if (deleted > 0) {
-            log.info("清理过期请求日志: 删除 {} 条 (retention={}h)", deleted, retentionHours);
+            log.info("清理过期请求日志: 删除 {} 条 (retention={}h)", deleted, requestLogProperties.getRetentionHours());
         }
     }
 
-    // readOnly 事务：PostgreSQL 下 @Lob 列（oid）的读取要求非 auto-commit 连接
+    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
-    public PageResult<RequestLogView> pageByServer(long serverId, long page, long size, String status, Long endpointId) {
+    public Page<RequestLogView> pageByServer(long serverId, long page, long size, String status, Long endpointId) {
         if (serverService != null) {
             serverService.getOrThrow(serverId);
         }
         PageRequest pageable = PageUtils.of(page, size,
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<RequestLogEntity> result;
-        if (endpointId != null) {
-            result = requestLogRepository.findByServerIdAndEndpointIdOrderByCreatedAtDesc(serverId, endpointId, pageable);
-        } else if (StringUtils.isNotBlank(status)) {
-            result = requestLogRepository.findByServerIdAndStatusOrderByCreatedAtDesc(serverId,
-                    RequestLogStatus.valueOf(status), pageable);
-        } else {
-            result = requestLogRepository.findByServerIdOrderByCreatedAtDesc(serverId, pageable);
-        }
+        // Spring Page 经 var 推断止步本方法内部（与本方 common.web.Page 同简名，不显式写出类型）
+        var result = endpointId != null
+                ? requestLogRepository.findByServerIdAndEndpointIdOrderByCreatedAtDesc(serverId, endpointId, pageable)
+                : StringUtils.isNotBlank(status)
+                        ? requestLogRepository.findByServerIdAndStatusOrderByCreatedAtDesc(serverId,
+                                RequestLogStatus.valueOf(status), pageable)
+                        : requestLogRepository.findByServerIdOrderByCreatedAtDesc(serverId, pageable);
         List<RequestLogView> views = toViews(result.getContent());
-        return new PageResult<>(result.getTotalElements(), page, size, views);
+        return new Page<>(views, result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
-    public PageResult<RequestLogView> page(Long workspaceId, RequestLogQuery query) {
+    public Page<RequestLogView> page(Long workspaceId, RequestLogQuery query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         int safeSize = (int) Math.min(Math.max(query.getSize(), 1), MAXIMUM_PAGE_SIZE);
         long safePage = Math.max(query.getPage(), 1);
@@ -146,8 +150,8 @@ public class RequestLogService implements RequestLogSink {
             if (query.getTo() != null) predicates.add(builder.lessThanOrEqualTo(root.get("createdAt"), query.getTo()));
             return builder.and(predicates.toArray(new Predicate[0]));
         };
-        Page<RequestLogEntity> result = requestLogRepository.findAll(specification, pageable);
-        return new PageResult<>(result.getTotalElements(), safePage, safeSize, toViews(result.getContent()));
+        var result = requestLogRepository.findAll(specification, pageable);
+        return new Page<>(toViews(result.getContent()), result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
@@ -155,7 +159,7 @@ public class RequestLogService implements RequestLogSink {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         RequestLogEntity entity = getEntity(id);
         if (scopedWorkspaceId != null && !Objects.equals(scopedWorkspaceId, entity.getWorkspaceId())) {
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
         }
         return toView(entity, serverAvailable(entity.getServerId()));
     }
@@ -167,13 +171,13 @@ public class RequestLogService implements RequestLogSink {
         }
         RequestLogEntity entity = getEntity(id);
         if (!Objects.equals(serverId, entity.getServerId())) {
-            throw BizException.of(ErrorCode.REQUEST_LOG_NOT_FOUND);
+            throw new ServiceException(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
         }
         return toView(entity, true);
     }
 
     public RequestLogSettingsView settings() {
-        return new RequestLogSettingsView(retentionHours, MAXIMUM_PAGE_SIZE);
+        return new RequestLogSettingsView(requestLogProperties.getRetentionHours(), MAXIMUM_PAGE_SIZE);
     }
 
     @Transactional(readOnly = true)
@@ -251,14 +255,14 @@ public class RequestLogService implements RequestLogSink {
 
     private Long requireWorkspace(Long workspaceId) {
         if (SecurityUtils.isAdmin()) return workspaceId;
-        if (workspaceId == null) throw BizException.of(ErrorCode.WORKSPACE_REQUIRED);
+        if (workspaceId == null) throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireRead(workspaceId);
         return workspaceId;
     }
 
     private RequestLogEntity getEntity(long id) {
         return requestLogRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.REQUEST_LOG_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND));
     }
 
     private List<RequestLogView> toViews(List<RequestLogEntity> entities) {

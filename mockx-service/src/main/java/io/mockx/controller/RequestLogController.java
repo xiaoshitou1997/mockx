@@ -1,7 +1,7 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.ApiResponse;
+import io.mockx.common.web.Page;
 import io.mockx.dto.requestlog.RequestLogQuery;
 import io.mockx.dto.requestlog.RequestLogSettingsView;
 import io.mockx.dto.requestlog.RequestLogView;
@@ -32,7 +32,7 @@ public class RequestLogController {
 
     @GetMapping
     @RequirePermission(Permission.REQUEST_LOG_VIEW)
-    public ApiResponse<PageResult<RequestLogView>> page(
+    public ApiResponse<Page<RequestLogView>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "20") long size,

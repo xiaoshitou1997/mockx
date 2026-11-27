@@ -7,7 +7,7 @@ import java.util.Arrays;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.protocol.log.RequestLogStatus;
 import io.mockx.enums.Protocol;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.requestlog.RequestLogView;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.repository.RequestLogRepository;
@@ -46,10 +46,10 @@ class RequestLogListTest {
                 .thenReturn(new PageImpl<>(Arrays.asList(log2, log1)));
 
         RequestLogService service = new RequestLogService(requestLogRepository, requestLogExecutor);
-        PageResult<RequestLogView> result = service.pageByServer(5L, 1, 20, null, null);
+        Page<RequestLogView> result = service.pageByServer(5L, 1, 20, null, null);
 
-        assertEquals(2, result.getRecords().size());
-        assertEquals(2L, result.getRecords().get(0).getId());
+        assertEquals(2, result.getRows().size());
+        assertEquals(2L, result.getRows().get(0).getId());
     }
 
     @Test

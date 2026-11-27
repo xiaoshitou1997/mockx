@@ -1,11 +1,11 @@
 package io.mockx.service;
 
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.enums.Protocol;
 import io.mockx.enums.AuditAction;
 import io.mockx.enums.AuditResourceType;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.scene.CreateSceneRequest;
 import io.mockx.dto.scene.SceneView;
 import io.mockx.dto.scene.UpdateSceneRequest;
@@ -15,7 +15,6 @@ import io.mockx.entity.ServerEntity;
 import io.mockx.repository.SceneRepository;
 import io.mockx.util.MatchUtils;
 import io.mockx.util.PageUtils;
-import org.springframework.data.domain.Page;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Pageable;
@@ -60,14 +59,14 @@ public class SceneService {
 
     public SceneEntity getOrThrow(Long id) {
         SceneEntity scene = sceneRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.SCENE_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SCENE_NOT_FOUND));
         endpointService.getOrThrow(scene.getEndpointId());
         return scene;
     }
 
     private SceneEntity getWritableOrThrow(Long id) {
         SceneEntity scene = sceneRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.SCENE_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SCENE_NOT_FOUND));
         endpointService.getWritableOrThrow(scene.getEndpointId());
         return scene;
     }
@@ -119,7 +118,7 @@ public class SceneService {
         afterCommit(() -> serverManager.apply(server));
     }
 
-    // readOnly 事务：PostgreSQL 下 @Lob 列（oid）的读取要求非 auto-commit 连接
+    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
     public SceneView get(Long id) {
         SceneEntity scene = getOrThrow(id);
@@ -134,13 +133,12 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<SceneView> pageByEndpoint(Long endpointId, long page, long size) {
+    public Page<SceneView> pageByEndpoint(Long endpointId, long page, long size) {
         endpointService.getOrThrow(endpointId);
         Pageable pageable = PageUtils.of(page, size,
                 Sort.by(Sort.Direction.DESC, "priority").and(Sort.by(Sort.Direction.ASC, "id")));
-        Page<SceneEntity> result = sceneRepository.findByEndpointId(endpointId, pageable);
-        return new PageResult<>(result.getTotalElements(), page, size,
-                result.getContent().stream().map(this::toView).collect(Collectors.toList()));
+        var result = sceneRepository.findByEndpointId(endpointId, pageable);
+        return new Page<>(result.getContent().stream().map(this::toView).collect(Collectors.toList()), result.getTotalElements());
     }
 
     /**
@@ -154,7 +152,7 @@ public class SceneService {
                 continue;
             }
             if (MatchUtils.canonicalCondition(other.getCondition()).equals(conditionCanonical)) {
-                throw BizException.of(ErrorCode.SCENE_MATCH_CONFLICT);
+                throw new ServiceException(MockxErrorCodeEnum.SCENE_MATCH_CONFLICT);
             }
         }
     }
@@ -218,7 +216,7 @@ public class SceneService {
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             Map<String, Object> field = fields.get(entry.getKey());
             if (field == null) {
-                throw BizException.ofArgs(ErrorCode.SCHEMA_VIOLATION, entry.getKey());
+                throw new ServiceException(MockxErrorCodeEnum.SCHEMA_VIOLATION, entry.getKey());
             }
             if ("object".equals(field.get("type")) && entry.getValue() instanceof Map) {
                 validateFields(safeMap(entry.getValue()), fields(field.get("properties")));

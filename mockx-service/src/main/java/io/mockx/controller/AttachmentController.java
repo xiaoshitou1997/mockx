@@ -1,7 +1,9 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Page;
+
 import io.mockx.entity.AttachmentEntity;
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
 import io.mockx.dto.llm.AttachmentView;
@@ -46,14 +48,18 @@ public class AttachmentController {
 
     @GetMapping("/api/servers/{serverId}/attachments")
     @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<List<AttachmentView>> listAttachments(@PathVariable Long serverId) {
-        return ApiResponse.ok(service.listAttachments(serverId));
+    public ApiResponse<Page<AttachmentView>> listAttachments(@PathVariable Long serverId) {
+        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+        var rows = service.listAttachments(serverId);
+        return ApiResponse.ok(new Page<>(rows, rows.size()));
     }
 
     @GetMapping("/api/attachments")
     @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<List<UserAttachmentView>> listUserAttachments() {
-        return ApiResponse.ok(service.listUserAttachments());
+    public ApiResponse<Page<UserAttachmentView>> listUserAttachments() {
+        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+        var rows = service.listUserAttachments();
+        return ApiResponse.ok(new Page<>(rows, rows.size()));
     }
 
     @GetMapping("/api/attachments/{id}/content")

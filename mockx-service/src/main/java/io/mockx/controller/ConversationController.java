@@ -1,9 +1,9 @@
 package io.mockx.controller;
 
-import io.mockx.ApiResponse;
+import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
-import io.mockx.dto.PageResult;
+import io.mockx.common.web.Page;
 import io.mockx.dto.llm.ChatRequest;
 import io.mockx.dto.llm.ConversationView;
 import io.mockx.dto.llm.CreateConversationRequest;
@@ -52,13 +52,15 @@ public class ConversationController {
 
     @GetMapping("/api/conversations")
     @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<List<UserConversationView>> listUserConversations() {
-        return ApiResponse.ok(service.listUserConversations());
+    public ApiResponse<Page<UserConversationView>> listUserConversations() {
+        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+        var rows = service.listUserConversations();
+        return ApiResponse.ok(new Page<>(rows, rows.size()));
     }
 
     @GetMapping("/api/conversations/page")
     @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<PageResult<UserConversationView>> pageUserConversations(
+    public ApiResponse<Page<UserConversationView>> pageUserConversations(
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String keyword,
@@ -100,13 +102,15 @@ public class ConversationController {
 
     @GetMapping("/api/servers/{serverId}/conversations")
     @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<List<ConversationView>> listConversations(@PathVariable Long serverId) {
-        return ApiResponse.ok(service.listConversations(serverId));
+    public ApiResponse<Page<ConversationView>> listConversations(@PathVariable Long serverId) {
+        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+        var rows = service.listConversations(serverId);
+        return ApiResponse.ok(new Page<>(rows, rows.size()));
     }
 
     @GetMapping("/api/servers/{serverId}/conversations/page")
     @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<PageResult<ConversationView>> pageConversations(@PathVariable Long serverId,
+    public ApiResponse<Page<ConversationView>> pageConversations(@PathVariable Long serverId,
                                                                        @RequestParam(defaultValue = "1") long page,
                                                                        @RequestParam(defaultValue = "10") long size) {
         return ApiResponse.ok(service.pageConversations(serverId, page, size));
@@ -114,8 +118,10 @@ public class ConversationController {
 
     @GetMapping("/api/conversations/{id}/messages")
     @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<List<MessageView>> listMessages(@PathVariable Long id) {
-        return ApiResponse.ok(service.listMessages(id));
+    public ApiResponse<Page<MessageView>> listMessages(@PathVariable Long id) {
+        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+        var rows = service.listMessages(id);
+        return ApiResponse.ok(new Page<>(rows, rows.size()));
     }
 
     @GetMapping("/api/conversations/{id}/agent-runs/latest")
