@@ -3,7 +3,7 @@ import { Box, Chip, Grid, InputAdornment, Paper, Stack, Table, TableBody, TableC
 import { Search } from "@mui/icons-material";
 import { useI18n } from "../../i18n";
 
-type CacheEntry = { key: string; value: any; ttlSeconds: number };
+type CacheEntry = { key: string; value: unknown; ttlSeconds: number };
 type Panel = {
   title: string;
   type: "table" | "stat" | "list";
@@ -17,24 +17,25 @@ type Panel = {
 type Props = {
   panels: Panel[];
   cache: CacheEntry[];
-  store: Record<string, any[]>;
-  sessions: Array<Record<string, any>>;
+  store: Record<string, unknown[]>;
+  sessions: Array<Record<string, unknown>>;
 };
 
 /** 解析 a.b.c[0].d */
-function resolvePath(obj: any, path: string): any {
+function resolvePath(obj: unknown, path: string): unknown {
   if (obj == null) return undefined;
   if (!path) return obj;
-  return path.split(".").reduce<any>((acc, seg) => {
-    if (acc == null) return undefined;
+  return path.split(".").reduce<unknown>((acc, seg) => {
+    if (acc == null || typeof acc !== "object") return undefined;
+    const record = acc as Record<string, unknown>;
     const m = /^([^\[]+)(?:\[(\d+)\])?$/.exec(seg);
-    if (!m) return acc[seg];
-    const v = acc[m[1]];
+    if (!m) return record[seg];
+    const v = record[m[1]];
     return m[2] != null ? (Array.isArray(v) ? v[Number(m[2])] : undefined) : v;
   }, obj);
 }
 
-function formatValue(value: any, type?: string, t: (key: string, params?: Record<string, string | number>) => string = (key) => key): string {
+function formatValue(value: unknown, type?: string, t: (key: string, params?: Record<string, string | number>) => string = (key) => key): string {
   if (value === undefined || value === null) return "-";
   if (type === "duration") {
     if (typeof value !== "number") return String(value);
@@ -53,8 +54,8 @@ function formatValue(value: any, type?: string, t: (key: string, params?: Record
   return String(value);
 }
 
-/** 从 panel 声明取出数据条目，统一成 [{ row: any, raw: 原始对象 }] 形式供渲染。 */
-function selectRows(panel: Panel, cache: CacheEntry[], store: Record<string, any[]>, sessions: Array<Record<string, any>>): any[] {
+/** 从 panel 声明取出数据条目，统一成行列表（store 文档 / cache 条目 / 会话记录）供渲染。 */
+function selectRows(panel: Panel, cache: CacheEntry[], store: Record<string, unknown[]>, sessions: Array<Record<string, unknown>>): unknown[] {
   const src = panel.source;
   // 显式声明 source
   if (src) {
@@ -78,21 +79,22 @@ function selectRows(panel: Panel, cache: CacheEntry[], store: Record<string, any
 }
 
 /** 从数据条目按 from 取字段。store 文档 from 直接是字段名；cache 条目 from 是 key/value.xxx/ttlSeconds。 */
-function resolveField(row: any, from: string, isStore: boolean): any {
+function resolveField(row: unknown, from: string, isStore: boolean): unknown {
   if (isStore) return resolvePath(row, from);
   // cache entry
-  if (from === "key") return row.key;
-  if (from === "ttlSeconds") return row.ttlSeconds;
-  if (from === "value") return row.value;
-  if (from.startsWith("value.")) return resolvePath(row.value, from.slice(6));
-  return resolvePath(row, from);
+  const entry = (row && typeof row === "object" ? row : {}) as Record<string, unknown>;
+  if (from === "key") return entry.key;
+  if (from === "ttlSeconds") return entry.ttlSeconds;
+  if (from === "value") return entry.value;
+  if (from.startsWith("value.")) return resolvePath(entry.value, from.slice(6));
+  return resolvePath(entry, from);
 }
 
 /** 自动推断列（从所有 row 的字段合并）。 */
-function inferColumns(rows: any[], isStore: boolean): Array<{ label: string; from: string; type?: string }> {
+function inferColumns(rows: unknown[], isStore: boolean): Array<{ label: string; from: string; type?: string }> {
   const seen = new Set<string>();
   for (const row of rows) {
-    const obj = isStore ? row : row.value;
+    const obj = isStore ? row : resolveField(row, "value", false);
     if (obj && typeof obj === "object") {
       for (const k of Object.keys(obj)) seen.add(k);
     }

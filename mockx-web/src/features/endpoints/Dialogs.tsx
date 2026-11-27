@@ -1,10 +1,11 @@
 import { FormatAlignLeftOutlined } from "@mui/icons-material";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, Box } from "@mui/material";
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { scriptApi } from "../../api";
 import { KeyValueFields, SchemaFieldTable, StructuredField, StructuredValueField } from "../../shared/components/FormPrimitives";
 import { useI18n } from "../../i18n";
 import { useNotification } from "../../shared/components/Notification";
+import { asRecord, EndpointFormValue, SceneFormValue } from "../servers/protocolMapping";
 
 /** best-effort JS 脚本格式化：按 {}/; 断行缩进，字符串字面量内不处理。 */
 function formatScript(code: string): string {
@@ -35,38 +36,64 @@ function formatScript(code: string): string {
   return out.split(NL).map((line) => (line.trim() ? line : "")).join(NL).replace(new RegExp(NL + "{3,}", "g"), NL + NL).trim();
 }
 
-export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save", rawJson }: any) {
+export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save" }: {
+  protocol: string;
+  value: EndpointFormValue | undefined;
+  close: () => void;
+  save: (value: EndpointFormValue) => unknown;
+  saveTitle?: string;
+}) {
   const { t } = useI18n();
   const { notifyError } = useNotification();
   const [v, setV] = useState(value);
   const [languages, setLanguages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // 必填项红字校验：字段被触碰过（blur）后未填/非法才显示，避免开窗即红
+  const [nameTouched, setNameTouched] = useState(false);
+  const [pathTouched, setPathTouched] = useState(false);
   useEffect(() => {
     setV(value);
+    setNameTouched(false);
+    setPathTouched(false);
     if (value) scriptApi.languages().then(setLanguages).catch((error) => notifyError(error instanceof Error ? error.message : String(error)));
   }, [value, notifyError]);
   if (!v) return null;
-  const route = (key: string, x: any) =>
+  const route = (key: string, x: unknown) =>
     setV({ ...v, route: { ...v.route, [key]: x } });
-  const requestSchema = v.requestSchema !== null && typeof v.requestSchema === "object" && !Array.isArray(v.requestSchema) ? v.requestSchema : {};
-  const setRequestSchema = (key: string, x: any) =>
+  const requestSchema = asRecord(v.requestSchema);
+  const requestBody = asRecord(requestSchema.body);
+  const setRequestSchema = (key: string, x: unknown) =>
     setV({ ...v, requestSchema: { ...requestSchema, [key]: x } });
   const httpRequestSchema = {
     queryParams: Array.isArray(requestSchema.queryParams) ? requestSchema.queryParams : [],
     headers: Array.isArray(requestSchema.headers) ? requestSchema.headers : [],
     body: {
       type: "object",
-      required: Boolean(requestSchema.body?.required),
-      properties: Array.isArray(requestSchema.body?.properties) ? requestSchema.body.properties : [],
+      required: Boolean(requestBody.required),
+      properties: Array.isArray(requestBody.properties) ? requestBody.properties : [],
     },
   };
-  const responseSchema = v.responseSchema !== null && typeof v.responseSchema === "object" && !Array.isArray(v.responseSchema) ? v.responseSchema : {};
+  const responseSchema = asRecord(v.responseSchema);
+  const responseBody = asRecord(responseSchema.body);
   const httpResponseSchema = {
     body: {
       type: "object",
-      required: Boolean(responseSchema.body?.required),
-      properties: Array.isArray(responseSchema.body?.properties) ? responseSchema.body.properties : [],
+      required: Boolean(responseBody.required),
+      properties: Array.isArray(responseBody.properties) ? responseBody.properties : [],
     },
+  };
+  // HTTP/CoAP/WEBSOCKET 端点的路径必填且必须以 / 开头（后端监听路由的统一约定）
+  const pathRequired = protocol === "HTTP" || protocol === "COAP" || protocol === "WEBSOCKET";
+  const pathValue = typeof v.route.path === "string" ? v.route.path : "";
+  const pathError = !pathTouched || !pathRequired ? undefined
+    : !pathValue.trim() ? t("Path is required.")
+    : !pathValue.trim().startsWith("/") ? t("Path must start with /.")
+    : undefined;
+  const pathValid = !pathRequired || (Boolean(pathValue.trim()) && pathValue.trim().startsWith("/"));
+  const pathFieldProps = {
+    onBlur: () => setPathTouched(true),
+    error: Boolean(pathError),
+    helperText: pathError,
   };
   return (
     <Dialog open onClose={saving ? undefined : close} fullWidth maxWidth="md">
@@ -79,6 +106,9 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
             label={t("Name")}
             value={v.name}
             onChange={(e) => setV({ ...v, name: e.target.value })}
+            onBlur={() => setNameTouched(true)}
+            error={nameTouched && !v.name.trim()}
+            helperText={nameTouched && !v.name.trim() ? t("Name is required.") : undefined}
            />
            <QuickJson
              validate={(parsed) => typeof parsed.name === "string" && parsed.route && typeof parsed.route === "object" ? "" : t("Quick JSON must include name and route.")}
@@ -112,6 +142,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
                 label={t("Path")}
                 value={v.route.path}
                 onChange={(e) => route("path", e.target.value)}
+                {...pathFieldProps}
               />
             </Stack>
           )}
@@ -184,7 +215,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
                >
                  {["GET", "POST", "PUT", "DELETE"].map((x) => <MenuItem value={x} key={x}>{x}</MenuItem>)}
                </TextField>
-               <TextField fullWidth label={t("Path")} value={v.route.path} onChange={(e) => route("path", e.target.value)} />
+               <TextField fullWidth label={t("Path")} value={v.route.path} onChange={(e) => route("path", e.target.value)} {...pathFieldProps} />
              </Stack>
            )}
             {protocol === "SMPP" && (
@@ -218,7 +249,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
               </FormControl>
             )}
             {protocol === "WEBSOCKET" && (
-             <TextField fullWidth label={t("Path")} value={v.route.path} onChange={(e) => route("path", e.target.value)} />
+             <TextField fullWidth label={t("Path")} value={v.route.path} onChange={(e) => route("path", e.target.value)} {...pathFieldProps} />
            )}
            <FormControl>
             <InputLabel>{t("Response mode")}</InputLabel>
@@ -272,14 +303,13 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
           )}
             {protocol !== "HTTP" && <StructuredField label={t("Request schema (optional)")} value={v.requestSchema} onChange={(x) => setV({ ...v, requestSchema: x })} />}
             {protocol !== "HTTP" && <StructuredField label={t("Response schema (optional)")} value={v.responseSchema} onChange={(x) => setV({ ...v, responseSchema: x })} />}
-           {rawJson && <RawJson value={rawJson(v)} />}
         </Stack>
       </DialogContent>
       <DialogActions className="dialog-actions">
         <Button disabled={saving} onClick={close}>{t("Cancel")}</Button>
         <Button
           variant="contained"
-          disabled={saving || !v.name.trim()}
+          disabled={saving || !v.name.trim() || !pathValid}
           onClick={() => { setSaving(true); Promise.resolve(save(v)).catch(() => {}).finally(() => setSaving(false)); }}
         >
           {saving ? t("Saving...") : t(saveTitle)}
@@ -288,17 +318,30 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
     </Dialog>
   );
 }
-export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", rawJson, selector, requestSchema, responseSchema }: any) {
+export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", selector, requestSchema, responseSchema }: {
+  protocol: string;
+  value: SceneFormValue | undefined;
+  close: () => void;
+  save: (value: SceneFormValue) => unknown;
+  saveTitle?: string;
+  selector?: ReactNode;
+  requestSchema?: unknown;
+  responseSchema?: unknown;
+}) {
   const { t } = useI18n();
   const [v, setV] = useState(value);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setV(value), [value]);
+  const [nameTouched, setNameTouched] = useState(false);
+  useEffect(() => { setV(value); setNameTouched(false); }, [value]);
   if (!v) return null;
-  const setPayload = (k: string, x: any) =>
-    setV({ ...v, responsePayload: { ...v.responsePayload, [k]: x } });
-  const condition = v.condition !== null && typeof v.condition === "object" && !Array.isArray(v.condition) ? v.condition : {};
-  const setHttpCondition = (key: string, x: any) =>
-    setV({ ...v, condition: { ...condition, query_params: condition.query_params || {}, headers: condition.headers || {}, body: condition.body || {}, [key]: x } });
+  const setPayload = (k: string, x: unknown) =>
+    setV({ ...v, responsePayload: { ...asRecord(v.responsePayload), [k]: x } });
+  const responsePayload = asRecord(v.responsePayload);
+  const condition = asRecord(v.condition);
+  const requestSchemaRecord = asRecord(requestSchema);
+  const responseSchemaRecord = asRecord(responseSchema);
+  const setHttpCondition = (key: string, x: unknown) =>
+    setV({ ...v, condition: { ...condition, query_params: asRecord(condition.query_params), headers: asRecord(condition.headers), body: asRecord(condition.body), [key]: x } });
   return (
     <Dialog open onClose={saving ? undefined : close} fullWidth maxWidth="md">
       <DialogTitle>{v.id ? t("Edit scene") : t("New scene")}</DialogTitle>
@@ -312,6 +355,9 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
               label={t("Name")}
               value={v.name}
               onChange={(e) => setV({ ...v, name: e.target.value })}
+              onBlur={() => setNameTouched(true)}
+              error={nameTouched && !v.name.trim()}
+              helperText={nameTouched && !v.name.trim() ? t("Name is required.") : undefined}
             />
             <TextField
               fullWidth
@@ -331,9 +377,9 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
           {protocol === "HTTP" && <>
             <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
             {!v.isDefault && <>
-              <SchemaValueFields label={t("Query parameters")} fields={requestSchema?.queryParams} value={condition.query_params} onChange={(x) => setHttpCondition("query_params", x)} />
-              <SchemaValueFields label={t("Request headers")} fields={requestSchema?.headers} value={condition.headers} onChange={(x) => setHttpCondition("headers", x)} />
-              <SchemaValueFields label={t("Request body fields")} fields={requestSchema?.body?.properties} value={condition.body} onChange={(x) => setHttpCondition("body", x)} />
+              <SchemaValueFields label={t("Query parameters")} fields={requestSchemaRecord.queryParams} value={condition.query_params} onChange={(x) => setHttpCondition("query_params", x)} />
+              <SchemaValueFields label={t("Request headers")} fields={requestSchemaRecord.headers} value={condition.headers} onChange={(x) => setHttpCondition("headers", x)} />
+              <SchemaValueFields label={t("Request body fields")} fields={asRecord(requestSchemaRecord.body).properties} value={condition.body} onChange={(x) => setHttpCondition("body", x)} />
             </>}
           </>}
           {!v.isDefault && protocol === "SNMP" && <>
@@ -364,13 +410,13 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
                 type="number"
                 label={t("Status code")}
                 sx={{ width: 240 }}
-                value={v.responsePayload.status_code}
+                value={responsePayload.status_code}
                 onChange={(e) =>
                   setPayload("status_code", Number(e.target.value))
                 }
               />
-              <KeyValueFields label={t("Response headers")} keyLabel={t("Header")} valueLabel={t("Value")} value={v.responsePayload.headers} onChange={(x) => setPayload("headers", x)} />
-              <SchemaValueFields label={t("Response body fields")} fields={responseSchema?.body?.properties} value={v.responsePayload.body} onChange={(x) => setPayload("body", x)} />
+              <KeyValueFields label={t("Response headers")} keyLabel={t("Header")} valueLabel={t("Value")} value={responsePayload.headers} onChange={(x) => setPayload("headers", x)} />
+              <SchemaValueFields label={t("Response body fields")} fields={asRecord(responseSchemaRecord.body).properties} value={responsePayload.body} onChange={(x) => setPayload("body", x)} />
             </>
           )}
           {protocol === "SNMP" && (
@@ -378,19 +424,19 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
               <TextField
                 fullWidth
                 label={t("Value type")}
-                value={v.responsePayload.type}
+                value={responsePayload.type}
                 onChange={(e) => setPayload("type", e.target.value)}
               />
               <TextField
                 fullWidth
                 label={t("Value")}
-                value={v.responsePayload.value}
+                value={responsePayload.value}
                 onChange={(e) => setPayload("value", e.target.value)}
               />
               <TextField
                 fullWidth
                 label={t("Error status")}
-                value={v.responsePayload.error_status}
+                value={responsePayload.error_status}
                 onChange={(e) => setPayload("error_status", e.target.value)}
               />
             </>
@@ -401,48 +447,47 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
                 fullWidth
                 type="number"
                 label="Result-Code"
-                value={v.responsePayload["Result-Code"]}
+                value={responsePayload["Result-Code"]}
                 onChange={(e) =>
                   setPayload("Result-Code", Number(e.target.value))
                 }
               />
-              <KeyValueFields label="AVPs" keyLabel={t("AVP")} valueLabel={t("Value")} value={v.responsePayload.avps} onChange={(x) => setPayload("avps", x)} />
+              <KeyValueFields label="AVPs" keyLabel={t("AVP")} valueLabel={t("Value")} value={responsePayload.avps} onChange={(x) => setPayload("avps", x)} />
              </>
             )}
               {protocol === "SMPP" && <>
-                <TextField fullWidth type="number" label={t("Command status")} value={v.responsePayload.command_status ?? 0} onChange={(e) => setPayload("command_status", Number(e.target.value))} />
-                <TextField fullWidth label={t("Message ID")} value={v.responsePayload.message_id ?? ""} onChange={(e) => setPayload("message_id", e.target.value)} />
-                <KeyValueFields label="TLVs" keyLabel="Tag" valueLabel={t("Value")} value={v.responsePayload.tlvs} onChange={(x) => setPayload("tlvs", x)} />
-                <StructuredValueField label={t("Deliver SM queue")} value={Array.isArray(v.responsePayload.deliver_sm) ? v.responsePayload.deliver_sm : []} onChange={(x) => setPayload("deliver_sm", x)} />
+                <TextField fullWidth type="number" label={t("Command status")} value={responsePayload.command_status ?? 0} onChange={(e) => setPayload("command_status", Number(e.target.value))} />
+                <TextField fullWidth label={t("Message ID")} value={responsePayload.message_id ?? ""} onChange={(e) => setPayload("message_id", e.target.value)} />
+                <KeyValueFields label="TLVs" keyLabel="Tag" valueLabel={t("Value")} value={responsePayload.tlvs} onChange={(x) => setPayload("tlvs", x)} />
+                <StructuredValueField label={t("Deliver SM queue")} value={Array.isArray(responsePayload.deliver_sm) ? responsePayload.deliver_sm : []} onChange={(x) => setPayload("deliver_sm", x)} />
               </>}
               {protocol === "LDAP" && <>
-                <TextField fullWidth label={t("Result code")} value={v.responsePayload.result_code ?? 0} onChange={(e) => setPayload("result_code", e.target.value)} />
-                <StructuredValueField label={t("Search entries")} value={Array.isArray(v.responsePayload.entries) ? v.responsePayload.entries : []} onChange={(x) => setPayload("entries", x)} />
+                <TextField fullWidth label={t("Result code")} value={responsePayload.result_code ?? 0} onChange={(e) => setPayload("result_code", e.target.value)} />
+                <StructuredValueField label={t("Search entries")} value={Array.isArray(responsePayload.entries) ? responsePayload.entries : []} onChange={(x) => setPayload("entries", x)} />
               </>}
               {protocol === "RADIUS" && <>
-                <TextField fullWidth label={t("Response code")} value={v.responsePayload.code ?? "Access-Accept"} onChange={(e) => setPayload("code", e.target.value)} />
-                <TextField fullWidth label={t("Reply message")} value={v.responsePayload.reply_message ?? ""} onChange={(e) => setPayload("reply_message", e.target.value)} />
-                <KeyValueFields label={t("Response attributes")} keyLabel={t("Attribute")} valueLabel={t("Value")} value={v.responsePayload.attributes} onChange={(x) => setPayload("attributes", x)} />
+                <TextField fullWidth label={t("Response code")} value={responsePayload.code ?? "Access-Accept"} onChange={(e) => setPayload("code", e.target.value)} />
+                <TextField fullWidth label={t("Reply message")} value={responsePayload.reply_message ?? ""} onChange={(e) => setPayload("reply_message", e.target.value)} />
+                <KeyValueFields label={t("Response attributes")} keyLabel={t("Attribute")} valueLabel={t("Value")} value={responsePayload.attributes} onChange={(x) => setPayload("attributes", x)} />
               </>}
              {!v.isDefault && protocol === "COAP" && <>
              <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
              <KeyValueFields label={t("Request fields")} keyLabel={t("Field")} valueLabel={t("Expected value")} value={condition} onChange={(x) => setV({ ...v, condition: x })} />
            </>}
            {protocol === "COAP" && <>
-             <TextField type="number" label={t("Status code")} sx={{ width: 240 }} value={v.responsePayload.status_code} onChange={(e) => setPayload("status_code", Number(e.target.value))} />
-             <KeyValueFields label={t("Response body")} keyLabel={t("Field")} valueLabel={t("Value")} value={v.responsePayload.body} onChange={(x) => setPayload("body", x)} />
+             <TextField type="number" label={t("Status code")} sx={{ width: 240 }} value={responsePayload.status_code} onChange={(e) => setPayload("status_code", Number(e.target.value))} />
+             <KeyValueFields label={t("Response body")} keyLabel={t("Field")} valueLabel={t("Value")} value={responsePayload.body} onChange={(x) => setPayload("body", x)} />
            </>}
            {!v.isDefault && protocol === "WEBSOCKET" && <>
              <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
              <KeyValueFields label={t("Payload fields")} keyLabel={t("Field")} valueLabel={t("Expected value")} value={condition.payload} onChange={(x) => setV({ ...v, condition: { ...condition, payload: x } })} />
            </>}
            {protocol === "WEBSOCKET" && <>
-             <KeyValueFields label={t("Response payload")} keyLabel={t("Field")} valueLabel={t("Value")} value={v.responsePayload.payload} onChange={(x) => setPayload("payload", x)} />
-             <Select value={v.responsePayload.broadcast ? "true" : "false"} onChange={(e) => setPayload("broadcast", e.target.value === "true")}>
+             <KeyValueFields label={t("Response payload")} keyLabel={t("Field")} valueLabel={t("Value")} value={responsePayload.payload} onChange={(x) => setPayload("payload", x)} />
+             <Select value={responsePayload.broadcast ? "true" : "false"} onChange={(e) => setPayload("broadcast", e.target.value === "true")}>
                <MenuItem value="false">{t("Reply to sender")}</MenuItem><MenuItem value="true">{t("Broadcast")}</MenuItem>
              </Select>
            </>}
-           {rawJson && <RawJson value={rawJson(v)} />}
         </Stack>
       </DialogContent>
       <DialogActions className="dialog-actions">
@@ -457,11 +502,6 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
       </DialogActions>
     </Dialog>
   );
-}
-export function RawJson({ value }: { value: unknown }) {
-  const { t } = useI18n();
-  const [show, setShow] = useState(false);
-  return <Stack spacing={1} alignItems="flex-start"><Button size="small" onClick={() => setShow(!show)}>{show ? t("Hide raw JSON") : t("Show raw JSON")}</Button>{show && <Box component="pre" sx={{ width: "100%" }}>{JSON.stringify(value, null, 2)}</Box>}</Stack>;
 }
 
 function QuickJson({ validate, apply }: { validate: (value: any) => string; apply: (value: any) => void }) {

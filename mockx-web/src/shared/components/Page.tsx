@@ -3,9 +3,23 @@ import { Box, Button, Chip, Paper, Stack, TableCell, TableRow, Typography } from
 import { Sparkline } from "../../components/Minimal";
 import { ReactNode } from "react";
 import { useI18n } from "../../i18n";
-import { varAlpha } from "../../theme";
+import { varAlpha, type Theme } from "../../theme";
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/**
+ * 状态值 → i18n 词条键的唯一映射（2026-11 规范整改：与 ServerDetail 的 statusChip/statusLabel
+ * 收敛为一处）。未知值原样返回，由调用方决定是否再过 t()。
+ */
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  RUNNING: "Running",
+  STARTING: "Starting",
+  STOPPED: "Stopped",
+  ERROR: "Error",
+  ENABLED: "Enabled",
+  DISABLED: "Disabled",
+};
+export const statusLabel = (value: string | undefined): string => (value ? STATUS_LABEL_KEYS[value] || value : "");
 
 export const status = (value: string | undefined, t: Translate) => (
   <Chip
@@ -19,23 +33,12 @@ export const status = (value: string | undefined, t: Translate) => (
           ? "error"
           : "default"
     }
-    label={
-      (
-        {
-           RUNNING: t("Running"),
-           STARTING: t("Starting"),
-           STOPPED: t("Stopped"),
-          ERROR: t("Error"),
-          ENABLED: t("Enabled"),
-          DISABLED: t("Disabled"),
-        } as any
-      )[value || ""] || value
-    }
+    label={t(statusLabel(value))}
   />
 );
-export const notify = (
-  work: Promise<any>,
-  done: (value: any) => void,
+export const notify = <T,>(
+  work: Promise<T>,
+  done: (value: T) => void,
   notifyError: (message: string) => void,
   onError?: () => void,
 ) => work.then(done).catch((e) => {
@@ -51,8 +54,7 @@ export function Metric({ label, value, note, icon, color = "primary", spark }: a
   return (
     <Paper
       className="metric"
-      sx={(theme: any) => {
-        const key = ["primary", "secondary", "warning", "info"].includes(color) ? color : "primary";
+      sx={(theme: Theme) => {
         return {
           p: 3, position: "relative", overflow: "hidden", display: "block",
           border: `1px solid ${varAlpha(theme.palette.grey[500], 0.16)}`,
@@ -63,9 +65,9 @@ export function Metric({ label, value, note, icon, color = "primary", spark }: a
     >
       <Box
         aria-hidden="true"
-        sx={(theme: any) => {
+        sx={(theme: Theme) => {
           const key = ["primary", "secondary", "warning", "info"].includes(color) ? color : "primary";
-          const tone = (name: string) => (theme.palette[key] || theme.palette.primary)[name] || theme.palette.primary.main;
+          const tone = (name: string) => ((theme.palette as unknown as Record<string, Record<string, string>>)[key] || theme.palette.primary)[name] || theme.palette.primary.main;
           return {
             width: 48, height: 48, mb: 3, display: "grid", placeItems: "center", borderRadius: 2,
             color: tone("dark"), bgcolor: `${tone("main")}1F`,
@@ -87,7 +89,7 @@ export function Metric({ label, value, note, icon, color = "primary", spark }: a
     </Paper>
   );
 }
-export function Page({ title, action, children }: any) {
+export function Page({ title, action, children }: { title: ReactNode; action?: ReactNode; children?: ReactNode }) {
   return (
     <>
       <Stack
@@ -115,7 +117,7 @@ export function LoadError({ title, onRetry }: { title: string; onRetry: () => vo
   </Page>;
 }
 export const dateTime = (value: string | undefined, locale: string) => value ? new Date(value).toLocaleString(locale) : "-";
-const hitRate = (data: any) => data?.requests ? Math.round(((data.matchedRequests ?? 0) * 10000) / data.requests) / 100 : 0;
+export const hitRate = (data?: { requests?: number; matchedRequests?: number }) => data?.requests ? Math.round(((data.matchedRequests ?? 0) * 10000) / data.requests) / 100 : 0;
 export function MetricsStrip({ items }: { items: (string | number)[][] }) {
   return <Box className="metrics-strip">
     {items.map(([label, value]) => <Paper variant="outlined" className="metric-compact" key={String(label)}>

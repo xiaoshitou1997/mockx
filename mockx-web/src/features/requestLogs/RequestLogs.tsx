@@ -9,9 +9,10 @@ import { protocols, RequestLog, requestLogApi, RequestLogStatus, serverApi } fro
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { useNotification } from "../../shared/components/Notification";
-import { dateTime, Page } from "../../shared/components/Page";
+import { dateTime, LoadError, Page } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
+import { usePageTitle } from "../../shared/usePageTitle";
 
 const STATUSES: RequestLogStatus[] = ["MATCHED", "ENDPOINT_MISS", "SCENE_MISS", "ERROR"];
 
@@ -19,14 +20,17 @@ const statusColor = (status: RequestLogStatus) => status === "MATCHED" ? "succes
 
 /** 请求定位符：HTTP 方法+路径 / CoAP path / SNMP OID……让未匹配记录也能一眼看出打的是什么（topic 仅为历史日志兜底）。 */
 const requestLocator = (log: RequestLog): string => {
-  const payload: any = log.requestPayload || {};
-  if (payload.method && payload.path) return `${payload.method} ${payload.path}`;
-  const fallback = payload.path || payload.topic || payload.oid || "";
-  return fallback ? String(fallback) : "";
+  const payload = log.requestPayload || {};
+  const method = payload.method;
+  const path = payload.path;
+  if (typeof method === "string" && method && typeof path === "string" && path) return `${method} ${path}`;
+  const fallback = payload.path || payload.topic || payload.oid;
+  return typeof fallback === "string" && fallback ? fallback : "";
 };
 
 export function RequestLogs() {
   const { locale, t } = useI18n();
+  usePageTitle(t("Request logs"));
   const { workspace, can, canWrite } = useAuth();
   const { notifyError, notifySuccess } = useNotification();
   const navigate = useNavigate();
@@ -44,6 +48,7 @@ export function RequestLogs() {
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   const [retention, setRetention] = useState<number>();
+  const [loadFailed, setLoadFailed] = useState(false);
   const requestSequence = useRef(0);
   const filtersInitialized = useRef(false);
 
@@ -51,13 +56,18 @@ export function RequestLogs() {
     // 筛选连续变化时只接受最后一次响应，避免慢请求覆盖新结果
     const sequence = ++requestSequence.current;
     setLoading(true);
+    setLoadFailed(false);
     requestLogApi.page({ page, size, ...filters, serverId: filters.serverId || undefined })
       .then((result) => {
         if (sequence !== requestSequence.current) return;
-        setLogs(result.records);
+        setLogs(result.rows);
         setTotal(result.total);
       })
-      .catch((error) => { if (sequence === requestSequence.current) notifyError(error.message); })
+      .catch((error) => {
+        if (sequence !== requestSequence.current) return;
+        notifyError(error.message);
+        setLoadFailed(true);
+      })
       .finally(() => { if (sequence === requestSequence.current) setLoading(false); });
   };
 
@@ -69,7 +79,7 @@ export function RequestLogs() {
     return () => window.clearTimeout(timer);
   }, [filters]);
   useEffect(() => {
-    serverApi.page({ page: 1, size: 100 }).then((result) => setServers(result.records)).catch(() => setServers([]));
+    serverApi.page({ page: 1, size: 100 }).then((result) => setServers(result.rows)).catch(() => setServers([]));
     requestLogApi.settings().then((value) => setRetention(value.retentionHours)).catch(() => {});
   }, [workspace?.id]);
 
@@ -78,9 +88,9 @@ export function RequestLogs() {
     .catch((error) => notifyError(error.message));
   const copy = (value: string) => navigator.clipboard.writeText(value).then(() => notifySuccess(t("Copied")));
   const record = () => selected && requestLogApi.record(selected.serverId, selected.id)
-    .then((result: any) => {
-      // 落地后给出口：toast 带「查看端点」直达新端点详情（RecordedStub.endpointId）
-      const endpointId = result?.data?.endpointId ?? result?.endpointId;
+    .then((result) => {
+      // 落地后给出口：toast 带「查看端点」直达新端点详情（拦截器已解包 data，单一契约 RecordedStub.endpointId）
+      const endpointId = result.endpointId;
       notifySuccess(t("Mock created from request"), endpointId ? { label: t("View endpoint"), onClick: () => navigate(`/endpoints/${endpointId}`) } : undefined);
     })
     .catch((error) => notifyError(error.message));
@@ -93,6 +103,9 @@ export function RequestLogs() {
     anchor.click();
     URL.revokeObjectURL(url);
   };
+
+  // 列表加载失败（且没有任何已加载数据）时给出整页重试入口，而非只弹一条 toast
+  if (loadFailed && !logs.length) return <LoadError title={t("Request logs")} onRetry={load} />;
 
   return <Page title={t("Request logs")} action={<Stack direction="row" spacing={1}>
     <Button startIcon={<SaveAltOutlined />} onClick={exportPage} disabled={!logs.length}>{t("Export page")}</Button>

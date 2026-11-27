@@ -9,9 +9,10 @@ import {
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useGridPageSize } from "../../shared/useGridPageSize";
-import { protocols, serverApi } from "../../api";
+import { usePageTitle } from "../../shared/usePageTitle";
+import { protocols, serverApi, Server } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
@@ -23,20 +24,86 @@ import { useNotification } from "../../shared/components/Notification";
 type ViewMode = "cards" | "table";
 const environments = ["DEVELOPMENT", "TEST", "STAGING", "PRODUCTION"] as const;
 
+/** 列表查询条件（筛选/页码/排序同步进 URL，刷新与回退不丢；只含非敏感筛选） */
+interface ServerQuery {
+  page: number; size: number; protocol: string; status: string;
+  environment: string; tag: string; keyword: string; sort: string; direction: string;
+}
+const DEFAULT_QUERY: ServerQuery = { page: 1, size: 12, protocol: "", status: "", environment: "", tag: "", keyword: "", sort: "createdAt", direction: "desc" };
+const SORT_FIELDS = ["createdAt", "name", "status"] as const;
+
+const queryFromParams = (params: URLSearchParams): ServerQuery => {
+  const num = (key: string, fallback: number) => {
+    const value = Number(params.get(key));
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+  };
+  const sort = params.get("sort");
+  const direction = params.get("direction");
+  return {
+    ...DEFAULT_QUERY,
+    page: num("page", 1),
+    size: num("size", DEFAULT_QUERY.size),
+    protocol: params.get("protocol") || "",
+    status: params.get("status") || "",
+    environment: params.get("environment") || "",
+    tag: params.get("tag") || "",
+    keyword: params.get("keyword") || "",
+    sort: sort && (SORT_FIELDS as readonly string[]).includes(sort) ? sort : DEFAULT_QUERY.sort,
+    direction: direction === "asc" ? "asc" : "desc",
+  };
+};
+
+const queryToParams = (query: ServerQuery): URLSearchParams => {
+  const params = new URLSearchParams();
+  const sortIsDefault = query.sort === DEFAULT_QUERY.sort && query.direction === DEFAULT_QUERY.direction;
+  const entries: [string, string | number][] = [
+    ["page", query.page],
+    ["size", query.size],
+    ["protocol", query.protocol],
+    ["status", query.status],
+    ["environment", query.environment],
+    ["tag", query.tag],
+    ["keyword", query.keyword],
+    ["sort", sortIsDefault ? "" : query.sort],
+    ["direction", sortIsDefault ? "" : query.direction],
+  ];
+  for (const [key, value] of entries) {
+    if (String(value) !== "" && !(key === "page" && value === 1) && !(key === "size" && value === DEFAULT_QUERY.size)) {
+      params.set(key, String(value));
+    }
+  }
+  return params;
+};
+
 export function Servers() {
   const { t } = useI18n();
+  usePageTitle(t("Servers"));
   const { isAdmin, can, canWrite } = useAuth();
   // 2026-09-20 裁决：admin 为纯管理角色，无业务写权限（后端 requireWrite 同步拒绝）
   const canOperate = (_server: any) => canWrite;
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   // undefined=首次加载中（骨架屏）；[] 空态只在加载完成后展示，避免闪现
-  const [rows, setRows] = useState<any[]>();
+  const [rows, setRows] = useState<Server[]>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [total, setTotal] = useState(0);
-  const [search, setSearch] = useState("");
-  const [tagSearch, setTagSearch] = useState("");
+  const [search, setSearch] = useState(() => queryFromParams(searchParams).keyword);
+  const [tagSearch, setTagSearch] = useState(() => queryFromParams(searchParams).tag);
   const [view, setView] = useState<ViewMode>(() => localStorage.getItem("mockx_server_view") === "table" ? "table" : "cards");
-  const [query, setQuery] = useState({ page: 1, size: 12, protocol: "", status: "", environment: "", tag: "", keyword: "", sort: "createdAt", direction: "desc" });
+  const [query, setQuery] = useState<ServerQuery>(() => queryFromParams(searchParams));
+  // 查询状态 → URL（replace，不打历史记录）；浏览器前进/后退 → URL 回写查询状态
+  useEffect(() => {
+    const next = queryToParams(query);
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+  useEffect(() => {
+    const fromUrl = queryFromParams(searchParams);
+    setQuery((current) => JSON.stringify(current) === JSON.stringify(fromUrl) ? current : fromUrl);
+    setSearch(fromUrl.keyword);
+    setTagSearch(fromUrl.tag);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
   // 卡片分页尺寸自适应：size = 每行卡片数 × 4 行，避免末行右侧大片空白
   const { ref: gridRef, size: autoSize, cols: gridCols } = useGridPageSize(4);
   useEffect(() => {
@@ -55,7 +122,7 @@ export function Servers() {
     notify(
       serverApi.page(query).then((data) => {
         if (sequence !== requestSequence.current) return;
-        setRows(data.records);
+        setRows(data.rows);
         setTotal(data.total);
       }),
       () => {},
@@ -103,15 +170,15 @@ export function Servers() {
       load();
     }, notifyError);
   };
-  const lifecycle = (server: any) => notify(
+  const lifecycle = (server: Server) => notify(
     server.status === "RUNNING" ? serverApi.stop(server.id) : serverApi.start(server.id),
     load, notifyError,
   );
-  const clone = (server: any) => notify(serverApi.clone(server.id), () => {
+  const clone = (server: Server) => notify(serverApi.clone(server.id), () => {
     notifySuccess(t("Server cloned."));
     load();
   }, notifyError);
-  const exportServer = (server: any) => notify(serverApi.export(server.id), (config) => {
+  const exportServer = (server: Server) => notify(serverApi.export(server.id), (config) => {
     downloadJson(`${safeFileName(server.name)}.mockx.json`, config);
     notifySuccess(t("Server exported."));
   }, notifyError);
@@ -127,7 +194,7 @@ export function Servers() {
     ).catch(() => notifyError(t("Invalid server configuration file.")));
   };
   const [menuTarget, setMenuTarget] = useState<any>();
-  const actions = (server: any, compact = false) => {
+  const actions = (server: Server, compact = false) => {
     const menuItems = <>
       {can("SERVER_UPDATE") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setForm({ ...server, tagsText: (server.tags || []).join(", "), certPem: "", keyPem: "" }); }}>
         <EditOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Edit")}
@@ -143,7 +210,8 @@ export function Servers() {
       </MenuItem>}
     </>;
     return <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
-      <Button size="small" onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
+      {/* 「打开详情」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
+      <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
       {can("SERVER_START_STOP") && canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
         <IconButton size="small" aria-label={server.status === "RUNNING" ? t("Stop") : t("Start")} color={server.status === "RUNNING" ? "default" : "success"} onClick={() => lifecycle(server)}>
           {server.status === "RUNNING" ? <PowerSettingsNew /> : <PlayArrow />}
@@ -265,9 +333,18 @@ export function Servers() {
 function ServerDialog({ form, setForm, onSave }: any) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  // 必填红字：host 在字段被触碰后未填才标红；port 一旦非法立即标红（初值恒合法，标红必然源于用户输入）
+  const [hostTouched, setHostTouched] = useState(false);
+  const dialogOpen = Boolean(form);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (dialogOpen && !wasOpen.current) setHostTouched(false);
+    wasOpen.current = dialogOpen;
+  }, [dialogOpen]);
   if (!form) return null;
   const port = Number(form.port);
   const portValid = Number.isInteger(port) && port >= 1 && port <= 65535;
+  const hostMissing = hostTouched && !String(form.host || "").trim();
   const tlsReady = !form.tlsEnabled || form.certificateConfigured || (Boolean(form.certPem) && Boolean(form.keyPem));
   const canSave = Boolean(form.name?.trim()) && Boolean(String(form.host || "").trim()) && portValid && tlsReady;
   const field = (key: string, label: string, props: any = {}) => {
@@ -283,8 +360,8 @@ function ServerDialog({ form, setForm, onSave }: any) {
         <FormControl><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={form.protocol} onChange={(event) => setForm({ ...form, protocol: event.target.value, port: !form.id && event.target.value === "SMPP" ? 2775 : !form.id && event.target.value === "LDAP" ? 389 : !form.id && event.target.value === "RADIUS" ? 1812 : form.port })}>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}</Select></FormControl>
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 2 }}>
-        {field("host", t("Host"))}
-        {field("port", t("Port"), { type: "number", number: true })}
+        {field("host", t("Host"), { onBlur: () => setHostTouched(true), error: hostMissing, helperText: hostMissing ? t("Host is required.") : undefined })}
+        {field("port", t("Port"), { type: "number", number: true, error: !portValid, helperText: portValid ? undefined : t("Port must be an integer between 1 and 65535.") })}
       </Box>
       <TextField label={t("Tags (comma-separated)")} value={form.tagsText || ""} onChange={(event) => setForm({ ...form, tagsText: event.target.value })} fullWidth />
       {field("description", t("Description"), { multiline: true, minRows: 2 })}

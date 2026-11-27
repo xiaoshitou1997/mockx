@@ -4,6 +4,7 @@ import { Add, DeleteOutline, EditOutlined, LockOutlined, SearchOutlined } from "
 import { Role, roleApi } from "../../api";
 import { EmptyRow, Page, notify } from "../../shared/components/Page";
 import { useI18n } from "../../i18n";
+import { usePageTitle } from "../../shared/usePageTitle";
 import { useNotification } from "../../shared/components/Notification";
 
 /**
@@ -83,6 +84,7 @@ const PERMISSION_LABELS: Record<string, string> = {
 
 export function Roles() {
   const { t, locale } = useI18n();
+  usePageTitle(t("Roles"));
   const { notifyError, notifySuccess } = useNotification();
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -96,7 +98,7 @@ export function Roles() {
   // 权限文案：中文优先，代码只作辅助说明（不再裸露给用户）
   const permLabel = (code: string) => t(PERMISSION_LABELS[code] || code);
   const load = () => notify(Promise.all([roleApi.list(), roleApi.permissions()]).then(([nextRoles, nextPermissions]) => {
-    setRoles(nextRoles);
+    setRoles(nextRoles.rows);
     setPermissions(nextPermissions);
   }), () => {}, notifyError);
   useEffect(() => { load(); }, []);

@@ -2,13 +2,14 @@ import { Add, AttachFile, Close, DescriptionOutlined, InsertDriveFileOutlined, P
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { AgentRun, attachmentApi, conversationApi, endpointApi, MockPlan, serverApi, UserConversation } from "../../api";
+import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPlan, serverApi, Server, UserConversation } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { dateTime, EmptyRow, LoadError, notify, Page } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
+import { usePageTitle } from "../../shared/usePageTitle";
 
 type StoredAttachment = { id: number; name: string; contentType?: string; sizeBytes?: number };
 type StoredMessage = {
@@ -144,6 +145,7 @@ function ConversationScope({ conversation: c }: { conversation: UserConversation
 }
 export function Conversations() {
   const { locale, t } = useI18n();
+  usePageTitle(t("Conversations"));
   const { can } = useAuth();
   // RBAC：对话全部写操作后端都要求 CONVERSATION_CREATE，前端按钮同步禁用
   // （2026-09-20 裁决：admin 为纯管理角色，不参与业务对话）
@@ -154,8 +156,8 @@ export function Conversations() {
   const [query, setQuery] = useState<{ page: number; size: number; keyword: string; status: "" | "ACTIVE" | "ARCHIVED" }>({ page: 1, size: 10, keyword: "", status: "" });
   const [search, setSearch] = useState("");
   const [total, setTotal] = useState(0);
-  const [servers, setServers] = useState<any[]>([]);
-  const [endpoints, setEndpoints] = useState<any[]>([]);
+  const [servers, setServers] = useState<Server[]>([]);
+  const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [creating, setCreating] = useState(false);
   const [creatingConversation, setCreatingConversation] = useState(false);
   const [form, setForm] = useState({ title: "", serverId: "", target: "endpoint", endpointId: "" });
@@ -165,9 +167,16 @@ export function Conversations() {
   const [mutating, setMutating] = useState(false);
   const { notifyError, notifySuccess } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
+  // 请求序号：连续筛选/翻页时丢弃过期响应，避免旧结果覆盖新结果（同 Servers 列表约定）
+  const requestSequence = useRef(0);
   const load = () => {
+    const sequence = ++requestSequence.current;
     setLoadFailed(false);
-    notify(conversationApi.page(query).then((data) => { setRows(data.records); setTotal(data.total); }), () => {}, notifyError, () => setLoadFailed(true));
+    notify(conversationApi.page(query).then((data) => {
+      if (sequence !== requestSequence.current) return;
+      setRows(data.rows);
+      setTotal(data.total);
+    }), () => {}, (message) => { if (sequence === requestSequence.current) notifyError(message); }, () => { if (sequence === requestSequence.current) setLoadFailed(true); });
   };
   useEffect(() => { load(); }, [query]);
   useEffect(() => {
@@ -187,12 +196,12 @@ export function Conversations() {
   }, [location.search]);
   useEffect(() => {
     if (creating) {
-      notify(serverApi.page({ page: 1, size: 50 }).then((data) => setServers(data.records)), () => {}, notifyError);
+      notify(serverApi.page({ page: 1, size: 50 }).then((data) => setServers(data.rows)), () => {}, notifyError);
     }
   }, [creating]);
   useEffect(() => {
     if (form.target === "scene" && form.serverId) {
-      notify(endpointApi.page(Number(form.serverId), { page: 1, size: 50 }).then((data) => setEndpoints(data.records)), () => {}, notifyError);
+      notify(endpointApi.page(Number(form.serverId), { page: 1, size: 50 }).then((data) => setEndpoints(data.rows)), () => {}, notifyError);
     } else {
       setEndpoints([]);
     }
@@ -331,12 +340,13 @@ export function ConversationDetail() {
   const [sending, setSending] = useState(false);
   const { notifyError } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
+  usePageTitle(conversation?.title);
   const load = () => {
     setLoadFailed(false);
     notify(
       Promise.all([conversationApi.get(id), conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedConversation, loadedMessages, loadedRun, loadedPlan]) => {
         setConversation(loadedConversation);
-        setMessages(loadedMessages);
+        setMessages(loadedMessages.rows);
         setAgentRun(loadedRun);
         setMockPlan(loadedPlan);
       }),
@@ -373,7 +383,7 @@ export function ConversationDetail() {
     notify(
       conversationApi
         .chat(id, message.content, message.files, agentMode)
-        .then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages); setAgentRun(loadedRun); setMockPlan(loadedPlan); }))
+        .then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.rows); setAgentRun(loadedRun); setMockPlan(loadedPlan); }))
         .catch((error) => {
           setMessages((current) => current.map((currentMessage) => currentMessage.id === message.id ? { ...currentMessage, failed: true } : currentMessage));
           throw error;
@@ -386,12 +396,12 @@ export function ConversationDetail() {
   const continueChat = () => {
     if (sending) return;
     setSending(true);
-    notify(conversationApi.continue(id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+    notify(conversationApi.continue(id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.rows); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
   };
   const executeMockPlan = () => {
     if (!mockPlan || sending) return;
     setSending(true);
-    notify(conversationApi.executeMockPlan(id, mockPlan.id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+    notify(conversationApi.executeMockPlan(id, mockPlan.id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.rows); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
   };
   const cancelAgentRun = () => {
     if (!agentRun || sending) return;

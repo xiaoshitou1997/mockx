@@ -12,7 +12,6 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
 import { useColorMode, varAlpha } from "../theme";
-import { PasswordDialog } from "../features/account/Account";
 import { WorkspaceDialog, WorkspaceSettingsDialog } from "../shared/components/WorkspaceDialogs";
 import { AccountPopover, LanguagePopover, Searchbar, WorkspacesPopover } from "./HeaderPopovers";
 import { Logo, NotificationsPopover, Scrollbar } from "../components/Minimal";
@@ -32,7 +31,6 @@ function Shell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
 
@@ -212,7 +210,8 @@ function Shell({ children }: { children: ReactNode }) {
                 {mode === "light" ? <DarkModeOutlined /> : <LightModeOutlined />}
               </IconButton>
               <LanguagePopover />
-              <AccountPopover onPassword={() => setPasswordDialogOpen(true)} onLogout={() => { logout(); nav("/login"); }} />
+              {/* 联邦登出必须整页跳转 IdP：用 window.location（组件内 location 是 router Location，无 assign） */}
+              <AccountPopover onLogout={() => { logout().then((oidcEndSessionUrl) => { if (oidcEndSessionUrl) { window.location.assign(oidcEndSessionUrl); return } nav("/login"); }) }} />
             </Box>
           </Toolbar>
         </AppBar>
@@ -244,7 +243,6 @@ function Shell({ children }: { children: ReactNode }) {
         </Box>
       </Box>
 
-      <PasswordDialog open={passwordDialogOpen} onClose={() => setPasswordDialogOpen(false)} />
       <WorkspaceDialog open={workspaceDialogOpen} onClose={() => setWorkspaceDialogOpen(false)} />
       <WorkspaceSettingsDialog open={settingsDialogOpen} onClose={() => setSettingsDialogOpen(false)} />
     </Box>
@@ -274,7 +272,11 @@ export function Protected({
 }) {
   const { user, can } = useAuth();
   const { t } = useI18n();
-  if (!user) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (!user) {
+    // 记录来源页：登录成功后由 AuthPage 读取 state.from 回跳
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  }
   if (permission && !can(permission)) {
     // 已登录但无该页权限：显式提示，不再静默跳转（PRD §4.5 体验要求）
     return (
@@ -282,7 +284,7 @@ export function Protected({
         <Paper variant="outlined" sx={{ p: 6, textAlign: "center", m: 3 }}>
           <Typography variant="h5" fontWeight={700} gutterBottom>{t("No access to this page")}</Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>{t("Your account does not have permission to view this page. Contact an administrator if you need access.")}</Typography>
-          <Button variant="contained" onClick={() => { location.href = location.origin + "/servers"; }}>{t("Back to servers")}</Button>
+          <Button variant="contained" onClick={() => { window.location.href = window.location.origin + "/servers"; }}>{t("Back to servers")}</Button>
         </Paper>
       </Shell>
     );

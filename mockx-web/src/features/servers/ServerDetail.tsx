@@ -6,11 +6,13 @@ import { endpointApi, sceneApi, serverApi, templateApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
-import { EmptyRow, LoadError, MetricsStrip, notify, Page } from "../../shared/components/Page";
+import { EmptyRow, LoadError, MetricsStrip, notify, Page, status, statusLabel, hitRate } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { EndpointDialog, SceneDialog } from "../endpoints/Dialogs";
 import { ManagementPanel } from "./ManagementPanel";
+import { diagnosticActionLabel, diagnosticText, endpointBody, payloadTemplate, routeSummary, routeTemplate, sceneBody } from "./protocolMapping";
+import { usePageTitle } from "../../shared/usePageTitle";
 
 export function ServerDetail() {
   const { locale, t } = useI18n();
@@ -18,6 +20,7 @@ export function ServerDetail() {
   const { isAdmin, can, canWrite } = useAuth();
   const nav = useNavigate();
   const [server, setServer] = useState<any>();
+  usePageTitle(server?.name);
   const [serverMetrics, setServerMetrics] = useState<any>();
   const [connection, setConnection] = useState<any>();
   const [health, setHealth] = useState<any>();
@@ -40,7 +43,7 @@ export function ServerDetail() {
       Promise.all([serverApi.get(id), endpointApi.page(id, endpointQuery), serverApi.dashboard(id), serverApi.connection(id), serverApi.health(id)]).then(([s, e, metrics, connectionInfo, healthInfo]) => {
         if (sequence !== requestSequence.current) return;
         setServer(s);
-        setEnds(e.records);
+        setEnds(e.rows);
         setEndpointTotal(e.total);
         setServerMetrics(metrics);
         setConnection(connectionInfo);
@@ -112,7 +115,7 @@ export function ServerDetail() {
       <Paper variant="outlined" className="server-detail-hero">
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-            {statusChip(server.status, t)}<Chip size="small" label={server.protocol} /><Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />{server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}{server.tags?.map((tag: string) => <Chip size="small" key={tag} label={tag} />)}
+            {status(server.status, t)}<Chip size="small" label={server.protocol} /><Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />{server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}{server.tags?.map((tag: string) => <Chip size="small" key={tag} label={tag} />)}
           </Stack>
           {server.description && <Typography variant="body2" color="text.secondary">{server.description}</Typography>}
           <Stack direction={{ xs: "column", md: "row" }} spacing={2} flexWrap="wrap">
@@ -139,8 +142,8 @@ export function ServerDetail() {
             <Chip size="small" label={`${health.sceneCount} ${t("Scenes")}`} />
           </Stack>
         </Stack>
-        {health.limitations.map((limitation: string) => <Alert key={limitation} severity="info" sx={{ mb: 1 }}>{diagnosticText(limitation, t)}</Alert>)}
-        {health.diagnostics.map((diagnostic: any) => <Alert key={diagnostic.code} severity={diagnostic.severity === "ERROR" ? "error" : diagnostic.severity === "WARNING" ? "warning" : "info"} sx={{ mb: 1 }} action={canWrite ? <Button color="inherit" size="small" onClick={() => diagnosticAction(diagnostic.action)}>{diagnosticActionLabel(diagnostic.action, t)}</Button> : undefined}>{diagnosticText(diagnostic.code, t)}</Alert>)}
+        {health.limitations.map((limitation: string) => <Alert key={limitation} severity="info" sx={{ mb: 1 }}>{t(diagnosticText(limitation))}</Alert>)}
+        {health.diagnostics.map((diagnostic: any) => <Alert key={diagnostic.code} severity={diagnostic.severity === "ERROR" ? "error" : diagnostic.severity === "WARNING" ? "warning" : "info"} sx={{ mb: 1 }} action={canWrite ? <Button color="inherit" size="small" onClick={() => diagnosticAction(diagnostic.action)}>{t(diagnosticActionLabel(diagnostic.action))}</Button> : undefined}>{t(diagnosticText(diagnostic.code))}</Alert>)}
         {!health.diagnostics.length && <Alert severity="success">{t("Configured and runtime state are consistent.")}</Alert>}
       </Paper>}
       {serverMetrics && <MetricsStrip
@@ -230,7 +233,7 @@ export function ServerDetail() {
         protocol={server.protocol}
         value={endpoint}
         close={() => setEndpoint(undefined)}
-        save={(v: any) =>
+        save={(v) =>
           notify(
             v.id
               ? endpointApi.update(v.id, endpointBody(v, server.protocol))
@@ -277,6 +280,7 @@ export function EndpointDetail() {
   const { isAdmin, canWrite } = useAuth();
   const nav = useNavigate();
   const [endpoint, setEndpoint] = useState<any>();
+  usePageTitle(endpoint?.name);
   const [server, setServer] = useState<any>();
   const [metrics, setMetrics] = useState<any>();
   const [scenes, setScenes] = useState<any[]>([]);
@@ -293,14 +297,14 @@ export function EndpointDetail() {
     const sequence = ++requestSequence.current;
     setLoadFailed(false);
     notify(
-    endpointApi.get(id).then(async (loadedEndpoint: any) => {
+    endpointApi.get(id).then(async (loadedEndpoint) => {
       const [loadedServer, loadedScenes, loadedMetrics] = await Promise.all([
         serverApi.get(loadedEndpoint.serverId), sceneApi.page(id, sceneQuery), endpointApi.dashboard(id),
       ]);
       if (sequence !== requestSequence.current) return;
       setEndpoint(loadedEndpoint);
       setServer(loadedServer);
-       setScenes(loadedScenes.records);
+       setScenes(loadedScenes.rows);
        setSceneTotal(loadedScenes.total);
       setMetrics(loadedMetrics);
     }),
@@ -356,7 +360,7 @@ export function EndpointDetail() {
       </TableContainer>
       <PaginationFooter total={sceneTotal} page={sceneQuery.page} size={sceneQuery.size} onChange={(page, size) => setSceneQuery({ page, size })} />
     </Paper>
-    <SceneDialog protocol={server.protocol} value={scene} requestSchema={endpoint.requestSchema} responseSchema={endpoint.responseSchema} close={() => setScene(undefined)} save={(value: any) => notify(
+    <SceneDialog protocol={server.protocol} value={scene} requestSchema={endpoint.requestSchema} responseSchema={endpoint.responseSchema} close={() => setScene(undefined)} save={(value) => notify(
       value.id ? sceneApi.update(value.id, sceneBody(value, server.protocol)) : sceneApi.create(id, sceneBody(value, server.protocol)),
       () => { setScene(undefined); load(); }, notifyError,
     )} />
@@ -385,111 +389,3 @@ export function EndpointDetail() {
     </ConfirmDialog>
   </Page>;
 }
-const hitRate = (data: any) => data?.requests ? Math.round(((data.matchedRequests ?? 0) * 10000) / data.requests) / 100 : 0;
-
-const routeTemplate = (p: string) =>
-  p === "HTTP"
-    ? { method: "GET", path: "/api/demo" }
-    : p === "WEBSOCKET"
-      ? { path: "/events" }
-      : p === "SNMP"
-        ? { pdu_type: "GET", oid: "1.3.6.1.2.1.1.1.0" }
-        : p === "COAP"
-          ? { method: "GET", path: "/sensors/temperature" }
-          : p === "SMPP"
-            ? { command_id: "submit_sm" }
-            : p === "LDAP"
-              ? { operation: "bind" }
-              : p === "RADIUS"
-                ? { code: "Access-Request" }
-                : { command_code: 272, application_id: 4 };
-const payloadTemplate = (p: string) =>
-  p === "HTTP"
-    ? {
-        status_code: 200,
-        headers: { "Content-Type": "application/json" },
-        body: {},
-      }
-    : p === "WEBSOCKET"
-      ? { payload: { event: "update" }, broadcast: false }
-      : p === "SNMP"
-        ? { type: "string", value: "MockX Agent", error_status: "noError" }
-        : p === "COAP"
-          ? { status_code: 205, body: { value: 22.5 } }
-          : p === "SMPP"
-            ? { command_status: 0, message_id: "", tlvs: {}, deliver_sm: [] }
-            : p === "LDAP"
-              ? { result_code: 0, entries: [] }
-              : p === "RADIUS"
-                ? { code: "Access-Accept", reply_message: "", session_timeout: 3600, attributes: {} }
-                : { "Result-Code": 2001, avps: {} };
-const routeSummary = (p: string, r: any) =>
-  p === "HTTP"
-    ? `${r?.method} ${r?.path}`
-    : p === "WEBSOCKET"
-      ? `WS ${r?.path}`
-      : p === "SNMP"
-        ? `${r?.pdu_type} ${r?.oid}`
-        : p === "COAP"
-          ? `${r?.method} ${r?.path}`
-          : p === "SMPP"
-            ? r?.command_id
-            : p === "LDAP"
-              ? r?.operation
-              : p === "RADIUS"
-                ? r?.code
-                : `cmd=${r?.command_code} app=${r?.application_id}`;
-export const endpointBody = (v: any, protocol?: string) => ({
-  name: v.name.trim(),
-  route: v.route,
-  requestSchema: protocol === "HTTP" ? {
-    queryParams: Array.isArray(v.requestSchema?.queryParams) ? v.requestSchema.queryParams : [],
-    headers: Array.isArray(v.requestSchema?.headers) ? v.requestSchema.headers : [],
-    body: {
-      type: "object",
-      required: Boolean(v.requestSchema?.body?.required),
-      properties: Array.isArray(v.requestSchema?.body?.properties) ? v.requestSchema.body.properties : [],
-    },
-  } : v.requestSchema,
-  responseSchema: v.responseSchema,
-  responseMode: v.responseMode,
-  scriptLanguage: v.scriptLanguage,
-  scriptContent: v.scriptContent,
-});
-export const sceneBody = (v: any, protocol?: string) => ({
-  name: v.name.trim(),
-  priority: Number(v.priority ?? 0),
-  condition: v.isDefault ? {} : protocol === "HTTP" ? {
-    ...(v.condition || {}),
-    query_params: v.condition?.query_params || {},
-    headers: v.condition?.headers || {},
-    body: v.condition?.body || {},
-  } : v.condition,
-  responsePayload: v.responsePayload,
-});
-
-const statusChip = (value: string, t: (key: string) => string) => <Chip size="small" color={value === "RUNNING" ? "success" : value === "ERROR" ? "error" : value === "STARTING" ? "info" : "default"} label={value === "RUNNING" ? t("Running") : value === "STARTING" ? t("Starting") : value === "ERROR" ? t("Error") : t("Stopped")} />;
-const statusLabel = (value: string) => value === "RUNNING" ? "Running" : value === "STARTING" ? "Starting" : value === "ERROR" ? "Error" : "Stopped";
-const diagnosticText = (code: string, t: (key: string) => string) => {
-  const messages: Record<string, string> = {
-    CONFIGURED_RUNNING_RUNTIME_STOPPED: "Configured as running, but no runtime instance is registered.",
-    CONFIGURED_STOPPED_RUNTIME_RUNNING: "A runtime instance exists while the configured status is not running.",
-    CONFIGURED_ERROR: "The last server start or configuration apply failed. Review connection and TLS settings.",
-    NO_ENDPOINTS: "This server has no endpoints and cannot match requests.",
-    NO_SCENES: "Endpoints exist, but no scenes are configured to produce responses.",
-    RESTART_REQUIRED: "Endpoint changes are waiting for a listener restart.",
-    COAP_ENDPOINT_CHANGES_REQUIRE_RESTART: "CoAP endpoint additions, deletions, and route changes require a restart; scene changes apply immediately.",
-  };
-  return t(messages[code] || code);
-};
-const diagnosticActionLabel = (action: string, t: (key: string) => string) => {
-  const labels: Record<string, string> = {
-    START: "Start",
-    STOP: "Stop",
-    RESTART: "Restart",
-    ADD_ENDPOINT: "New endpoint",
-    ADD_SCENE: "Open endpoint",
-    REVIEW_CONFIGURATION: "Review configuration",
-  };
-  return t(labels[action] || action);
-};

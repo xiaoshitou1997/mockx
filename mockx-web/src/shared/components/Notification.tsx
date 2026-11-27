@@ -26,7 +26,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   return (
     <NotificationContext.Provider value={value}>
       {children}
-      <Snackbar open={Boolean(notification)} autoHideDuration={notification?.action ? 10000 : 5000} onClose={close} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
+      {/* HLD §6.6：全局通知锚定右上角，避免遮挡顶部居中的关键操作区 */}
+      <Snackbar open={Boolean(notification)} autoHideDuration={notification?.action ? 10000 : 5000} onClose={close} anchorOrigin={{ vertical: "top", horizontal: "right" }}>
         <Alert severity={notification?.severity || "error"} variant="filled" onClose={close} closeText={t("Close")}
           action={notification?.action ? <Button color="inherit" size="small" onClick={() => { const onClick = notification.action!.onClick; close(); onClick(); }}>{notification.action.label}</Button> : undefined}>
           {notification?.message}

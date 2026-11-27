@@ -4,22 +4,29 @@ import {
 } from "@mui/icons-material";
 import { Box, Button, IconButton, InputAdornment, Link, Stack, TextField, Typography } from "@mui/material";
 import { FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { Logo } from "../../components/Minimal";
 import { useI18n } from "../../i18n";
+import { usePageTitle } from "../../shared/usePageTitle";
 import { notify } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 
-/** 登录/注册页：右侧表单卡（交互热区）+ 左侧动态品牌插画栏（流动渐变/浮动图标/特性清单）。 */
-export function AuthPage({ register = false }: { register?: boolean }) {
+/** 登录页：右侧表单卡（交互热区）+ 左侧动态品牌插画栏（流动渐变/浮动图标/特性清单）。
+ * 本地登录仅面向 env 播种账号（初始管理员/e2e）；常规用户认证走 OIDC 联邦登录（SSO 链接）。 */
+export function AuthPage() {
   const { t } = useI18n();
+  usePageTitle(t("Sign in"));
   const auth = useAuth();
   const nav = useNavigate();
-  const [form, setForm] = useState({ username: "", password: "", name: "" });
+  const location = useLocation();
+  const [form, setForm] = useState({ username: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const { notifyError } = useNotification();
+  // 登录成功回跳：优先回到登录前想访问的页面（Protected 写入的 state.from），只接受站内路径
+  const stateFrom = (location.state as { from?: unknown } | null)?.from;
+  const afterLoginPath = typeof stateFrom === "string" && stateFrom.startsWith("/") && !stateFrom.startsWith("//") ? stateFrom : "/servers";
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -28,11 +35,9 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       return notifyError(t("Enter username and password."));
     setBusy(true);
     notify(
-      (register
-        ? auth.register(form.username, form.password, form.name)
-        : auth.login(form.username, form.password)).finally(() => setBusy(false)),
+      auth.login(form.username, form.password).finally(() => setBusy(false)),
       // admin 兼具普通用户身份（2026-09-17 裁决）：统一落业务首页，运管入口（用户/角色/审计）在导航
-      () => nav("/servers"),
+      () => nav(afterLoginPath),
       notifyError,
     );
   };
@@ -86,13 +91,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           <Box component="form" onSubmit={submit} className="auth-content" sx={{ maxWidth: 440, width: 1, mx: "auto" }}>
             <Stack spacing={1} mb={4}>
               <Typography variant="h3">
-                {register ? t("Create an account") : t("Hi, Welcome back")} 👋
+                {t("Hi, Welcome back")} 👋
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {register ? t("Already have an account?") : t("Don't have an account?")}
-                <Link variant="subtitle2" sx={{ ml: 0.5, cursor: "pointer" }} href={register ? "/login" : "/register"} onClick={(e) => { e.preventDefault(); nav(register ? "/login" : "/register"); }}>
-                  {register ? t("Back to sign in") : t("Get started")}
-                </Link>
+                {t("Regular accounts sign in with SSO below; local login is for the seeded administrator only.")}
               </Typography>
             </Stack>
 
@@ -106,17 +108,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 slotProps={{ inputLabel: { shrink: true } }}
               />
-              {register && (
-                <TextField
-                  size="medium"
-                  fullWidth
-                  name="name"
-                  label={t("Name (optional)")}
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                />
-              )}
               <TextField
                 size="medium"
                 fullWidth
@@ -138,9 +129,16 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   },
                 }}
               />
-              <Button fullWidth size="large" type="submit" color="inherit" variant="contained" disabled={busy}>
-                {register ? t("Register and sign in") : t("Sign in")}
+              <Button fullWidth size="large" type="submit" color="inherit" variant="contained" disabled={busy || !form.username || !form.password}>
+                {t("Sign in")}
               </Button>
+              <Link
+                variant="subtitle2"
+                sx={{ alignSelf: "center" }}
+                href="/oauth2/authorization/logto"
+              >
+                {t("Sign in with SSO")}
+              </Link>
             </Stack>
           </Box>
         </Box>

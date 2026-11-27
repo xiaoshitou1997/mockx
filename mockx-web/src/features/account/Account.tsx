@@ -1,78 +1,19 @@
 import { Add, SearchOutlined } from "@mui/icons-material";
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
-import { authApi, roleApi, userApi } from "../../api";
+import { roleApi, userApi, UserView } from "../../api";
 import { useI18n } from "../../i18n";
+import { usePageTitle } from "../../shared/usePageTitle";
 import { EmptyRow, notify, Page, status } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 
-export function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useI18n();
-  const [oldPassword, setOld] = useState("");
-  const [newPassword, setNew] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const { notifyError, notifySuccess } = useNotification();
-  const close = () => {
-    setOld("");
-    setNew("");
-    setSubmitted(false);
-    onClose();
-  };
-  const submit = () => {
-    setSubmitted(true);
-    if (!oldPassword || !newPassword) {
-      notifyError(t("Both password fields are required."));
-      return;
-    }
-    setSaving(true);
-    notify(
-      authApi.changePassword(oldPassword, newPassword).then(() => {
-        close();
-        notifySuccess(t("Password updated."));
-      }).finally(() => setSaving(false)),
-      () => {},
-      notifyError,
-    );
-  };
-  return (
-    <Dialog open={open} onClose={saving ? undefined : close} fullWidth maxWidth="xs">
-      <DialogTitle>{t("Change password")}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} mt={1}>
-          <TextField
-            type="password"
-            label={t("Current password")}
-            value={oldPassword}
-            onChange={(e) => setOld(e.target.value)}
-            error={submitted && !oldPassword}
-            required
-            fullWidth
-          />
-          <TextField
-            type="password"
-            label={t("New password")}
-            value={newPassword}
-            onChange={(e) => setNew(e.target.value)}
-            error={submitted && !newPassword}
-            required
-            fullWidth
-          />
-        </Stack>
-      </DialogContent>
-      <DialogActions className="dialog-actions">
-        <Button color="inherit" disabled={saving} onClick={close}>{t("Cancel")}</Button>
-        <Button variant="contained" disabled={saving || !oldPassword || !newPassword} onClick={submit}>{saving ? t("Saving...") : t("Update password")}</Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
 export function Users() {
   const { t } = useI18n();
+  usePageTitle(t("Users"));
   // undefined=首次加载中（骨架屏）；[] 仅表示加载完成后的真空态，避免空态闪现
-  const [rows, setRows] = useState<any[]>();
+  const [rows, setRows] = useState<UserView[]>();
   const [query, setQuery] = useState({ page: 1, size: 10, keyword: "" });
   const [total, setTotal] = useState(0);
   const [form, setForm] = useState<any>();
@@ -86,7 +27,7 @@ export function Users() {
     const sequence = ++requestSequence.current;
     notify(userApi.page(query), (d) => {
       if (sequence !== requestSequence.current) return;
-      setRows(d.records);
+      setRows(d.rows);
       setTotal(d.total);
     }, (message) => {
       if (sequence === requestSequence.current) notifyError(message);
@@ -104,7 +45,7 @@ export function Users() {
     return () => window.clearTimeout(timer);
   }, [search]);
   // RBAC：角色列表供创建/编辑用户时分配（系统内置 + 自定义角色）
-  useEffect(() => { roleApi.list().then(setRoles).catch(() => setRoles([])); }, []);
+  useEffect(() => { roleApi.list().then((d) => setRoles(d.rows)).catch(() => setRoles([])); }, []);
   const save = () =>
     notify((form.id
       ? userApi.update(form.id, { name: form.name, role: form.role })
@@ -156,7 +97,7 @@ export function Users() {
           <TableBody>
             {rows === undefined ? <TableRow><TableCell colSpan={5}><ListSkeleton rows={5} /></TableCell></TableRow> : (<>
             {!rows.length && <EmptyRow columns={5} message={query.keyword ? t("Try clearing search or filters.") : t("No user accounts have been created yet.")} />}
-            {rows.map((r: any) => (
+            {rows.map((r) => (
               <TableRow key={r.id}>
                 <TableCell>{r.username}</TableCell>
                 <TableCell>{r.name}</TableCell>

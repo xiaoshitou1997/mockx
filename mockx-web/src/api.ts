@@ -1,6 +1,8 @@
 import axios from 'axios'
+import { translate } from './i18n'
 
-export interface Page<T> { total: number; page: number; size: number; records: T[] }
+// 列表端点固定分页结构（与后端 io.mockx.common.web.Page 同源）：rows/total
+export interface Page<T> { total: number; rows: T[] }
 export enum UserRole { ADMIN = 'ADMIN', USER = 'USER' }
 export enum WorkspaceMemberRole { EDITOR = 'EDITOR', VIEWER = 'VIEWER' }
 export type WorkspaceAccessRole = 'OWNER' | WorkspaceMemberRole
@@ -10,7 +12,7 @@ export interface Conversation { id: number; serverId: number; endpointId?: numbe
 export interface UserConversation extends Conversation { serverName: string; endpointName?: string; createdAt?: string; updatedAt?: string }
 export interface AgentRun { id: number; status: 'RUNNING' | 'COMPLETED' | 'CANCELLED' | 'FAILED'; mode: 'PLAN' | 'BUILD'; mockPlanId?: number; completedOperations: number; summary?: string; errorCode?: string; errorMessage?: string; createdAt?: string; updatedAt?: string; operations: Array<{ id: number; sequence: number; tool: string; toolCallId?: string; arguments: string; status: 'RUNNING' | 'COMPLETED' | 'FAILED' | 'BLOCKED'; result: string; startedAt?: string; completedAt?: string; errorCode?: string; errorMessage?: string }> }
 export interface MockPlan { id: number; status: 'DRAFT' | 'BUILDING' | 'APPLIED' | 'FAILED' | 'CANCELLED'; plan: { summary?: string; endpoints: Array<{ name?: string; method?: string; path?: string; scenes: Array<{ name: string; purpose?: string; expectedStatus?: number }> }> }; validation?: { status: 'NOT_RUN' | 'PASSED' | 'FAILED'; scenes: Array<{ endpoint: string; scene: string; status: string; expectedStatus?: number; actualStatus?: number }> }; createdAt?: string; updatedAt?: string }
-export interface Endpoint { id: number; serverId: number; name: string; route: any; responseMode: string }
+export interface Endpoint { id: number; serverId: number; name: string; route: Record<string, unknown>; responseMode: string }
 export type ServerEnvironment = 'DEVELOPMENT' | 'TEST' | 'STAGING' | 'PRODUCTION'
 export interface Server {
   id: number; name: string; description?: string; environment?: ServerEnvironment; tags: string[];
@@ -27,11 +29,18 @@ export interface AuditLog {
   action: 'CREATE' | 'UPDATE' | 'START' | 'STOP' | 'RESTART' | 'DELETE';
   resourceType: 'SERVER' | 'ENDPOINT' | 'SCENE'; resourceId: number; resourceName: string; createdAt: string;
 }
+/** 请求录制为 Mock 的落地产物（拦截器已解包 data，直接读字段） */
+export interface RecordedStub { endpointId: number }
 export type RequestLogStatus = 'MATCHED' | 'ENDPOINT_MISS' | 'SCENE_MISS' | 'ERROR'
+// 请求/响应负载是按协议变化的自由 JSON 结构，统一按动态对象读取（对照后端 SceneView/RequestLogView）
+export interface Scene { id: number; endpointId: number; name: string; priority?: number; condition?: Record<string, unknown>; responsePayload?: Record<string, unknown> }
+export interface UserView { id: number; username: string; name?: string; role: string; status: string; createdAt?: string }
+export interface MessageAttachment { id: number; name: string; contentType?: string; sizeBytes?: number }
+export interface MessageView { id: number; role: 'user' | 'assistant'; content: string; attachments?: MessageAttachment[]; createdAt?: string }
 export interface RequestLog {
   id: number; traceId: string; workspaceId?: number; serverId: number; serverName?: string;
   endpointId?: number; endpointName?: string; sceneId?: number; sceneName?: string; serverAvailable: boolean;
-  protocol: string; status: RequestLogStatus; requestPayload: any; responsePayload?: any;
+  protocol: string; status: RequestLogStatus; requestPayload?: Record<string, unknown>; responsePayload?: Record<string, unknown>;
   errorMessage?: string; durationMs: number; createdAt: string;
 }
 export interface DashboardView {
@@ -46,9 +55,8 @@ export interface DashboardView {
 }
 
 const http = axios.create({ baseURL: '/api', timeout: 15000 })
+// 会话凭据走 HttpOnly Cookie（浏览器自动携带）；此处不再读取/存储 token 本体
 http.interceptors.request.use((config) => {
-  const token = localStorage.getItem('mockx_token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
   const workspaceId = localStorage.getItem('mockx_workspace_id')
   if (workspaceId) config.headers['X-Workspace-Id'] = workspaceId
   const savedLocale = localStorage.getItem('mockx_locale')
@@ -57,22 +65,30 @@ http.interceptors.request.use((config) => {
     : (navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en')
   return config
 })
+// 后端错误码契约标识（与 mockx-service MockxErrorCodeEnum/CommonErrorCodeEnum 常量名对齐，
+// 仅收录需前端特殊处理的码；系统生成文案由后端按 Accept-Language 渲染后原样展示）
+export const ErrorCode = { LLM_API_KEY_MISSING: 'LLM_API_KEY_MISSING' } as const
+/** 统一包络成功码（io.mockx.common.web.ApiResponse.SUCCESS_CODE 同源） */
+const SUCCESS_CODE = 'OK'
+/** 拦截器统一包装的错误：networkError 标记网络层故障（上层据此保留会话），status 为 HTTP 状态码 */
+export interface WrappedError extends Error { networkError?: boolean; status?: number }
 http.interceptors.response.use(
   (response) => {
     const body = response.data
     if (body && typeof body === 'object' && 'code' in body) {
-      if (body.code === 0) return body.data
-      // LLM 未配置是服务端环境问题：附上配置指引，用户才知道去哪修（错误码见后端 ErrorCode）
-      const message = body.code === 40005
-        ? `${body.message || 'LLM API key 未配置'}：请在服务端配置 MOCKX_LLM_API_KEY 环境变量（或接入本地 LiteLLM 网关）后重试`
-        : (body.message || '请求失败')
+      if (body.code === SUCCESS_CODE) return body.data
+      // 业务失败：系统生成文案由后端按 Accept-Language 渲染，原样展示；
+      // 仅 LLM API key 未配置追加前端生成的配置指引
+      const base = body.message || translate('Request failed')
+      const message = body.code === ErrorCode.LLM_API_KEY_MISSING
+        ? `${base} · ${translate('LLM is not configured: set MOCKX_LLM_API_KEY (or a local LiteLLM gateway) on the server, then retry.')}`
+        : base
       return Promise.reject(new Error(message))
     }
     return body
   },
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('mockx_token')
       localStorage.removeItem('mockx_user')
       if (location.pathname !== '/login') location.assign('/login')
     }
@@ -80,12 +96,14 @@ http.interceptors.response.use(
     const networkError = !error.response
     const message = error.response?.data?.message
       || (networkError
-        ? '无法连接服务器，服务可能暂时不可用，请稍后重试'
-        : error.code === 'ECONNABORTED' ? '请求超时，操作可能仍在处理中，请稍后确认结果' : error.message)
-      || '请求失败'
-    const wrapped = new Error(message)
-    ;(wrapped as any).networkError = networkError
-    ;(wrapped as any).status = error.response?.status
+        ? translate('Cannot reach the server. It may be temporarily unavailable — please retry.')
+        : error.code === 'ECONNABORTED'
+          ? translate('Request timed out. The operation may still be processing — confirm the result later.')
+          : error.message)
+      || translate('Request failed')
+    const wrapped = new Error(message) as WrappedError
+    wrapped.networkError = networkError
+    wrapped.status = error.response?.status
     return Promise.reject(wrapped)
   }
 )
@@ -103,8 +121,8 @@ export const serverApi = {
   clone: (id: number, name?: string) => http.post(`/servers/${id}/clone`, undefined, { params: { name } }),
   export: (id: number) => http.get(`/servers/${id}/export`),
   import: (body: unknown) => http.post('/servers/import', body),
-  verify: (id: number, body: unknown) => http.post(`/servers/${id}/requests/verify`, body),
-  recordAll: (id: number, maxScenes = 50) => http.post(`/servers/${id}/requests/record-all`, undefined, { params: { maxScenes } }),
+  verify: (id: number, body: unknown) => http.post(`/servers/${id}/requests/verify`, body) as Promise<{ matches: boolean }>,
+  recordAll: (id: number, maxScenes = 50) => http.post(`/servers/${id}/requests/record-all`, undefined, { params: { maxScenes } }) as Promise<{ created: number }>,
 }
 export const auditApi = {
   page: (params: unknown) => http.get('/audit-logs', { params }) as Promise<Page<AuditLog>>,
@@ -113,23 +131,29 @@ export const requestLogApi = {
   page: (params: unknown) => http.get('/request-logs', { params }) as Promise<Page<RequestLog>>,
   get: (id: number) => http.get(`/request-logs/${id}`) as Promise<RequestLog>,
   settings: () => http.get('/request-logs/settings') as Promise<{ retentionHours: number; maximumPageSize: number }>,
-  record: (serverId: number, logId: number) => http.post(`/servers/${serverId}/requests/${logId}/record`),
+  record: (serverId: number, logId: number) => http.post(`/servers/${serverId}/requests/${logId}/record`) as Promise<RecordedStub>,
 }
 export const dashboardApi = {
   admin: (rangeHours: number) => http.get('/dashboard/admin', { params: { rangeHours } }) as Promise<DashboardView>,
   mine: (rangeHours: number) => http.get('/dashboard/me', { params: { rangeHours } }) as Promise<DashboardView>,
 }
-export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, list: (serverId: number) => http.get(`/servers/${serverId}/endpoints`) as Promise<Endpoint[]>, page: (serverId: number, params: unknown) => http.get(`/servers/${serverId}/endpoints/page`, { params }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`), create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body), update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body), remove: (id: number) => http.delete(`/endpoints/${id}`) }
-export const sceneApi = { list: (endpointId: number) => http.get(`/endpoints/${endpointId}/scenes`) as Promise<any[]>, page: (endpointId: number, params: unknown) => http.get(`/endpoints/${endpointId}/scenes/page`, { params }) as Promise<Page<any>>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body), update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body), remove: (id: number) => http.delete(`/scenes/${id}`) }
-export const userApi = { page: (params: unknown) => http.get('/users', { params }) as Promise<Page<any>>, create: (body: unknown) => http.post('/users', body), update: (id: number, body: unknown) => http.put(`/users/${id}`, body), resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`), disable: (id: number) => http.post(`/users/${id}/disable`) }
+export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, params: unknown) => http.get(`/servers/${serverId}/endpoints/page`, { params }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`), create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body), update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body), remove: (id: number) => http.delete(`/endpoints/${id}`) }
+export const sceneApi = { page: (endpointId: number, params: unknown) => http.get(`/endpoints/${endpointId}/scenes/page`, { params }) as Promise<Page<Scene>>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body), update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body), remove: (id: number) => http.delete(`/scenes/${id}`) }
+export const userApi = { page: (params: unknown) => http.get('/users', { params }) as Promise<Page<UserView>>, create: (body: unknown) => http.post('/users', body), update: (id: number, body: unknown) => http.put(`/users/${id}`, body), resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`), disable: (id: number) => http.post(`/users/${id}/disable`) }
 export const apiKeyApi = {
-  list: () => http.get('/api-keys') as Promise<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }[]>,
+  list: () => http.get('/api-keys') as Promise<Page<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
   create: (name: string) => http.post('/api-keys', { name }) as Promise<{ id: number; name: string; key: string; message: string }>,
   revoke: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
 }
-export const authApi = { login: (username: string, password: string) => http.post('/auth/login', { username, password }), register: (username: string, password: string, name: string) => http.post('/auth/register', { username, password, name }), me: () => http.get('/auth/me'), changePassword: (oldPassword: string, newPassword: string) => http.post('/auth/change-password', { oldPassword, newPassword }) }
+export interface LogoutResult { oidcEndSessionUrl?: string }
+export const authApi = {
+  login: (username: string, password: string) => http.post('/auth/login', { username, password }),
+  exchangeOidc: (code: string) => http.post('/auth/oidc/exchange', { code }),
+  logout: () => http.post('/auth/logout') as Promise<LogoutResult>,
+  me: () => http.get('/auth/me'),
+}
 export const workspaceApi = {
-  list: () => http.get('/workspaces') as Promise<{ id: number; name: string; role: WorkspaceAccessRole }[]>,
+  list: () => http.get('/workspaces') as Promise<Page<{ id: number; name: string; role: WorkspaceAccessRole }>>,
   create: (name: string) => http.post('/workspaces', { name }) as Promise<{ id: number; name: string }>,
   rename: (id: number, name: string) => http.put(`/workspaces/${id}`, { name }) as Promise<{ id: number; name: string }>,
   remove: (id: number) => http.delete(`/workspaces/${id}`),
@@ -140,11 +164,9 @@ export const workspaceApi = {
   transfer: (id: number, username: string) => http.post(`/workspaces/${id}/transfer`, { username }),
 }
 export const scriptApi = { languages: () => http.get('/scripts/languages') as Promise<string[]> }
-export const diameterApi = { dictionary: () => http.get('/diameter/dictionary') as Promise<any[]> }
+export const diameterApi = { dictionary: () => http.get('/diameter/dictionary') as Promise<Array<Record<string, unknown>>> }
 export const conversationApi = {
-  conversations: (serverId: number) => http.get(`/servers/${serverId}/conversations`) as Promise<Conversation[]>,
   page: (params: unknown) => http.get('/conversations/page', { params }) as Promise<Page<UserConversation>>,
-  userConversations: () => http.get('/conversations') as Promise<UserConversation[]>,
   get: (id: number) => http.get(`/conversations/${id}`) as Promise<UserConversation>,
   rename: (id: number, title: string) => http.put(`/conversations/${id}`, { title }) as Promise<UserConversation>,
   archive: (id: number) => http.post(`/conversations/${id}/archive`) as Promise<UserConversation>,
@@ -152,7 +174,7 @@ export const conversationApi = {
   remove: (id: number) => http.delete(`/conversations/${id}`),
   createServerConversation: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/conversations`, body) as Promise<Conversation>,
   createEndpointConversation: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/conversations`, body) as Promise<Conversation>,
-  messages: (id: number) => http.get(`/conversations/${id}/messages`) as Promise<any[]>,
+  messages: (id: number) => http.get(`/conversations/${id}/messages`) as Promise<Page<MessageView>>,
   latestAgentRun: (id: number) => http.get(`/conversations/${id}/agent-runs/latest`) as Promise<AgentRun | null>,
   latestMockPlan: (id: number) => http.get(`/conversations/${id}/mock-plans/latest`) as Promise<MockPlan | null>,
   // 执行会同步启动 BUILD agent（多轮 LLM 工具循环，1-3 分钟），必须放宽 15s 全局超时
@@ -165,14 +187,14 @@ export const conversationApi = {
     body.append('content', content);
     body.append('mode', mode);
     files.forEach((file) => body.append('files', file));
-    return http.post(`/conversations/${id}/messages`, body, { timeout: 300000 }) as Promise<any>;
+    return http.post(`/conversations/${id}/messages`, body, { timeout: 300000 }) as Promise<MessageView>;
   },
-  continue: (id: number) => http.post(`/conversations/${id}/continue`, undefined, { timeout: 300000 }) as Promise<any>,
+  continue: (id: number) => http.post(`/conversations/${id}/continue`, undefined, { timeout: 300000 }) as Promise<MessageView>,
 }
 export interface ManagementOverview {
   server: { id: number; name: string; protocol: string; host: string; port: number; status: string; sourceTemplateId?: number };
-  cache: Array<{ key: string; value: any; ttlSeconds: number }>;
-  store: Record<string, Array<any>>;
+  cache: Array<{ key: string; value: unknown; ttlSeconds: number }>;
+  store: Record<string, unknown[]>;
   panels: Array<{
     title: string; type: 'table' | 'stat' | 'list';
     cachePrefix?: string;
@@ -180,7 +202,7 @@ export interface ManagementOverview {
     metric?: string; unit?: string;
     columns?: Array<{ label: string; from: string; type?: string }>;
   }>;
-  sessions: Array<Record<string, any>>;
+  sessions: Array<Record<string, unknown>>;
 }
 export const managementApi = {
   overview: (serverId: number, logLimit = 0) => http.get(`/servers/${serverId}/management`, { params: { logLimit } }) as Promise<ManagementOverview>,
@@ -196,15 +218,15 @@ export interface TemplateSummary {
 }
 export interface TemplateDetail extends TemplateSummary {
   endpoints: Array<{
-    id: number; name: string; sortOrder?: number; route: any;
-    requestSchema?: any; responseSchema?: any; responseMode: string;
+    id: number; name: string; sortOrder?: number; route?: Record<string, unknown>;
+    requestSchema?: Record<string, unknown>; responseSchema?: Record<string, unknown>; responseMode: string;
     scriptLanguage?: string; scriptContent?: string;
-    scenes: Array<{ id: number; name: string; sortOrder?: number; priority?: number; condition?: any; responsePayload?: any }>;
+    scenes: Array<{ id: number; name: string; sortOrder?: number; priority?: number; condition?: Record<string, unknown>; responsePayload?: Record<string, unknown> }>;
   }>;
 }
 export interface Role { id: number; name: string; description?: string; system: boolean; permissions: string[] }
 export const roleApi = {
-  list: () => http.get('/roles') as Promise<Role[]>,
+  list: () => http.get('/roles') as Promise<Page<Role>>,
   permissions: () => http.get('/roles/permissions') as Promise<string[]>,
   updatePermissions: (id: number, permissions: string[]) => http.put(`/roles/${id}/permissions`, { permissions }) as Promise<Role>,
   create: (body: { name: string; description?: string; permissions: string[] }) => http.post('/roles', body) as Promise<Role>,

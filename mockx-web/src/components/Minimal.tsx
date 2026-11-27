@@ -1,6 +1,6 @@
 import { NotificationsNoneOutlined, NotificationImportantOutlined } from "@mui/icons-material";
 import { Box, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Typography } from "@mui/material";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import SimpleBar from "simplebar-react";
 import Chart from "react-apexcharts";
 import { useNavigate } from "react-router-dom";
@@ -93,12 +93,18 @@ export function NotificationsPopover() {
   const nav = useNavigate();
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [rows, setRows] = useState<AuditRow[]>([]);
+  // 请求序号：连续开关面板时只接受最后一次请求的响应
+  const requestSequence = useRef(0);
 
   const open = (event: React.MouseEvent<HTMLButtonElement>) => {
     setAnchorEl(event.currentTarget);
+    const sequence = ++requestSequence.current;
     auditApi.page({ page: 1, size: 5 })
-      .then((page: any) => setRows((page.records || []) as AuditRow[]))
-      .catch(() => setRows([]));
+      .then((page) => {
+        if (sequence !== requestSequence.current) return;
+        setRows(page.rows);
+      })
+      .catch(() => { if (sequence === requestSequence.current) setRows([]); });
   };
 
   // 通知数据来自审计日志且点击跳转审计页：无审计权限时不展示入口，避免空列表/无权限页

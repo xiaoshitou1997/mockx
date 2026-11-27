@@ -6,6 +6,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiKeyApi } from "../../api";
 import { useI18n } from "../../i18n";
+import { usePageTitle } from "../../shared/usePageTitle";
 import { dateTime, Page } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 
@@ -16,6 +17,7 @@ type CreatedKey = { id: number; name: string; key: string; message: string };
  *  安全语义：明文仅创建时展示一次；列表仅显示前缀掩码。 */
 export default function ApiKeys() {
   const { locale, t } = useI18n();
+  usePageTitle(t("API keys"));
   const { notifySuccess, notifyError } = useNotification();
   const [rows, setRows] = useState<KeyRow[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
@@ -28,7 +30,7 @@ export default function ApiKeys() {
   const [revoking, setRevoking] = useState(false);
 
   const load = useCallback(() => {
-    apiKeyApi.list().then(setRows).catch((e) => notifyError(String(e?.message ?? e)));
+    apiKeyApi.list().then((d) => setRows(d.rows)).catch((e) => notifyError(String(e?.message ?? e)));
   }, []);
   useEffect(() => { load(); }, [load]);
 

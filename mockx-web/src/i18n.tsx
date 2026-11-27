@@ -26,18 +26,24 @@ const zhCN: Record<string, string> = {
   "Create your workspace": "创建工作区",
   "Welcome back": "欢迎回来",
   "Multi-protocol mock services, under one control surface.": "在一个控制台中管理多协议模拟服务。",
+  "Request failed": "请求失败",
+  "Cannot reach the server. It may be temporarily unavailable — please retry.": "无法连接服务器，服务可能暂时不可用，请稍后重试",
+  "Request timed out. The operation may still be processing — confirm the result later.": "请求超时，操作可能仍在处理中，请稍后确认结果",
+  "LLM is not configured: set MOCKX_LLM_API_KEY (or a local LiteLLM gateway) on the server, then retry.": "LLM 未配置：请在服务端配置 MOCKX_LLM_API_KEY 环境变量（或接入本地 LiteLLM 网关）后重试",
+  "Missing authorization code parameter.": "缺少授权码参数",
+  "SSO sign-in failed: {reason}": "SSO 登录失败：{reason}",
+  "SSO sign-in failed": "SSO 登录失败",
+  "SSO sign-in in progress — entering the console…": "SSO 登录中，正在进入控制台…",
+  "SSO account is disabled.": "SSO 账号已被禁用",
   "Unable to load this page.": "无法加载此页面。",
   "Try again in a moment.": "请稍后重试。",
   "Saving...": "正在保存...",
   "Creating...": "正在创建...",
   "Enter username and password.": "请输入用户名和密码。",
   "Username": "用户名",
-  "Name (optional)": "姓名（可选）",
-  "Register and sign in": "注册并登录",
   "Sign in": "登录",
   "Sign in with SSO": "使用 SSO 登录",
-  "Back to sign in": "返回登录",
-  "Create an account": "创建账户",
+  "Regular accounts sign in with SSO below; local login is for the seeded administrator only.": "普通账号请使用下方 SSO 登录；本地登录仅面向系统播种的管理员账号。",
   "Platform dashboard": "平台仪表盘",
   "My mock estate": "我的模拟服务",
   "Workspace dashboard": "工作区仪表盘",
@@ -407,12 +413,7 @@ const zhCN: Record<string, string> = {
   "Thinking...": "处理中...",
   "Chat naturally to design scenes for the selected endpoint.": "通过自然对话为所选端点设计场景。",
   "Chat naturally to design endpoints and scenes.": "通过自然对话设计端点和场景。",
-  "Change password": "修改密码",
-  "Current password": "当前密码",
   "New password": "新密码",
-  "Update password": "更新密码",
-  "Password updated.": "密码已更新。",
-  "Both password fields are required.": "当前密码和新密码均为必填项。",
   "New user": "新建用户",
   "Role": "角色",
   "No user accounts have been created yet.": "尚未创建用户账户。",
@@ -567,8 +568,6 @@ const zhCN: Record<string, string> = {
   "AVP": "AVP",
   "Attribute": "属性",
   "Hi, Welcome back": "你好，欢迎回来",
-  "Already have an account?": "已有账户？",
-  "Don't have an account?": "还没有账户？",
   "Search users": "搜索用户",
   "Change role": "修改角色",
   "Role updated.": "角色已更新。",
@@ -583,7 +582,6 @@ const zhCN: Record<string, string> = {
   "Select a role to view and edit its permissions.": "选择一个角色查看和编辑其权限。",
   "Permission codes": "权限代码",
   "Show password": "显示密码",
-  "Get started": "注册账户",
   "Multi-protocol mock platform": "多协议 Mock 平台",
   "No notifications": "暂无通知",
   "CREATE": "创建",
@@ -626,6 +624,15 @@ const zhCN: Record<string, string> = {
   "CoAP endpoint additions, deletions, and route changes require a restart; scene changes apply immediately.": "CoAP 端点新增、删除和路由变更需要重启；场景变更会立即生效。",
   "Open endpoint": "打开端点",
   "Review configuration": "检查配置",
+  // ── 2026-11 前端规范整改新增（ErrorBoundary / 404 / 表单校验）──
+  "Something went wrong.": "页面出错了",
+  "Back to home": "回到首页",
+  "Page not found": "页面不存在",
+  "Host is required.": "主机地址为必填项。",
+  "Port must be an integer between 1 and 65535.": "端口必须为 1-65535 的整数。",
+  "Name is required.": "名称为必填项。",
+  "Path is required.": "路径为必填项。",
+  "Path must start with /.": "路径必须以 / 开头。",
 };
 
 interface I18nValue {
@@ -633,6 +640,9 @@ interface I18nValue {
   setLocale: (locale: Locale) => void;
   t: (key: string, params?: Params) => string;
 }
+
+/** zh 映射表（en 即键本身）：导出供 i18n 完整性测试遍历断言。 */
+export const zhCNMessages: Record<string, string> = zhCN;
 
 const I18nContext = createContext<I18nValue | undefined>(undefined);
 
@@ -642,16 +652,31 @@ const initialLocale = (): Locale => {
   return navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
 };
 
+let activeLocale: Locale = initialLocale();
+
+/** 同步模块级语言（I18nProvider 切换时调用；供非 React 模块的 translate() 使用，也可在测试中直接设置）。 */
+export function setActiveLocale(next: Locale) {
+  activeLocale = next;
+}
+
+const translateWith = (locale: Locale, key: string, params: Params = {}) => {
+  const template = locale === "zh-CN" ? zhCN[key] || key : key;
+  return template.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`));
+};
+
+/** 非 React 模块（如 api.ts 拦截器）使用的翻译入口，随 I18nProvider 的语言切换同步。 */
+export function translate(key: string, params?: Params) {
+  return translateWith(activeLocale, key, params);
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const setLocale = (next: Locale) => {
     localStorage.setItem(STORAGE_KEY, next);
+    setActiveLocale(next);
     setLocaleState(next);
   };
-  const t = (key: string, params: Params = {}) => {
-    const template = locale === "zh-CN" ? zhCN[key] || key : key;
-    return template.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`));
-  };
+  const t = (key: string, params: Params = {}) => translateWith(locale, key, params);
 
   useEffect(() => {
     document.documentElement.lang = locale;

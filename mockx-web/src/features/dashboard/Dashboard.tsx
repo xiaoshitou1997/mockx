@@ -14,11 +14,13 @@ import { useColorMode, varAlpha } from "../../theme";
 import { useI18n } from "../../i18n";
 import { LoadError, Metric, notify } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
+import { usePageTitle } from "../../shared/usePageTitle";
 
 const RANGE_OPTIONS = [24, 168, 720];
 
 export function Dashboard() {
   const { locale, t } = useI18n();
+  usePageTitle(t("Dashboard"));
   const { isAdmin, user, workspace } = useAuth();
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardView>();
@@ -109,7 +111,7 @@ export function Dashboard() {
           .map(([label, value, note, icon, color]: any[]) => (
             <Grid size={{ xs: 12, sm: 6, md: isAdmin ? 6 : 4, lg: isAdmin ? 3 : 4 }} key={String(label)}>
               <Metric label={label} value={value} note={note} icon={icon} color={color}
-                spark={color === "warning" ? (data.requestTrend || []).map((point: any) => point.matched || 0) : undefined} />
+                spark={color === "warning" ? (data.requestTrend || []).map((point) => point.matched || 0) : undefined} />
             </Grid>
           ))}
       </Grid>
@@ -227,7 +229,7 @@ function statusLabel(status: RequestLogStatus, t: (key: string) => string) {
 
 
 /** minimal apexcharts 柱状趋势图（虚线网格 + 圆角柱 + 轴标签），替代 CSS 手绘柱。 */
-function TrendChart({ trend, rangeHours, locale, ariaLabel }: { trend: any[]; rangeHours: number; locale: string; ariaLabel: string }) {
+function TrendChart({ trend, rangeHours, locale, ariaLabel }: { trend: DashboardView["requestTrend"]; rangeHours: number; locale: string; ariaLabel: string }) {
   const { mode } = useColorMode();
   const matchedColor = mode === "dark" ? "#5BE49B" : "#00A76F";
   const failedColor = "#FFAB00";

@@ -1,11 +1,12 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
-import { DeleteOutline, DownloadOutlined, PlayArrowOutlined, SearchOutlined, UploadFileOutlined, VisibilityOutlined } from "@mui/icons-material";
-import { serverApi, templateApi, TemplateSummary, protocols } from "../../api";
+import { DeleteOutline, DownloadOutlined, PlayArrowOutlined, SearchOutlined, UploadFileOutlined } from "@mui/icons-material";
+import { serverApi, templateApi, TemplateDetail, TemplateSummary, protocols } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { useGridPageSize } from "../../shared/useGridPageSize";
+import { usePageTitle } from "../../shared/usePageTitle";
 import { LoadError, notify, Page } from "../../shared/components/Page";
 import { CardGridSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
@@ -24,6 +25,7 @@ const protocolColor: Record<string, "default" | "primary" | "secondary" | "succe
 
 export function Templates() {
   const { t } = useI18n();
+  usePageTitle(t("Templates"));
   const { workspace, can, canWrite } = useAuth();
   const nav = useNavigate();
   const { notifyError, notifySuccess, notifyWarning } = useNotification();
@@ -38,7 +40,7 @@ export function Templates() {
   const [keyword, setKeyword] = useState("");
   // 分类为自由文本：与关键字一致做防抖，避免逐字触发请求
   const [category, setCategory] = useState("");
-  const [detail, setDetail] = useState<any>();
+  const [detail, setDetail] = useState<TemplateDetail>();
   const [instantiate, setInstantiate] = useState<TemplateSummary | null>(null);
   const [removeTarget, setRemoveTarget] = useState<TemplateSummary | null>(null);
   const [instName, setInstName] = useState("");
@@ -55,7 +57,7 @@ export function Templates() {
     setLoadFailed(false);
     notify(templateApi.page(query).then((result) => {
       if (sequence !== requestSequence.current) return;
-      setRows(result.records);
+      setRows(result.rows);
       setTotal(result.total);
     }), () => {}, (message) => {
       if (sequence === requestSequence.current) notifyError(message);
@@ -207,8 +209,9 @@ export function Templates() {
             </Box>
             <Divider />
             <Stack direction="row" spacing={0} sx={{ px: 1, py: 0.5 }}>
-              <Button size="small" startIcon={<VisibilityOutlined />} onClick={() => openDetail(r.id)} sx={{ flex: 1 }}>{t("View")}</Button>
-              {can("TEMPLATE_INSTANTIATE") && canWrite && <Button size="small" color="primary" startIcon={<PlayArrowOutlined />} onClick={() => openInstantiate(r)} sx={{ flex: 1 }}>{t("Instantiate")}</Button>}
+              {/* 「打开详情 / 实例化」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
+              <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
+              {can("TEMPLATE_INSTANTIATE") && canWrite && <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
               <IconButton size="small" sx={{ width: 40, height: 40 }} onClick={() => doExport(r)} aria-label={t("Export template")}><DownloadOutlined fontSize="small" /></IconButton>
               {r.scope !== "SYSTEM" && can("TEMPLATE_DELETE") && canWrite && <IconButton size="small" sx={{ width: 40, height: 40 }} color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><DeleteOutline fontSize="small" /></IconButton>}
             </Stack>
@@ -230,19 +233,22 @@ export function Templates() {
               <Chip size="small" label={detail.scope === "SYSTEM" ? t("System") : detail.scope === "USER" ? t("Personal") : detail.scope} />
             </Stack>
             <Divider sx={{ mb: 2 }} />
-            {detail.endpoints?.map((e: any, idx: number) => (
+            {detail.endpoints?.map((e, idx) => {
+              const route = e.route && typeof e.route === "object" ? e.route : {};
+              return (
               <Paper key={e.id ?? idx} variant="outlined" sx={{ p: 2, mb: 1 }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Typography fontWeight={700}>{e.name}</Typography>
                   <Chip size="small" label={e.responseMode === "SCENE" ? t("Scene") : e.responseMode === "SCRIPT" ? t("Script") : e.responseMode} />
                 </Stack>
                 <Typography variant="caption" color="text.secondary" component="div">
-                  {e.route && (e.route.method ? e.route.method + " " : "") + (e.route.path || JSON.stringify(e.route))}
+                  {e.route ? (route.method ? `${String(route.method)} ` : "") + (route.path ? String(route.path) : JSON.stringify(route)) : null}
                 </Typography>
                 {e.scriptContent && <Box component="pre" sx={{ mt: 1, p: 1, bgcolor: "action.hover", overflow: "auto", fontSize: 12 }}>{e.scriptContent}</Box>}
                 {e.scenes?.length > 0 && <Typography variant="caption">{t("Scenes")}: {e.scenes.length}</Typography>}
               </Paper>
-            ))}
+              );
+            })}
           </>}
         </DialogContent>
         <DialogActions>

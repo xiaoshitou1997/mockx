@@ -3,6 +3,7 @@ import { SearchOutlined } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
 import { AuditLog, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
+import { usePageTitle } from "../../shared/usePageTitle";
 import { notify, Page } from "../../shared/components/Page";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
@@ -13,6 +14,7 @@ const resourceTypes = ["SERVER", "ENDPOINT", "SCENE"] as const;
 
 export function AuditLogs() {
   const { locale, t } = useI18n();
+  usePageTitle(t("Audit logs"));
   const { notifyError } = useNotification();
   const [rows, setRows] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
@@ -28,7 +30,7 @@ export function AuditLogs() {
     notify(
       auditApi.page(query).then((data) => {
         if (sequence !== requestSequence.current) return;
-        setRows(data.records);
+        setRows(data.rows);
         setTotal(data.total);
       }),
       () => {},

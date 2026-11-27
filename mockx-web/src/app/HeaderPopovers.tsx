@@ -194,8 +194,8 @@ export function Searchbar() {
 /* ---------------- Account popover（minimal account-popover） ---------------- */
 
 export function AccountPopover({
-  onPassword, onLogout,
-}: { onPassword: () => void; onLogout: () => void }) {
+  onLogout,
+}: { onLogout: () => void }) {
   const { t } = useI18n();
   const { user, isAdmin } = useAuth();
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
@@ -232,18 +232,7 @@ export function AccountPopover({
           </Typography>
         </Box>
         <Divider sx={{ borderStyle: "dashed" }} />
-        <MenuList
-          disablePadding
-          sx={{
-            p: 1, gap: 0.5, display: "flex", flexDirection: "column",
-            [`& .${menuItemClasses.root}`]: {
-              px: 1, gap: 2, borderRadius: 0.75, color: "text.secondary",
-              "&:hover": { color: "text.primary" },
-            },
-          }}
-        >
-          <MenuItem onClick={() => { setAnchorEl(null); onPassword(); }}>{t("Change password")}</MenuItem>
-        </MenuList>
+        {/* 账户菜单无密码项：管理员口令 = env 重启变更（无 UI 改密入口，初始管理员条款） */}
         <Divider sx={{ borderStyle: "dashed" }} />
         <Box sx={{ p: 1 }}>
           <ButtonBase

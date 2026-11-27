@@ -15,22 +15,26 @@ export function ManagementPanel({ serverId }: { serverId: number }) {
   const [loadFailed, setLoadFailed] = useState(false);
   // 5 秒轮询在服务不可达时会持续失败：只在失败状态翻转时提示一次，避免每轮弹同一条错误
   const failing = useRef(false);
+  // 请求序号：5s 轮询 + 手动刷新并发时丢弃过期响应，避免旧轮询结果覆盖新数据
+  const requestSequence = useRef(0);
 
   const load = () => {
+    const sequence = ++requestSequence.current;
     setLoading(true);
     notify(
       managementApi.overview(serverId, 0).then((next) => {
+        if (sequence !== requestSequence.current) return;
         setData(next);
         setLoadFailed(false);
         failing.current = false;
-      }).finally(() => setLoading(false)),
+      }).finally(() => { if (sequence === requestSequence.current) setLoading(false); }),
       () => {},
       (message) => {
-        if (failing.current) return;
+        if (sequence !== requestSequence.current || failing.current) return;
         failing.current = true;
         notifyError(message);
       },
-      () => setLoadFailed(true),
+      () => { if (sequence === requestSequence.current) setLoadFailed(true); },
     );
   };
   useEffect(() => { failing.current = false; load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [serverId]);
