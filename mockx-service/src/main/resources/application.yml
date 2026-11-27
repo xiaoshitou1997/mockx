@@ -10,17 +10,24 @@ spring:
     password: ${MOCKX_REDIS_PASSWORD:}
     database: 0
   datasource:
-    url: ${MOCKX_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/mockx}
-    username: ${MOCKX_DATASOURCE_USERNAME:root}
+    # PostgreSQL（团队基线库）；本机公共 infra 默认 127.0.0.1:15432，或 docker-compose.infra.yml 拉起
+    url: ${MOCKX_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:15432/mockx}
+    username: ${MOCKX_DATASOURCE_USERNAME:infra}
     password: ${MOCKX_DATASOURCE_PASSWORD:}
   jpa:
     hibernate:
       # 默认 update：重启保留业务数据。一次性开发/测试环境可设 MOCKX_DDL_AUTO=create-drop 清库。
+      # 过渡安排：Flyway V1 基线接管建表后，生产环境应切换 MOCKX_DDL_AUTO=validate（待真实库验证后落实）。
       ddl-auto: ${MOCKX_DDL_AUTO:update}
     properties:
       hibernate:
-        dialect: io.mockx.config.Utf8mb4MySQL8Dialect
+        # LONGVARCHAR → text 的 PG 方言定制（与 Flyway V1 基线一致）
+        dialect: io.mockx.config.MockxPostgreSQLDialect
     open-in-view: false
+  flyway:
+    # schema 全量版本化：V1__baseline.sql 为基线；存量库首启自动建立基线（baseline-on-migrate）
+    baseline-on-migrate: true
+    locations: classpath:db/migration
   security:
     oauth2:
       client:
@@ -33,6 +40,15 @@ spring:
         provider:
           logto:
             issuer-uri: ${MOCKX_OIDC_ISSUER_URI:https://auth.gaodehao.cn/oidc}
+  ai:
+    openai:
+      # Spring AI OpenAI 兼容接入（LiteLLM 网关或任意兼容端点）；Spring AI 在 base-url 后拼 /v1/chat/completions，
+      # 因此 MOCKX_LLM_BASE_URL 需为网关根地址（不含 /v1，例：http://127.0.0.1:4000）
+      api-key: ${MOCKX_LLM_API_KEY:unset}
+      base-url: ${MOCKX_LLM_BASE_URL:http://127.0.0.1:4000}
+      chat:
+        options:
+          model: ${MOCKX_LLM_MODEL_ID:agnes-3.0-flash}
   servlet:
     multipart:
       max-file-size: 20MB
@@ -41,23 +57,31 @@ spring:
 mockx:
   app:
     base-url: ${MOCKX_APP_BASE_URL:https://mockx.cn}
+  request-log:
+    # 日志保留时长（小时）；环境变量覆盖走占位符显式声明
+    retention-hours: ${MOCKX_REQUEST_LOG_RETENTION_HOURS:168}
   cors:
-    allowed-origins: ${MOCKX_CORS_ALLOWED_ORIGINS:*}
+    # 跨域来源白名单，仅显式配置时放行；默认空=不注册 CORS 映射（同源部署经 nginx/dev proxy）。禁止 * 与凭据并用
+    allowed-origins: ${MOCKX_CORS_ALLOWED_ORIGINS:}
   jwt:
-    secret: ${MOCKX_JWT_SECRET:mockx-default-dev-secret-key-change-me-please-32bytes}
+    # 签名密钥必须经环境变量注入；未配置时启动失败（JwtService fail-fast），无仓库内默认值
+    secret: ${MOCKX_JWT_SECRET:}
     expire-minutes: ${MOCKX_JWT_EXPIRE_MINUTES:720}
   admin:
     username: ${MOCKX_ADMIN_USERNAME:admin}
-    password: ${MOCKX_ADMIN_PASSWORD:changeme123}
+    # 初始管理员口令以 BCrypt 哈希形态经环境变量注入（改密 = 改 env 重启）；管理员缺失且未配置时拒绝启动（AdminInitializer）
+    password-hash: ${MOCKX_ADMIN_PASSWORD_HASH:}
   e2e:
-    # 测试账号播种开关；生产/公网部署建议 MOCKX_E2E_ENABLED=false
-    enabled: ${MOCKX_E2E_ENABLED:true}
+    # 测试账号播种开关，默认关闭；本地/e2e 环境显式设 MOCKX_E2E_ENABLED=true，口令经环境变量注入
+    enabled: ${MOCKX_E2E_ENABLED:false}
     username: ${MOCKX_E2E_USERNAME:e2e}
-    password: ${MOCKX_E2E_PASSWORD:changeme123}
+    password: ${MOCKX_E2E_PASSWORD:}
   llm:
-    # 本地 LiteLLM 网关或任意 OpenAI 兼容 Provider；API Key 必须通过环境变量注入，不落仓库
-    base-url: ${MOCKX_LLM_BASE_URL:http://127.0.0.1:4000/v1}
+    # api-key 仅用于「未配置」前置检查（40005 LLM_API_KEY_MISSING）；实际请求由 spring.ai.openai 承载，
+    # 同一环境变量两处绑定。read-timeout 经 OpenAiHttpClientBuilderCustomizer 注入模型客户端。
+    # 此处默认留空：presence 检查以空判定「未配置」（spring.ai 侧默认 unset 仅为占位）
     api-key: ${MOCKX_LLM_API_KEY:}
+    read-timeout-ms: ${MOCKX_LLM_READ_TIMEOUT_MS:300000}
     context-summary-message-limit: ${MOCKX_LLM_CONTEXT_SUMMARY_MESSAGE_LIMIT:20}
     context-summary-recent-messages: ${MOCKX_LLM_CONTEXT_SUMMARY_RECENT_MESSAGES:8}
     model:
@@ -66,9 +90,10 @@ mockx:
       input: ${MOCKX_LLM_MODEL_INPUT:text,image}
       context: ${MOCKX_LLM_MODEL_CONTEXT:512000}
   oss:
+    # 凭据必须经环境变量注入；本地开发用 .env 配 docker-compose.infra.yml 的 MinIO 默认值
     endpoint: ${MOCKX_OSS_ENDPOINT:http://127.0.0.1:9000}
-    access-key: ${MOCKX_OSS_ACCESS_KEY:minioadmin}
-    secret-key: ${MOCKX_OSS_SECRET_KEY:minioadmin}
+    access-key: ${MOCKX_OSS_ACCESS_KEY:}
+    secret-key: ${MOCKX_OSS_SECRET_KEY:}
     bucket: ${MOCKX_OSS_BUCKET:mockx}
 
 logging:
@@ -76,3 +101,16 @@ logging:
     io.mockx: INFO
   file:
     name: logs/mockx.log
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 最小化放开：仅 health（探针/交付门禁探活消费方：k8s/Compose healthcheck 与 FF_HEALTH_URL）；
+        # 每多开一个端点须写明消费方，默认不开（info 未接入监控台，不暴露）
+        include: health
+  endpoint:
+    health:
+      # 显式启用 readiness/liveness 探针（Compose/k8s 部署门禁用）
+      probes:
+        enabled: true
