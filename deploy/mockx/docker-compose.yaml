@@ -1,22 +1,20 @@
 # MockX 生产单机栈（腾讯云 101.43.30.100）
 # 部署：cd mockx && docker compose up -d ；配置经同目录 .env 注入（600 权限，不入 Git）
-# 中间件（MySQL/Redis/MinIO）只在栈内网络暴露，不发布宿主端口
+# 中间件（PostgreSQL/Redis/MinIO）只在栈内网络暴露，不发布宿主端口
 
 services:
-  mysql:
-    image: mysql:8.0.42
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+  postgres:
+    image: postgres:17-alpine
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: mockx
-      MYSQL_USER: mockx
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      POSTGRES_DB: mockx
+      POSTGRES_USER: mockx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - mysql-data:/var/lib/mysql
+      - postgres-data:/var/lib/postgresql/data
     # 数据库不发布端口（栈内访问），如需调试临时加 ports 并注明
     networks: [default]
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD-SHELL", "pg_isready -U mockx -d mockx"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -78,9 +76,9 @@ services:
       context: ./build
       dockerfile: mockx-service/Dockerfile.delivery
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/mockx?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mockx
       SPRING_DATASOURCE_USERNAME: mockx
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       MOCKX_REDIS_HOST: redis
       MOCKX_REDIS_PORT: "6379"
       MOCKX_REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -90,7 +88,7 @@ services:
       MOCKX_OSS_BUCKET: mockx
       MOCKX_JWT_SECRET: ${MOCKX_JWT_SECRET}
       MOCKX_ADMIN_USERNAME: ${MOCKX_ADMIN_USERNAME}
-      MOCKX_ADMIN_PASSWORD: ${MOCKX_ADMIN_PASSWORD}
+      MOCKX_ADMIN_PASSWORD_HASH: ${MOCKX_ADMIN_PASSWORD_HASH}
       MOCKX_E2E_ENABLED: "false"
       MOCKX_LLM_BASE_URL: ${MOCKX_LLM_BASE_URL:-}
       MOCKX_LLM_API_KEY: ${MOCKX_LLM_API_KEY:-}
@@ -100,7 +98,7 @@ services:
       - "9878:9878"   # API 直连（Mock Server 动态端口后续按需追加）
     networks: [default]
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -139,6 +137,6 @@ networks:
     external: true
 
 volumes:
-  mysql-data:
+  postgres-data:
   redis-data:
   minio-data:
