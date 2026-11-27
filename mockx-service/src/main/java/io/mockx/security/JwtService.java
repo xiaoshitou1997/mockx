@@ -18,6 +18,10 @@ public class JwtService {
 
     public JwtService(JwtProperties properties) {
         String secret = properties.getSecret();
+        if (secret == null || secret.isBlank()) {
+            // fail-fast：签名密钥只能经环境变量注入，不允许空值或仓库内默认值
+            throw new IllegalStateException("MOCKX_JWT_SECRET 未配置：JWT 签名密钥必须经环境变量注入，拒绝启动");
+        }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expireMillis = properties.getExpireMinutes() * 60_000L;
     }

@@ -10,8 +10,8 @@ import jakarta.validation.constraints.NotBlank;
 @AllArgsConstructor
 @NoArgsConstructor
 public class LoginRequest {
-    @NotBlank(message = "用户名不能为空")
+    @NotBlank
     private String username;
-    @NotBlank(message = "密码不能为空")
+    @NotBlank
     private String password;
 }

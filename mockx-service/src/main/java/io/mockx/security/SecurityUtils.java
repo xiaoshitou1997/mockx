@@ -1,7 +1,9 @@
 package io.mockx.security;
 
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.CommonErrorCodeEnum;
+
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -16,7 +18,7 @@ public final class SecurityUtils {
     public static UserPrincipal current() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof UserPrincipal)) {
-            throw BizException.of(ErrorCode.UNAUTHORIZED);
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_UNAUTHORIZED);
         }
         return (UserPrincipal) auth.getPrincipal();
     }

@@ -1,4 +1,13 @@
 spring:
+  flyway:
+    # 测试切片暂用 H2 create-drop；接入 Testcontainers PostgreSQL 后切换为 true
+    enabled: false
+  ai:
+    openai:
+      # 占位配置：默认 mvn test 不触达 LLM（40005 前置检查依赖 mockx.llm.api-key 为空）；
+      # MOCKX_LIVE_AGENT_TEST=true 的真机用例经环境覆盖指向真实网关
+      api-key: test-key
+      base-url: http://127.0.0.1:1
   datasource:
     url: jdbc:h2:mem:mockx-system-test;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;DATABASE_TO_LOWER=TRUE
     driver-class-name: org.h2.Driver
@@ -15,9 +24,15 @@ spring:
     port: 0
 
 mockx:
+  jwt:
+    # 测试专用签名密钥（生产必须经 MOCKX_JWT_SECRET 环境变量注入）
+    secret: mockx-test-jwt-secret-0123456789abcdef
   admin:
     username: system-admin
-    password: system-admin-password
+    # 初始管理员口令以 BCrypt 哈希注入（明文 system-admin-password 为测试专用凭据）
+    password-hash: $2a$10$93pgatLvFdFfneW6CmFbLOMYNTXv4PdMc2SqbjnKr9SkKp9j.X9EW
+  request-log:
+    retention-hours: 168
   e2e:
     username: system-e2e
     password: system-e2e-password

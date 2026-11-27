@@ -1,7 +1,9 @@
 package io.mockx.security;
 
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.CommonErrorCodeEnum;
+
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -31,15 +33,15 @@ class SecurityUtilsTest {
 
     @Test
     void noAuthenticationThrowsUnauthorized() {
-        BizException e = assertThrows(BizException.class, SecurityUtils::current);
-        assertEquals(ErrorCode.UNAUTHORIZED, e.getErrorCode());
+        ServiceException e = assertThrows(ServiceException.class, SecurityUtils::current);
+        assertEquals(CommonErrorCodeEnum.COMMON_UNAUTHORIZED, e.getErrorCode());
     }
 
     @Test
     void anonymousPrincipalThrowsUnauthorized() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("anonymous", null, Collections.emptyList()));
-        assertThrows(BizException.class, SecurityUtils::current);
+        assertThrows(ServiceException.class, SecurityUtils::current);
     }
 
     @Test

@@ -1,8 +1,10 @@
 package io.mockx.security;
 
+import io.mockx.common.error.CommonErrorCodeEnum;
+
 import io.mockx.enums.Permission;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -26,7 +28,7 @@ public class AuthorizationAspect {
         Set<Permission> permissions = getCurrentPermissions();
 
         if (!permissions.contains(required)) {
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_FORBIDDEN);
         }
 
         return joinPoint.proceed();

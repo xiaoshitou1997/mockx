@@ -1,12 +1,10 @@
 package io.mockx.service;
 
-import io.mockx.enums.UserRole;
 import io.mockx.util.PageUtils;
 import io.mockx.enums.UserStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
-import io.mockx.dto.PageResult;
-import io.mockx.dto.auth.ChangePasswordRequest;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.common.web.Page;
 import io.mockx.dto.user.CreateUserRequest;
 import io.mockx.dto.user.UpdateUserRequest;
 import io.mockx.dto.user.UserView;
@@ -14,7 +12,6 @@ import io.mockx.entity.UserEntity;
 import io.mockx.entity.RoleEntity;
 import io.mockx.repository.UserRepository;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -48,7 +45,7 @@ public class UserService {
 
     public UserEntity getByIdOrThrow(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> BizException.of(ErrorCode.USER_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.USER_NOT_FOUND));
     }
 
     @Transactional
@@ -78,10 +75,10 @@ public class UserService {
     private void applyRole(UserEntity user, String roleName) {
         if ("ADMIN".equals(roleName)) {
             // ADMIN 为系统内置全局角色，仅系统播种路径可授予；管理员不能创建/提权其他管理员（PRD F01）
-            throw BizException.of(ErrorCode.FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.ADMIN_ROLE_ASSIGN_FORBIDDEN);
         }
         RoleEntity role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> BizException.of(ErrorCode.BAD_REQUEST));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ROLE_NOT_FOUND));
         user.setRole(role.getName());
     }
 
@@ -91,7 +88,7 @@ public class UserService {
         user.setName(request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
             if ("ADMIN".equals(user.getRole())) {
-                throw BizException.of(ErrorCode.FORBIDDEN); // ADMIN 用户角色不可变更
+                throw new ServiceException(MockxErrorCodeEnum.ADMIN_ACCOUNT_LOCKED); // ADMIN 用户角色不可变更
             }
             applyRole(user, request.getRole().trim());
         }
@@ -107,20 +104,10 @@ public class UserService {
     }
 
     @Transactional
-    public void changePassword(Long userId, ChangePasswordRequest request) {
-        UserEntity user = getByIdOrThrow(userId);
-        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
-            throw BizException.of(ErrorCode.OLD_PASSWORD_WRONG);
-        }
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        userRepository.save(user);
-    }
-
-    @Transactional
     public UserView setStatus(Long id, boolean enabled) {
         UserEntity user = getByIdOrThrow(id);
         if ("ADMIN".equals(user.getRole())) {
-            throw BizException.of(ErrorCode.ADMIN_CANNOT_DISABLE);
+            throw new ServiceException(MockxErrorCodeEnum.ADMIN_CANNOT_DISABLE);
         }
         user.setStatus(enabled ? UserStatus.ENABLED : UserStatus.DISABLED);
         userRepository.save(user);
@@ -131,37 +118,34 @@ public class UserService {
         return toView(user);
     }
 
-    public PageResult<UserView> page(long page, long size, String status) {
+    public Page<UserView> page(long page, long size, String status) {
         return page(page, size, status, null);
     }
 
-    public PageResult<UserView> page(long page, long size, String status, String keyword) {
+    public Page<UserView> page(long page, long size, String status, String keyword) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         UserStatus statusFilter = null;
         if (StringUtils.isNotBlank(status)) {
             try {
                 statusFilter = UserStatus.valueOf(status.trim().toUpperCase());
             } catch (IllegalArgumentException exception) {
-                throw BizException.of(ErrorCode.INVALID_USER_STATUS);
+                throw new ServiceException(MockxErrorCodeEnum.INVALID_USER_STATUS);
             }
         }
         String keywordFilter = StringUtils.trimToNull(keyword);
-        Page<UserEntity> result;
-        if (keywordFilter != null) {
-            // 搜索必须走服务端分页：前端只过滤当前页会漏掉其他页的匹配用户
-            result = userRepository.search(statusFilter, keywordFilter, pageable);
-        } else if (statusFilter == null) {
-            result = userRepository.findAll(pageable);
-        } else {
-            result = userRepository.findByStatus(statusFilter, pageable);
-        }
+        // Spring Page 经 var 推断止步本方法内部（与本方 common.web.Page 同简名，不显式写出类型）
+        var result = keywordFilter != null
+                ? userRepository.search(statusFilter, keywordFilter, pageable) // 搜索必须走服务端分页：前端只过滤当前页会漏掉其他页的匹配用户
+                : statusFilter == null
+                        ? userRepository.findAll(pageable)
+                        : userRepository.findByStatus(statusFilter, pageable);
         List<UserView> views = result.getContent().stream().map(this::toView).collect(Collectors.toList());
-        return new PageResult<>(result.getTotalElements(), page, size, views);
+        return new Page<>(views, result.getTotalElements());
     }
 
     private void ensureUsernameAvailable(String username) {
         if (userRepository.countByUsername(username) > 0) {
-            throw BizException.of(ErrorCode.USERNAME_EXISTS);
+            throw new ServiceException(MockxErrorCodeEnum.USERNAME_EXISTS);
         }
     }
 
