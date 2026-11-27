@@ -2,6 +2,13 @@
 
 > 面向开发/维护者。产品语义（定位、用户故事、权限矩阵）见 [docs/PRD.md](PRD.md)；启动与运行见 [README.md](../README.md)；测试套件见 [e2e/mockx_full_suite/README.md](../e2e/mockx_full_suite/README.md)。
 
+## 修订记录
+
+| 版本 | 日期 | 修订内容 |
+|------|------|----------|
+| V3.1 | 2026-11-27 | 规范对齐第二批：新建 `mockx-common` 模块（统一包络 `ApiResponse`/全局异常处理器/错误码契约三件 `ErrorCode`+`CommonErrorCodeEnum`+`ServiceException`/国际化装配，聚合根组件扫描覆盖）；错误码字符串化——`code` 等于枚举常量名（`MockxErrorCodeEnum` 一场景一码，Service 层资源归属拒绝按资源拆码 SERVER/ATTACHMENT/CONVERSATION/REQUEST_LOG_FORBIDDEN 等），`messageKey` 按 `error.<code>` 派生双语齐备并由单测扫描校验，包络 `code` 类型 int→String（成功 `"OK"`），入口校验失败 `COMMON_PARAM_INVALID` 字段明细进 `data`；认证严格对齐——移除本地注册与自助改密通道（`/api/auth/register`、`/api/auth/change-password` 下线，多用户认证只走 OIDC 联邦登录，本地登录仅面向 env 播种的初始管理员与 e2e 账号），管理员口令改 BCrypt 哈希 env 注入（`MOCKX_ADMIN_PASSWORD_HASH`，改密=改 env 重启，无 UI 改密入口），过期凭据按 `COMMON_SESSION_EXPIRED` 区分映射，新增 Origin 同源守卫过滤器（SameSite=Lax + CSRF 防护双层）；前端同步（登录页注册入口移除、账户菜单改密项移除、错误码表字符串化）；e2e 同步（数字码断言→字符串码、注册/改密用例改为通道移除回归防线） |
+| V3.0 | 2026-11-27 | 编码规范全面对齐（未上线窗口）：主数据库切换 PostgreSQL（移除 MySQL 路径与 Utf8mb4 方言，长文本列统一 text，`condition` 列更名 `match_condition`）；引入 Flyway schema 版本化（V1 基线，存量库 baseline-on-migrate，`ddl-auto` 待真实库验证后切 validate）；认证改造为 HttpOnly Cookie 会话 + OIDC 一次性码交换 + IdP 联邦登出（Bearer 保留给 API/e2e 双通道，CSRF 以 SameSite=Lax + CORS 白名单姿态决策）；安全默认值收紧（JWT 密钥/管理员与 e2e 口令移除仓库内默认、CORS 白名单制、E2E 播种默认关闭、密钥缺失 fail-fast）；交付镜像 JDK 8→21 对齐 Spring Boot 4；LLM 客户端迁移 Spring AI 2.1（OpenAI 兼容 starter，网关根地址不含 /v1）；DTO 化 6 处裸 Map 入参、错误码细分（44xxx 角色段 + 脚本执行段）、Bean Validation 文案走 MessageSource 双语、分页 size 统一钳制 ≤100、Redis 遍历 KEYS→SCAN、事务内 Netty bind 外移 + 场景批量装配消除 N+1、actuator readiness/liveness 双探针；错误文案默认语言调整为 zh-CN（messages.properties=zh、messages_en_US=en）；role 单一事实源收敛（删除死枚举 UserRole，角色改名补引用检查） |
+
 ## 1. 总体架构
 
 ### 1.1 分层模型
@@ -20,7 +27,9 @@
 
 ```
 mockx
-├── mockx-service            单模块 Spring Boot 应用,聚合所有后端能力:
+├── mockx-common             横切骨架库（必建）：统一包络 ApiResponse / 全局异常处理器 / 错误码契约
+│                        (ErrorCode 接口 + CommonErrorCodeEnum + ServiceException) / 国际化装配
+├── mockx-service            可运行后端入口（唯一含 main），依赖 mockx-common：
 │                        common(util / enums / exception / Json / MatchUtils / PathPattern)
 │                        protocol(ProtocolServer SPI / EndpointRegistry / SceneSelector / 8 协议服务)
 │                        platform(entity / repository / service / controller / security)
@@ -31,17 +40,20 @@ mockx
 
 ### 1.3 技术栈
 
-- 后端：Java 8、Spring Boot 2.7、Spring Data JPA、Spring Security + JWT + BCrypt、Netty
+- 后端：Java 21、Spring Boot 4.0、Spring Framework 7、Spring Data JPA、Spring Security + JWT + BCrypt、Netty
 - 协议栈：Netty（HTTP / DIAMETER / WEBSOCKET / SMPP / LDAP / RADIUS）、SNMP4J（SNMP）、Eclipse Californium（COAP）；Diameter 自研编解码，内置 CER/CEA、DWR/DWA、DPR/DPA 状态机与 AVP 字典
 - 前端：React 18、Vite、TypeScript、MUI 6、react-router 6
-- 基础设施：MySQL、Redis（token 黑名单 / Server 缓存）、MinIO（S3 兼容附件）、LLM 网关（OpenAI 兼容）
+- 基础设施：PostgreSQL、Redis（token 黑名单 / Server 缓存）、MinIO（S3 兼容附件）、LLM 网关（OpenAI 兼容）
 
 ## 2. 领域模型与数据隔离
 
 - **三级资源**：Server → Endpoint → Scene，全部归属 Workspace；模板可实例化为 Server。
 - **多租户工作区**：非 admin 用户所有数据按 `X-Workspace-Id` 头隔离；admin 跨工作区只读。
 - **配置生效语义**：HTTP/WebSocket/DIAMETER/SMPP/LDAP/RADIUS 支持配置热加载；CoAP/SNMP 为启动快照，Endpoint/Scene 变更需重启生效（UI 显式提示，见 PRD F07）。
-- **用户 / 角色**：`Permission` 枚举（`mockx-service/.../enums/Permission.java`）是核心——每个权限 = 一个 API 端点 + 一个 UI 入口，前后端共享。角色是实体（`roles` 表，`User.role` 字符串挂接），ADMIN / USER 为系统内置（`RoleSeeder` 播种，锁定），自定义角色支持 CRUD（删除有引用保护）；权限变更对角色用户下次请求即时生效。Workspace 成员角色枚举仅 EDITOR / VIEWER，Owner 由 `Workspace.creator` 派生、不入成员表。
+- **用户 / 角色**：`Permission` 枚举（`mockx-service/.../enums/Permission.java`）是核心——每个权限 = 一个 API 端点 + 一个 UI 入口，前后端共享。角色是实体（`roles` 表，`User.role` 字符串挂接），ADMIN / USER 为系统内置（`RoleSeeder` 播种，锁定），自定义角色支持 CRUD（删除/改名有引用保护，防止存量用户 role 悬空）；权限变更对角色用户下次请求即时生效。Workspace 成员角色枚举仅 EDITOR / VIEWER，Owner 由 `Workspace.creator` 派生、不入成员表。
+- **认证与会话**：浏览器凭据为 HttpOnly 会话 Cookie（`mockx_session`，SameSite=Lax，token 不落前端存储）；OIDC 登录经一次性码（60s 单次）交换 Cookie，登出联动 IdP `end_session_endpoint` 联邦登出；API 客户端/e2e 走 `Authorization: Bearer` 双通道，与 Cookie 同一 JWT 黑名单校验。**多用户认证只走 OIDC 联邦登录**（V3.1）：本地注册与自助改密通道已移除，本地密码登录仅面向 env 播种的初始管理员与 e2e 账号（初始管理员条款：口令以 BCrypt 哈希 `MOCKX_ADMIN_PASSWORD_HASH` 注入，改密 = 改 env 重启，无 UI 改密入口）；登录失败统一 `COMMON_LOGIN_FAILED` 不区分「用户不存在」与「密码错误」，过期凭据按 `COMMON_SESSION_EXPIRED` 区分映射；写端点 CSRF 防护为 Origin 同源守卫过滤器 + SameSite=Lax 双层（非浏览器请求无 Origin 头自然放行）；JWT 密钥、管理员哈希与 e2e 口令全部经环境变量注入，缺失即拒绝启动；CORS 仅显式白名单放行。
+- **错误码契约（V3.1）**：统一包络 `code/message/data`，`code` 为字符串——成功 `"OK"`，失败取错误码枚举常量名；`ErrorCode` 接口（`HttpStatus status()` / `code()` / 派生 `messageKey()=` `error.<code>`）是 `ServiceException`、全局异常处理器与文案解析共同依赖的唯一类型；无业务归属码收敛于 common `CommonErrorCodeEnum`（六个标准 `COMMON_*` 码：INTERNAL_ERROR/PARAM_INVALID/UNAUTHORIZED/SESSION_EXPIRED/LOGIN_FAILED/FORBIDDEN，附加 404 兜底码 `COMMON_NOT_FOUND` 承接未匹配路由），业务码 `MockxErrorCodeEnum` 一场景一码且 Service 层资源归属拒绝按资源拆业务码（不以 COMMON_FORBIDDEN 统一吞）；文案键 `error.<code>` 在 `messages_zh_CN/messages_en_US` 双语同批补齐，全集唯一性与双语齐备由单测扫描校验（`ErrorCodesTest`/`ErrorMessageKeysTest`）；入口校验失败映射 `COMMON_PARAM_INVALID`，字段级明细列表放包络 `data`。
+- **分页契约（V3.1）**：列表端点响应载荷为 common 固定分页结构 `Page<T>`（与包络同级，字段固定 `rows`/`total`，包络 `data` 直接为本结构，`page`/`size` 不回显）；分页参数作普通查询参数进列表端点（`page`/`size`/`sort`，size 统一钳制 ≤100）；Spring `Pageable`/`Page<T>` 止步 Service 内部消费（`var` 推断承接 repository 返回值），不出 Service 签名。主资源集合（servers/users/templates/endpoints/scenes 分页端点）走 `page`/`size` 分页；子资源全量列表（某 Server 的 Endpoint/Scene、Workspace 成员、API Key、会话/消息/附件列表）响应同样包 `Page` 结构但 `rows` 全量返回、`total=rows.size()`——**分页豁免记录**：此类集合规模受业务约束（单服务器配置/单会话消息量级），暂不分页，超规模时再引入分页参数。**偏离记录**：行元素沿用存量 `XxxView` 后缀（新规范为 `${Action}${Entity}Row`）——存量项目旧后缀按「用户明确需求 → 本规范」偏离链记录理由，新增载体按新规执行；枚举字典端点（`/scripts/languages`、`/roles/permissions`、`/diameter/dictionary`）暂维持裸数组返回（值域全集接口载体形态待值域接口规范确认后统一），非资源列表语义。
 - **对话与附件**：归属创建者私有；附件解析状态 `PENDING` / `PARSING` / `READY` / `FAILED`。
 - **删除级联**：删除 Server 时在同一事务内级联删除 Endpoint/Scene、附件 DB 行（OSS 对象不清理，与既有行为一致）与该 Server 的 AI 数据（conversations、conversation_messages、mock_plans、agent_runs、agent_run_operations，由 `AiDataCleanupService` 统一处理）；删除 Workspace 时其下 Server 复用同一清理逻辑。会话分页查询以 `exists` 关联 `servers` 表排除历史孤儿会话，保证 `total` 与 `records` 口径一致（V2.9）。
 - **审计**：操作与 mock 流量分开落库；AI Agent 的「方案 → 执行」全程以 AgentRun（含 Operations）留痕；MockPlan 为纯方案文档、无状态机，关联 BUILD run COMPLETED 即视为落地。
@@ -62,16 +74,16 @@ mockx
 
 | 服务 | 默认地址 | 说明 |
 |------|------|------|
-| MySQL | `127.0.0.1:3306/mockx（示例）` | `ddl-auto: update`（`MOCKX_DDL_AUTO` 可覆盖），业务数据重启保留 |
+| PostgreSQL | `127.0.0.1:15432/mockx（示例）` | `ddl-auto: update`（`MOCKX_DDL_AUTO` 可覆盖），业务数据重启保留 |
 | Redis | `127.0.0.1:6379（示例）` | token 黑名单、Server 缓存 |
 | OSS/MinIO | `http://127.0.0.1:9000（示例）` | 附件上传，`S3CompatibleClient` 启动时自动 ensureBucket |
-| LLM | 默认本地 LiteLLM 网关 `http://127.0.0.1:4000/v1` | 兼容 OpenAI 协议；`MOCKX_LLM_BASE_URL` / `MOCKX_LLM_API_KEY` / `MOCKX_LLM_MODEL` 覆盖 |
+| LLM | 默认本地 LiteLLM 网关 `http://127.0.0.1:4000`（根地址，Spring AI 自动拼 `/v1/chat/completions`） | 兼容 OpenAI 协议；`MOCKX_LLM_BASE_URL` / `MOCKX_LLM_API_KEY` / `MOCKX_LLM_MODEL` 覆盖 |
 
 **LLM 语义**：默认模型 `agnes-3.0-flash`（文本+图像双模态，vision 开箱即用）；换非 vision 模型需同步 `MOCKX_LLM_MODEL_INPUT=text` 使能力声明与上游一致。LLM 上游限流 429 统一转 400/40030，不落 500。
 
-**数据库选型**：默认 MySQL 8；设置 `SPRING_PROFILES_ACTIVE=postgres` 可切换 PostgreSQL（`application-postgres.yml`，数据源仍由 `MOCKX_DATASOURCE_URL/USERNAME/PASSWORD` 覆盖）。为兼容 PostgreSQL 的 LOB 语义：普通长文本字段统一映射 `org.hibernate.type.TextType`（MySQL=`longtext`、PostgreSQL=`text`），仅 Map 型 JSON 字段保留 `@Lob`（PostgreSQL 下为 `oid`，读取必须在事务内，相关查询服务标注 `@Transactional(readOnly = true)`）；运行态快照热刷 `ServerManager.apply` 由 Service 的 `afterCommit` 回调触发，本身无活动事务，故以 `REQUIRES_NEW` 独立只读事务读取 Endpoint/Scene；`hibernate.jdbc.lob.non_contextual_creation=true` 保证事务外创建大对象可用。e2e 直连数据库的辅助函数按 `MOCKX_DB_VENDOR=postgres` 切换驱动。
+**数据库选型**：统一 PostgreSQL 16+（团队基线库，数据源由 `MOCKX_DATASOURCE_URL/USERNAME/PASSWORD` 覆盖；本机公共 infra 默认 `127.0.0.1:15432`，或经 `docker-compose.infra.yml` 拉起）。长文本与 Map 型 JSON 字段统一映射 `LONGVARCHAR`（PostgreSQL=`text`），不使用 `@Lob`（避免 PostgreSQL `oid` 的事务内读取约束）；运行态快照热刷 `ServerManager.apply` 由 Service 的 `afterCommit` 回调触发，本身无活动事务，故以 `REQUIRES_NEW` 独立只读事务读取 Endpoint/Scene。e2e 直连数据库默认 `MOCKX_DB_VENDOR=postgres`。
 
-**数据生命周期**：默认 `ddl-auto=update`，重启后业务数据保留；种子账号（`admin/changeme123`、`e2e/changeme123`，`AdminInitializer` 播种；测试账号可用 `MOCKX_E2E_ENABLED=false` 关闭）与内置模板按存在性幂等补齐，不重复写入。一次性开发/测试环境可设 `MOCKX_DDL_AUTO=create-drop` 恢复清库语义。e2e conftest 在无工作区时自动创建 `E2E-默认`。
+**数据生命周期**：默认 `ddl-auto=update`，重启后业务数据保留；初始管理员账号经 `MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（BCrypt 哈希）环境变量注入（管理员缺失且未配置哈希时拒绝启动，`AdminInitializer` 幂等播种）；e2e 测试账号默认不播种（`MOCKX_E2E_ENABLED=true` 且配置口令时才创建）；内置模板按存在性幂等补齐，不重复写入。一次性开发/测试环境可设 `MOCKX_DDL_AUTO=create-drop` 恢复清库语义。e2e conftest 在无工作区时自动创建 `E2E-默认`。
 
 **协议范围迁移（V2.8）**：`config/ProtocolScopeMigration`（ApplicationRunner，`@Order` 先于 `ServerStartupInitializer`）启动时幂等删除历史 MQTT 资源：servers/endpoints/scenes/request_logs/attachments（DB 行，OSS 对象不清，与既有删除行为一致）及关联 conversations/conversation_messages/agent_runs/agent_run_operations/mock_plans，并删除 `protocol='MQTT'` 的 templates。AI 域各表 `server_id` 为 NOT NULL、无引用可置空，故随级联删除，该语义已于 V2.8 修订确认。迁移整体在事务内执行；Server 缓存清理为尽力而为，Redis 不可用只记录告警、不中断迁移或阻止启动。白名单外协议（含 MQTT）的拒绝语义统一为 400/`PROTOCOL_NOT_SUPPORTED`(40029)：创建/更新走协议枚举 JSON 绑定失败映射（`GlobalExceptionHandler`），导入/列表筛选/模板导入为显式校验。
 

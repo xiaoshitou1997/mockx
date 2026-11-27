@@ -22,8 +22,8 @@
 
 ## 部署注意事项
 
-- 首次部署必须修改默认账号密码（`MOCKX_ADMIN_PASSWORD`、`MOCKX_E2E_PASSWORD`）与 `MOCKX_JWT_SECRET`
-- `POST /api/auth/register` 是公开注册接口（创建普通 USER 账号）；公网部署如需关闭自助注册，请在反向代理/网关层拦截该路径
+- 首次部署必须修改默认管理员凭据（`MOCKX_ADMIN_PASSWORD_HASH`，BCrypt 哈希注入）与 `MOCKX_JWT_SECRET`；本地播种的 e2e 账号（`MOCKX_E2E_PASSWORD`）仅限联调环境
+- 本地注册通道已移除（`POST /api/auth/register` 已下线）：多用户认证只走 OIDC 联邦登录，本地登录仅面向 env 播种的初始管理员与 e2e 账号
 - `GET /api/health` 是公开存活探测接口，仅返回 `status`，不探测数据库等外部依赖
 - 生产环境不要使用 `MOCKX_CORS_ALLOWED_ORIGINS=*`，应配置明确的来源
 - 容器化部署默认不播种测试账号（`MOCKX_E2E_ENABLED=false`）；本地联调按需开启

@@ -30,25 +30,26 @@ MockX 是一个面向外部依赖联调的真实协议服务端 Mock 平台，�
 
 ### 前置
 
-- JDK 8+、Maven 3.6+、MySQL、Node 18+
-- 运行在 JDK 11+ 时构建会自动引入独立 Nashorn（`nashorn-core`，Maven profile `nashorn-modern-jdk`），保证 Endpoint「脚本响应」模式可用；JDK 8 使用内置 Nashorn。Docker 镜像基于 JDK 8
+- JDK 21、Maven 3.9+、Node 18+
+- 构建在 JDK 11+ 时自动引入独立 Nashorn（`nashorn-core`，Maven profile `nashorn-modern-jdk`），保证 Endpoint「脚本响应」模式可用。Docker 镜像基于 JDK 21
 
 ### 1. 准备数据库
 
-```sql
-CREATE DATABASE mockx DEFAULT CHARACTER SET utf8mb4;
+PostgreSQL 16+（团队基线库）。最快的本地方式：
+
+```bash
+docker compose -f docker-compose.infra.yml up -d postgres
 ```
 
-表结构由 Hibernate 在启动时自动创建/补齐，业务数据默认**持久保留**（`spring.jpa.hibernate.ddl-auto=update`，可用 `MOCKX_DDL_AUTO` 覆盖；一次性开发/测试环境可设 `create-drop` 让每次重启清库）。首次启动自动播种默认账号与内置模板，重复启动不会重复写入。JSON 配置以文本存储，可更换为任意 JPA 支持的关系型数据库。
+自动建 `mockx` 库（默认用户 `infra`，密码经 `POSTGRES_PASSWORD` 覆盖；本机已有公共 infra PostgreSQL 占用 `15432` 时直接复用，无需重复启动）。表结构由 Hibernate 在启动时自动创建/补齐，业务数据默认**持久保留**（`spring.jpa.hibernate.ddl-auto=update`，可用 `MOCKX_DDL_AUTO` 覆盖；一次性开发/测试环境可设 `create-drop` 让每次重启清库）。首次启动自动播种内置模板，重复启动不会重复写入。
 
 ### 2. 启动后端
 
 ```bash
-cd mockx-service
-mvn spring-boot:run
+mvn -pl mockx-service -am spring-boot:run
 ```
 
-后端 API：`http://localhost:9878`，存活探测 `GET /api/health`。种子账号：`admin/changeme123`（ADMIN）、`e2e/changeme123`（USER），启动自动播种。
+后端 API：`http://localhost:9878`，存活探测 `GET /api/health`。账号由环境变量决定：`MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（初始管理员口令以 BCrypt 哈希注入，管理员缺失且未配置哈希时拒绝启动；哈希生成 `htpasswd -bnBC 10 "" '<明文口令>' | tr -d ':\n'`）；本地 e2e 设 `MOCKX_E2E_ENABLED=true` 并配 `MOCKX_E2E_PASSWORD` 播种测试账号；`MOCKX_JWT_SECRET` 未配置时同样拒绝启动。本地密码登录仅面向播种账号，常规用户走 OIDC 联邦登录（SSO）。
 
 ### 3. 启动前端
 
@@ -62,11 +63,11 @@ npx vite --port 9879 --host 127.0.0.1
 
 ### 配置
 
-所有外部依赖与敏感信息全部通过 `MOCKX_*` 环境变量注入，默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`MOCKX_DATASOURCE_URL/USERNAME/PASSWORD`、`MOCKX_DDL_AUTO`、`MOCKX_REDIS_HOST/PORT/PASSWORD`、`MOCKX_OSS_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET`、`MOCKX_LLM_BASE_URL/API_KEY/MODEL_ID/MODEL_INPUT/MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD`、`MOCKX_E2E_ENABLED/USERNAME/PASSWORD`（生产部署应设 `MOCKX_E2E_ENABLED=false`）、`MOCKX_CORS_ALLOWED_ORIGINS`。
+所有外部依赖与敏感信息全部通过 `MOCKX_*` 环境变量注入，默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`MOCKX_DATASOURCE_URL/USERNAME/PASSWORD`、`MOCKX_DDL_AUTO`、`MOCKX_REDIS_HOST/PORT/PASSWORD`、`MOCKX_OSS_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET`、`MOCKX_LLM_BASE_URL/API_KEY/MODEL_ID/MODEL_INPUT/MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD_HASH`（BCrypt 哈希）、`MOCKX_E2E_ENABLED/USERNAME/PASSWORD`（默认关闭，本地 e2e 显式开启）、`MOCKX_CORS_ALLOWED_ORIGINS`（默认空=不注册 CORS 映射，跨域部署显式配白名单）。
 
-数据库默认 MySQL 8；设置 `SPRING_PROFILES_ACTIVE=postgres` 可切换到 PostgreSQL（数据源仍用 `MOCKX_DATASOURCE_*` 覆盖，详见 `application-postgres.yml`）。e2e 直连数据库的用例按 `MOCKX_DB_VENDOR=postgres` 切换驱动，并配合 `MOCKX_DB_HOST/PORT/USER/PASSWORD` 指定连接。
+数据库为 PostgreSQL 16+（数据源经 `MOCKX_DATASOURCE_*` 覆盖）。e2e 直连数据库的用例默认 `MOCKX_DB_VENDOR=postgres`，并配合 `MOCKX_DB_HOST/PORT/USER/PASSWORD` 指定连接。
 
-LLM 和 OSS 是平台基础设施，不向用户提供 Provider 管理。LLM 需 OpenAI 兼容协议（用于 AI 对话 / Mock 计划，缺省时仅 AI 功能不可用）；默认模型 `agnes-3.0-flash` 自带 vision，换非 vision 模型需同步 `MOCKX_LLM_MODEL_INPUT=text`。OSS 为 MinIO（S3 兼容 API），启动自动建 bucket。
+LLM 和 OSS 是平台基础设施，不向用户提供 Provider 管理。LLM 经 Spring AI（OpenAI 兼容协议）接入 LiteLLM 网关或任意兼容端点，用于 AI 对话 / Mock 计划，缺省时仅 AI 功能不可用；`MOCKX_LLM_BASE_URL` 为网关根地址（不含 `/v1`，Spring AI 自动拼接 `/v1/chat/completions`）；默认模型 `agnes-3.0-flash` 自带 vision，换非 vision 模型需同步 `MOCKX_LLM_MODEL_INPUT=text`。OSS 为 MinIO（S3 兼容 API），启动自动建 bucket。
 
 ### 一键本地设施（Docker）
 
@@ -74,14 +75,17 @@ LLM 和 OSS 是平台基础设施，不向用户提供 Provider 管理。LLM 需
 docker compose -f docker-compose.infra.yml up -d
 ```
 
-拉起 MySQL 8（:3306，自动建 `mockx` 库）+ Redis 7（:6379）+ MinIO（:9000，控制台 :9001），密码可通过 `.env` 覆盖。随后启动后端：
+拉起 PostgreSQL 17（:15432，自动建 `mockx` 库，用户 `infra`）+ Redis 7（:6379）+ MinIO（:9000，控制台 :9001），密码可通过 `.env` 覆盖。随后启动后端：
 
 ```bash
-cd mockx-service && \
-MOCKX_DATASOURCE_PASSWORD='mockx-root' \
+MOCKX_JWT_SECRET='<长随机串>' \
+MOCKX_ADMIN_PASSWORD_HASH='<BCrypt 哈希（生成命令见上节）>' \
+MOCKX_DATASOURCE_PASSWORD='change-me' \
 MOCKX_REDIS_PASSWORD='mockx-redis' \
+MOCKX_OSS_ACCESS_KEY='minioadmin' \
+MOCKX_OSS_SECRET_KEY='minioadmin' \
 MOCKX_LLM_API_KEY='<你的LLM密钥>' \
-mvn spring-boot:run -Dspring-boot.run.jvmArguments='-XX:+HeapDumpOnOutOfMemoryError'
+mvn -pl mockx-service -am spring-boot:run -Dspring-boot.run.jvmArguments='-XX:+HeapDumpOnOutOfMemoryError'
 ```
 
 ## Docker 一键运行
@@ -90,7 +94,7 @@ mvn spring-boot:run -Dspring-boot.run.jvmArguments='-XX:+HeapDumpOnOutOfMemoryEr
 docker compose up -d --build
 ```
 
-Compose 启动独立的 API 与 Web 容器，不内置数据库；默认通过 `host.docker.internal` 连接宿主上的 `docker-compose.infra.yml`（MySQL `mockx-root` / Redis `mockx-redis` / MinIO `minioadmin`）。最快的本地起法：
+Compose 启动独立的 API 与 Web 容器，不内置数据库；默认通过 `host.docker.internal` 连接宿主上的 `docker-compose.infra.yml`（PostgreSQL `infra` / Redis `mockx-redis` / MinIO `minioadmin`）。最快的本地起法：
 
 ```bash
 docker compose -f docker-compose.infra.yml up -d
