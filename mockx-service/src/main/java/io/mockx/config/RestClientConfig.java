@@ -3,22 +3,29 @@ package io.mockx.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
+
+/**
+ * 应用 HTTP 客户端配置：
+ * 1. restClientBuilder —— 业务侧 HTTP 探测（Mock 方案校验）共用，超时取 mockx.llm.read-timeout-ms；
+ * 2. OpenAiHttpClientBuilderCustomizer —— Spring AI 2.1 模型客户端（OpenAI 官方 SDK/okhttp）的
+ *    请求超时注入点，默认 10 分钟级超时不可接受，显式对齐 LLM 读超时。
+ */
 @Configuration
 public class RestClientConfig {
 
-    /**
-     * LLM 上游读超时（毫秒）。默认 180s 在轻量推理模型上会撞顶：
-     * 工具调用环一问多轮、每轮都可触发上游慢响应，SocketTimeout 会以未处理
-     * ResourceAccessException 形式冒泡成 500。可用 MOCKX_LLM_READ_TIMEOUT_MS 覆盖。
-     */
     @Bean
-    public RestTemplate restTemplate(
-            @org.springframework.beans.factory.annotation.Value("${mockx.llm.read-timeout-ms:300000}") long readTimeoutMs) {
+    public RestClient.Builder restClientBuilder(LlmProperties properties) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(15000);
-        factory.setReadTimeout((int) readTimeoutMs);
-        return new RestTemplate(factory);
+        factory.setReadTimeout(properties.getReadTimeoutMs());
+        return RestClient.builder().requestFactory(factory);
+    }
+
+    @Bean
+    public org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer llmHttpClientTimeoutCustomizer(
+            LlmProperties properties) {
+        return builder -> builder.timeout(Duration.ofMillis(properties.getReadTimeoutMs()));
     }
 }

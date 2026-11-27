@@ -9,9 +9,10 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "mockx.llm")
 public class LlmProperties {
 
-    private String baseUrl;
+    /** 仅用于「未配置」前置检查（40005）；实际请求凭据由 spring.ai.openai 承载（同一环境变量）。 */
     private String apiKey;
     private LlmModel model = new LlmModel();
+    private int readTimeoutMs;
     private int contextSummaryMessageLimit = 20;
     private int contextSummaryRecentMessages = 8;
 

@@ -9,8 +9,8 @@ import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
 import io.mockx.entity.MockPlanEntity;
 import io.mockx.enums.AgentRunStatus;
-import io.mockx.exception.BizException;
-import io.mockx.exception.ErrorCode;
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.MockPlanRepository;
 import io.mockx.security.SecurityUtils;
@@ -87,18 +87,18 @@ public class MockPlanService {
     private void validatePlan(ConversationEntity conversation, MockPlan plan) {
         serverService.getOrThrow(conversation.getServerId());
         if (plan == null || CollectionUtils.isEmpty(plan.getEndpoints())) {
-            throw BizException.of(ErrorCode.MOCK_PLAN_EMPTY);
+            throw new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_EMPTY);
         }
         for (MockPlanEndpoint endpoint : plan.getEndpoints()) {
             if (CollectionUtils.isEmpty(endpoint.getScenes())) {
-                throw BizException.of(ErrorCode.MOCK_PLAN_EMPTY);
+                throw new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_EMPTY);
             }
             if (conversation.getEndpointId() == null && (StringUtils.isBlank(endpoint.getName()) || route(endpoint).isEmpty())) {
-                throw BizException.of(ErrorCode.MOCK_PLAN_INVALID);
+                throw new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_INVALID);
             }
             for (MockPlanScene scene : endpoint.getScenes()) {
                 if (StringUtils.isBlank(scene.getName()) || scene.getResponse() == null) {
-                    throw BizException.of(ErrorCode.MOCK_PLAN_INVALID);
+                    throw new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_INVALID);
                 }
             }
         }
@@ -106,10 +106,10 @@ public class MockPlanService {
 
     private MockPlanEntity ownedPlan(ConversationEntity conversation, Long planId) {
         MockPlanEntity entity = mockPlanRepository.findById(planId)
-                .orElseThrow(() -> BizException.of(ErrorCode.MOCK_PLAN_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_NOT_FOUND));
         if (!conversation.getId().equals(entity.getConversationId())
                 || !SecurityUtils.currentUserId().equals(entity.getUserId())) {
-            throw BizException.of(ErrorCode.MOCK_PLAN_NOT_FOUND);
+            throw new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
         }
         return entity;
     }

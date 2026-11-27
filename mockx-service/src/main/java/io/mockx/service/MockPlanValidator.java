@@ -11,19 +11,18 @@ import io.mockx.enums.Protocol;
 import io.mockx.enums.ServerStatus;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.eclipse.californium.core.CoapClient;
 import org.eclipse.californium.core.CoapResponse;
 import org.eclipse.californium.core.coap.MediaTypeRegistry;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -34,11 +33,11 @@ public class MockPlanValidator {
     private static final String NOT_RUN = "NOT_RUN";
     private static final String PASSED = "PASSED";
     private static final String FAILED = "FAILED";
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final EndpointService endpointService;
 
-    public MockPlanValidator(RestTemplate restTemplate, EndpointService endpointService) {
-        this.restTemplate = restTemplate;
+    public MockPlanValidator(RestClient.Builder restClientBuilder, EndpointService endpointService) {
+        this.restClient = restClientBuilder.build();
         this.endpointService = endpointService;
     }
 
@@ -81,15 +80,24 @@ public class MockPlanValidator {
         try {
             Map<String, Object> example = scene.getRequestExample() == null ? Collections.<String, Object>emptyMap() : scene.getRequestExample();
             String requestPath = example.containsKey("path") ? String.valueOf(example.get("path")) : path;
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            Object rawHeaders = example.get("headers");
-            if (rawHeaders instanceof Map) for (Map.Entry<?, ?> entry : ((Map<?, ?>) rawHeaders).entrySet()) headers.set(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
             Object body = example.get("body");
-            ResponseEntity<String> response = restTemplate.exchange(url(server, requestPath, example), HttpMethod.valueOf(method),
-                    new HttpEntity<>(body == null ? null : JsonUtils.write(body), headers), String.class);
+            ResponseEntity<String> response = restClient.method(HttpMethod.valueOf(method))
+                    .uri(URI.create(url(server, requestPath, example)))
+                    .headers(headers -> {
+                        headers.setContentType(MediaType.APPLICATION_JSON);
+                        Object rawHeaders = example.get("headers");
+                        if (rawHeaders instanceof Map) {
+                            for (Map.Entry<?, ?> entry : ((Map<?, ?>) rawHeaders).entrySet()) {
+                                headers.set(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
+                            }
+                        }
+                    })
+                    .body(body == null ? null : JsonUtils.write(body))
+                    .retrieve()
+                    .toEntity(String.class);
             return result(requestPath, scene, response.getStatusCode().value(), response.getBody());
-        } catch (HttpStatusCodeException e) {
+        } catch (RestClientResponseException e) {
+            // 4xx/5xx 是合法探测结果（场景可预期非 2xx），按响应体返回而非异常
             return result(path, scene, e.getStatusCode().value(), e.getResponseBodyAsString());
         } catch (Exception e) {
             return new MockPlanSceneValidation(path, scene.getName(), FAILED, scene.getExpectedStatus(), null, null);
