@@ -80,7 +80,7 @@ export function Servers() {
   usePageTitle(t("Servers"));
   const { isAdmin, can, canWrite } = useAuth();
   // 2026-09-20 裁决：admin 为纯管理角色，无业务写权限（后端 requireWrite 同步拒绝）
-  const canOperate = (_server: any) => canWrite;
+  const canOperate = (_server: Server) => canWrite;
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   // undefined=首次加载中（骨架屏）；[] 空态只在加载完成后展示，避免闪现
@@ -330,7 +330,16 @@ export function Servers() {
   </Page>;
 }
 
-function ServerDialog({ form, setForm, onSave }: any) {
+type ServerFormValue = Partial<Omit<Server, "environment" | "protocol">> & {
+  environment?: string; protocol?: string; port?: number | string; certPem?: string; keyPem?: string; tagsText?: string;
+};
+type ServerDialogProps = {
+  form: ServerFormValue | undefined;
+  setForm: (value: ServerFormValue | undefined) => void;
+  onSave: () => unknown;
+};
+
+function ServerDialog({ form, setForm, onSave }: ServerDialogProps) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
   // 必填红字：host 在字段被触碰后未填才标红；port 一旦非法立即标红（初值恒合法，标红必然源于用户输入）
@@ -347,7 +356,7 @@ function ServerDialog({ form, setForm, onSave }: any) {
   const hostMissing = hostTouched && !String(form.host || "").trim();
   const tlsReady = !form.tlsEnabled || form.certificateConfigured || (Boolean(form.certPem) && Boolean(form.keyPem));
   const canSave = Boolean(form.name?.trim()) && Boolean(String(form.host || "").trim()) && portValid && tlsReady;
-  const field = (key: string, label: string, props: any = {}) => {
+  const field = (key: keyof ServerFormValue, label: string, props: Record<string, unknown> = {}) => {
     const { number, ...inputProps } = props;
     return <TextField label={label} value={form[key] ?? ""} onChange={(event) => setForm({ ...form, [key]: number ? Number(event.target.value) : event.target.value })} fullWidth {...inputProps} />;
   };

@@ -3,8 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- 品牌触点：.ico 兜底（旧浏览器/系统收藏夹）+ Apple 主屏图标 -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#00A76F" />
+    <meta name="description" content="MockX：多协议真实 Mock 平台（HTTP / WebSocket / CoAP / SNMP / Diameter / SMPP / LDAP / RADIUS）" />
+    <!-- 分享卡：内网工具未配置公网域名时仍给出稳定标题与缩略图（frontend-guide「品牌触点接线」） -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MockX" />
+    <meta property="og:title" content="MockX · 多协议真实 Mock 平台" />
+    <meta property="og:description" content="多协议 Mock 服务与 AI 场景编排，统一控制面。" />
+    <meta property="og:image" content="/og-image.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MockX · 多协议真实 Mock 平台" />
+    <meta name="twitter:description" content="多协议 Mock 服务与 AI 场景编排，统一控制面。" />
+    <meta name="twitter:image" content="/og-image.svg" />
+    <!-- PWA Manifest：后台工具不主推安装，但补齐触点以便固定到桌面 -->
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>MockX</title>
     <!-- 首屏静态品牌占位：CSS/JS 未加载前给出品牌底色，避免白屏闪烁；styles.css 由 Vite 后注入并自然覆盖 -->
     <style>body { margin: 0; background-color: #F8FAF9; }</style>

@@ -1,0 +1,13 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="og-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#007B55"/><stop offset="1" stop-color="#00A76F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#og-bg)"/>
+  <circle cx="1040" cy="120" r="160" fill="#5BE49B" fill-opacity="0.18"/>
+  <circle cx="150" cy="560" r="200" fill="#5BE49B" fill-opacity="0.12"/>
+  <text x="96" y="286" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="96" font-weight="700" fill="#FFFFFF">MockX</text>
+  <text x="96" y="356" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="34" fill="#C8FACD">多协议真实 Mock 平台</text>
+  <text x="96" y="404" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="24" fill="#5BE49B">HTTP · WebSocket · CoAP · SNMP · Diameter · SMPP · LDAP · RADIUS</text>
+</svg>

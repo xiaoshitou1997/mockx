@@ -104,13 +104,12 @@ export function Dashboard() {
       </Box>
 
       <Grid container spacing={3}>
-        {(isAdmin ? [[t("Users"), data.users, t("Login accounts"), <PeopleAltOutlined />, "secondary"]] : [])
-          .concat([
-            [t("Servers"), data.servers, t("{count} running", { count: data.runningServers }), <StorageOutlined />, "primary"],
-            [t("Endpoints"), data.endpoints, t("{count} scenes", { count: data.scenes }), <RouteOutlined />, "info"],
-            [t("Hit rate"), `${rate}%`, t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), <ApiOutlined />, "warning"],
-          ])
-          .map(([label, value, note, icon, color]: any[]) => (
+        {([...(isAdmin ? [[t("Users"), data.users, t("Login accounts"), <PeopleAltOutlined />, "secondary"] as const] : []),
+            [t("Servers"), data.servers, t("{count} running", { count: data.runningServers }), <StorageOutlined />, "primary"] as const,
+            [t("Endpoints"), data.endpoints, t("{count} scenes", { count: data.scenes }), <RouteOutlined />, "info"] as const,
+            [t("Hit rate"), `${rate}%`, t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), <ApiOutlined />, "warning"] as const,
+          ] as const)
+            .map(([label, value, note, icon, color]) => (
             <Grid size={{ xs: 12, sm: 6, md: isAdmin ? 6 : 4, lg: isAdmin ? 3 : 4 }} key={String(label)}>
               <Metric label={label} value={value} note={note} icon={icon} color={color}
                 spark={color === "warning" ? (data.requestTrend || []).map((point) => point.matched || 0) : undefined} />

@@ -24,6 +24,10 @@ export interface ServerHealth {
   endpointCount: number; sceneCount: number; restartRequired: boolean; limitations: string[];
   diagnostics: Array<{ code: string; severity: 'INFO' | 'WARNING' | 'ERROR'; action: string }>;
 }
+/** 后端 ConnectionInfo（dto/server/ConnectionInfo.java）契约 */
+export interface ConnectionInfo {
+  protocol: string; host: string; port: number; tlsEnabled: boolean; example: string;
+}
 export interface AuditLog {
   id: number; workspaceId: number; actorId: number; actorName: string;
   action: 'CREATE' | 'UPDATE' | 'START' | 'STOP' | 'RESTART' | 'DELETE';
@@ -115,11 +119,11 @@ export const serverApi = {
   update: (id: number, body: unknown) => http.put(`/servers/${id}`, body), start: (id: number) => http.post(`/servers/${id}/start`),
   stop: (id: number) => http.post(`/servers/${id}/stop`), remove: (id: number) => http.delete(`/servers/${id}`),
   restart: (id: number) => http.post(`/servers/${id}/restart`),
-  dashboard: (id: number) => http.get(`/servers/${id}/dashboard`),
-  connection: (id: number) => http.get(`/servers/${id}/connection`),
+  dashboard: (id: number) => http.get(`/servers/${id}/dashboard`) as Promise<DashboardView>,
+  connection: (id: number) => http.get(`/servers/${id}/connection`) as Promise<ConnectionInfo>,
   health: (id: number) => http.get(`/servers/${id}/health`) as Promise<ServerHealth>,
   clone: (id: number, name?: string) => http.post(`/servers/${id}/clone`, undefined, { params: { name } }),
-  export: (id: number) => http.get(`/servers/${id}/export`),
+  export: (id: number) => http.get(`/servers/${id}/export`) as Promise<Record<string, unknown>>,
   import: (body: unknown) => http.post('/servers/import', body),
   verify: (id: number, body: unknown) => http.post(`/servers/${id}/requests/verify`, body) as Promise<{ matches: boolean }>,
   recordAll: (id: number, maxScenes = 50) => http.post(`/servers/${id}/requests/record-all`, undefined, { params: { maxScenes } }) as Promise<{ created: number }>,
@@ -137,7 +141,7 @@ export const dashboardApi = {
   admin: (rangeHours: number) => http.get('/dashboard/admin', { params: { rangeHours } }) as Promise<DashboardView>,
   mine: (rangeHours: number) => http.get('/dashboard/me', { params: { rangeHours } }) as Promise<DashboardView>,
 }
-export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, params: unknown) => http.get(`/servers/${serverId}/endpoints/page`, { params }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`), create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body), update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body), remove: (id: number) => http.delete(`/endpoints/${id}`) }
+export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, params: unknown) => http.get(`/servers/${serverId}/endpoints/page`, { params }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardView>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body), update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body), remove: (id: number) => http.delete(`/endpoints/${id}`) }
 export const sceneApi = { page: (endpointId: number, params: unknown) => http.get(`/endpoints/${endpointId}/scenes/page`, { params }) as Promise<Page<Scene>>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body), update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body), remove: (id: number) => http.delete(`/scenes/${id}`) }
 export const userApi = { page: (params: unknown) => http.get('/users', { params }) as Promise<Page<UserView>>, create: (body: unknown) => http.post('/users', body), update: (id: number, body: unknown) => http.put(`/users/${id}`, body), resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`), disable: (id: number) => http.post(`/users/${id}/disable`) }
 export const apiKeyApi = {

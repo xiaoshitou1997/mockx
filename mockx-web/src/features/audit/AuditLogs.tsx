@@ -4,12 +4,42 @@ import { useEffect, useRef, useState } from "react";
 import { AuditLog, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
+import { useSearchParams } from "react-router-dom";
 import { notify, Page } from "../../shared/components/Page";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 
 const actions = ["CREATE", "UPDATE", "START", "STOP", "RESTART", "DELETE"] as const;
+const DEFAULT_AUDIT_QUERY = { page: 1, size: 20, action: "", resourceType: "", keyword: "" };
+type AuditQuery = typeof DEFAULT_AUDIT_QUERY;
+
+/** 查询条件回读自 URL：刷新/分享/浏览器回退都不丢（只含非敏感筛选项）。 */
+const auditQueryFromParams = (params: URLSearchParams): AuditQuery => {
+  const num = (key: string, fallback: number) => {
+    const value = Number(params.get(key));
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+  };
+  const action = params.get("action") || "";
+  const resourceType = params.get("resourceType") || "";
+  return {
+    page: num("page", DEFAULT_AUDIT_QUERY.page),
+    size: num("size", DEFAULT_AUDIT_QUERY.size),
+    action: (actions as readonly string[]).includes(action) ? action : "",
+    resourceType: (resourceTypes as readonly string[]).includes(resourceType) ? resourceType : "",
+    keyword: params.get("keyword") || "",
+  };
+};
+
+const auditQueryToParams = (query: AuditQuery): URLSearchParams => {
+  const params = new URLSearchParams();
+  if (query.page !== DEFAULT_AUDIT_QUERY.page) params.set("page", String(query.page));
+  if (query.size !== DEFAULT_AUDIT_QUERY.size) params.set("size", String(query.size));
+  if (query.action) params.set("action", query.action);
+  if (query.resourceType) params.set("resourceType", query.resourceType);
+  if (query.keyword) params.set("keyword", query.keyword);
+  return params;
+};
 const resourceTypes = ["SERVER", "ENDPOINT", "SCENE"] as const;
 
 export function AuditLogs() {

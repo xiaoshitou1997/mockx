@@ -224,7 +224,12 @@ function Shell({ children }: { children: ReactNode }) {
           </Alert>
         )}
 
-        <Box component="main" className="main">
+        {/* 键盘可达：首个 Tab 停靠点直达主内容（WCAG 2.4.1 绕过块） */}
+        <Box component="a" href="#main-content" className="skip-link">
+          {t("Skip to main content")}
+        </Box>
+
+        <Box component="main" id="main-content" className="main">
           {/* 2026-09-20 裁决：admin 为纯管理角色——无工作区时不显示建工作区引导，直接进入全平台只读浏览 */}
         {!workspace && can("WORKSPACE_CREATE") ? (
             <Stack alignItems="center" justifyContent="center" sx={{ minHeight: "70vh", p: 3 }}>

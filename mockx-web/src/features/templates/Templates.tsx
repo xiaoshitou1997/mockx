@@ -1,5 +1,5 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { DeleteOutline, DownloadOutlined, PlayArrowOutlined, SearchOutlined, UploadFileOutlined } from "@mui/icons-material";
 import { serverApi, templateApi, TemplateDetail, TemplateSummary, protocols } from "../../api";
@@ -23,6 +23,24 @@ const protocolColor: Record<string, "default" | "primary" | "secondary" | "succe
   RADIUS: "info",
 };
 
+const DEFAULT_TEMPLATE_QUERY = { page: 1, size: 10, keyword: "", protocol: "", category: "", scope: "" };
+type TemplateQuery = typeof DEFAULT_TEMPLATE_QUERY;
+const templateQueryFromParams = (params: URLSearchParams): TemplateQuery => {
+  const num = (key: string, fallback: number) => { const value = Number(params.get(key)); return Number.isInteger(value) && value > 0 ? value : fallback; };
+  return { page: num("page", 1), size: num("size", 10), keyword: params.get("keyword") || "",
+    protocol: params.get("protocol") || "", category: params.get("category") || "", scope: params.get("scope") || "" };
+};
+const templateQueryToParams = (query: TemplateQuery): URLSearchParams => {
+  const params = new URLSearchParams();
+  if (query.page !== 1) params.set("page", String(query.page));
+  if (query.size !== 10) params.set("size", String(query.size));
+  if (query.keyword) params.set("keyword", query.keyword);
+  if (query.protocol) params.set("protocol", query.protocol);
+  if (query.category) params.set("category", query.category);
+  if (query.scope) params.set("scope", query.scope);
+  return params;
+};
+
 export function Templates() {
   const { t } = useI18n();
   usePageTitle(t("Templates"));
@@ -31,7 +49,10 @@ export function Templates() {
   const { notifyError, notifySuccess, notifyWarning } = useNotification();
   const [rows, setRows] = useState<TemplateSummary[]>();
   const [total, setTotal] = useState(0);
-  const [query, setQuery] = useState({ page: 1, size: 10, keyword: "", protocol: "", category: "", scope: "" });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState<TemplateQuery>(() => templateQueryFromParams(searchParams));
+  // 查询状态同步到 URL（replace，不堆历史），刷新/分享可复原
+  useEffect(() => { setSearchParams(templateQueryToParams(query), { replace: true }); }, [query, setSearchParams]);
   const { ref: gridRef, size: autoSize, cols: gridCols } = useGridPageSize(4);
   useEffect(() => {
     if (autoSize && autoSize !== query.size) setQuery((q) => ({ ...q, size: autoSize, page: 1 }));
@@ -102,7 +123,7 @@ export function Templates() {
           setInstantiate(null);
           nav(`/servers/${r.serverId}`);
           // HLD §6.0 J4 断点：端口被占用时后端会静默改用其他端口，必须显式提示
-          if (portNum) serverApi.get(r.serverId).then((s: any) => {
+          if (portNum) serverApi.get(r.serverId).then((s) => {
             if (s.port !== portNum) notifyWarning(t("Port {requested} is taken. The server was created with port {actual} instead.", { requested: portNum, actual: s.port }));
           }).catch(() => {});
         })

@@ -34,7 +34,7 @@ export function RequestLogs() {
   const { workspace, can, canWrite } = useAuth();
   const { notifyError, notifySuccess } = useNotification();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState({
     keyword: "", traceId: "", protocol: "", status: "",
     serverId: searchParams.get("serverId") || "", from: "", to: "",
@@ -49,6 +49,19 @@ export function RequestLogs() {
   const [loading, setLoading] = useState(true);
   const [retention, setRetention] = useState<number>();
   const [loadFailed, setLoadFailed] = useState(false);
+  // 查询状态同步到 URL（replace，不堆历史）：刷新/分享/回退可复原
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (page !== 1) next.set("page", String(page));
+    if (size !== 20) next.set("size", String(size));
+    (["keyword", "traceId", "protocol", "status", "serverId", "from", "to"] as const).forEach((key) => {
+      const value = filters[key];
+      if (value) next.set(key, String(value));
+    });
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, size, filters]);
+  const requestLogsSyncParams = true;
   const requestSequence = useRef(0);
   const filtersInitialized = useRef(false);
 

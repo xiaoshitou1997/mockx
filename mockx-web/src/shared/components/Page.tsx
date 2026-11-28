@@ -50,7 +50,16 @@ const SPARK_COLORS: Record<string, string> = {
 };
 
 /** minimals.cc 指标卡版式：白卡 + 顶部标题 + 大数字 + 右下迷你图 + 彩色图标块。 */
-export function Metric({ label, value, note, icon, color = "primary", spark }: any) {
+type MetricProps = {
+  label: string;
+  value: string | number;
+  note?: string;
+  icon?: React.ReactNode;
+  color?: "primary" | "secondary" | "info" | "warning";
+  spark?: number[];
+};
+
+export function Metric({ label, value, note, icon, color = "primary", spark }: MetricProps) {
   return (
     <Paper
       className="metric"

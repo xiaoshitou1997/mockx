@@ -316,3 +316,20 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
 
 /* 服务器卡片操作区微调（三键模式） */
 .server-card-actions { gap: 2px; }
+
+/* 键盘可达：skip-link 平时移出视野，聚焦时固定显示（WCAG 2.4.1） */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 2000;
+  padding: 10px 16px;
+  background: var(--primary-main);
+  color: #fff;
+  border-radius: 0 0 8px 0;
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus-visible {
+  left: 0;
+}

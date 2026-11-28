@@ -111,8 +111,12 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
             helperText={nameTouched && !v.name.trim() ? t("Name is required.") : undefined}
            />
            <QuickJson
-             validate={(parsed) => typeof parsed.name === "string" && parsed.route && typeof parsed.route === "object" ? "" : t("Quick JSON must include name and route.")}
-             apply={(parsed) => setV({ ...v, ...parsed })}
+             validate={(parsed: unknown) => {
+               const candidate = parsed as Record<string, unknown>;
+               return typeof candidate.name === "string" && candidate.route && typeof candidate.route === "object"
+                 ? "" : t("Quick JSON must include name and route.");
+             }}
+             apply={(parsed: unknown) => setV({ ...v, ...(parsed as Partial<EndpointFormValue>) })}
            />
           {protocol === "HTTP" && (
             <Stack direction="row" spacing={2}>
@@ -504,7 +508,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
   );
 }
 
-function QuickJson({ validate, apply }: { validate: (value: any) => string; apply: (value: any) => void }) {
+function QuickJson({ validate, apply }: { validate: (value: unknown) => string; apply: (value: unknown) => void }) {
   const { t } = useI18n();
   const { notifyError } = useNotification();
   const [open, setOpen] = useState(false);
@@ -527,17 +531,20 @@ function QuickJson({ validate, apply }: { validate: (value: any) => string; appl
   </Stack>;
 }
 
-function SchemaValueFields({ label, fields, value, onChange }: { label: string; fields: any; value: any; onChange: (value: Record<string, any>) => void }) {
+/** 字段 Schema 描述（后端 requestSchema/responseSchema 的自由结构） */
+type SchemaField = { name?: string; type?: string; properties?: SchemaField[]; [key: string]: unknown };
+
+function SchemaValueFields({ label, fields, value, onChange }: { label: string; fields: unknown; value: unknown; onChange: (value: Record<string, unknown>) => void }) {
   const { t } = useI18n();
   const entries = Array.isArray(fields) ? fields.filter((field) => field?.name) : [];
   if (!entries.length) return <Stack spacing={1}><Typography variant="subtitle2">{label}</Typography><Typography variant="body2" color="text.secondary">{t("No schema fields are defined.")}</Typography></Stack>;
-  const values = value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
-  const set = (name: string, next: any) => onChange({ ...values, [name]: next });
+  const values: Record<string, unknown> = value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  const set = (name: string, next: unknown) => onChange({ ...values, [name]: next });
   return <Stack spacing={1}><Typography variant="subtitle2">{label}</Typography>{entries.map((field) => <SchemaValueField key={field.name} field={field} value={values[field.name]} onChange={(next) => set(field.name, next)} />)}</Stack>;
 }
 
-function SchemaValueField({ field, value, onChange }: { field: any; value: any; onChange: (value: any) => void }) {
+function SchemaValueField({ field, value, onChange }: { field: SchemaField; value: unknown; onChange: (value: unknown) => void }) {
   const { t } = useI18n();
-  if (field.type === "object" && Array.isArray(field.properties)) return <Box sx={{ pl: 2, borderLeft: 2, borderColor: "divider" }}><Typography variant="body2">{field.name}</Typography><SchemaValueFields label={t("{name} properties", { name: field.name })} fields={field.properties} value={value} onChange={onChange} /></Box>;
-  return <TextField size="small" fullWidth className="dense-editor" label={field.name} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />;
+  if (field.type === "object" && Array.isArray(field.properties)) return <Box sx={{ pl: 2, borderLeft: 2, borderColor: "divider" }}><Typography variant="body2">{field.name}</Typography><SchemaValueFields label={t("{name} properties", { name: field.name ?? "" })} fields={field.properties} value={value} onChange={onChange} /></Box>;
+  return <TextField size="small" fullWidth className="dense-editor" label={field.name} value={(value as string | number | undefined) ?? ""} onChange={(e) => onChange(e.target.value)} />;
 }

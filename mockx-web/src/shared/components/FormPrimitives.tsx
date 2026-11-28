@@ -7,21 +7,21 @@ const formValueType = (value: unknown): FormValueType =>
   Array.isArray(value) ? "array" : value !== null && typeof value === "object" ? "object" : typeof value === "number" ? "number" : typeof value === "boolean" ? "boolean" : "string";
 const emptyFormValue = (type: FormValueType) => type === "object" ? {} : type === "array" ? [] : type === "number" ? 0 : type === "boolean" ? false : "";
 const formValueTypes: FormValueType[] = ["string", "number", "boolean", "object", "array"];
-function ValueForm({ value, onChange }: { value: any; onChange: (value: any) => void }) {
+function ValueForm({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
   const { t } = useI18n();
   const type = formValueType(value);
-  if (type === "object") return <ObjectForm value={value} onChange={onChange} />;
-  if (type === "array") return <ArrayForm value={value} onChange={onChange} />;
+  if (type === "object") return <ObjectForm value={value as Record<string, unknown>} onChange={onChange} />;
+  if (type === "array") return <ArrayForm value={value as unknown[]} onChange={onChange} />;
   if (type === "boolean") return <Select size="small" value={String(value)} onChange={(e) => onChange(e.target.value === "true")}><MenuItem value="true">{t("True")}</MenuItem><MenuItem value="false">{t("False")}</MenuItem></Select>;
-  return <TextField size="small" fullWidth type={type === "number" ? "number" : "text"} label={t("Value")} value={value} onChange={(e) => onChange(type === "number" ? Number(e.target.value) : e.target.value)} />;
+  return <TextField size="small" fullWidth type={type === "number" ? "number" : "text"} label={t("Value")} value={(value as string | number | undefined) ?? ""} onChange={(e) => onChange(type === "number" ? Number(e.target.value) : e.target.value)} />;
 }
-function ValueTypeSelect({ value, onChange }: { value: unknown; onChange: (value: any) => void }) {
+function ValueTypeSelect({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
   const { t } = useI18n();
   return <Select size="small" value={formValueType(value)} onChange={(e) => onChange(emptyFormValue(e.target.value as FormValueType))}>
     {formValueTypes.map((type) => <MenuItem value={type} key={type}>{t(type)}</MenuItem>)}
   </Select>;
 }
-function ObjectForm({ value, onChange }: { value: Record<string, any>; onChange: (value: Record<string, any>) => void }) {
+function ObjectForm({ value, onChange }: { value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void }) {
   const { t } = useI18n();
   const entries = Object.entries(value || {});
   const addField = () => {
@@ -57,7 +57,7 @@ function ObjectForm({ value, onChange }: { value: Record<string, any>; onChange:
     <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Add />} onClick={addField}>{t("Add field")}</Button>
   </Stack>;
 }
-function ArrayForm({ value, onChange }: { value: any[]; onChange: (value: any[]) => void }) {
+function ArrayForm({ value, onChange }: { value: unknown[]; onChange: (value: unknown[]) => void }) {
   const { t } = useI18n();
   return <Stack spacing={1} sx={{ pl: 1, borderLeft: 2, borderColor: "divider" }}>
     {value.map((item, index) => <Stack spacing={1} key={index}>
@@ -71,16 +71,16 @@ function ArrayForm({ value, onChange }: { value: any[]; onChange: (value: any[])
     <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Add />} onClick={() => onChange([...value, ""])}>{t("Add item")}</Button>
   </Stack>;
 }
-export function StructuredField({ label, value, onChange }: { label: string; value: any; onChange: (value: any) => void }) {
-  const object = value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+export function StructuredField({ label, value, onChange }: { label: string; value: unknown; onChange: (value: unknown) => void }) {
+  const object: Record<string, unknown> = value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
   return <Stack spacing={1}><Typography variant="body2" color="text.secondary">{label}</Typography><ObjectForm value={object} onChange={onChange} /></Stack>;
 }
-export function StructuredValueField({ label, value, onChange }: { label: string; value: any; onChange: (value: any) => void }) {
+export function StructuredValueField({ label, value, onChange }: { label: string; value: unknown; onChange: (value: unknown) => void }) {
   return <Stack spacing={1}><Typography variant="body2" color="text.secondary">{label}</Typography><ValueForm value={value} onChange={onChange} /></Stack>;
 }
-export function KeyValueFields({ label, value, onChange, keyLabel, valueLabel }: { label: string; value: any; onChange: (value: Record<string, string>) => void; keyLabel?: string; valueLabel?: string }) {
+export function KeyValueFields({ label, value, onChange, keyLabel, valueLabel }: { label: string; value: unknown; onChange: (value: Record<string, string>) => void; keyLabel?: string; valueLabel?: string }) {
   const { t } = useI18n();
-  const fields = value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const fields: Record<string, string> = value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, string>) : {};
   // 与 ObjectForm 一致：改名保持顺序，行按 index 作为 key，避免逐字输入丢焦点。
   const rename = (oldKey: string, key: string) => {
     if (key === oldKey) return;
@@ -122,7 +122,7 @@ const constraintsByType: Record<string, { key: string; label: string; numeric?: 
     { key: "enumValues", label: "Enum values (comma-separated)" },
   ],
 };
-export function SchemaFieldTable({ label, value, onChange }: { label: string; value: any; onChange: (value: any[]) => void }) {
+export function SchemaFieldTable({ label, value, onChange }: { label: string; value: unknown; onChange: (value: unknown[]) => void }) {
   const { t } = useI18n();
   const fields = Array.isArray(value) ? value : [];
   const update = (index: number, patch: Record<string, any>) => onChange(fields.map((field, i) => i === index ? { ...field, ...patch } : field));

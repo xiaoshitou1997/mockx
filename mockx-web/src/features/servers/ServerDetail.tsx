@@ -2,7 +2,7 @@ import { Add, BookmarkAddOutlined, ContentCopy, FactCheckOutlined, FiberManualRe
 import { Alert, Box, Button, Chip, CircularProgress, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, Tooltip, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { endpointApi, sceneApi, serverApi, templateApi } from "../../api";
+import { ConnectionInfo, DashboardView, Endpoint, Scene, Server, ServerHealth, endpointApi, sceneApi, serverApi, templateApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
@@ -11,7 +11,7 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { EndpointDialog, SceneDialog } from "../endpoints/Dialogs";
 import { ManagementPanel } from "./ManagementPanel";
-import { diagnosticActionLabel, diagnosticText, endpointBody, payloadTemplate, routeSummary, routeTemplate, sceneBody } from "./protocolMapping";
+import { diagnosticActionLabel, diagnosticText, endpointBody, EndpointFormValue, payloadTemplate, routeSummary, routeTemplate, sceneBody, SceneFormValue } from "./protocolMapping";
 import { usePageTitle } from "../../shared/usePageTitle";
 
 export function ServerDetail() {
@@ -19,16 +19,16 @@ export function ServerDetail() {
   const id = Number(useParams().id);
   const { isAdmin, can, canWrite } = useAuth();
   const nav = useNavigate();
-  const [server, setServer] = useState<any>();
+  const [server, setServer] = useState<Server>();
   usePageTitle(server?.name);
-  const [serverMetrics, setServerMetrics] = useState<any>();
-  const [connection, setConnection] = useState<any>();
-  const [health, setHealth] = useState<any>();
-  const [ends, setEnds] = useState<any[]>([]);
+  const [serverMetrics, setServerMetrics] = useState<DashboardView>();
+  const [connection, setConnection] = useState<ConnectionInfo>();
+  const [health, setHealth] = useState<ServerHealth>();
+  const [ends, setEnds] = useState<Endpoint[]>([]);
   const [endpointQuery, setEndpointQuery] = useState({ page: 1, size: 10 });
   const [endpointTotal, setEndpointTotal] = useState(0);
-  const [endpoint, setEndpoint] = useState<any>();
-  const [endpointDelete, setEndpointDelete] = useState<any>();
+  const [endpoint, setEndpoint] = useState<EndpointFormValue>();
+  const [endpointDelete, setEndpointDelete] = useState<Endpoint>();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const [deletingEndpoint, setDeletingEndpoint] = useState(false);
   const [tab, setTab] = useState(0);
@@ -59,15 +59,18 @@ export function ServerDetail() {
   }, [id, endpointQuery]);
   // 仅在确实需要时重置查询；返回同一对象可避免首次挂载时触发第二次请求。
   useEffect(() => { setEndpointQuery((q) => (q.page === 1 && q.size === 10 ? q : { page: 1, size: 10 })); }, [id]);
-  const newEndpoint = () => setEndpoint({
-    name: "",
-    route: routeTemplate(server.protocol),
-    requestSchema: server.protocol === "HTTP" ? { queryParams: [], headers: [], body: { type: "object", required: false, properties: [] } } : null,
-    responseSchema: null,
-    responseMode: "SCENE",
-    scriptLanguage: null,
-    scriptContent: null,
-  });
+  const newEndpoint = () => {
+    if (!server) return;
+    setEndpoint({
+      name: "",
+      route: routeTemplate(server.protocol),
+      requestSchema: server.protocol === "HTTP" ? { queryParams: [], headers: [], body: { type: "object", required: false, properties: [] } } : null,
+      responseSchema: null,
+      responseMode: "SCENE",
+      scriptLanguage: null,
+      scriptContent: null,
+    });
+  };
   const diagnosticAction = (action: string) => {
     if (action === "START") return notify(serverApi.start(id), load, notifyError);
     if (action === "STOP") return notify(serverApi.stop(id), load, notifyError);
@@ -143,7 +146,7 @@ export function ServerDetail() {
           </Stack>
         </Stack>
         {health.limitations.map((limitation: string) => <Alert key={limitation} severity="info" sx={{ mb: 1 }}>{t(diagnosticText(limitation))}</Alert>)}
-        {health.diagnostics.map((diagnostic: any) => <Alert key={diagnostic.code} severity={diagnostic.severity === "ERROR" ? "error" : diagnostic.severity === "WARNING" ? "warning" : "info"} sx={{ mb: 1 }} action={canWrite ? <Button color="inherit" size="small" onClick={() => diagnosticAction(diagnostic.action)}>{t(diagnosticActionLabel(diagnostic.action))}</Button> : undefined}>{t(diagnosticText(diagnostic.code))}</Alert>)}
+        {health.diagnostics.map((diagnostic) => <Alert key={diagnostic.code} severity={diagnostic.severity === "ERROR" ? "error" : diagnostic.severity === "WARNING" ? "warning" : "info"} sx={{ mb: 1 }} action={canWrite ? <Button color="inherit" size="small" onClick={() => diagnosticAction(diagnostic.action)}>{t(diagnosticActionLabel(diagnostic.action))}</Button> : undefined}>{t(diagnosticText(diagnostic.code))}</Alert>)}
         {!health.diagnostics.length && <Alert severity="success">{t("Configured and runtime state are consistent.")}</Alert>}
       </Paper>}
       {serverMetrics && <MetricsStrip
@@ -268,7 +271,7 @@ export function ServerDetail() {
           ).finally(() => setDeletingEndpoint(false));
         }}
       >
-        {t("Delete {name}?", { name: endpointDelete?.name })}
+        {t("Delete {name}?", { name: endpointDelete?.name ?? "" })}
       </ConfirmDialog>
       </>}
     </Page>
@@ -279,15 +282,15 @@ export function EndpointDetail() {
   const id = Number(useParams().id);
   const { isAdmin, canWrite } = useAuth();
   const nav = useNavigate();
-  const [endpoint, setEndpoint] = useState<any>();
+  const [endpoint, setEndpoint] = useState<EndpointFormValue>();
   usePageTitle(endpoint?.name);
   const [server, setServer] = useState<any>();
-  const [metrics, setMetrics] = useState<any>();
-  const [scenes, setScenes] = useState<any[]>([]);
+  const [metrics, setMetrics] = useState<DashboardView>();
+  const [scenes, setScenes] = useState<Scene[]>([]);
   const [sceneQuery, setSceneQuery] = useState({ page: 1, size: 10 });
   const [sceneTotal, setSceneTotal] = useState(0);
-  const [scene, setScene] = useState<any>();
-  const [sceneDelete, setSceneDelete] = useState<any>();
+  const [scene, setScene] = useState<SceneFormValue>();
+  const [sceneDelete, setSceneDelete] = useState<Scene>();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const [deletingScene, setDeletingScene] = useState(false);
   const { notifyError } = useNotification();
@@ -385,7 +388,7 @@ export function EndpointDetail() {
         ).finally(() => setDeletingScene(false));
       }}
     >
-      {t("Delete {name}?", { name: sceneDelete?.name })}
+      {t("Delete {name}?", { name: sceneDelete?.name ?? "" })}
     </ConfirmDialog>
   </Page>;
 }

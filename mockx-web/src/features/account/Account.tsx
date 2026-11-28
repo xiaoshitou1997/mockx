@@ -1,6 +1,7 @@
 import { Add, SearchOutlined } from "@mui/icons-material";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { roleApi, userApi, UserView } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
@@ -9,12 +10,33 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 
+const DEFAULT_ACCOUNT_QUERY = { page: 1, size: 10, keyword: "" };
+type AccountQuery = typeof DEFAULT_ACCOUNT_QUERY;
+/** 查询条件回读自 URL（刷新与分享不丢；仅非敏感筛选项）。 */
+const accountQueryFromParams = (params: URLSearchParams): AccountQuery => {
+  const num = (key: string, fallback: number) => {
+    const value = Number(params.get(key));
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+  };
+  return { page: num("page", 1), size: num("size", 10), keyword: params.get("keyword") || "" };
+};
+const accountQueryToParams = (query: AccountQuery): URLSearchParams => {
+  const params = new URLSearchParams();
+  if (query.page !== 1) params.set("page", String(query.page));
+  if (query.size !== 10) params.set("size", String(query.size));
+  if (query.keyword) params.set("keyword", query.keyword);
+  return params;
+};
+
 export function Users() {
   const { t } = useI18n();
   usePageTitle(t("Users"));
   // undefined=首次加载中（骨架屏）；[] 仅表示加载完成后的真空态，避免空态闪现
   const [rows, setRows] = useState<UserView[]>();
-  const [query, setQuery] = useState({ page: 1, size: 10, keyword: "" });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState<AccountQuery>(() => accountQueryFromParams(searchParams));
+  // 查询状态同步到 URL（replace，不堆历史），刷新/分享可复原
+  useEffect(() => { setSearchParams(accountQueryToParams(query), { replace: true }); }, [query, setSearchParams]);
   const [total, setTotal] = useState(0);
   const [form, setForm] = useState<any>();
   const [reset, setReset] = useState<any>();

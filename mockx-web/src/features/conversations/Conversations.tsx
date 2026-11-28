@@ -1,7 +1,7 @@
 import { Add, AttachFile, Close, DescriptionOutlined, InsertDriveFileOutlined, PictureAsPdfOutlined, SearchOutlined, Send } from "@mui/icons-material";
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPlan, serverApi, Server, UserConversation } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
@@ -143,6 +143,21 @@ function ConversationScope({ conversation: c }: { conversation: UserConversation
     </Stack>
   );
 }
+type ConversationListQuery = { page: number; size: number; keyword: string; status: "" | "ACTIVE" | "ARCHIVED" };
+const conversationQueryFromParams = (params: URLSearchParams): ConversationListQuery => {
+  const num = (key: string, fallback: number) => {
+    const value = Number(params.get(key));
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+  };
+  const status = params.get("status");
+  return {
+    page: num("page", 1),
+    size: num("size", 10),
+    keyword: params.get("keyword") || "",
+    status: status === "ACTIVE" || status === "ARCHIVED" ? status : "",
+  };
+};
+
 export function Conversations() {
   const { locale, t } = useI18n();
   usePageTitle(t("Conversations"));
@@ -153,7 +168,18 @@ export function Conversations() {
   const nav = useNavigate();
   const location = useLocation();
   const [rows, setRows] = useState<UserConversation[]>();
-  const [query, setQuery] = useState<{ page: number; size: number; keyword: string; status: "" | "ACTIVE" | "ARCHIVED" }>({ page: 1, size: 10, keyword: "", status: "" });
+  const conversationQueryToParams = (q: ConversationListQuery): URLSearchParams => {
+    const params = new URLSearchParams();
+    if (q.page !== 1) params.set("page", String(q.page));
+    if (q.size !== 10) params.set("size", String(q.size));
+    if (q.keyword) params.set("keyword", q.keyword);
+    if (q.status) params.set("status", q.status);
+    return params;
+  };
+  const [listSearchParams, setListSearchParams] = useSearchParams();
+  const [query, setQuery] = useState<ConversationListQuery>(() => conversationQueryFromParams(listSearchParams));
+  // 查询状态同步到 URL（replace，不堆历史），刷新/分享可复原
+  useEffect(() => { setListSearchParams(conversationQueryToParams(query), { replace: true }); }, [query, setListSearchParams]);
   const [search, setSearch] = useState("");
   const [total, setTotal] = useState(0);
   const [servers, setServers] = useState<Server[]>([]);
@@ -498,9 +524,19 @@ export function ConversationDetail() {
           {attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list attachment-composer-list">
            {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Close fontSize="small" /></IconButton></Box>)}
         </Stack>}
-          <Stack direction="row" spacing={1} mt={1}>
-             <Button variant={agentMode === 'PLAN' ? 'contained' : 'outlined'} disabled={sending || archived || !canConverse} onClick={() => setAgentMode('PLAN')}>{t("Plan")}</Button>
-             <Button variant={agentMode === 'BUILD' ? 'contained' : 'outlined'} disabled={sending || archived || !canConverse} onClick={() => setAgentMode('BUILD')}>{t("Build")}</Button>
+          <Stack direction="row" spacing={1} mt={1} alignItems="center">
+            {/* 状态选择用 ToggleButton 表达（HLD §6：状态提示绝不用按钮样式） */}
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={agentMode}
+              onChange={(_event, next: 'PLAN' | 'BUILD' | null) => { if (next) setAgentMode(next); }}
+              disabled={sending || archived || !canConverse}
+              aria-label={t("Agent mode")}
+            >
+              <ToggleButton value="PLAN" aria-label={t("Plan")}>{t("Plan")}</ToggleButton>
+              <ToggleButton value="BUILD" aria-label={t("Build")}>{t("Build")}</ToggleButton>
+            </ToggleButtonGroup>
             <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
            <Button component="label" startIcon={<AttachFile />} disabled={sending || archived || !canConverse}>
             {t("Attach files")}
