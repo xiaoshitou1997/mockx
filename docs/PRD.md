@@ -22,6 +22,8 @@
 | V2.8 | 2026-10-19 | 协议范围收敛为八种：移除 MQTT 服务端 Mock（Mock 原则——不 Mock 无业务语义的消息基础设施），热载协议 7→6（HTTP/WebSocket/DIAMETER/SMPP/LDAP/RADIUS）；新增 §2.1 范围边界与 Mock 原则；存量 MQTT 资源由启动期迁移级联删除（含关联 AI 会话/消息/Agent 运行/计划与请求日志） | TBD |
 | V2.9 | 2026-10-20 | 补齐删除语义：删除 Server（含删除 Workspace 时其下 Server）级联删除附件记录与 AI 会话/消息/Mock 计划/Agent 运行及操作记录；会话分页统计排除 Server 已删除的历史孤儿会话，修复 total 与实际条数不一致导致的空白页 | TBD |
 | V2.10 | 2026-11-27 | 认证口径严格对齐（未上线窗口，允许破坏性变更）：移除本地注册与自助改密通道（F02 重写为「登录与会话」），多用户认证只走 OIDC 联邦登录，本地密码登录仅面向 env 播种的初始管理员与 e2e 账号（初始管理员口令以 BCrypt 哈希 env 注入，改密 = 改 env 重启，无 UI 改密入口）；错误码契约字符串化：包络 `code` 为字符串（成功 `"OK"`，失败取错误码枚举常量名，如 `COMMON_LOGIN_FAILED`、`WORKSPACE_REQUIRED`），一场景一码、`error.<code>` 文案双语齐备 | TBD |
+| V2.11 | 2026-11-28 | 编码规范审核整改对用户可见行为的影响：①错误提示可定位——Bean Validation 全部字段级提示改为 `validation.{entity}.{field}.{constraint}` 专属文案（中英双语），日志/面板/API Key 等系统生成文案改由后端按请求语言渲染；②新增两个错误码语义：平台仪表盘越权 `DASHBOARD_FORBIDDEN`、取消已结束 Agent 运行 `AGENT_RUN_NOT_CANCELLABLE`（原借用 `ENDPOINT_FORBIDDEN`/`MESSAGE_NOT_FOUND`）；③登录防爆破：同一用户名 15 分钟内失败满 10 次后暂时拒绝登录（统一返回 `COMMON_LOGIN_FAILED`，不区分原因）；④服务端名称在 Workspace 内唯一（数据库唯一索引兜底），重复创建返回既有 `SERVER_NAME_EXISTS`；⑤列表页（审计/请求日志/模板/用户/对话）页码与筛选项进入 URL，刷新与分享可复原；⑥列表响应 `rows` 嵌套层级统一为包络 `data.rows` 单层结构；⑦附件上传/删除的网络传输与数据库写入分离，失败不留下半成品记录。 | TBD |
+| V2.12 | 2026-11-28 | 运行期与验收口径补充：①生产环境 schema 变更只走 Flyway 版本化迁移，应用以 `ddl-auto=validate` 启动；误配为 `update`/`create*` 时进程拒绝启动并输出明确原因（部署门禁据此判定失败）；②e2e 播种账号在生产默认关闭，仅测试环境显式开启；③回归口径——`native_verify` 与 `mockx_full_suite` 的断言统一为字符串成功码 `OK`，本地注册/自助改密用例转为「通道移除回归防线」，多用户隔离用例改由管理员建号；④接口层校验失败统一返回 `COMMON_PARAM_INVALID` 并携带字段级明细（含查询参数分页上下限）。 | TBD |
 
 ## 1 背景与目标
 

@@ -25,6 +25,7 @@ e2e/*.png
 mockx-web/shot_*.png
 dev-start-backend.cmd
 mockx-service/logs/
+logs/
 e2e/native_verify/REPORT.md
 e2e/native_verify/results.json
 
@@ -35,6 +36,7 @@ e2e/mockx_full_suite/e2e_cert.pem
 e2e/mockx_full_suite/e2e_key.pem
 
 # shadcn 新前端
+mockx-web-shadcn/
 mockx-web/node_modules/
 mockx-web/dist/
 # MUI 旧版前端归档（依赖目录不入库）
