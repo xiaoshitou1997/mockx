@@ -163,7 +163,7 @@ class TestAttachments:
         # 用户附件列表（历史孤儿附件会让此接口 404 —— 见下方 xfail 用例；
         # 清理孤儿后应包含本次上传）
         ua_r = e2e_api.req("GET", "/api/attachments")
-        if ua_r.status_code == 200 and ua_r.json().get("code") == 0:
+        if ua_r.status_code == 200 and ua_r.json().get("code") == "OK":
             ua = ua_r.json()["data"]
             assert any(a["id"] == att["id"] for a in (ua or []))
         else:

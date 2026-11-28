@@ -6,6 +6,21 @@ import {
   wsRoundTrip, wireKeepAlive, wireTls, sleep,
 } from './lib.mjs';
 
+/**
+ * 管理员建号 + 该账号登录（本地注册通道已随 V3.1 下线）。
+ * 返回 Api 实例，供多用户隔离类用例直接使用。
+ */
+async function provisionUser(ctx, username, displayName) {
+  const password = 'Nv-' + rand() + '-pass';
+  const created = await ctx.admin.raw('POST', '/api/users', { username, password, name: displayName });
+  if (created.status !== 200 || created.body?.code !== "OK") {
+    throw new Error('管理员建号失败: ' + JSON.stringify(created.body).slice(0, 160));
+  }
+  const api = new Api();
+  ok(await api.login(username, password), '建号后登录');
+  return api;
+}
+
 const S = (ctx) => ctx.state; // 共享状态简写
 
 /** 配置刚变更后的 wire 断言：给热加载留短暂重试窗口 */
@@ -42,15 +57,11 @@ export const GROUPS = [
         const code = rejected(r, 401, undefined, '错误密码');
         ctx.note(`实际业务码=${code}`);
       } },
-      { id: 'AUTH-03', title: '注册新用户 / 重复注册被拒', fn: async (ctx) => {
-        const name = 'nv_reg_' + rand();
-        const a = new Api();
-        const r = await a.register(name, 'Passw0rd!123', '临时注册用户');
-        const d = ok(r, '注册');
-        if (d.role !== 'USER') throw new Error(`注册角色=${d.role}，期望 USER`);
-        const r2 = await new Api().raw('POST', '/api/auth/register', { username: name, password: 'Passw0rd!123' }, { noAuth: true, noWorkspace: true });
-        const code = rejected(r2, 409, undefined, '重复注册');
-        ctx.note(`重复注册业务码=${code}`);
+      { id: 'AUTH-03', title: '本地注册通道已移除（回归防线）', fn: async (ctx) => {
+        const r = await new Api().raw('POST', '/api/auth/register', { username: 'nv_reg_' + rand(), password: 'Passw0rd!123' }, { noAuth: true, noWorkspace: true });
+        // 通道移除后应返回 404/405（无此路由），绝不能 200 建号
+        if (r.status === 200) throw new Error('本地注册通道仍可用，违反 V3.1 认证契约');
+        ctx.note(`注册通道状态 ${r.status}（预期非 200）`);
       } },
       { id: 'AUTH-04', title: '无 token 访问 /me 被拒', fn: async () => {
         const r = await new Api().raw('GET', '/api/auth/me', undefined, { noAuth: true, noWorkspace: true });
@@ -62,21 +73,20 @@ export const GROUPS = [
         if (!Array.isArray(d.permissions) || d.permissions.length === 0) throw new Error('permissions 为空');
         ctx.note(`USER 权限数=${d.permissions.length}`);
       } },
-      { id: 'AUTH-06', title: 'logout 后旧 token 失效', fn: async () => {
+      { id: 'AUTH-06', title: 'logout 后旧 token 失效', fn: async (ctx) => {
         const a = new Api();
-        ok(await a.register('nv_out_' + rand(), 'Passw0rd!123'), '注册');
+        // 本地登录仅面向播种账号：直接用 e2e 账号派生独立会话
+        ok(await a.login(CFG.e2eUser, CFG.e2ePass), '登录');
         ok(await a.raw('POST', '/api/auth/logout'), 'logout');
         const r = await a.raw('GET', '/api/auth/me');
         rejected(r, 401, undefined, 'logout 后复用');
       } },
-      { id: 'AUTH-07', title: '修改密码后新密码可登录', fn: async (ctx) => {
+      { id: 'AUTH-07', title: '自助改密通道已移除（回归防线）', fn: async (ctx) => {
         const a = new Api();
-        const uname = 'nv_pwd_' + rand();
-        ok(await a.register(uname, 'Passw0rd!123'), '注册');
-        ok(await a.raw('POST', '/api/auth/change-password', { oldPassword: 'Passw0rd!123', newPassword: 'NewPassw0rd!456' }), '改密');
-        const b = new Api();
-        ok(await b.login(uname, 'NewPassw0rd!456'), '新密码登录');
-        ctx.note('改密闭环通过（不回改，账号一次性）');
+        ok(await a.login(CFG.e2eUser, CFG.e2ePass), '登录');
+        const r = await a.raw('POST', '/api/auth/change-password', { oldPassword: CFG.e2ePass, newPassword: 'NewPassw0rd!456' });
+        if (r.status === 200) throw new Error('自助改密通道仍可用，违反 V3.1 认证契约（改密=改 env 重启）');
+        ctx.note(`改密通道状态 ${r.status}（预期非 200）`);
       } },
     ],
   },
@@ -594,9 +604,9 @@ export const GROUPS = [
     domain: 'INT',
     cases: [
       { id: 'INT-1', title: '集成·新团队接入旅程：注册→建 ws→邀请→模板实例化→成员协作→移除即失效', fn: async (ctx) => {
-        const owner = new Api(); ok(await owner.register('nv_int_owner_' + rand(), 'Passw0rd!123'), 'owner 注册');
-        const editor = new Api(); ok(await editor.register('nv_int_ed_' + rand(), 'Passw0rd!123'), 'editor 注册');
-        const viewer = new Api(); ok(await viewer.register('nv_int_vw_' + rand(), 'Passw0rd!123'), 'viewer 注册');
+        const owner = await provisionUser(ctx, 'nv_int_owner_' + rand(), 'NV 集成 owner');
+        const editor = await provisionUser(ctx, 'nv_int_ed_' + rand(), 'NV 集成 editor');
+        const viewer = await provisionUser(ctx, 'nv_int_vw_' + rand(), 'NV 集成 viewer');
         const ws = ok(await owner.raw('POST', '/api/workspaces', { name: 'NV-集成团队-' + rand() }), 'owner 建 ws');
         const wsId = ws.id;
         owner.workspaceId = wsId;
@@ -674,7 +684,7 @@ export const GROUPS = [
         ctx.removeServer(srv.id);
         const imp = await ctx.user.raw('POST', '/api/servers/import', exported);
         const newId = imp.body?.data?.id ?? imp.body?.data?.serverId;
-        if (imp.status !== 200 || imp.body?.code !== 0 || !newId) {
+        if (imp.status !== 200 || imp.body?.code !== "OK" || !newId) {
           throw new Error(`导入失败: HTTP ${imp.status} ${JSON.stringify(imp.body).slice(0, 160)}`);
         }
         ctx.addServer(newId);
@@ -853,7 +863,7 @@ export const GROUPS = [
         ok(r, '发消息');
         const plan = await until(async () => {
           const p = await ctx.user.raw('GET', `/api/conversations/${cid}/mock-plans/latest`);
-          const d = p.body?.code === 0 ? p.body.data : null;
+          const d = p.body?.code === "OK" ? p.body.data : null;
           return d && (d.status === 'DRAFT' || d.id) ? d : null;
         }, { timeout: 150000, step: 3000, desc: 'AI 产出 Mock 计划' });
         ctx.note(`计划 #${plan.id} 状态=${plan.status}`);
@@ -875,8 +885,7 @@ export const GROUPS = [
       } },
       { id: 'INT-8', title: '集成·数据隔离：跨 workspace 用户互不可见', fn: async (ctx) => {
         const mainId = S(ctx).server.id;
-        const b = new Api();
-        ok(await b.register('nv_int_b_' + rand(), 'Passw0rd!123'), '外部用户 B 注册');
+        const b = await provisionUser(ctx, 'nv_int_b_' + rand(), 'NV 外部用户 B');
         await b.ensureWorkspace('NV-B空间-' + rand());
         const bRows = asRows(ok(await b.raw('GET', '/api/servers?page=1&size=50'), 'B 的列表'));
         if (bRows.some((x) => x.id === mainId)) throw new Error('B 能看到 A 的 server');
@@ -984,7 +993,7 @@ export const GROUPS = [
           signal: AbortSignal.timeout(60000),
         });
         const up = await res.json();
-        if (res.status !== 200 || up.code !== 0) throw new Error(`上传失败: HTTP ${res.status} ${JSON.stringify(up).slice(0, 120)}`);
+        if (res.status !== 200 || up.code !== "OK") throw new Error(`上传失败: HTTP ${res.status} ${JSON.stringify(up).slice(0, 120)}`);
         const attId = up.data.id ?? up.data.attachmentId;
         const final = await until(async () => {
           const d = ok(await ctx.user.raw('GET', `/api/attachments`), '附件列表');

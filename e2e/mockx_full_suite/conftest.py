@@ -85,16 +85,21 @@ class Api:
         return data
 
     # ---- 断言辅助 ----
+    # 统一包络成功码是字符串 "OK"（common/web/ApiResponse.java SUCCESS_CODE），
+    # 早期数字码（0）口径已随 V3.1 code int→String 迁移废弃。
+    SUCCESS_CODE = "OK"
+
     def ok(self, r, msg=""):
         body = r.json() if r.content else {}
         assert r.status_code == 200, f"{msg} http={r.status_code} body={r.text[:300]}"
-        assert body.get("code") == 0, f"{msg} code={body.get('code')} msg={body.get('message')}"
+        assert body.get("code") == self.SUCCESS_CODE, f"{msg} code={body.get('code')} msg={body.get('message')}"
         return body.get("data")
 
-    def expect(self, r, http=200, code=0, msg=""):
+    def expect(self, r, http=200, code=None, msg=""):
         body = r.json() if r.content else {}
         assert r.status_code == http, f"{msg} http={r.status_code} != {http} body={r.text[:300]}"
-        assert body.get("code") == code, f"{msg} code={body.get('code')} != {code}"
+        expected = self.SUCCESS_CODE if code is None else code
+        assert body.get("code") == expected, f"{msg} code={body.get('code')} != {expected}"
         return body
 
     # ---- 资源清理 ----

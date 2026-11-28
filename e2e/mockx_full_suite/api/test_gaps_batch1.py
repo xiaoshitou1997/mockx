@@ -111,7 +111,7 @@ class TestIdorProtection:
                 r = rq.request(method, f"{API_BASE}{path}", headers=bh, json=body, timeout=10)
                 assert r.status_code == 403, \
                     f"IDOR LEAK: {method} {path} returned {r.status_code} for cross-user"
-                // 各资源归属拒绝一资源一码（无工作区 Server/附件/会话/请求日志各自业务码）
+                # 各资源归属拒绝一资源一码（无工作区 Server/附件/会话/请求日志各自业务码）
                 assert r.json()["code"] in ("SERVER_FORBIDDEN", "ATTACHMENT_FORBIDDEN",
                                             "CONVERSATION_FORBIDDEN", "REQUEST_LOG_FORBIDDEN")
         finally:

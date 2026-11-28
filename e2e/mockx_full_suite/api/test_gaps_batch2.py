@@ -172,7 +172,7 @@ class TestTemplateManagement:
     def test_import_malformed_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/templates/import", json={"garbage": 1})
         assert r.status_code in (400, 500)
-        assert r.json().get("code") != 0
+        assert r.json().get("code") != "OK"
 
 
 class TestMultiServerConcurrency:

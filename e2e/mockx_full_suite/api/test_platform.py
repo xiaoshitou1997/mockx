@@ -40,7 +40,8 @@ class TestWorkspace:
 
     def test_create_workspace_missing_name_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/workspaces", json={})
-        assert r.status_code in (400, 500) or r.json().get("code") != 0
+        assert r.status_code == 400, f"缺必填 name 应 400，实际 {r.status_code}"
+        assert r.json().get("code") == "COMMON_PARAM_INVALID"
 
     def test_workspace_isolation(self, e2e_api):
         """A 工作区创建的服务器，B 工作区不可见。"""
@@ -92,7 +93,7 @@ class TestUserManagement:
     def test_admin_cannot_create_duplicate_username(self, admin_api):
         r = admin_api.req("POST", "/api/users", json={
             "username": "e2e", "password": "Passw0rd!", "name": "dup"})
-        assert r.status_code in (400, 409) or r.json().get("code") != 0
+        assert r.status_code in (400, 409) or r.json().get("code") != "OK"
 
     def test_disable_user_stops_running_servers(self, admin_api, e2e_api, free_port):
         """README：禁用用户会自动停止其运行中的 Server（已修复）。"""
@@ -143,7 +144,7 @@ class TestUserManagement:
 
 class TestRoles:
     def test_admin_lists_roles_and_permissions(self, admin_api):
-        d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["rows"]["rows"]["rows"]["rows"]
+        d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["rows"]
         assert len(records(d) if isinstance(d, list) is False else d) >= 2
         perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"), "permissions")
         assert perms  # 非空
@@ -180,7 +181,7 @@ class TestApiKey:
         d = e2e_api.ok(e2e_api.req("POST", "/api/api-keys", json={"name": f"{PREFIX}key-{rand()}"}))
         kid = d["id"]
         assert d.get("key", "").startswith("mk_"), "plaintext key shown once"
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/api-keys"))["rows"]["rows"]["rows"]["rows"]
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/api-keys"))["rows"]
         assert any(x["id"] == kid for x in lst)
         assert all(not x.get("key") for x in lst), "list must not leak keys"
         # 删除是软删除：仍 200，但 active 状态不再可用（列表仍可见）
@@ -261,11 +262,11 @@ class TestTemplates:
         http_t = next((t for t in items if str(t.get("protocol", "")).upper() == "HTTP"), items[0])
         r = e2e_api.req("POST", f"/api/templates/{http_t['id']}/instantiate",
                         json={"name": f"{PREFIX}tpl-inst-{rand()}"})
-        if r.status_code == 200 and r.json().get("code") == 0:
+        if r.status_code == 200 and r.json().get("code") == "OK":
             data = r.json()["data"]
             sid = data["server"]["id"] if isinstance(data, dict) and "server" in data else data["id"]
             e2e_api.req("POST", f"/api/servers/{sid}/stop")
             e2e_api.req("DELETE", f"/api/servers/{sid}")
         else:
             # 实例化参数不符被拒也算显式失败
-            assert r.json().get("code") != 0
+            assert r.json().get("code") != "OK"

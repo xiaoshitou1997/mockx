@@ -44,7 +44,7 @@ def purge_stale_e2e_roles(admin_h):
 
 class TestRoleCrud:
     def test_list_contains_builtin_roles(self, admin_h):
-        roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]["rows"]["rows"]
+        roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]
         names = {r["name"] for r in roles}
         assert "ADMIN" in names and "USER" in names
         for r in roles:
@@ -77,12 +77,12 @@ class TestRoleCrud:
             # 删除（无引用，应成功）
             r3 = rq.delete(f"{API_BASE}/api/roles/{rid}", headers=admin_h, timeout=30)
             assert r3.status_code == 200, r3.text[:200]
-        names = {x["name"] for x in rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]["rows"]["rows"]}
+        names = {x["name"] for x in rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]}
         assert VIEWER_ROLE_RENAMED not in names
 
     def test_delete_role_in_use_rejected(self, admin_h):
         """删除保护双语义：系统内置角色删除 → 403 锁；非系统角色被用户引用 → 400。"""
-        roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]["rows"]["rows"]
+        roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]
         user_role = next(r for r in roles if r["name"] == "USER")
         r = rq.delete(f"{API_BASE}/api/roles/{user_role['id']}", headers=admin_h, timeout=30)
         assert r.status_code == 403, f"系统内置角色删除应 403，实际 {r.status_code}"
@@ -107,7 +107,7 @@ class TestRoleCrud:
 
     def test_admin_role_permission_lock(self, admin_h):
         """ADMIN 系统角色权限锁定：updatePermissions/rename/delete 都 403。"""
-        roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]["rows"]["rows"]
+        roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]
         admin_role = next(r for r in roles if r["name"] == "ADMIN")
         r1 = rq.put(f"{API_BASE}/api/roles/{admin_role['id']}/permissions", headers=admin_h,
                     json={"permissions": ["DASHBOARD_VIEW"]}, timeout=30)
@@ -117,7 +117,7 @@ class TestRoleCrud:
         r3 = rq.delete(f"{API_BASE}/api/roles/{admin_role['id']}", headers=admin_h, timeout=30)
         assert r3.status_code == 403, f"ADMIN 删除应 403，实际 {r3.status_code}"
         # 锁后 ADMIN 权限未被破坏
-        roles_after = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]["rows"]["rows"]
+        roles_after = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json()["data"]["rows"]
         admin_after = next(r for r in roles_after if r["name"] == "ADMIN")
         assert len(admin_after["permissions"]) == 16
 

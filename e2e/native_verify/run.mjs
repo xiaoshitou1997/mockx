@@ -45,6 +45,23 @@ const ctx = {
   note(msg) { currentNotes.push(msg); },
 };
 
+/**
+ * 用管理员身份创建测试账号并以其身份登录。
+ * 本地注册通道（/api/auth/register）已随 V3.1 下线，管理员建号是唯一合规路径。
+ */
+async function ensureUser(adminApi, username, password, displayName) {
+  const created = await adminApi.raw('POST', '/api/users', { username, password, name: displayName });
+  if (created.status !== 200 || created.body?.code !== "OK") {
+    throw new Error('管理员建号失败: ' + JSON.stringify(created.body).slice(0, 160));
+  }
+  const api = new Api();
+  const login = await api.login(username, password);
+  if (login.status !== 200 || login.body?.code !== "OK") {
+    throw new Error('新建账号登录失败: ' + JSON.stringify(login.body).slice(0, 160));
+  }
+  return { status: login.status, body: { code: login.body.code, data: { ...login.body.data, userId: created.body.data.id } } };
+}
+
 async function setup() {
   // TLS 自签证书（openssl 可用时），供 QUAL-6 使用
   try {
@@ -82,26 +99,26 @@ async function setup() {
 
   ctx.admin = new Api();
   const ar = await ctx.admin.login(CFG.adminUser, CFG.adminPass);
-  if (ar.status !== 200 || ar.body?.code !== 0) throw new Error(`admin 登录失败: HTTP ${ar.status}`);
+  if (ar.status !== 200 || ar.body?.code !== "OK") throw new Error(`admin 登录失败: HTTP ${ar.status}`);
   ctx.note(`admin 登录成功`);
 
   ctx.user = new Api();
   const uname = 'nv_' + rand();
-  const ur = await ctx.user.register(uname, 'Passw0rd!123', 'NV 验证用户');
-  if (ur.status !== 200 || ur.body?.code !== 0) throw new Error(`测试用户注册失败: HTTP ${ur.status} ${JSON.stringify(ur.body)}`);
+  const ur = await ensureUser(ctx.admin, uname, 'Passw0rd!123', 'NV 验证用户');
+  if (ur.status !== 200 || ur.body?.code !== "OK") throw new Error(`测试用户注册失败: HTTP ${ur.status} ${JSON.stringify(ur.body)}`);
   const ws = await ctx.user.ensureWorkspace();
   ctx.note(`测试用户 ${uname}，workspace=${ws.name}(#${ws.id})`);
 
   // 供 WS-04/WS-06 使用的两个一次性成员
   ctx.editor = new Api();
   const eu = 'nv_ed_' + rand();
-  const er = await ctx.editor.register(eu, 'Passw0rd!123');
-  if (er.status !== 200 || er.body?.code !== 0) throw new Error('EDITOR 用户注册失败');
+  const er = await ensureUser(ctx.admin, eu, 'Passw0rd!123', eu);
+  if (er.status !== 200 || er.body?.code !== "OK") throw new Error('EDITOR 用户注册失败');
   ctx.state.editorId = er.body.data.userId;
   ctx.viewer = new Api();
   const vu = 'nv_vw_' + rand();
-  const vr = await ctx.viewer.register(vu, 'Passw0rd!123');
-  if (vr.status !== 200 || vr.body?.code !== 0) throw new Error('VIEWER 用户注册失败');
+  const vr = await ensureUser(ctx.admin, vu, 'Passw0rd!123', vu);
+  if (vr.status !== 200 || vr.body?.code !== "OK") throw new Error('VIEWER 用户注册失败');
   ctx.state.viewerId = vr.body.data.userId;
   ok(await ctx.user.raw('POST', `/api/workspaces/${ws.id}/members`, { username: eu, role: 'EDITOR' }), '预置 EDITOR');
   ok(await ctx.user.raw('POST', `/api/workspaces/${ws.id}/members`, { username: vu, role: 'VIEWER' }), '预置 VIEWER');

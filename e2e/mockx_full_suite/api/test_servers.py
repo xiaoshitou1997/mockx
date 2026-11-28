@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import MOCK_PROTOCOLS
+from conftest import MOCK_PROTOCOLS, alloc_port
 
 PREFIX = "E2E-"
 
@@ -117,7 +117,7 @@ class TestServerCrud:
                 "name": f"{PREFIX}badport", "protocol": "HTTP",
                 "host": "127.0.0.1", "port": bad
             })
-            if r.status_code != 200 or r.json().get("code") != 0:
+            if r.status_code != 200 or r.json().get("code") != "OK":
                 rejected = True
             else:
                 delete_server(e2e_api, r.json()["data"]["id"])
@@ -227,20 +227,20 @@ class TestServerExportImport:
                          description="to import")
         payload = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/export"))
         r2 = e2e_api.req("POST", "/api/servers/import", json=payload)
-        if r2.status_code == 200 and r2.json().get("code") == 0:
+        if r2.status_code == 200 and r2.json().get("code") == "OK":
             imported = r2.json()["data"]
             iid = imported["id"] if isinstance(imported, dict) and "id" in imported else imported
             delete_server(e2e_api, iid)
         else:
             # 端口/名称冲突被拒绝也算合理行为，但必须是显式错误
-            assert r2.json().get("code") != 0
+            assert r2.json().get("code") != "OK"
         delete_server(e2e_api, sv["id"])
 
     def test_import_malformed_rejected(self, e2e_api):
         # 实测：畸形导入返回 500/50000（后端未做前置校验，行为如实记录）
         r = e2e_api.req("POST", "/api/servers/import", json={"garbage": True})
         assert r.status_code in (400, 500)
-        assert r.json().get("code") != 0
+        assert r.json().get("code") != "OK"
 
     def test_import_removed_protocol_mqtt_rejected(self, e2e_api, free_port):
         # V2.8 协议范围收敛：MQTT 导入须显式 400（PROTOCOL_NOT_SUPPORTED），不得静默重建
@@ -255,13 +255,15 @@ class TestServerExportImport:
     def test_import_empty_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/servers/import", json={})
         assert r.status_code in (400, 500)
-        assert r.json().get("code") != 0
+        assert r.json().get("code") != "OK"
 
 
 class TestServerFilters:
-    def test_list_filter_by_protocol(self, e2e_api):
+    def test_list_filter_by_protocol(self, e2e_api, used_ports):
+        # 端口从池中动态分配（规范「测试」规则 7：不硬编码端口，避免并行套件撞车）
         ids = []
-        for proto, port in [("HTTP", 18311), ("COAP", 18312)]:
+        for proto in ("HTTP", "COAP"):
+            port = alloc_port(used_ports)
             ids.append(make_server(e2e_api, f"{PREFIX}filt-{proto}",
                                    protocol=proto, port=port)["id"])
         items = list_items(e2e_api, protocol="COAP")
@@ -270,9 +272,9 @@ class TestServerFilters:
         for i in ids:
             delete_server(e2e_api, i)
 
-    def test_list_search_by_name(self, e2e_api):
+    def test_list_search_by_name(self, e2e_api, used_ports):
         tag_name = f"{PREFIX}searchme-xyz"
-        sid = make_server(e2e_api, tag_name, port=18321)["id"]
+        sid = make_server(e2e_api, tag_name, port=alloc_port(used_ports))["id"]
         items = list_items(e2e_api, keyword="searchme-xyz")
         assert any(x["id"] == sid for x in items), "search should find created server"
         delete_server(e2e_api, sid)

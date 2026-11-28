@@ -84,7 +84,7 @@ class TestEndpointCrud:
         make_endpoint(e2e_api, sid, "a", {"method": "GET", "path": "/dup"})
         r = e2e_api.req("POST", f"/api/servers/{sid}/endpoints",
                         json={"name": "b", "route": {"method": "GET", "path": "/dup"}})
-        assert r.status_code in (400, 409) or r.json().get("code") != 0
+        assert r.status_code in (400, 409) or r.json().get("code") != "OK"
         teardown_server(e2e_api, sid)
 
     def test_missing_route_rejected(self, e2e_api, free_port):

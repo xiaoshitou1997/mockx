@@ -9,7 +9,7 @@ import string
 
 import requests
 
-from conftest import API_BASE, TIMEOUT
+from conftest import API_BASE, TIMEOUT, E2E_PASS, ADMIN_PASS, E2E_USER, ADMIN_USER
 
 
 def rand_suffix(n=6):
@@ -18,13 +18,13 @@ def rand_suffix(n=6):
 
 class TestLogin:
     def test_login_success_returns_token_and_role(self, e2e_api):
-        d = e2e_api.login("e2e", "changeme123")
+        d = e2e_api.login(E2E_USER, E2E_PASS)
         assert d["token"].count(".") == 2  # JWT 三段
         assert d["role"] == "USER"
 
     def test_login_admin_role_and_permissions(self, admin_api):
         # 2026-09-20 裁决：admin 为纯管理角色——只有管理运营 + 只读浏览权限，无业务写权限
-        d = admin_api.login("admin", "changeme123")
+        d = admin_api.login(ADMIN_USER, ADMIN_PASS)
         assert d["role"] == "ADMIN"
         perms = d.get("permissions", [])
         assert "USER_VIEW" in perms
@@ -88,8 +88,8 @@ class TestRemovedPasswordChannels:
         r = e2e_api.req("POST", "/api/auth/register", json={
             "username": uname, "password": "Passw0rd!", "name": "注册测试"
         })
-        assert r.status_code == 401
-        assert r.json()["code"] == "COMMON_UNAUTHORIZED"
+        assert r.status_code == 404, f"通道应已移除，实际 {r.status_code}"
+        assert r.json()["code"] != "OK"
 
     def test_register_channel_removed_authenticated_still_gone(self, e2e_api):
         uname = f"e2ereg_{rand_suffix()}"
@@ -108,8 +108,8 @@ class TestRemovedChangePasswordChannel:
         r = e2e_api.req("POST", "/api/auth/change-password", json={
             "oldPassword": "Passw0rd!", "newPassword": "NewPassw0rd!"
         })
-        assert r.status_code == 401
-        assert r.json()["code"] == "COMMON_UNAUTHORIZED"
+        assert r.status_code == 404, f"通道应已移除，实际 {r.status_code}"
+        assert r.json()["code"] != "OK"
 
     def test_change_password_channel_removed_authenticated_still_gone(self, e2e_api):
         r = e2e_api.req("POST", "/api/auth/change-password", token=e2e_api.token, json={

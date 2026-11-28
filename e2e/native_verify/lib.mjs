@@ -12,6 +12,8 @@ export const CFG = {
   wsPrefix: 'NV-默认',
   portMin: 18300,
   portMax: 18499,
+  e2eUser: process.env.MOCKX_E2E_USERNAME || 'e2e',
+  e2ePass: process.env.MOCKX_E2E_PASSWORD || 'e2e-verify-pass-123',
 };
 
 export class Skip extends Error {
@@ -47,7 +49,7 @@ export class Api {
 
   async login(username, password) {
     const r = await this.raw('POST', '/api/auth/login', { username, password }, { noAuth: true, noWorkspace: true });
-    if (r.status === 200 && r.body?.code === 0) {
+    if (r.status === 200 && r.body?.code === "OK") {
       this.token = r.body.data.token;
       this.username = username;
       this.password = password;
@@ -55,15 +57,6 @@ export class Api {
     return r;
   }
 
-  async register(username, password, name) {
-    const r = await this.raw('POST', '/api/auth/register', { username, password, name }, { noAuth: true, noWorkspace: true });
-    if (r.status === 200 && r.body?.code === 0) {
-      this.token = r.body.data.token;
-      this.username = username;
-      this.password = password;
-    }
-    return r;
-  }
 
   /** 取第一个名为 prefix 开头的 workspace，没有则创建 */
   async ensureWorkspace(name = CFG.wsPrefix) {
@@ -72,7 +65,7 @@ export class Api {
     const found = rows.find((w) => w.name === name);
     if (found) { this.workspaceId = found.id; return found; }
     const r = await this.raw('POST', '/api/workspaces', { name });
-    if (r.status !== 200 || r.body?.code !== 0) {
+    if (r.status !== 200 || r.body?.code !== "OK") {
       throw new Error(`ensureWorkspace 失败: HTTP ${r.status} ${JSON.stringify(r.body)}`);
     }
     this.workspaceId = r.body.data.id;
@@ -89,7 +82,7 @@ export function asRows(data) {
 
 /** 断言管理面成功（HTTP 200 + code=0），返回 data */
 export function ok(r, what = '') {
-  if (r.status !== 200 || r.body?.code !== 0) {
+  if (r.status !== 200 || r.body?.code !== "OK") {
     throw new Error(`期望成功${what ? '（' + what + '）' : ''}: HTTP ${r.status} code=${r.body?.code} msg=${r.body?.message}`);
   }
   return r.body?.data;
