@@ -58,8 +58,9 @@ public class TokenBlacklistService {
                 if (Boolean.TRUE.equals(redis.hasKey(KEY_PREFIX + fingerprint))) {
                     return true;
                 }
-            } catch (Exception ignored) {
-                // Redis 不可用时退化为本地判断
+            } catch (Exception e) {
+                // Redis 不可用时退化为本地判断，但必须记录失败（规范条款14/16：不静默降级）
+                log.warn("Token blacklist Redis check failed, fallback to local: {}", e.getMessage());
             }
         }
         Long until = local.get(fingerprint);

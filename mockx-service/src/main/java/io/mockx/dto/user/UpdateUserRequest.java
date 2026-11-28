@@ -4,10 +4,15 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import jakarta.validation.constraints.Size;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class UpdateUserRequest {
+    @Size(max = 64)
     private String name;
+
+    @Size(max = 64)
     private String role;
 }

@@ -53,11 +53,19 @@ public class AttachmentService {
         return upload(serverId, null, null, file);
     }
 
-    @Transactional
+    /**
+     * 逐文件独立事务上传：S3 put/remove 是网络 IO，不放在共享事务里长时间占用
+     * 数据库连接（规范条款27：事务内不做网络 IO）；单文件失败不影响其他文件。
+     */
     public List<AttachmentView> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
                                                               List<MultipartFile> files) {
         serverService.getWritableOrThrow(serverId);
-        return files.stream().map(file -> upload(serverId, conversationId, messageId, file)).collect(Collectors.toList());
+        return files.stream().map(file -> uploadOne(serverId, conversationId, messageId, file)).collect(Collectors.toList());
+    }
+
+    @Transactional
+    protected AttachmentView uploadOne(Long serverId, Long conversationId, Long messageId, MultipartFile file) {
+        return upload(serverId, conversationId, messageId, file);
     }
 
     private AttachmentView upload(Long serverId, Long conversationId, Long messageId, MultipartFile file) {
@@ -116,6 +124,17 @@ public class AttachmentService {
 
     public byte[] readOriginalBytes(AttachmentEntity attachment) {
         return s3CompatibleClient.get(attachment.getObjectKey());
+    }
+
+    /** 下载内容载体：不向 Controller 泄露持久层 Entity（规范条款6）。 */
+    public record AttachmentContent(Long id, String name, String contentType, byte[] bytes) {
+    }
+
+    /** 归属校验 + 读取内容一步完成，Controller 只拿载体。 */
+    public AttachmentContent currentUserAttachmentContent(Long id) {
+        AttachmentEntity attachment = currentUserAttachment(id);
+        return new AttachmentContent(attachment.getId(), attachment.getName(),
+                attachment.getContentType(), readOriginalBytes(attachment));
     }
 
     @Transactional

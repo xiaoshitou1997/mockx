@@ -10,6 +10,8 @@ import io.mockx.config.OssProperties;
 import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +22,8 @@ import org.springframework.util.StreamUtils;
 
 @Service
 public class S3CompatibleClient {
+    private static final Logger log = LoggerFactory.getLogger(S3CompatibleClient.class);
+
     private final OssProperties properties;
     private final MinioClient minioClient;
 
@@ -60,8 +64,9 @@ public class S3CompatibleClient {
                     .bucket(properties.getBucket())
                     .object(key)
                     .build());
-        } catch (Exception ignored) {
-            // Preserve the original upload or parsing error for the caller.
+        } catch (Exception e) {
+            // 保留原始上传/解析错误给调用方，但清理失败必须记录（规范条款13：不吞异常）
+            log.warn("S3 cleanup failed for object {}: {}", key, e.getMessage());
         }
     }
 

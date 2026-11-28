@@ -2,7 +2,6 @@ package io.mockx.controller;
 
 import io.mockx.common.web.Page;
 
-import io.mockx.entity.AttachmentEntity;
 import io.mockx.common.web.ApiResponse;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
@@ -65,17 +64,18 @@ public class AttachmentController {
     @GetMapping("/api/attachments/{id}/content")
     @RequirePermission(Permission.CONVERSATION_VIEW)
     public ResponseEntity<byte[]> attachmentContent(@PathVariable Long id) {
-        AttachmentEntity attachment = service.currentUserAttachment(id);
+        var content = service.currentUserAttachmentContent(id);
         MediaType contentType;
         try {
-            contentType = MediaType.parseMediaType(attachment.getContentType());
-        } catch (Exception ignored) {
+            // 坏 contentType 按业务降级为 octet-stream：解析失败有明确意图，非吞异常（规范条款13）
+            contentType = MediaType.parseMediaType(content.contentType());
+        } catch (Exception e) {
             contentType = MediaType.APPLICATION_OCTET_STREAM;
         }
         return ResponseEntity.ok()
                 .contentType(contentType)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(attachment.getName(), StandardCharsets.UTF_8).build().toString())
-                .body(service.readOriginalBytes(attachment));
+                        .filename(content.name(), StandardCharsets.UTF_8).build().toString())
+                .body(content.bytes());
     }
 }

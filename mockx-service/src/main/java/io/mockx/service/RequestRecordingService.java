@@ -55,6 +55,8 @@ public class RequestRecordingService {
                         org.springframework.data.domain.PageRequest.of(0, Math.min(maxScenes * 3, 500),
                                 Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent();
+        // 批量取数替代循环内单查（规范条款22：消除 N+1）；存在性判断只在内存比对
+        Map<Map<String, Object>, List<SceneEntity>> existingByRoute = existingScenesByRoute(serverId);
         int created = 0;
         for (RequestLogEntity log : logs) {
             if (created >= maxScenes) break;
@@ -62,20 +64,39 @@ public class RequestRecordingService {
                 Object route = log.getRequestPayload() != null ? log.getRequestPayload().get("route") : null;
                 if (!(route instanceof Map<?, ?>)) continue;
                 Map<String, Object> routeMap = new LinkedHashMap<>((Map<String, Object>) route);
-                boolean alreadyExists = endpointRepository.findByServerIdOrderByIdDesc(serverId).stream()
-                        .anyMatch(ep -> routeMap.equals(ep.getRoute())
-                                && sceneRepository.findByEndpointIdOrderByIdAsc(ep.getId()).stream()
-                                .anyMatch(sc -> ("recorded-" + log.getId()).equals(sc.getName())));
+                String sceneName = "recorded-" + log.getId();
+                boolean alreadyExists = existingByRoute.getOrDefault(routeMap, List.of()).stream()
+                        .anyMatch(sc -> sceneName.equals(sc.getName()));
                 if (alreadyExists) continue;
                 recordSingle(serverId, log);
                 created++;
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                // 单条录制失败按业务失败记日志后继续（规范条款16：不静默降级），不中断整批
+                org.slf4j.LoggerFactory.getLogger(RequestRecordingService.class)
+                        .warn("recordAll skip log {}: {}", log.getId(), e.getMessage());
             }
         }
         if (created > 0) {
             serverManager.apply(serverService.getOrThrow(serverId));
         }
         return created;
+    }
+
+    /** 服务端点按 route 分组取已录制场景，一次批量查询。 */
+    private Map<Map<String, Object>, List<SceneEntity>> existingScenesByRoute(long serverId) {
+        List<EndpointEntity> endpoints = endpointRepository.findByServerIdOrderByIdDesc(serverId);
+        if (endpoints.isEmpty()) return Map.of();
+        List<Long> endpointIds = endpoints.stream().map(EndpointEntity::getId).collect(java.util.stream.Collectors.toList());
+        List<SceneEntity> scenes = sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds);
+        Map<Long, EndpointEntity> endpointById = endpoints.stream()
+                .collect(java.util.stream.Collectors.toMap(EndpointEntity::getId, ep -> ep));
+        Map<Map<String, Object>, List<SceneEntity>> result = new LinkedHashMap<>();
+        for (SceneEntity scene : scenes) {
+            EndpointEntity endpoint = endpointById.get(scene.getEndpointId());
+            if (endpoint == null) continue;
+            result.computeIfAbsent(endpoint.getRoute(), key -> new java.util.ArrayList<>()).add(scene);
+        }
+        return result;
     }
 
     private RecordedStub recordSingle(long serverId, RequestLogEntity log) {
