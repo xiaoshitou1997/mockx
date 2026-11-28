@@ -8,8 +8,8 @@ import jakarta.validation.constraints.Size;
 
 @Data
 public class ChatRequest {
-    @NotBlank
-    @Size(max = 12000)
+    @NotBlank(message = "{validation.chat.content.notBlank}")
+    @Size(max = 12000, message = "{validation.chat.content.size}")
     private String content;
     private AgentMode mode = AgentMode.PLAN;
 }

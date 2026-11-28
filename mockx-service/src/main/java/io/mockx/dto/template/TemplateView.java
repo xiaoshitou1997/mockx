@@ -1,18 +1,18 @@
 package io.mockx.dto.template;
 
-import io.mockx.entity.TemplateEndpointEntity;
-import io.mockx.entity.TemplateEntity;
-import io.mockx.entity.TemplateSceneEntity;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.List;
-import java.util.Map;
 
+/**
+ * 模板详情载体：只承载展示层字段，不携带持久层 Entity（编码规范条款 6 / 硬约束）。
+ * 由 {@code TemplateService#detail} 装配，Controller 直接序列化或二次裁剪。
+ */
 @Getter
 @AllArgsConstructor
 public class TemplateView {
-    private final TemplateEntity template;
-    private final List<TemplateEndpointEntity> endpoints;
-    private final Map<Long, List<TemplateSceneEntity>> scenesByEndpointId;
+
+    private final TemplateSummaryView summary;
+    private final List<TemplateDetailEndpointView> endpoints;
 }

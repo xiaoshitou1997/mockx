@@ -25,6 +25,9 @@ import java.util.Map;
 @Service
 public class ManagementService {
 
+    private final org.springframework.context.MessageSource messageSource;
+
+
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
@@ -35,11 +38,21 @@ public class ManagementService {
     private final ServerService serverService;
     private final ServerManager serverManager;
 
+    /** Compat ctor: delegates with a null MessageSource (used by tests/manual wiring). */
+    public ManagementService(ServerRepository serverRepository,
+                             ServerCacheManager serverCacheManager,
+                             ServerStoreManager serverStoreManager,
+                             RequestLogService requestLogService,
+                             ServerService serverService,
+                             ServerManager serverManager) {
+        this(serverRepository, serverCacheManager, serverStoreManager, requestLogService, serverService, serverManager, null);
+    }
+
     public ManagementService(ServerRepository serverRepository,
                              ServerCacheManager serverCacheManager,
                              ServerStoreManager serverStoreManager,
                              RequestLogService requestLogService) {
-        this(serverRepository, serverCacheManager, serverStoreManager, requestLogService, null, null);
+        this(serverRepository, serverCacheManager, serverStoreManager, requestLogService, null, null, null);
     }
 
     @Autowired
@@ -48,13 +61,15 @@ public class ManagementService {
                              ServerStoreManager serverStoreManager,
                              RequestLogService requestLogService,
                              ServerService serverService,
-                             ServerManager serverManager) {
+                             ServerManager serverManager,
+                             org.springframework.context.MessageSource messageSource) {
         this.serverRepository = serverRepository;
         this.serverCacheManager = serverCacheManager;
         this.serverStoreManager = serverStoreManager;
         this.requestLogService = requestLogService;
         this.serverService = serverService;
         this.serverManager = serverManager;
+        this.messageSource = messageSource;
     }
 
     public ManagementOverviewView overview(long serverId, int logLimit) {
@@ -93,7 +108,9 @@ public class ManagementService {
 
     private Map<String, Object> defaultSessionsPanel() {
         Map<String, Object> panel = new LinkedHashMap<>();
-        panel.put("title", "运行时会话");
+        panel.put("title", messageSource == null ? "ui.panel.runtime.sessions"
+                : messageSource.getMessage("ui.panel.runtime.sessions", null,
+                        org.springframework.context.i18n.LocaleContextHolder.getLocale()));
         panel.put("type", "table");
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("type", "sessions");

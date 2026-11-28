@@ -12,8 +12,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RenameRoleRequest {
 
-    @NotBlank
-    @Size(max = 64)
+    @NotBlank(message = "{validation.role.name.notBlank}")
+    @Size(max = 64, message = "{validation.role.name.size}")
     private String name;
 
     private String description;

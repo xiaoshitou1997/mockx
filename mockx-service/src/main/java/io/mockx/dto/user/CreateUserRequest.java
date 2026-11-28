@@ -11,12 +11,12 @@ import jakarta.validation.constraints.Size;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateUserRequest {
-    @NotBlank
-    @Size(min = 3, max = 64)
+    @NotBlank(message = "{validation.user.username.notBlank}")
+    @Size(min = 3, max = 64, message = "{validation.user.username.size}")
     private String username;
 
-    @NotBlank
-    @Size(min = 6, max = 64)
+    @NotBlank(message = "{validation.user.password.notBlank}")
+    @Size(min = 6, max = 64, message = "{validation.user.password.size}")
     private String password;
 
     private String name;

@@ -22,9 +22,12 @@ import io.mockx.service.RequestRecordingService;
 import io.mockx.service.RequestVerificationService;
 import io.mockx.service.ServerService;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+@Validated
 @RestController
 @RequestMapping("/api/servers")
 public class ServerController {
@@ -147,8 +151,8 @@ public class ServerController {
     @RequirePermission(Permission.SERVER_LIST)
     public ApiResponse<Page<ServerView>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "{validation.page.page.min}") long page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "{validation.page.size.min}") @Max(value = 100, message = "{validation.page.size.max}") long size,
             @RequestParam(required = false) String protocol,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String environment,
@@ -164,8 +168,8 @@ public class ServerController {
     @RequirePermission(Permission.REQUEST_LOG_VIEW)
     public ApiResponse<Page<RequestLogView>> requestLogs(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "20") long size,
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "{validation.page.page.min}") long page,
+            @RequestParam(defaultValue = "20") @Min(value = 1, message = "{validation.page.size.min}") @Max(value = 100, message = "{validation.page.size.max}") long size,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long endpointId) {
         return ApiResponse.ok(requestLogService.pageByServer(id, page, size, status, endpointId));

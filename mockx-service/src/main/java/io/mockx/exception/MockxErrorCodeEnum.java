@@ -68,6 +68,7 @@ public enum MockxErrorCodeEnum implements ErrorCode {
     ATTACHMENT_FORBIDDEN(HttpStatus.FORBIDDEN),
     CONVERSATION_FORBIDDEN(HttpStatus.FORBIDDEN),
     REQUEST_LOG_FORBIDDEN(HttpStatus.FORBIDDEN),
+    DASHBOARD_FORBIDDEN(HttpStatus.FORBIDDEN),
 
     // ── 404 资源不存在 ──
     SERVER_NOT_FOUND(HttpStatus.NOT_FOUND),
@@ -95,6 +96,7 @@ public enum MockxErrorCodeEnum implements ErrorCode {
     ROUTE_CONFLICT(HttpStatus.CONFLICT),
     SCENE_MATCH_CONFLICT(HttpStatus.CONFLICT),
     AGENT_RUN_ACTIVE(HttpStatus.CONFLICT),
+    AGENT_RUN_NOT_CANCELLABLE(HttpStatus.CONFLICT),
     ROLE_NAME_EXISTS(HttpStatus.CONFLICT),
     ROLE_IN_USE(HttpStatus.CONFLICT),
 

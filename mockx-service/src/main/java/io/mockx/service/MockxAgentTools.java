@@ -22,6 +22,7 @@ import io.mockx.dto.llm.ServerInfoView;
 import io.mockx.dto.llm.EndpointInfoView;
 import io.mockx.dto.llm.SceneInfoView;
 import io.mockx.util.JsonUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import io.mockx.enums.AgentMode;
 
@@ -37,8 +38,17 @@ public class MockxAgentTools {
     private final ServerService serverService;
     private final EndpointService endpointService;
     private final SceneService sceneService;
+    private final org.springframework.context.MessageSource messageSource;
 
+    /** Compat ctor: delegates with a null MessageSource (used by tests/manual wiring). */
     public MockxAgentTools(ServerService serverService, EndpointService endpointService, SceneService sceneService) {
+        this(null, serverService, endpointService, sceneService);
+    }
+
+    @Autowired
+    public MockxAgentTools(org.springframework.context.MessageSource messageSource,
+                           ServerService serverService, EndpointService endpointService, SceneService sceneService) {
+        this.messageSource = messageSource;
         this.serverService = serverService;
         this.endpointService = endpointService;
         this.sceneService = sceneService;
@@ -212,7 +222,10 @@ public class MockxAgentTools {
     private Map<String, Object> deleteEndpoint(long endpointId) {
         endpointService.delete(endpointId);
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("message", "Endpoint " + endpointId + " 已删除");
+        // 系统生成文案按请求 locale 渲染（Agent 消息会进对话与审计，须可翻译）
+        m.put("message", messageSource == null ? "ui.agent.endpoint.deleted"
+                : messageSource.getMessage("ui.agent.endpoint.deleted", new Object[]{endpointId},
+                        org.springframework.context.i18n.LocaleContextHolder.getLocale()));
         return m;
     }
 

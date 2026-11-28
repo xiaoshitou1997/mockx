@@ -36,6 +36,13 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>2.0.5</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -238,6 +245,17 @@
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Testcontainers：真实隔离 PostgreSQL 集成测试（需 Docker；无 Docker 宿主由 @EnabledIfDockerAvailable 跳过） -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.unboundid</groupId>
             <artifactId>unboundid-ldapsdk</artifactId>
@@ -315,6 +333,29 @@
                                 </rule>
                                 <rule>
                                     <element>PACKAGE</element>
+                                    <!-- 业务 Service 与安全层纳入覆盖率门禁（2026-11-28 规范整改）：
+                                         门槛按当前实测基线（service 行 66.9%/分支 48.3%、security 50.9%/25.9%）下探留余量；
+                                         controller 切片测试补齐后按同一规则上调。 -->
+                                    <rule>
+                                        <element>PACKAGE</element>
+                                        <includes>
+                                            io.mockx.service
+                                        </includes>
+                                        <limits>
+                                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.65</minimum></limit>
+                                            <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.45</minimum></limit>
+                                        </limits>
+                                    </rule>
+                                    <rule>
+                                        <element>PACKAGE</element>
+                                        <includes>
+                                            io.mockx.security
+                                        </includes>
+                                        <limits>
+                                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.50</minimum></limit>
+                                            <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.25</minimum></limit>
+                                        </limits>
+                                    </rule>
                                     <includes>
                                         io.mockx.protocol.websocket
                                         ,io.mockx.protocol.smpp

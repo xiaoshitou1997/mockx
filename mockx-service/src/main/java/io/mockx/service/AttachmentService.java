@@ -13,9 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.List;
 
 @Service
 public class AttachmentService {
@@ -23,15 +26,18 @@ public class AttachmentService {
     private final ServerService serverService;
     private final S3CompatibleClient s3CompatibleClient;
     private final AttachmentParserService attachmentParserService;
+    private final AttachmentTxService attachmentTxService;
 
     public AttachmentService(AttachmentRepository attachmentRepository,
                              ServerService serverService,
                              S3CompatibleClient s3CompatibleClient,
-                             AttachmentParserService attachmentParserService) {
+                             AttachmentParserService attachmentParserService,
+                             AttachmentTxService attachmentTxService) {
         this.attachmentRepository = attachmentRepository;
         this.serverService = serverService;
         this.s3CompatibleClient = s3CompatibleClient;
         this.attachmentParserService = attachmentParserService;
+        this.attachmentTxService = attachmentTxService;
     }
 
     @Transactional
@@ -47,15 +53,15 @@ public class AttachmentService {
         return toView(attachmentRepository.save(entity));
     }
 
-    @Transactional
+    /** 单文件上传：S3 写入在事务外，落库走 {@link AttachmentTxService} 的独立短事务。 */
     public AttachmentView uploadAttachment(Long serverId, MultipartFile file) {
         serverService.getWritableOrThrow(serverId);
         return upload(serverId, null, null, file);
     }
 
     /**
-     * 逐文件独立事务上传：S3 put/remove 是网络 IO，不放在共享事务里长时间占用
-     * 数据库连接（规范条款27：事务内不做网络 IO）；单文件失败不影响其他文件。
+     * 逐文件上传：S3 put 是网络 IO，放在事务外（规范条款 27）；落库由
+     * {@link AttachmentTxService} 以独立事务完成，避免同类自调用使 @Transactional 失效。
      */
     public List<AttachmentView> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
                                                               List<MultipartFile> files) {
@@ -63,8 +69,7 @@ public class AttachmentService {
         return files.stream().map(file -> uploadOne(serverId, conversationId, messageId, file)).collect(Collectors.toList());
     }
 
-    @Transactional
-    protected AttachmentView uploadOne(Long serverId, Long conversationId, Long messageId, MultipartFile file) {
+    private AttachmentView uploadOne(Long serverId, Long conversationId, Long messageId, MultipartFile file) {
         return upload(serverId, conversationId, messageId, file);
     }
 
@@ -93,7 +98,7 @@ public class AttachmentService {
             entity.setParseStatus(AttachmentParseStatus.PARSING);
             entity.setParsedText(attachmentParserService.parse(contentType, name, bytes));
             entity.setParseStatus(AttachmentParseStatus.READY);
-            return toView(attachmentRepository.save(entity));
+            return toView(attachmentTxService.saveInNewTransaction(entity));
         } catch (Exception e) {
             if (uploaded) s3CompatibleClient.remove(objectKey);
             throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED, e.getMessage());
@@ -110,13 +115,21 @@ public class AttachmentService {
     public List<AttachmentView> listAttachments(Long serverId) {
         serverService.getOrThrow(serverId);
         Long userId = SecurityUtils.currentUserId();
-        return attachmentRepository.findByServerIdOrderByIdDesc(serverId).stream().filter(d -> userId.equals(d.getUserId())).map(this::toView).collect(Collectors.toList());
+        return attachmentRepository.findByServerIdOrderByIdDesc(serverId).stream()
+                .filter(d -> userId.equals(d.getUserId()))
+                .map(this::toView)
+                .collect(Collectors.toList());
     }
 
+    /** 批量预取 Server 名称，避免逐附件单查（规范条款 22：消除 N+1）。 */
     public List<UserAttachmentView> listUserAttachments() {
-        return attachmentRepository.findByUserIdOrderByIdDesc(SecurityUtils.currentUserId()).stream()
+        List<AttachmentEntity> attachments = attachmentRepository.findByUserIdOrderByIdDesc(SecurityUtils.currentUserId());
+        Set<Long> serverIds = attachments.stream().map(AttachmentEntity::getServerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> serverNames = serverService.namesByIds(serverIds);
+        return attachments.stream()
                 .map(attachment -> new UserAttachmentView(attachment.getId(), attachment.getServerId(),
-                        serverService.getOrThrow(attachment.getServerId()).getName(), attachment.getName(),
+                        serverNames.get(attachment.getServerId()), attachment.getName(),
                         attachment.getContentType(), attachment.getSizeBytes(), attachment.getParseStatus(),
                         attachment.getCreatedAt(), attachment.getUpdatedAt()))
                 .collect(Collectors.toList());
@@ -137,11 +150,11 @@ public class AttachmentService {
                 attachment.getContentType(), readOriginalBytes(attachment));
     }
 
-    @Transactional
+    /** 删除会话附件：先在事务外清理 S3 对象，再以独立事务删库，避免事务内网络 IO（条款 27）。 */
     public void deleteConversationAttachments(Long conversationId) {
         List<AttachmentEntity> attachments = attachmentRepository.findByConversationId(conversationId);
         attachments.forEach(attachment -> s3CompatibleClient.remove(attachment.getObjectKey()));
-        attachmentRepository.deleteAll(attachments);
+        attachmentTxService.deleteByIds(attachments);
     }
 
     public AttachmentEntity currentUserAttachment(Long id) {

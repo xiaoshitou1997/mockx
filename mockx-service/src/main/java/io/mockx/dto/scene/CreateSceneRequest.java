@@ -12,10 +12,10 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateSceneRequest {
-    @NotBlank
+    @NotBlank(message = "{validation.scene.name.notBlank}")
     private String name;
     private Map<String, Object> condition;
     private Integer priority = 0;
-    @NotNull
+    @NotNull(message = "{validation.scene.responsePayload.notNull}")
     private Map<String, Object> responsePayload;
 }

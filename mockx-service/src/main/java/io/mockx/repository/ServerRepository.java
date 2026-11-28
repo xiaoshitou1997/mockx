@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
@@ -25,6 +26,10 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
 
     @Query("select s.id as id, s.name as name from ServerEntity s")
     List<ServerNameView> findAllNames();
+
+    /** 批量取名称投影：供列表页一次性映射，避免逐行单查（规范条款 22）。 */
+    @Query("select s.id as id, s.name as name from ServerEntity s where s.id in :ids")
+    List<ServerNameView> findNamesByIds(@Param("ids") Collection<Long> ids);
 
     @Query("select s from ServerEntity s "
             + "where (:workspaceId is null or s.workspaceId = :workspaceId) "

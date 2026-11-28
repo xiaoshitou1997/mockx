@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ResetPasswordRequest {
-    @NotBlank
-    @Size(min = 6, max = 64)
+    @NotBlank(message = "{validation.password.newPassword.notBlank}")
+    @Size(min = 6, max = 64, message = "{validation.password.newPassword.size}")
     private String newPassword;
 }

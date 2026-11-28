@@ -43,6 +43,18 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     @Query("select l from RequestLogEntity l where l.serverId = :serverId and l.createdAt >= :since")
     List<RequestLogEntity> findByServerIdSince(@Param("serverId") Long serverId, @Param("since") LocalDateTime since);
 
+    /**
+     * 条件匹配校验的有界取数：按 id 倒序只取最近 {@code limit} 条，
+     * 避免无 sinceMinutes 时把全量日志（含 LOB 载荷）拉进内存（规范条款 21）。
+     */
+    @Query("select l from RequestLogEntity l where l.serverId = :serverId order by l.id desc")
+    List<RequestLogEntity> findRecentByServerId(@Param("serverId") Long serverId, Pageable pageable);
+
+    @Query("select l from RequestLogEntity l where l.serverId = :serverId and l.createdAt >= :since order by l.id desc")
+    List<RequestLogEntity> findRecentByServerIdSince(@Param("serverId") Long serverId,
+                                                     @Param("since") LocalDateTime since,
+                                                     Pageable pageable);
+
     long countByStatus(RequestLogStatus status);
 
     long countByServerId(Long serverId);
@@ -69,18 +81,20 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     @Query("select max(l.createdAt) from RequestLogEntity l where l.workspaceId = :workspaceId")
     LocalDateTime findLatestByWorkspaceId(@Param("workspaceId") Long workspaceId);
 
-    // 仪表盘聚合只取统计所需列：日志量大时避免把 request/response payload（LOB）整行加载
+    // 仪表盘聚合只取统计所需列：日志量大时避免把 request/response payload（LOB）整行加载；
+    // 叠加 Pageable 上限（DashboardService.MAX_AGGREGATE_ROWS）防止时间窗内行数无界
     @Query("select new io.mockx.dto.dashboard.DashboardLogRow("
             + "l.id, l.serverId, l.serverName, l.protocol, l.status, l.durationMs, l.createdAt) "
             + "from RequestLogEntity l where l.createdAt >= :since order by l.createdAt desc")
-    List<DashboardLogRow> findDashboardSince(@Param("since") LocalDateTime since);
+    List<DashboardLogRow> findDashboardSince(@Param("since") LocalDateTime since, Pageable pageable);
 
     @Query("select new io.mockx.dto.dashboard.DashboardLogRow("
             + "l.id, l.serverId, l.serverName, l.protocol, l.status, l.durationMs, l.createdAt) "
             + "from RequestLogEntity l where l.createdAt >= :since and l.workspaceId = :workspaceId "
             + "order by l.createdAt desc")
     List<DashboardLogRow> findDashboardByWorkspaceId(@Param("workspaceId") Long workspaceId,
-                                                      @Param("since") LocalDateTime since);
+                                                      @Param("since") LocalDateTime since,
+                                                      Pageable pageable);
 
     @Query("select count(l) from RequestLogEntity l where l.serverId in "
             + "(select s.id from ServerEntity s where s.userId = :userId)")

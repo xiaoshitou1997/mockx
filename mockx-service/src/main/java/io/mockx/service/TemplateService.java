@@ -9,6 +9,9 @@ import io.mockx.dto.template.CreateTemplateFromServerRequest;
 import io.mockx.dto.template.PanelTemplate;
 import io.mockx.dto.template.SceneTemplate;
 import io.mockx.dto.template.ServerTemplate;
+import io.mockx.dto.template.TemplateDetailEndpointView;
+import io.mockx.dto.template.TemplateDetailSceneView;
+import io.mockx.dto.template.TemplateSummaryView;
 import io.mockx.dto.template.TemplateView;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
@@ -73,7 +76,7 @@ public class TemplateService {
 
     // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
-    public Page<TemplateEntity> page(long page, long size, String keyword, String protocol,
+    public Page<TemplateSummaryView> page(long page, long size, String keyword, String protocol,
                                            String category, String scope) {
         long normalizedPage = Math.max(1, page);
         long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, size));
@@ -86,7 +89,15 @@ public class TemplateService {
                 SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
                 StringUtils.trimToNull(keyword), protocolFilter, StringUtils.trimToNull(category),
                 scopeFilter, pageable);
-        return new Page<>(result.getContent(), result.getTotalElements());
+        List<TemplateSummaryView> rows = result.getContent().stream().map(this::toSummary).toList();
+        return new Page<>(rows, result.getTotalElements());
+    }
+
+    /** 实体 → 摘要载体：持久层 Entity 不出 Service 边界（编码规范条款 6）。 */
+    TemplateSummaryView toSummary(TemplateEntity t) {
+        return new TemplateSummaryView(t.getId(), t.getName(), t.getDescription(),
+                t.getProtocol() == null ? null : t.getProtocol().name(), t.getCategory(), t.getVersion(),
+                t.getHost(), t.getPort(), t.getScope() == null ? null : t.getScope().name(), t.getSource());
     }
 
     private Protocol parseProtocol(String protocol) {
@@ -120,17 +131,25 @@ public class TemplateService {
     public TemplateView detail(Long id) {
         TemplateEntity t = getOrThrow(id);
         List<TemplateEndpointEntity> endpoints = templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(id);
-        Map<Long, List<TemplateSceneEntity>> scenesByEndpoint = new HashMap<>();
+        List<TemplateDetailEndpointView> endpointViews = new java.util.ArrayList<>();
         for (TemplateEndpointEntity e : endpoints) {
-            scenesByEndpoint.put(e.getId(), templateSceneRepository.findByTemplateEndpointIdOrderBySortOrderAscIdAsc(e.getId()));
+            List<TemplateSceneEntity> scenes = templateSceneRepository.findByTemplateEndpointIdOrderBySortOrderAscIdAsc(e.getId());
+            List<TemplateDetailSceneView> sceneViews = scenes.stream()
+                    .map(s -> new TemplateDetailSceneView(s.getId(), s.getName(), s.getSortOrder(),
+                            s.getPriority(), s.getCondition(), s.getResponsePayload()))
+                    .toList();
+            endpointViews.add(new TemplateDetailEndpointView(e.getId(), e.getName(), e.getSortOrder(),
+                    e.getRoute(), e.getRequestSchema(), e.getResponseSchema(),
+                    e.getResponseMode() == null ? null : e.getResponseMode().name(),
+                    e.getScriptLanguage(), e.getScriptContent(), sceneViews));
         }
-        return new TemplateView(t, endpoints, scenesByEndpoint);
+        return new TemplateView(toSummary(t), endpointViews);
     }
 
     @Transactional(readOnly = true)
     public ServerTemplate exportTemplate(Long id) {
-        TemplateView view = detail(id);
-        TemplateEntity template = view.getTemplate();
+        TemplateEntity template = getOrThrow(id);
+        List<TemplateEndpointEntity> endpoints = templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(id);
         ServerTemplate result = new ServerTemplate();
         result.setName(template.getName());
         result.setDescription(template.getDescription());
@@ -139,7 +158,7 @@ public class TemplateService {
         result.setVersion(template.getVersion());
         result.setHost(template.getHost());
         result.setPort(template.getPort());
-        for (TemplateEndpointEntity entity : view.getEndpoints()) {
+        for (TemplateEndpointEntity entity : endpoints) {
             EndpointTemplate endpoint = new EndpointTemplate();
             endpoint.setName(entity.getName());
             endpoint.setSortOrder(entity.getSortOrder());
@@ -149,8 +168,9 @@ public class TemplateService {
             endpoint.setResponseMode(entity.getResponseMode() == null ? null : entity.getResponseMode().name());
             endpoint.setScriptLanguage(entity.getScriptLanguage());
             endpoint.setScriptContent(entity.getScriptContent());
-            for (TemplateSceneEntity entityScene : view.getScenesByEndpointId()
-                    .getOrDefault(entity.getId(), Collections.emptyList())) {
+            List<TemplateSceneEntity> scenes = templateSceneRepository
+                    .findByTemplateEndpointIdOrderBySortOrderAscIdAsc(entity.getId());
+            for (TemplateSceneEntity entityScene : scenes) {
                 SceneTemplate scene = new SceneTemplate();
                 scene.setName(entityScene.getName());
                 scene.setSortOrder(entityScene.getSortOrder());

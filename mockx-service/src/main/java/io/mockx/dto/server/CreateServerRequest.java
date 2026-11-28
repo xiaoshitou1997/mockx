@@ -16,17 +16,17 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateServerRequest {
-    @NotBlank
+    @NotBlank(message = "{validation.server.name.notBlank}")
     private String name;
     private String description;
     private ServerEnvironment environment;
     private List<String> tags;
-    @NotNull
+    @NotNull(message = "{validation.server.protocol.notNull}")
     private Protocol protocol;
     private String host;
-    @NotNull
-    @Min(1)
-    @Max(65535)
+    @NotNull(message = "{validation.server.port.notNull}")
+    @Min(value = 1, message = "{validation.server.port.min}")
+    @Max(value = 65535, message = "{validation.server.port.max}")
     private Integer port;
     private boolean tlsEnabled;
     private String certPem;

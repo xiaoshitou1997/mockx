@@ -15,9 +15,9 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateEndpointRequest {
-    @NotBlank
+    @NotBlank(message = "{validation.endpoint.name.notBlank}")
     private String name;
-    @NotNull
+    @NotNull(message = "{validation.endpoint.route.notNull}")
     private Map<String, Object> route;
     private Map<String, Object> requestSchema;
     private Map<String, Object> responseSchema;

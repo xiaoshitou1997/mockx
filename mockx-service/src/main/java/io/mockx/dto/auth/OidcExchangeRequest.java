@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class OidcExchangeRequest {
 
-    @NotBlank
-    @Size(max = 128)
+    @NotBlank(message = "{validation.oidcExchange.code.notBlank}")
+    @Size(max = 128, message = "{validation.oidcExchange.code.size}")
     private String code;
 }

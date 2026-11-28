@@ -5,6 +5,8 @@ import io.mockx.dto.requestlog.VerifyRequest;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.util.MatchUtils;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,16 +24,20 @@ public class RequestVerificationService {
         this.serverService = serverService;
     }
 
+    /** 单次校验最多扫描的日志行数上限：防止无 sinceMinutes 时全量拉取（含 LOB）压垮内存。 */
+    private static final int MAX_CANDIDATES = 5000;
+
     // readOnly 事务：日志载荷为 @Lob（PostgreSQL oid），读取要求非 auto-commit 连接
     @Transactional(readOnly = true)
     public VerificationResult verify(long serverId, VerifyRequest request) {
         serverService.getOrThrow(serverId);
+        Pageable limit = PageRequest.of(0, MAX_CANDIDATES);
         List<RequestLogEntity> candidates;
         if (request.getSinceMinutes() != null && request.getSinceMinutes() > 0) {
             LocalDateTime since = LocalDateTime.now().minusMinutes(request.getSinceMinutes());
-            candidates = requestLogRepository.findByServerIdSince(serverId, since);
+            candidates = requestLogRepository.findRecentByServerIdSince(serverId, since, limit);
         } else {
-            candidates = requestLogRepository.findByServerId(serverId);
+            candidates = requestLogRepository.findRecentByServerId(serverId, limit);
         }
         long matched = candidates.stream()
                 .filter(log -> MatchUtils.matches(request.getCondition(), log.getRequestPayload()))

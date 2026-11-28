@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RenameWorkspaceRequest {
 
-    @NotBlank
-    @Size(max = 128)
+    @NotBlank(message = "{validation.workspace.name.notBlank}")
+    @Size(max = 128, message = "{validation.workspace.name.size}")
     private String name;
 }

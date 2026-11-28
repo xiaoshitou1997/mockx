@@ -11,6 +11,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UpdateWorkspaceMemberRoleRequest {
 
-    @NotBlank
+    @NotBlank(message = "{validation.workspaceMemberRole.role.notBlank}")
     private String role;
 }

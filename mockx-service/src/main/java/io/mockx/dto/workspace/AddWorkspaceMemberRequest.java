@@ -11,9 +11,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AddWorkspaceMemberRequest {
 
-    @NotBlank
+    @NotBlank(message = "{validation.workspaceMember.username.notBlank}")
     private String username;
 
-    @NotBlank
+    @NotBlank(message = "{validation.workspaceMember.role.notBlank}")
     private String role;
 }

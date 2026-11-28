@@ -10,8 +10,11 @@ import io.mockx.dto.user.UpdateUserRequest;
 import io.mockx.dto.user.UserView;
 import io.mockx.service.UserService;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.Valid;
 
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Validated
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -65,8 +69,8 @@ public class UserController {
     @GetMapping
     @RequirePermission(Permission.USER_VIEW)
     public ApiResponse<Page<UserView>> page(
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "{validation.page.page.min}") long page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "{validation.page.size.min}") @Max(value = 100, message = "{validation.page.size.max}") long size,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String keyword) {
         return ApiResponse.ok(userService.page(page, size, status, keyword));

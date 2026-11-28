@@ -26,7 +26,9 @@ import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -139,12 +141,23 @@ public class WorkspaceService {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = workspaceRepository.findById(workspaceId)
                 .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.WORKSPACE_NOT_FOUND));
+        List<WorkspaceMemberEntity> members = memberRepository.findByWorkspaceId(workspaceId);
+        // Batch-load member users and the owner in one query (rule 22: no N+1).
+        Set<Long> userIds = new LinkedHashSet<>();
+        userIds.add(workspace.getUserId());
+        members.forEach(member -> userIds.add(member.getUserId()));
+        Map<Long, UserEntity> usersById = new HashMap<>();
+        for (UserEntity u : userRepository.findAllById(userIds)) {
+            usersById.put(u.getId(), u);
+        }
         List<WorkspaceMemberView> views = new ArrayList<>();
-        UserEntity owner = userRepository.findById(workspace.getUserId())
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.WORKSPACE_NOT_FOUND));
+        UserEntity owner = usersById.get(workspace.getUserId());
+        if (owner == null) {
+            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
+        }
         views.add(memberView(owner.getId(), owner.getUsername(), owner.getName(), "OWNER"));
-        for (WorkspaceMemberEntity m : memberRepository.findByWorkspaceId(workspaceId)) {
-            UserEntity u = userRepository.findById(m.getUserId()).orElse(null);
+        for (WorkspaceMemberEntity m : members) {
+            UserEntity u = usersById.get(m.getUserId());
             if (u == null) continue;
             views.add(memberView(u.getId(), u.getUsername(), u.getName(), m.getRole().name()));
         }

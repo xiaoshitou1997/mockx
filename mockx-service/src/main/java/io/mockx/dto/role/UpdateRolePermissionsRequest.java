@@ -7,6 +7,6 @@ import java.util.List;
 
 @Data
 public class UpdateRolePermissionsRequest {
-    @NotNull
+    @NotNull(message = "{validation.rolePermissions.permissions.notNull}")
     private List<String> permissions;
 }

@@ -16,7 +16,7 @@ public class InstantiateTemplateRequest {
 
     private String serverName;
 
-    @Min(1)
-    @Max(65535)
+    @Min(value = 1, message = "{validation.template.port.min}")
+    @Max(value = 65535, message = "{validation.template.port.max}")
     private Integer port;
 }

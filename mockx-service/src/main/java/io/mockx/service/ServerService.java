@@ -52,6 +52,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Collections;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -128,6 +130,19 @@ public class ServerService {
             workspaceService.requireWrite(server.getWorkspaceId());
         }
         return server;
+    }
+
+    /** 批量取 Server 名称（id → name），供列表页一次性映射，避免逐行单查（规范条款 22）。 */
+    @Transactional(readOnly = true)
+    public Map<Long, String> namesByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (ServerRepository.ServerNameView view : serverRepository.findNamesByIds(ids)) {
+            names.put(view.getId(), view.getName());
+        }
+        return names;
     }
 
     @Transactional

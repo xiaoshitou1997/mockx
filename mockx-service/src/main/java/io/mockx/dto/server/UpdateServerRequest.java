@@ -15,15 +15,15 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 public class UpdateServerRequest {
-    @NotBlank
+    @NotBlank(message = "{validation.server.name.notBlank}")
     private String name;
     private String description;
     private ServerEnvironment environment;
     private List<String> tags;
     private Protocol protocol;
     private String host;
-    @Min(1)
-    @Max(65535)
+    @Min(value = 1, message = "{validation.server.port.min}")
+    @Max(value = 65535, message = "{validation.server.port.max}")
     private Integer port;
     private Boolean tlsEnabled;
     private String certPem;

@@ -4,11 +4,12 @@ server:
 spring:
   application:
     name: mockx
-  redis:
-    host: ${MOCKX_REDIS_HOST:127.0.0.1}
-    port: ${MOCKX_REDIS_PORT:6379}
-    password: ${MOCKX_REDIS_PASSWORD:}
-    database: 0
+  data:
+    redis:
+      host: ${MOCKX_REDIS_HOST:127.0.0.1}
+      port: ${MOCKX_REDIS_PORT:6379}
+      password: ${MOCKX_REDIS_PASSWORD:}
+      database: 0
   datasource:
     # PostgreSQL（团队基线库）；本机公共 infra 默认 127.0.0.1:15432，或 docker-compose.infra.yml 拉起
     url: ${MOCKX_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:15432/mockx}

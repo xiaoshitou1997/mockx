@@ -22,6 +22,8 @@ import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
 import io.mockx.repository.UserRepository;
 import io.mockx.security.SecurityUtils;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +46,8 @@ public class DashboardService {
     private static final int MONTH_RANGE_HOURS = 720;
     private static final int RECENT_REQUEST_LIMIT = 6;
     private static final int PROBLEM_SERVER_LIMIT = 5;
+    /** 时间窗内聚合行数硬上限：防止大流量窗口把全量投影行拉进内存（规范条款 21）。 */
+    private static final int MAX_AGGREGATE_ROWS = 20000;
 
     private final UserRepository userRepository;
     private final ServerRepository serverRepository;
@@ -72,11 +76,11 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardView admin(int requestedRangeHours) {
         if (!SecurityUtils.isAdmin()) {
-            throw new ServiceException(MockxErrorCodeEnum.ENDPOINT_FORBIDDEN);
+            throw new ServiceException(MockxErrorCodeEnum.DASHBOARD_FORBIDDEN);
         }
         int rangeHours = normalizeRange(requestedRangeHours);
         LocalDateTime rangeStart = rangeStart(rangeHours);
-        List<DashboardLogRow> rangeLogs = requestLogRepository.findDashboardSince(rangeStart);
+        List<DashboardLogRow> rangeLogs = requestLogRepository.findDashboardSince(rangeStart, aggregateLimit());
         return view(userRepository.count(), serverRepository.count(),
                 serverRepository.countByStatus(ServerStatus.RUNNING), endpointRepository.count(), sceneRepository.count(),
                 requestLogRepository.count(), requestLogRepository.countByStatus(RequestLogStatus.MATCHED),
@@ -92,7 +96,7 @@ public class DashboardService {
         workspaceService.requireRead(workspaceId);
         int rangeHours = normalizeRange(requestedRangeHours);
         LocalDateTime rangeStart = rangeStart(rangeHours);
-        List<DashboardLogRow> rangeLogs = requestLogRepository.findDashboardByWorkspaceId(workspaceId, rangeStart);
+        List<DashboardLogRow> rangeLogs = requestLogRepository.findDashboardByWorkspaceId(workspaceId, rangeStart, aggregateLimit());
         return view(0, serverRepository.countByWorkspaceId(workspaceId),
                 serverRepository.countByWorkspaceIdAndStatus(workspaceId, ServerStatus.RUNNING),
                 endpointRepository.countByWorkspaceId(workspaceId), sceneRepository.countByWorkspaceId(workspaceId),
@@ -234,6 +238,11 @@ public class DashboardService {
             return rangeHours;
         }
         return DEFAULT_RANGE_HOURS;
+    }
+
+    /** 聚合取数的分页上限（Pageable 仅用于钳制行数，不做翻页）。 */
+    private Pageable aggregateLimit() {
+        return PageRequest.of(0, MAX_AGGREGATE_ROWS);
     }
 
     private LocalDateTime rangeStart(int rangeHours) {

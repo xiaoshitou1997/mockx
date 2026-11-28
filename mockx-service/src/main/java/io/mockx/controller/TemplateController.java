@@ -8,16 +8,11 @@ import io.mockx.dto.template.InstantiateResultView;
 import io.mockx.dto.template.CreateTemplateFromServerRequest;
 import io.mockx.dto.template.InstantiateTemplateRequest;
 import io.mockx.dto.template.ServerTemplate;
-import io.mockx.dto.template.TemplateDetailEndpointView;
-import io.mockx.dto.template.TemplateDetailSceneView;
 import io.mockx.dto.template.TemplateDetailView;
 import io.mockx.dto.template.TemplateSummaryView;
 import io.mockx.dto.template.TemplateView;
 import io.mockx.enums.Permission;
 import io.mockx.security.RequirePermission;
-import io.mockx.entity.TemplateEndpointEntity;
-import io.mockx.entity.TemplateEntity;
-import io.mockx.entity.TemplateSceneEntity;
 import io.mockx.service.TemplateService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,10 +24,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/templates")
@@ -53,34 +44,18 @@ public class TemplateController {
             @RequestParam(required = false) String protocol,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String scope) {
-        Page<TemplateEntity> result = templateService.page(page, size, keyword, protocol, category, scope);
-        List<TemplateSummaryView> views = result.getRows().stream()
-                .map(this::toSummary)
-                .collect(Collectors.toList());
-        return ApiResponse.ok(new Page<>(views, result.getTotal()));
+        return ApiResponse.ok(templateService.page(page, size, keyword, protocol, category, scope));
     }
 
     @GetMapping("/{id}")
     @RequirePermission(Permission.TEMPLATE_VIEW)
     public ApiResponse<TemplateDetailView> detail(@PathVariable Long id) {
         TemplateView view = templateService.detail(id);
-        TemplateEntity t = view.getTemplate();
-        List<TemplateDetailEndpointView> endpoints = new ArrayList<>();
-        for (TemplateEndpointEntity e : view.getEndpoints()) {
-            List<TemplateDetailSceneView> scenes = new ArrayList<>();
-            for (TemplateSceneEntity s : view.getScenesByEndpointId().getOrDefault(e.getId(), new ArrayList<>())) {
-                scenes.add(new TemplateDetailSceneView(s.getId(), s.getName(), s.getSortOrder(),
-                        s.getPriority(), s.getCondition(), s.getResponsePayload()));
-            }
-            endpoints.add(new TemplateDetailEndpointView(e.getId(), e.getName(), e.getSortOrder(),
-                    e.getRoute(), e.getRequestSchema(), e.getResponseSchema(),
-                    e.getResponseMode() != null ? e.getResponseMode().name() : null,
-                    e.getScriptLanguage(), e.getScriptContent(), scenes));
-        }
+        TemplateSummaryView summary = view.getSummary();
         TemplateDetailView result = new TemplateDetailView(
-                t.getId(), t.getName(), t.getDescription(), t.getProtocol().name(),
-                t.getCategory(), t.getVersion(), t.getHost(), t.getPort(),
-                t.getScope().name(), t.getSource(), endpoints);
+                summary.getId(), summary.getName(), summary.getDescription(), summary.getProtocol(),
+                summary.getCategory(), summary.getVersion(), summary.getHost(), summary.getPort(),
+                summary.getScope(), summary.getSource(), view.getEndpoints());
         return ApiResponse.ok(result);
     }
 
@@ -124,9 +99,4 @@ public class TemplateController {
         return ApiResponse.ok();
     }
 
-    private TemplateSummaryView toSummary(TemplateEntity t) {
-        return new TemplateSummaryView(t.getId(), t.getName(), t.getDescription(),
-                t.getProtocol().name(), t.getCategory(), t.getVersion(),
-                t.getHost(), t.getPort(), t.getScope().name(), t.getSource());
-    }
 }

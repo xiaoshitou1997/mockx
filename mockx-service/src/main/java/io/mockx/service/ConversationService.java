@@ -171,8 +171,11 @@ public class ConversationService {
         List<Long> endpointIds = conversations.stream().map(ConversationEntity::getEndpointId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
         Map<Long, String> endpointNames = endpointIds.isEmpty() ? Collections.<Long, String>emptyMap()
                 : endpointRepository.findAllById(endpointIds).stream().collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
+        // Batch-load server names once to avoid a per-conversation lookup (rule 22: no N+1).
+        Map<Long, String> serverNames = serverService.namesByIds(conversations.stream()
+                .map(ConversationEntity::getServerId).filter(Objects::nonNull).collect(Collectors.toSet()));
         return conversations.stream()
-                .map(conversation -> userConversationView(conversation, endpointNames))
+                .map(conversation -> userConversationView(conversation, endpointNames, serverNames))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
     }
@@ -183,7 +186,9 @@ public class ConversationService {
                 : endpointRepository.findById(conversation.getEndpointId())
                 .map(endpoint -> Collections.singletonMap(endpoint.getId(), endpoint.getName()))
                 .orElse(Collections.<Long, String>emptyMap());
-        UserConversationView view = userConversationView(conversation, endpointNames);
+        UserConversationView view = userConversationView(conversation, endpointNames,
+                conversation.getServerId() == null ? Collections.<Long, String>emptyMap()
+                        : serverService.namesByIds(java.util.Set.of(conversation.getServerId())));
         if (view == null) {
             throw new ServiceException(MockxErrorCodeEnum.CONVERSATION_SERVER_NOT_FOUND);
         }
@@ -200,8 +205,11 @@ public class ConversationService {
         Map<Long, String> endpointNames = endpointIds.isEmpty() ? Collections.<Long, String>emptyMap()
                 : endpointRepository.findAllById(endpointIds).stream()
                 .collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
+        // Batch-load server names once to avoid a per-conversation lookup (rule 22: no N+1).
+        Map<Long, String> serverNames = serverService.namesByIds(result.getContent().stream()
+                .map(ConversationEntity::getServerId).filter(Objects::nonNull).collect(Collectors.toSet()));
         List<UserConversationView> views = result.getContent().stream()
-                .map(conversation -> userConversationView(conversation, endpointNames))
+                .map(conversation -> userConversationView(conversation, endpointNames, serverNames))
                 .filter(Objects::nonNull).collect(Collectors.toList());
         return new Page<>(views, result.getTotalElements());
     }
@@ -247,7 +255,8 @@ public class ConversationService {
         return getUserConversation(conversationId);
     }
 
-    private UserConversationView userConversationView(ConversationEntity conversation, Map<Long, String> endpointNames) {
+    private UserConversationView userConversationView(ConversationEntity conversation, Map<Long, String> endpointNames,
+                                                       Map<Long, String> serverNames) {
         try {
             return new UserConversationView(conversation.getId(), conversation.getServerId(),
                     serverService.getOrThrow(conversation.getServerId()).getName(), conversation.getEndpointId(),
@@ -311,9 +320,9 @@ public class ConversationService {
     public void cancelAgentRun(Long conversationId, Long runId) {
         activeConversationForCurrentUser(conversationId);
         AgentRunEntity run = agentRunRepository.findByIdAndConversationId(runId, conversationId)
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.MESSAGE_NOT_FOUND));
+                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.AGENT_RUN_NOT_FOUND));
         if (run.getStatus() != AgentRunStatus.RUNNING) {
-            throw new ServiceException(MockxErrorCodeEnum.MESSAGE_NOT_FOUND);
+            throw new ServiceException(MockxErrorCodeEnum.AGENT_RUN_NOT_CANCELLABLE);
         }
         run.setStatus(AgentRunStatus.CANCELLED);
         agentRunRepository.save(run);
@@ -467,7 +476,18 @@ public class ConversationService {
 
     public List<MessageView> listMessages(Long conversationId) {
         conversationForCurrentUser(conversationId);
-        return messageRepository.findByConversationIdOrderByIdAsc(conversationId).stream().map(this::toView).collect(Collectors.toList());
+        List<ConversationMessageEntity> messages = messageRepository.findByConversationIdOrderByIdAsc(conversationId);
+        // Batch-load attachments for the whole conversation, then group by messageId (rule 22: no N+1).
+        Long userId = SecurityUtils.currentUserId();
+        Map<Long, List<MessageAttachmentView>> attachmentsByMessage = attachmentRepository.findByConversationId(conversationId).stream()
+                .filter(attachment -> userId.equals(attachment.getUserId()))
+                .filter(attachment -> attachment.getMessageId() != null)
+                .collect(Collectors.groupingBy(AttachmentEntity::getMessageId,
+                        Collectors.mapping(attachment -> new MessageAttachmentView(attachment.getId(), attachment.getName(),
+                                attachment.getContentType(), attachment.getSizeBytes()), Collectors.toList())));
+        return messages.stream()
+                .map(message -> toView(message, attachmentsByMessage.getOrDefault(message.getId(), List.of())))
+                .collect(Collectors.toList());
     }
 
     private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentMode mode) {
@@ -775,6 +795,11 @@ public class ConversationService {
                 .map(attachment -> new MessageAttachmentView(attachment.getId(), attachment.getName(),
                         attachment.getContentType(), attachment.getSizeBytes()))
                 .collect(Collectors.toList());
+        return toView(e, attachments);
+    }
+
+    /** 由已取好的附件集合构造消息视图（列表路径批量化后复用，避免重复查询）。 */
+    private MessageView toView(ConversationMessageEntity e, List<MessageAttachmentView> attachments) {
         return new MessageView(e.getId(), e.getAgentRunId(), e.getRole(), e.getContent(), attachments);
     }
 

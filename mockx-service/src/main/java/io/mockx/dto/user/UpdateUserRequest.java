@@ -10,9 +10,9 @@ import jakarta.validation.constraints.Size;
 @AllArgsConstructor
 @NoArgsConstructor
 public class UpdateUserRequest {
-    @Size(max = 64)
+    @Size(max = 64, message = "{validation.user.name.size}")
     private String name;
 
-    @Size(max = 64)
+    @Size(max = 64, message = "{validation.user.role.size}")
     private String role;
 }

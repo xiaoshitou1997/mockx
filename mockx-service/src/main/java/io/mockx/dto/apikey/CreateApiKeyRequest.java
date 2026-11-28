@@ -11,6 +11,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CreateApiKeyRequest {
 
-    @Size(max = 64)
+    @Size(max = 64, message = "{validation.apiKey.name.size}")
     private String name;
 }

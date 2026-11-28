@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 
 @Data
 public class CreateConversationRequest {
-    @NotBlank
+    @NotBlank(message = "{validation.conversation.title.notBlank}")
     private String title;
     private Long endpointId;
 }

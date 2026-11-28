@@ -14,18 +14,18 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RegisterAvpRequest {
 
-    @NotBlank
+    @NotBlank(message = "{validation.avp.name.notBlank}")
     private String name;
 
     /** AVP Code 为 32 位无符号整数。 */
-    @NotNull
-    @Min(0)
-    @Max(4294967295L)
+    @NotNull(message = "{validation.avp.code.notNull}")
+    @Min(value = 0, message = "{validation.avp.code.min}")
+    @Max(value = 4294967295L, message = "{validation.avp.code.max}")
     private Integer code;
 
-    @NotBlank
+    @NotBlank(message = "{validation.avp.type.notBlank}")
     private String type;
 
-    @Min(0)
+    @Min(value = 0, message = "{validation.avp.vendorId.min}")
     private Long vendorId;
 }

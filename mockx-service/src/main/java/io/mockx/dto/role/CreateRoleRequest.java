@@ -14,8 +14,8 @@ import java.util.List;
 @AllArgsConstructor
 public class CreateRoleRequest {
 
-    @NotBlank
-    @Size(max = 64)
+    @NotBlank(message = "{validation.role.name.notBlank}")
+    @Size(max = 64, message = "{validation.role.name.size}")
     private String name;
 
     private String description;

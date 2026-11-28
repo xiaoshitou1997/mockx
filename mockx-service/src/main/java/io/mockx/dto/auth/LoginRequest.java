@@ -10,8 +10,8 @@ import jakarta.validation.constraints.NotBlank;
 @AllArgsConstructor
 @NoArgsConstructor
 public class LoginRequest {
-    @NotBlank
+    @NotBlank(message = "{validation.login.username.notBlank}")
     private String username;
-    @NotBlank
+    @NotBlank(message = "{validation.login.password.notBlank}")
     private String password;
 }

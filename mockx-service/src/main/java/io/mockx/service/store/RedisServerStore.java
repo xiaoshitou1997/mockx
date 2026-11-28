@@ -4,9 +4,9 @@ import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.time.Duration;
 import java.util.Set;
 import java.util.Collections;
-import java.util.ArrayList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +15,11 @@ import java.util.UUID;
 public class RedisServerStore implements ServerStore {
 
     private static final String PREFIX = "mockx:store:";
+    /**
+     * 运行态 store 的键 TTL：必须带过期（规范「缓存与 Redis」条款：任何 key 写入必带 TTL，
+     * 清理靠过期而非人工清理）；Server 运行态本就随进程重启重建，过期不影响业务真相。
+     */
+    private static final Duration TTL = Duration.ofHours(24);
 
     private final StringRedisTemplate redis;
     private final long serverId;
@@ -38,7 +43,14 @@ public class RedisServerStore implements ServerStore {
         doc.put("id", id);
         redis.opsForHash().put(hashKey(serverId, collection), id, JsonUtils.write(doc));
         redis.opsForSet().add(indexKey(serverId), collection);
+        touchTtl(collection);
         return id;
+    }
+
+    /** 写入后刷新同一 collection 与索引的 TTL，避免任一路径留下无过期键。 */
+    private void touchTtl(String collection) {
+        redis.expire(hashKey(serverId, collection), TTL);
+        redis.expire(indexKey(serverId), TTL);
     }
 
     @Override
@@ -79,6 +91,7 @@ public class RedisServerStore implements ServerStore {
         doc.putAll(patch);
         doc.put("id", id);
         redis.opsForHash().put(hashKey(serverId, collection), id, JsonUtils.write(doc));
+        touchTtl(collection);
         return true;
     }
 

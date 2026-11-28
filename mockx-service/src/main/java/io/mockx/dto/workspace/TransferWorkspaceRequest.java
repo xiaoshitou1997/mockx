@@ -11,6 +11,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class TransferWorkspaceRequest {
 
-    @NotBlank
+    @NotBlank(message = "{validation.workspace.username.notBlank}")
     private String username;
 }

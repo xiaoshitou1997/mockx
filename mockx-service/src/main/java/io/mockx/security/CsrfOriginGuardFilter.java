@@ -29,6 +29,7 @@ public class CsrfOriginGuardFilter extends OncePerRequestFilter {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setContentType("application/json");
                 response.setCharacterEncoding("UTF-8");
+                // 过滤器层无 MessageSource 注入点：message 保持稳定英文短语，契约 code 不变，前端按 code 映射本地文案
                 response.getWriter().write("{\"code\":\"COMMON_FORBIDDEN\",\"message\":\"cross-origin request rejected\",\"data\":null}");
                 return;
             }
