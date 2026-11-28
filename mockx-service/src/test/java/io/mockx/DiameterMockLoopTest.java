@@ -192,7 +192,8 @@ class DiameterMockLoopTest {
             answer.setEndToEndId(5);
             answer.putAvp("Result-Code", 2001L);
             write(out, answer);
-            Thread.sleep(500);
+            // 等待 answer 日志异步落库：有界轮询替代固定 sleep
+            awaitCondition(() -> logs.stream().anyMatch(l -> "answer-received".equals(l.getErrorMessage())), 3000);
         } finally {
             server.stop();
         }
@@ -311,5 +312,22 @@ class DiameterMockLoopTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         }
+    }
+
+    /** 有界条件等待：满足条件立即返回，超时才失败（替代固定 sleep，规范「测试」规则 6）。 */
+    private static boolean awaitCondition(java.util.function.BooleanSupplier condition, long timeoutMillis) {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (System.currentTimeMillis() < deadline) {
+            if (condition.getAsBoolean()) {
+                return true;
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return condition.getAsBoolean();
     }
 }

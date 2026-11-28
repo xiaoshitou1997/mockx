@@ -1,12 +1,12 @@
 package io.mockx;
 
 import io.mockx.entity.AttachmentEntity;
-import io.mockx.entity.ServerEntity;
 import io.mockx.enums.AttachmentParseStatus;
 import io.mockx.repository.AttachmentRepository;
 import io.mockx.security.UserPrincipal;
 import io.mockx.service.AttachmentParserService;
 import io.mockx.service.AttachmentService;
+import io.mockx.service.AttachmentTxService;
 import io.mockx.service.S3CompatibleClient;
 import io.mockx.service.ServerService;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +25,10 @@ import static org.mockito.ArgumentMatchers.any;
 import org.mockito.ArgumentCaptor;
 
 class AttachmentServiceTest {
+    /** 用真实 save 语义的 tx bean，避免 mock 掉被测的落库路径。 */
+    private AttachmentTxService txService(AttachmentRepository attachmentRepository) {
+        return new AttachmentTxService(attachmentRepository);
+    }
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
@@ -39,13 +43,11 @@ class AttachmentServiceTest {
         attachment.setServerId(4L);
         attachment.setName("reference.pdf");
         attachment.setParseStatus(AttachmentParseStatus.READY);
-        ServerEntity server = new ServerEntity();
-        server.setName("Payments API");
         when(attachmentRepository.findByUserIdOrderByIdDesc(3L)).thenReturn(Collections.singletonList(attachment));
-        when(serverService.getOrThrow(4L)).thenReturn(server);
+        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
         AttachmentService service = new AttachmentService(attachmentRepository, serverService,
-                mock(S3CompatibleClient.class), mock(AttachmentParserService.class));
+                mock(S3CompatibleClient.class), mock(AttachmentParserService.class), txService(attachmentRepository));
 
         assertEquals(AttachmentParseStatus.READY, service.listUserAttachments().get(0).getParseStatus());
         verify(attachmentRepository).findByUserIdOrderByIdDesc(3L);
@@ -61,7 +63,7 @@ class AttachmentServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
         AttachmentService service = new AttachmentService(attachmentRepository, serverService,
-                mock(S3CompatibleClient.class), parser);
+                mock(S3CompatibleClient.class), parser, txService(attachmentRepository));
 
         service.uploadConversationAttachments(4L, 6L, 20L,
                 Collections.singletonList(new MockMultipartFile("files", "contract.txt", "text/plain", "GET /health".getBytes("UTF-8"))));

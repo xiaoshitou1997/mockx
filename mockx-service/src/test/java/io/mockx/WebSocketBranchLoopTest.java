@@ -133,7 +133,9 @@ class WebSocketBranchLoopTest {
             Channel channel = connect(port, group, "/events",
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) unexpected.countDown(); },
                     c -> c.writeAndFlush(new TextWebSocketFrame("{\"msg\":\"nope\"}")));
-            Thread.sleep(800);
+            // 给服务端一个确定的处理窗口：有界等待替代固定 sleep（超时即视为“确实未收到业务帧”）
+            // 收到业务帧即刻结束等待（断言会失败）；未收到则等满窗口后断言连接仍存活
+            awaitCondition(() -> unexpected.getCount() == 0 || !channel.isActive(), 800);
             assertTrue(channel.isActive(), "场景未命中连接应保持");
             assertEquals(1, unexpected.getCount(), "不应收到业务帧");
             channel.close().sync();
@@ -212,5 +214,22 @@ class WebSocketBranchLoopTest {
     }
     private static int freePort() throws Exception {
         try (ServerSocket socket = new ServerSocket(0)) { return socket.getLocalPort(); }
+    }
+
+    /** 有界条件等待：满足条件立即返回，超时才失败（替代固定 sleep，规范「测试」规则 6）。 */
+    private static boolean awaitCondition(java.util.function.BooleanSupplier condition, long timeoutMillis) {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (System.currentTimeMillis() < deadline) {
+            if (condition.getAsBoolean()) {
+                return true;
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return condition.getAsBoolean();
     }
 }

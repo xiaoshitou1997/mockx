@@ -1,11 +1,9 @@
 package io.mockx.service;
 
-import io.mockx.common.error.CommonErrorCodeEnum;
+import io.mockx.common.error.ServiceException;
 import io.mockx.dto.auth.LoginRequest;
-import io.mockx.dto.auth.LoginResponse;
 import io.mockx.entity.UserEntity;
 import io.mockx.enums.UserStatus;
-import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.security.JwtService;
 import io.mockx.security.PermissionResolver;
@@ -15,11 +13,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Collections;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+/**
+ * AuthService 鍗曟祴锛氱櫥褰曞け璐ラ槻鏋氫妇銆佺鐢ㄨ处鍙锋嫆缁濄€佸け璐ユ鏁拌秴闄愬悗鐨勯檺娴併€? */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
@@ -28,53 +30,80 @@ class AuthServiceTest {
     @Mock JwtService jwtService;
     @Mock PermissionResolver permissionResolver;
 
-    private UserEntity user(String username, UserStatus status) {
+    private AuthService service() {
+        return new AuthService(userService, passwordEncoder, jwtService, permissionResolver);
+    }
+
+    private UserEntity user(String username, String passwordHash, UserStatus status) {
         UserEntity u = new UserEntity();
-        u.setId(7L); u.setUsername(username); u.setPassword("enc"); u.setName("tester"); u.setRole("ADMIN"); u.setStatus(status);
+        u.setId(1L);
+        u.setUsername(username);
+        u.setPassword(passwordHash);
+        u.setRole("USER");
+        u.setStatus(status);
         return u;
     }
 
     @Test
-    void loginSucceedsWithValidCredentials() {
-        UserEntity u = user("alice", UserStatus.ENABLED);
-        when(userService.getByUsername("alice")).thenReturn(u);
-        when(passwordEncoder.matches("secret", "enc")).thenReturn(true);
-        when(jwtService.generate(7L, "alice", "ADMIN")).thenReturn("token-1");
-        when(permissionResolver.resolveGlobal(anyString())).thenReturn(java.util.Collections.emptySet());
-
-        LoginResponse response = new AuthService(userService, passwordEncoder, jwtService, permissionResolver)
-                .login(new LoginRequest("alice", "secret"));
-
-        assertEquals("token-1", response.getToken());
-        assertEquals(7L, response.getUserId());
-        assertEquals("ADMIN", response.getRole());
-    }
-
-    @Test
-    void loginFailsWhenUserMissing() {
+    void loginRejectsUnknownAccountWithGenericFailure() {
         when(userService.getByUsername("ghost")).thenReturn(null);
-        ServiceException e = assertThrows(ServiceException.class,
-                () -> new AuthService(userService, passwordEncoder, jwtService, permissionResolver).login(new LoginRequest("ghost", "x")));
-        assertEquals(CommonErrorCodeEnum.COMMON_LOGIN_FAILED, e.getErrorCode());
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service().login(new LoginRequest("ghost", "whatever")));
+
+        // 璐﹀彿涓嶅瓨鍦ㄤ笌鍙ｄ护閿欒鍚岀爜锛岄槻璐﹀彿鏋氫妇
+        assertEquals("COMMON_LOGIN_FAILED", ex.getErrorCode().code());
     }
 
     @Test
-    void loginFailsWhenPasswordWrong() {
-        UserEntity u = user("alice", UserStatus.ENABLED);
-        when(userService.getByUsername("alice")).thenReturn(u);
-        when(passwordEncoder.matches("bad", "enc")).thenReturn(false);
-        ServiceException e = assertThrows(ServiceException.class,
-                () -> new AuthService(userService, passwordEncoder, jwtService, permissionResolver).login(new LoginRequest("alice", "bad")));
-        assertEquals(CommonErrorCodeEnum.COMMON_LOGIN_FAILED, e.getErrorCode());
+    void loginRejectsWrongPasswordWithGenericFailure() {
+        when(userService.getByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatus.ENABLED));
+        when(passwordEncoder.matches("wrong", "$2a$hash")).thenReturn(false);
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service().login(new LoginRequest("bob", "wrong")));
+
+        assertEquals("COMMON_LOGIN_FAILED", ex.getErrorCode().code());
     }
 
     @Test
-    void loginRejectsDisabledUser() {
-        UserEntity u = user("bob", UserStatus.DISABLED);
-        when(userService.getByUsername("bob")).thenReturn(u);
-        when(passwordEncoder.matches("pass", "enc")).thenReturn(true);
-        ServiceException e = assertThrows(ServiceException.class,
-                () -> new AuthService(userService, passwordEncoder, jwtService, permissionResolver).login(new LoginRequest("bob", "pass")));
-        assertEquals(MockxErrorCodeEnum.USER_DISABLED, e.getErrorCode());
+    void loginRejectsDisabledAccount() {
+        when(userService.getByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatus.DISABLED));
+        when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service().login(new LoginRequest("bob", "right")));
+
+        assertEquals(MockxErrorCodeEnum.USER_DISABLED, ex.getErrorCode());
+    }
+
+    @Test
+    void loginSucceedsAndIssuesToken() {
+        UserEntity enabled = user("bob", "$2a$hash", UserStatus.ENABLED);
+        when(userService.getByUsername("bob")).thenReturn(enabled);
+        when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
+        when(jwtService.generate(1L, "bob", "USER")).thenReturn("jwt-token");
+        when(permissionResolver.resolveGlobal("USER")).thenReturn(Collections.emptySet());
+
+        var response = service().login(new LoginRequest("bob", "right"));
+
+        assertEquals("jwt-token", response.getToken());
+        assertEquals("bob", response.getUsername());
+    }
+
+    @Test
+    void loginThrottlesAfterRepeatedFailures() {
+        when(userService.getByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatus.ENABLED));
+        when(passwordEncoder.matches("wrong", "$2a$hash")).thenReturn(false);
+        AuthService service = service();
+
+        for (int i = 0; i < 10; i++) {
+            assertThrows(ServiceException.class, () -> service.login(new LoginRequest("bob", "wrong")));
+        }
+        // 绗?11 娆″嵆浣垮彛浠ゆ纭篃搴旇闄愭祦鎷掔粷锛堢獥鍙ｆ湭杩囨湡锛夛紱璇?stub 鍦ㄩ檺娴佸墠缃懡涓悗涓嶄細琚墽琛?        lenient().when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service.login(new LoginRequest("bob", "right")));
+
+        assertEquals("COMMON_LOGIN_FAILED", ex.getErrorCode().code());
     }
 }

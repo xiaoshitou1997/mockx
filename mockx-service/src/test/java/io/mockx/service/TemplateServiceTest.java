@@ -4,6 +4,7 @@ import io.mockx.common.web.Page;
 import io.mockx.dto.template.EndpointTemplate;
 import io.mockx.dto.template.SceneTemplate;
 import io.mockx.dto.template.ServerTemplate;
+import io.mockx.dto.template.TemplateSummaryView;
 import io.mockx.dto.template.TemplateView;
 import io.mockx.entity.TemplateEndpointEntity;
 import io.mockx.entity.ServerEntity;
@@ -90,7 +91,7 @@ class TemplateServiceTest {
                 eq(TemplateScope.USER), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(mine)));
 
-        Page<TemplateEntity> result = service().page(
+        Page<TemplateSummaryView> result = service().page(
                 2, 25, " billing ", "http", " web ", "user");
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -99,7 +100,8 @@ class TemplateServiceTest {
                 eq(TemplateScope.USER), pageable.capture());
         assertEquals(1, result.getTotal());
         // 分页结构不回显 page/size：参数语义由 Pageable 捕获断言承担（pageNumber 0 基 + 钳制后 pageSize）
-        assertEquals(mine, result.getRows().get(0));
+        assertEquals(mine.getId(), result.getRows().get(0).getId());
+        assertEquals(mine.getName(), result.getRows().get(0).getName());
         assertEquals(1, pageable.getValue().getPageNumber());
         assertEquals(25, pageable.getValue().getPageSize());
     }
@@ -112,7 +114,7 @@ class TemplateServiceTest {
                 eq(TemplateScope.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
-        Page<TemplateEntity> result = service().page(0, 0, null, null, null, null);
+        Page<TemplateSummaryView> result = service().page(0, 0, null, null, null, null);
 
         assertEquals(1, result.getRows().size());
         // page=0/size=0 经 PageUtils 归一为 page=1/size=1（Pageable 0 基：pageNumber=0、pageSize=1）
@@ -143,9 +145,10 @@ class TemplateServiceTest {
 
         TemplateView view = service().detail(1L);
 
-        assertEquals(t, view.getTemplate());
+        assertEquals(1L, view.getSummary().getId());
+        assertEquals("t", view.getSummary().getName());
         assertEquals(1, view.getEndpoints().size());
-        assertEquals(1, view.getScenesByEndpointId().get(10L).size());
+        assertEquals(1, view.getEndpoints().get(0).getScenes().size());
     }
 
     @Test

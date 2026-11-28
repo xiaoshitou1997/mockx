@@ -21,6 +21,7 @@ import io.mockx.service.ServerService;
 import io.mockx.service.WorkspaceService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -148,7 +149,7 @@ class DashboardServiceTest {
         when(sceneRepository.countByWorkspaceId(7L)).thenReturn(8L);
         when(requestLogRepository.countByWorkspaceId(7L)).thenReturn(20L);
         when(requestLogRepository.countByWorkspaceIdAndStatus(7L, RequestLogStatus.MATCHED)).thenReturn(15L);
-        when(requestLogRepository.findDashboardByWorkspaceId(eq(7L), any(LocalDateTime.class)))
+        when(requestLogRepository.findDashboardByWorkspaceId(eq(7L), any(LocalDateTime.class), any(Pageable.class)))
                 .thenReturn(Arrays.asList(failed, matched, deletedServerLog));
         when(serverRepository.findByUserAndStatus(7L, null)).thenReturn(Collections.singletonList(workspaceServer));
 
@@ -185,7 +186,7 @@ class DashboardServiceTest {
         when(sceneRepository.count()).thenReturn(27L);
         when(requestLogRepository.count()).thenReturn(100L);
         when(requestLogRepository.countByStatus(RequestLogStatus.MATCHED)).thenReturn(80L);
-        when(requestLogRepository.findDashboardSince(any(LocalDateTime.class)))
+        when(requestLogRepository.findDashboardSince(any(LocalDateTime.class), any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
         when(serverRepository.findAllNames()).thenReturn(Collections.emptyList());
 
