@@ -1,10 +1,11 @@
 import { FormatAlignLeftOutlined } from "@mui/icons-material";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, Box } from "@mui/material";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, Box } from "@mui/material";
 import { ReactNode, useEffect, useState } from "react";
 import { scriptApi } from "../../api";
 import { KeyValueFields, SchemaFieldTable, StructuredField, StructuredValueField } from "../../shared/components/FormPrimitives";
 import { useI18n } from "../../i18n";
 import { useNotification } from "../../shared/components/Notification";
+import { useFormDraft } from "../../shared/useFormDraft";
 import { asRecord, EndpointFormValue, SceneFormValue } from "../servers/protocolMapping";
 
 /** best-effort JS 脚本格式化：按 {}/; 断行缩进，字符串字面量内不处理。 */
@@ -57,6 +58,18 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
     setPathTouched(false);
     if (value) scriptApi.languages().then(setLanguages).catch((error) => notifyError(error instanceof Error ? error.message : String(error)));
   }, [value, notifyError]);
+  // 草稿自动暂存 + 关闭前确认（ux-interaction-guide：关键表单不静默丢弃用户输入）
+  const draftKey = `mockx.endpoint-draft.${protocol}`;
+  const isNew = !value;
+  const draft = useFormDraft<EndpointFormValue>({ key: draftKey, value: v ?? ({} as EndpointFormValue), enabled: isNew });
+  const dirty = isNew && Boolean(v && (v.name?.trim() || String(asRecord(v.route).path ?? "").trim()));
+  const requestClose = () => {
+    if (saving) return;
+    if (dirty && !window.confirm(t("You have unsaved changes. Discard them?"))) return;
+    draft.clear();
+    close();
+  };
+
   if (!v) return null;
   const route = (key: string, x: unknown) =>
     setV({ ...v, route: { ...v.route, [key]: x } });
@@ -96,10 +109,17 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
     helperText: pathError,
   };
   return (
-    <Dialog open onClose={saving ? undefined : close} fullWidth maxWidth="md">
+    <Dialog open onClose={requestClose} fullWidth maxWidth="md">
       <DialogTitle>{v.id ? t("Edit endpoint") : t("New endpoint")}</DialogTitle>
       <DialogContent className="editor-dialog-content">
         <Stack spacing={2} mt={1}>
+          {/* 检测到未提交草稿时提示恢复（可关闭，不重复弹） */}
+          {isNew && draft.restorable ? (
+            <Alert severity="info" onClose={draft.discard}
+              action={<Button color="inherit" size="small" onClick={() => { setV(draft.restorable as EndpointFormValue); draft.accept(); }}>{t("Restore draft")}</Button>}>
+              {t("A saved draft was found for this form.")}
+            </Alert>
+          ) : null}
           {protocol === "HTTP" && <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: ".06em" }}>{t("Interface")}</Typography>}
            <TextField
             fullWidth
@@ -314,7 +334,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
         <Button
           variant="contained"
           disabled={saving || !v.name.trim() || !pathValid}
-          onClick={() => { setSaving(true); Promise.resolve(save(v)).catch(() => {}).finally(() => setSaving(false)); }}
+          onClick={() => { setSaving(true); Promise.resolve(save(v)).then(() => draft.clear()).catch(() => {}).finally(() => setSaving(false)); }}
         >
           {saving ? t("Saving...") : t(saveTitle)}
         </Button>

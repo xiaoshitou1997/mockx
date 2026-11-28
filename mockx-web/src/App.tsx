@@ -14,6 +14,7 @@ import { RequestLogs } from "./features/requestLogs/RequestLogs";
 import { AuditLogs } from "./features/audit/AuditLogs";
 import { ErrorBoundary } from "./shared/components/ErrorBoundary";
 import { NotFound } from "./shared/components/NotFound";
+import { Forbidden } from "./shared/components/Forbidden";
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/audit" element={<Protected permission="AUDIT_VIEW"><AuditLogs /></Protected>} />
         <Route path="/users" element={<Protected permission="USER_VIEW"><Users /></Protected>} />
         <Route path="/roles" element={<Protected permission="ROLE_VIEW"><Roles /></Protected>} />
+        <Route path="/403" element={<Forbidden />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </ErrorBoundary>
