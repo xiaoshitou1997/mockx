@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
-import { authApi, LogoutResult, UserRole, WorkspaceAccessRole, WorkspaceMemberRole, workspaceApi } from './api'
+import { authApi, LogoutResult, SessionProfile, UserRole, WorkspaceAccessRole, WorkspaceMemberRole, workspaceApi } from './api'
 
 export type Permission = string
 export interface AuthUser { userId: number; username: string; name?: string; role: UserRole; permissions: Permission[] }
@@ -8,8 +8,8 @@ export interface Workspace { id: number; name: string; role: WorkspaceAccessRole
 interface AuthState {
   user: AuthUser | null; isAdmin: boolean; can: (permission: Permission) => boolean; canWrite: boolean;
   workspaces: Workspace[]; workspace: Workspace | null; setWorkspace: (workspace: Workspace) => void;
-  login: (username: string, password: string) => Promise<any>;
-  completeOidcLogin: (data: any) => Promise<void>;
+  login: (username: string, password: string) => Promise<SessionProfile>;
+  completeOidcLogin: (data: SessionProfile) => Promise<void>;
   logout: () => Promise<string | undefined>;
   backendDown: boolean
 }
@@ -22,10 +22,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [backendDown, setBackendDown] = useState(false)
   const setWorkspace = (next: Workspace) => { localStorage.setItem('mockx_workspace_id', String(next.id)); setWorkspaceState(next) }
   const loadWorkspaces = async () => { const items = (await workspaceApi.list()).rows; setWorkspaces(items); const saved = Number(localStorage.getItem('mockx_workspace_id')); setWorkspaceState(items.find((item) => item.id === saved) || items[0] || null); if (items.length && !items.some((item) => item.id === saved)) localStorage.setItem('mockx_workspace_id', String(items[0].id)); }
-  const apply = (data: any) => { const next = { userId: data.userId, username: data.username, name: data.name, role: data.role, permissions: data.permissions || [] }; localStorage.setItem('mockx_user', JSON.stringify(next)); setUser(next) }
+  const apply = (data: SessionProfile) => { const next: AuthUser = { userId: data.userId ?? data.id ?? 0, username: data.username, name: data.name, role: (data.role as UserRole) ?? UserRole.USER, permissions: data.permissions || [] }; localStorage.setItem('mockx_user', JSON.stringify(next)); setUser(next) }
   const can = (permission: Permission) => Boolean(user?.permissions.includes(permission))
   // Cookie 会话无法在客户端探测：挂载即向 /auth/me 探测，由 401 判定未登录
-  useEffect(() => { authApi.me().then((data: any) => { const next = { userId: data.id, username: data.username, name: data.name, role: data.role, permissions: data.permissions || [] }; localStorage.setItem('mockx_user', JSON.stringify(next)); setUser(next); setBackendDown(false); return loadWorkspaces() }).catch((error: any) => {
+  useEffect(() => { authApi.me().then((data: SessionProfile) => { apply(data); setBackendDown(false); return loadWorkspaces() }).catch((error: { status?: number }) => {
     // 网络错误/服务端异常 ≠ 未登录：保留会话并标记后端不可用；仅 401/403 才清除会话
     if (error?.status === 401 || error?.status === 403) {
       localStorage.removeItem('mockx_user'); setUser(null)
@@ -37,9 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!backendDown) return
     const timer = setInterval(() => {
-      authApi.me().then((data: any) => {
-        const next = { userId: data.id, username: data.username, name: data.name, role: data.role, permissions: data.permissions || [] }
-        localStorage.setItem('mockx_user', JSON.stringify(next)); setUser(next); setBackendDown(false)
+      authApi.me().then((data: SessionProfile) => {
+        apply(data); setBackendDown(false)
         return loadWorkspaces()
       }).catch(() => {})
     }, 8000)

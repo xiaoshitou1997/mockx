@@ -1,5 +1,6 @@
 import {
   Box, Button, Chip, CircularProgress, FormControl, Grid2 as Grid, MenuItem, Paper, Select, Stack, Typography,
+  useTheme,
 } from "@mui/material";
 import {
   ApiOutlined, ArrowForward, CheckCircleOutline, HubOutlined, PeopleAltOutlined, RouteOutlined,
@@ -69,10 +70,11 @@ export function Dashboard() {
     <Box className="dashboard-overview">
       <Box
         className="dashboard-hero"
-        sx={(theme: any) => ({
+        sx={(theme) => ({
           mb: 4, p: { xs: 3, md: 5 }, borderRadius: 4, position: "relative", overflow: "hidden",
           color: "common.white",
-          backgroundImage: `linear-gradient(135deg, #0B1F17 0%, #123B2C 45%, #1C4A38 100%)`,
+          // 品牌渐变取自主题主色的深暗档（minimal 绿基线），不绕开设计令牌（规范条款9）
+          backgroundImage: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 55%, ${theme.palette.primary.light} 100%)`,
           border: `1px solid ${varAlpha(theme.palette.primary.main, 0.24)}`,
         })}
       >
@@ -231,8 +233,11 @@ function statusLabel(status: RequestLogStatus, t: (key: string) => string) {
 /** minimal apexcharts 柱状趋势图（虚线网格 + 圆角柱 + 轴标签），替代 CSS 手绘柱。 */
 function TrendChart({ trend, rangeHours, locale, ariaLabel }: { trend: DashboardView["requestTrend"]; rangeHours: number; locale: string; ariaLabel: string }) {
   const { mode } = useColorMode();
-  const matchedColor = mode === "dark" ? "#5BE49B" : "#00A76F";
-  const failedColor = "#FFAB00";
+  const theme = useTheme();
+  // 图表色取自主题令牌（primary.light=dark 模式主色、warning.main、text.secondary），不硬编码（规范条款9）
+  const matchedColor = theme.palette.primary.light;
+  const failedColor = theme.palette.warning.main;
+  const axisColor = theme.palette.text.secondary;
   const categories = (trend || []).map((point) => new Date(point.bucketStart).toLocaleString(locale, rangeHours === 24
     ? { hour: "2-digit", minute: "2-digit" }
     : { month: "short", day: "numeric" }));
@@ -250,9 +255,9 @@ function TrendChart({ trend, rangeHours, locale, ariaLabel }: { trend: Dashboard
           plotOptions: { bar: { columnWidth: "40%", borderRadius: 4, borderRadiusApplication: "end" } },
           dataLabels: { enabled: false },
           legend: { show: false },
-          grid: { strokeDashArray: 3, borderColor: "rgba(145,158,171,0.2)" },
-          xaxis: { categories, axisBorder: { show: false }, axisTicks: { show: false }, labels: { style: { fontSize: "11px", colors: "#919EAB" } } },
-          yaxis: { labels: { style: { fontSize: "11px", colors: "#919EAB" } } },
+          grid: { strokeDashArray: 3, borderColor: axisColor },
+          xaxis: { categories, axisBorder: { show: false }, axisTicks: { show: false }, labels: { style: { fontSize: "11px", colors: axisColor } } },
+          yaxis: { labels: { style: { fontSize: "11px", colors: axisColor } } },
           tooltip: { theme: mode === "dark" ? "dark" : "light" },
         }}
       />

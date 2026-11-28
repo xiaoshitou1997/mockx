@@ -146,11 +146,14 @@ export const apiKeyApi = {
   revoke: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
 }
 export interface LogoutResult { oidcEndSessionUrl?: string }
+/** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse 契约字段一一对应） */
+export interface SessionProfile { id?: number; userId?: number; username: string; name?: string; role: string; permissions?: string[] }
+
 export const authApi = {
-  login: (username: string, password: string) => http.post('/auth/login', { username, password }),
-  exchangeOidc: (code: string) => http.post('/auth/oidc/exchange', { code }),
+  login: (username: string, password: string) => http.post('/auth/login', { username, password }) as Promise<SessionProfile>,
+  exchangeOidc: (code: string) => http.post('/auth/oidc/exchange', { code }) as Promise<SessionProfile>,
   logout: () => http.post('/auth/logout') as Promise<LogoutResult>,
-  me: () => http.get('/auth/me'),
+  me: () => http.get('/auth/me') as Promise<SessionProfile>,
 }
 export const workspaceApi = {
   list: () => http.get('/workspaces') as Promise<Page<{ id: number; name: string; role: WorkspaceAccessRole }>>,
