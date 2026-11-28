@@ -11,14 +11,17 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -71,6 +74,37 @@ public class GlobalExceptionHandler {
             }
         }
         return respond(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
+    }
+
+    /** 方法级参数约束失败（{@code @Validated} 控制器上的 {@code @RequestParam} 等），与请求体校验同一包络。 */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiResponse<List<ParamErrorDetail>>> handleConstraintViolation(
+            ConstraintViolationException ex) {
+        ErrorCode code = CommonErrorCodeEnum.COMMON_PARAM_INVALID;
+        List<ParamErrorDetail> details = ex.getConstraintViolations().stream()
+                .map(violation -> new ParamErrorDetail(
+                        violation.getPropertyPath().toString(),
+                        // Validator 已接入 MessageSource，getMessage() 即按请求 locale 渲染后的提示
+                        violation.getMessage()))
+                .toList();
+        return ResponseEntity.status(code.status())
+                .body(new ApiResponse<>(code.code(), message(code), details));
+    }
+
+    /** 方法级参数约束（{@code @Validated} 控制器上的 {@code @RequestParam}/{@code @PathVariable}）失败。 */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiResponse<List<ParamErrorDetail>>> handleMethodValidation(
+            HandlerMethodValidationException ex) {
+        ErrorCode code = CommonErrorCodeEnum.COMMON_PARAM_INVALID;
+        List<ParamErrorDetail> details = new ArrayList<>();
+        ex.getParameterValidationResults().forEach(result -> {
+            String field = result.getMethodParameter().getParameterName();
+            result.getResolvableErrors().forEach(error -> details.add(new ParamErrorDetail(
+                    field == null ? "parameter" : field,
+                    messageSource.getMessage(error, LocaleContextHolder.getLocale()))));
+        });
+        return ResponseEntity.status(code.status())
+                .body(new ApiResponse<>(code.code(), message(code), details));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
