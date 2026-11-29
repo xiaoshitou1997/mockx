@@ -97,6 +97,11 @@ mockx:
     secret-key: ${MOCKX_OSS_SECRET_KEY:}
     bucket: ${MOCKX_OSS_BUCKET:mockx}
 
+springdoc:
+  api-docs:
+    # Machine-readable contract at /v3/api-docs; the UI is not exposed (no consumer)
+    enabled: true
+
 logging:
   level:
     io.mockx: INFO
@@ -106,10 +111,13 @@ logging:
 management:
   endpoints:
     web:
+      # 显式声明管理端点基路径：统一包络装配器据此豁免 actuator 端点（探针载荷保持框架原生形态）
+      base-path: /actuator
       exposure:
-        # 最小化放开：仅 health（探针/交付门禁探活消费方：k8s/Compose healthcheck 与 FF_HEALTH_URL）；
+        # 最小化放开：health（探针/交付门禁探活消费方：k8s/Compose healthcheck 与 FF_HEALTH_URL）
+        # 与 api-docs（springdoc 机器可读契约，前端类型同步消费方：mockx-web 契约生成）；
         # 每多开一个端点须写明消费方，默认不开（info 未接入监控台，不暴露）
-        include: health
+        include: health,api-docs
   endpoint:
     health:
       # 显式启用 readiness/liveness 探针（Compose/k8s 部署门禁用）

@@ -18,13 +18,14 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         List<String> origins = properties.getAllowedOrigins();
-        // 仅显式白名单放行跨域：默认空=不注册 CORS 映射（同源部署经 nginx / dev proxy 承担）。
-        // 不使用 allowedOriginPatterns 回显通配，避免 * 与 allowCredentials(true) 并用。
+        // Only an explicit whitelist grants cross-origin access: empty by default = no CORS mapping registered
+        // (same-origin deployments are handled via nginx / dev proxy).
+        // Do not use allowedOriginPatterns to echo wildcards, avoiding * combined with allowCredentials(true).
         if (origins == null || origins.isEmpty()) {
             return;
         }
         if (origins.contains("*")) {
-            throw new IllegalStateException("MOCKX_CORS_ALLOWED_ORIGINS 不允许配置 *：请显式列出来源白名单");
+            throw new IllegalStateException("MOCKX_CORS_ALLOWED_ORIGINS must not be *: list allowed origins explicitly");
         }
         registry.addMapping("/api/**")
                 .allowedOrigins(origins.toArray(new String[0]))

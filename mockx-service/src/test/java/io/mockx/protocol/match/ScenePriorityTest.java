@@ -16,7 +16,7 @@ class ScenePriorityTest {
         SceneEntity low = scene(1L, 0, Collections.emptyMap());
         SceneEntity high = scene(2L, 10, Collections.emptyMap());
         SceneSelection result = SceneSelector.select(Arrays.asList(low, high), Collections.emptyMap());
-        assertEquals(2L, result.getScene().getId(), "priority=10 应优先于 priority=0");
+        assertEquals(2L, result.getScene().getId(), "priority=10 should win over priority=0");
     }
 
     @Test
@@ -24,7 +24,7 @@ class ScenePriorityTest {
         SceneEntity first = scene(1L, 5, Collections.emptyMap());
         SceneEntity second = scene(2L, 5, Collections.emptyMap());
         SceneSelection result = SceneSelector.select(Arrays.asList(second, first), Collections.emptyMap());
-        assertEquals(1L, result.getScene().getId(), "同优先级 id ASC");
+        assertEquals(1L, result.getScene().getId(), "same priority falls back to id ASC");
     }
 
     @Test
@@ -32,7 +32,7 @@ class ScenePriorityTest {
         SceneEntity nullPrio = scene(1L, null, Collections.emptyMap());
         SceneEntity zero = scene(2L, 0, Collections.emptyMap());
         SceneSelection result = SceneSelector.select(Arrays.asList(nullPrio, zero), Collections.emptyMap());
-        assertEquals(1L, result.getScene().getId(), "null 优先级应视为 0, id ASC");
+        assertEquals(1L, result.getScene().getId(), "null priority is treated as 0, id ASC");
     }
 
     private SceneEntity scene(long id, Integer priority, Map<String, Object> condition) {

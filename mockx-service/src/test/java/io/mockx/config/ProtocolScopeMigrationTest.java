@@ -1,10 +1,25 @@
 package io.mockx.config;
 
+import io.mockx.repository.ProtocolScopeMigrationRepository;
 import io.mockx.service.ServerManager;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.jpa.HibernatePersistenceProvider;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
+import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import javax.sql.DataSource;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
@@ -14,23 +29,79 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 /**
- * V2.8 协议范围迁移（ProtocolScopeMigration）行为验证：
- * 用最小 schema 验证级联删除的 SQL 逻辑与幂等性。
+ * V2.8 protocol-scope migration (ProtocolScopeMigration) behavior tests:
+ * verifies the cascade-delete SQL logic and idempotency against a minimal H2 schema.
+ *
+ * <p>The repository is a real JPA proxy backed by an EntityManagerFactory over the
+ * same in-memory H2 database, so the native queries in
+ * {@link ProtocolScopeMigrationRepository} execute exactly as in production.</p>
  */
 class ProtocolScopeMigrationTest {
 
     private JdbcTemplate jdbc;
     private ServerManager serverManager;
+    private EntityManagerFactory entityManagerFactory;
+    private TransactionTemplate transactionTemplate;
 
     @BeforeEach
     void setUp() {
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
+        DataSource dataSource = new DriverManagerDataSource(
                 "jdbc:h2:mem:mockx_migration;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(dataSource);
         serverManager = mock(ServerManager.class);
-        // 具名 H2 内存库（DB_CLOSE_DELAY=-1）在同 JVM 内跨测试方法存活，先清库再建最小 schema
+        // Named in-memory H2 (DB_CLOSE_DELAY=-1) survives across test methods within the
+        // same JVM; drop everything first, then build the minimal schema.
         jdbc.execute("DROP ALL OBJECTS");
         createTables();
+
+        LocalContainerEntityManagerFactoryBean factoryBean = new LocalContainerEntityManagerFactoryBean();
+        factoryBean.setDataSource(dataSource);
+        factoryBean.setPackagesToScan("io.mockx.entity");
+        factoryBean.setPersistenceProvider(new HibernatePersistenceProvider());
+        HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
+        vendorAdapter.setDatabasePlatform("org.hibernate.dialect.H2Dialect");
+        factoryBean.setJpaVendorAdapter(vendorAdapter);
+        Map<String, Object> jpaProps = new HashMap<>();
+        jpaProps.put("hibernate.hbm2ddl.auto", "none");
+        factoryBean.setJpaPropertyMap(jpaProps);
+        factoryBean.afterPropertiesSet();
+        entityManagerFactory = factoryBean.getObject();
+
+        JpaTransactionManager txManager = new JpaTransactionManager();
+        txManager.setEntityManagerFactory(factoryBean.getObject());
+        transactionTemplate = new TransactionTemplate(txManager);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (entityManagerFactory != null) {
+            entityManagerFactory.close();
+        }
+    }
+
+    private ProtocolScopeMigration migration() {
+        // Shared transaction-bound EntityManager: joins the TransactionTemplate-managed
+        // transaction, so @Modifying queries see an active transaction.
+        EntityManager sharedEm = SharedEntityManagerCreator.createSharedEntityManager(entityManagerFactory);
+        JpaRepositoryFactory factory = new JpaRepositoryFactory(sharedEm);
+        ProtocolScopeMigrationRepository repository = factory
+                .getRepository(ProtocolScopeMigrationRepository.class);
+        return new ProtocolScopeMigration(repository, serverManager,
+                new org.springframework.beans.factory.ObjectProvider<ProtocolScopeMigration>() {
+            @Override
+            public ProtocolScopeMigration getObject() {
+                return null;
+            }
+
+            @Override
+            public ProtocolScopeMigration getIfAvailable() {
+                return null;
+            }
+        });
+    }
+
+    private void runInTransaction() {
+        transactionTemplate.executeWithoutResult(status -> migration().run(null));
     }
 
     private void createTables() {
@@ -50,7 +121,7 @@ class ProtocolScopeMigrationTest {
     }
 
     private void seed() {
-        // MQTT 域
+        // MQTT domain
         jdbc.update("INSERT INTO servers VALUES (1, 'MQTT')");
         jdbc.update("INSERT INTO servers VALUES (2, 'MQTT')");
         jdbc.update("INSERT INTO endpoints VALUES (11, 1)");
@@ -65,7 +136,7 @@ class ProtocolScopeMigrationTest {
         jdbc.update("INSERT INTO templates VALUES (101, 'MQTT')");
         jdbc.update("INSERT INTO template_endpoints VALUES (111, 101)");
         jdbc.update("INSERT INTO template_scenes VALUES (121, 111)");
-        // 保留域
+        // Retained domain
         jdbc.update("INSERT INTO servers VALUES (3, 'HTTP')");
         jdbc.update("INSERT INTO endpoints VALUES (12, 3)");
         jdbc.update("INSERT INTO scenes VALUES (22, 12)");
@@ -89,7 +160,7 @@ class ProtocolScopeMigrationTest {
     void deletesMqttResourcesAndKeepsRetainedProtocols() {
         seed();
 
-        new ProtocolScopeMigration(jdbc, serverManager).run(null);
+        runInTransaction();
 
         assertEquals(1, count("servers"));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM servers WHERE protocol = 'MQTT'", Long.class));
@@ -113,9 +184,8 @@ class ProtocolScopeMigrationTest {
     void reRunIsIdempotent() {
         seed();
 
-        ProtocolScopeMigration migration = new ProtocolScopeMigration(jdbc, serverManager);
-        migration.run(null);
-        migration.run(null);
+        runInTransaction();
+        runInTransaction();
 
         assertEquals(1, count("servers"));
         assertEquals(1, count("endpoints"));
@@ -125,11 +195,12 @@ class ProtocolScopeMigrationTest {
     @Test
     void cacheEvictionFailureDoesNotAbortMigration() {
         seed();
-        // 回归（2026-10-19 真实 PG 验证发现）：Redis 不可用时 destroyCache 抛异常，
-        // 曾导致模板删除被跳过且应用启动直接失败。缓存清理必须是尽力而为。
+        // Regression (found in real-PG verification on 2026-10-19): destroyCache throws
+        // when Redis is down, which used to skip template deletion and fail startup.
+        // Cache cleanup must be best-effort.
         doThrow(new RuntimeException("redis down")).when(serverManager).destroyCache(anyLong());
 
-        assertDoesNotThrow(() -> new ProtocolScopeMigration(jdbc, serverManager).run(null));
+        assertDoesNotThrow(this::runInTransaction);
 
         assertEquals(1, count("servers"));
         assertEquals(0, jdbc.queryForObject(
@@ -144,7 +215,7 @@ class ProtocolScopeMigrationTest {
         jdbc.update("INSERT INTO servers VALUES (3, 'HTTP')");
         jdbc.update("INSERT INTO templates VALUES (102, 'HTTP')");
 
-        new ProtocolScopeMigration(jdbc, serverManager).run(null);
+        runInTransaction();
 
         assertEquals(1, count("servers"));
         assertEquals(1, count("templates"));

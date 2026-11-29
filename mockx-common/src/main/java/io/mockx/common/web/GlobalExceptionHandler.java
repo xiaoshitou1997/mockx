@@ -24,11 +24,12 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
- * 全局异常处理器：统一映射 {@link ServiceException} 与入口校验失败。
- * HTTP 状态取 {@code status()}，包络 {@code code} 取 {@code code()}，
- * {@code message} 按 {@code messageKey()} 经 MessageSource 以请求 locale 渲染、占位符取异常携带的 args；
- * 未捕获异常兜底 {@link CommonErrorCodeEnum#COMMON_INTERNAL_ERROR}，响应不带堆栈。
+ * Global exception handler: uniformly maps {@link ServiceException} and entry-point validation failures.
+ * The HTTP status comes from {@code status()}, the envelope {@code code} from {@code code()},
+ * and {@code message} is rendered via {@code messageKey()} through the MessageSource with the request locale, with placeholders filled from the exception's args;
+ * uncaught exceptions fall back to {@link CommonErrorCodeEnum#COMMON_INTERNAL_ERROR}, and the response carries no stack trace.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -52,7 +53,7 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(code.code(), message));
     }
 
-    /** Bean Validation 入口校验失败：字段级明细以列表放包络 data，提示走语言资源。 */
+    /** Bean Validation entry-point validation failure: field-level details go as a list into the envelope data, messages come from the language resources. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<List<ParamErrorDetail>>> handleValidation(MethodArgumentNotValidException ex) {
         ErrorCode code = CommonErrorCodeEnum.COMMON_PARAM_INVALID;
@@ -66,7 +67,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnreadableMessage(HttpMessageNotReadableException ex) {
-        // 请求体反序列化落在业务取值域（白名单外协议一类）经端口映射业务错误码；裁决不出回落参数错误
+        // Request-body deserialization failures in the business value domain (e.g. protocols outside the whitelist) are mapped to business error codes via the port; with no decision, fall back to the parameter error
         for (UnreadableBodyCodeResolver resolver : unreadableBodyResolvers) {
             ErrorCode resolved = resolver.resolve(ex);
             if (resolved != null) {
@@ -76,7 +77,7 @@ public class GlobalExceptionHandler {
         return respond(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
     }
 
-    /** 方法级参数约束失败（{@code @Validated} 控制器上的 {@code @RequestParam} 等），与请求体校验同一包络。 */
+    /** Method-level parameter constraint failure ({@code @RequestParam} etc. on a {@code @Validated} controller), same envelope as request-body validation. */
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<List<ParamErrorDetail>>> handleConstraintViolation(
             ConstraintViolationException ex) {
@@ -84,14 +85,14 @@ public class GlobalExceptionHandler {
         List<ParamErrorDetail> details = ex.getConstraintViolations().stream()
                 .map(violation -> new ParamErrorDetail(
                         violation.getPropertyPath().toString(),
-                        // Validator 已接入 MessageSource，getMessage() 即按请求 locale 渲染后的提示
+                        // The Validator is wired to the MessageSource, so getMessage() already returns the message rendered per request locale
                         violation.getMessage()))
                 .toList();
         return ResponseEntity.status(code.status())
                 .body(new ApiResponse<>(code.code(), message(code), details));
     }
 
-    /** 方法级参数约束（{@code @Validated} 控制器上的 {@code @RequestParam}/{@code @PathVariable}）失败。 */
+    /** Method-level parameter constraint ({@code @RequestParam}/{@code @PathVariable} on a {@code @Validated} controller) failure. */
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<ApiResponse<List<ParamErrorDetail>>> handleMethodValidation(
             HandlerMethodValidationException ex) {
@@ -112,21 +113,21 @@ public class GlobalExceptionHandler {
         return respond(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
     }
 
-    /** 缺失 multipart part（如附件上传缺 file）属客户端错误，返回 400 而非落入 500。 */
+    /** A missing multipart part (e.g. an attachment upload without a file) is a client error; return 400 rather than falling into a 500. */
     @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
     public ResponseEntity<ApiResponse<Void>> handleMissingPart(Exception ex) {
         return respond(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
     }
 
-    /** 入口层功能授权失败统一映射 COMMON_FORBIDDEN；Service 层资源归属失败走业务错误码，不经此处。 */
+    /** Entry-point functional authorization failures uniformly map to COMMON_FORBIDDEN; Service-layer resource ownership failures use business error codes and do not pass through here. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
         return respond(CommonErrorCodeEnum.COMMON_FORBIDDEN);
     }
 
-    /** 无匹配路由/静态资源缺失按 404 语义返回 COMMON_NOT_FOUND，不落入未捕获兜底 500。 */
-    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNoResource(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+    /** No matching route / missing static resource returns COMMON_NOT_FOUND with 404 semantics, not the uncaught-fallback 500. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException ex) {
         return respond(CommonErrorCodeEnum.COMMON_NOT_FOUND);
     }
 

@@ -54,6 +54,13 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- Machine-readable API contract (springdoc/OpenAPI): docs generated from code -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.0.0</version>
+        </dependency>
+
         <!-- Spring Boot -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

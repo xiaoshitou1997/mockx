@@ -1,45 +1,54 @@
 package io.mockx.config;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 生产 schema 护栏单测：确认只有 validate 被放行，
- * update/create/create-drop 一律拒绝启动（规范：生产禁止 Hibernate 自动改 schema）。
+ * Production schema guard unit tests: only 'validate' passes;
+ * update/create/create-drop must abort startup (production forbids Hibernate schema mutation).
  */
 class ProductionSchemaGuardTest {
 
-    @Test
-    void validateIsAccepted() {
-        assertDoesNotThrow(() -> new ProductionSchemaGuard("validate").verifySchemaPolicy());
-        // 大小写与空白容错
-        assertDoesNotThrow(() -> new ProductionSchemaGuard("  VALIDATE ").verifySchemaPolicy());
+    private static ProductionSchemaGuard guard(String ddlAuto) {
+        MockEnvironment env = new MockEnvironment();
+        if (ddlAuto != null) {
+            env.setProperty("spring.jpa.hibernate.ddl-auto", ddlAuto);
+        }
+        return new ProductionSchemaGuard(env);
     }
 
     @Test
-    void nullFallsBackToValidate() {
-        assertDoesNotThrow(() -> new ProductionSchemaGuard(null).verifySchemaPolicy());
+    void validateIsAccepted() {
+        assertDoesNotThrow(() -> guard("validate").verifySchemaPolicy());
+        // Case and whitespace tolerant
+        assertDoesNotThrow(() -> guard("  VALIDATE ").verifySchemaPolicy());
+    }
+
+    @Test
+    void missingPropertyFallsBackToValidate() {
+        assertDoesNotThrow(() -> guard(null).verifySchemaPolicy());
     }
 
     @Test
     void updateIsRejected() {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> new ProductionSchemaGuard("update").verifySchemaPolicy());
+                () -> guard("update").verifySchemaPolicy());
         assertEquals(true, ex.getMessage().contains("ddl-auto=update"));
     }
 
     @Test
     void createDropIsRejected() {
         assertThrows(IllegalStateException.class,
-                () -> new ProductionSchemaGuard("create-drop").verifySchemaPolicy());
+                () -> guard("create-drop").verifySchemaPolicy());
     }
 
     @Test
     void createIsRejected() {
         assertThrows(IllegalStateException.class,
-                () -> new ProductionSchemaGuard("create").verifySchemaPolicy());
+                () -> guard("create").verifySchemaPolicy());
     }
 }

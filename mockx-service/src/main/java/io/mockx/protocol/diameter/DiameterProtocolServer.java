@@ -15,10 +15,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 
+import java.util.List;
+import java.util.Map;
 /**
- * 真实 DIAMETER Peer/Server：自研 Netty 编解码承载 CER/CEA、DWR/DWA、DPR/DPA 与连接状态机，
- * 业务路由（Command-Code + Application-Id）与 Scene 匹配决定 Answer 的 Result-Code 与 AVP。
- * 一个实例 = 一个运行中的 Peer。
+ * Real DIAMETER peer/server: in-house Netty codec carrying CER/CEA, DWR/DWA, DPR/DPA and the connection state machine;
+ * business routing (Command-Code + Application-Id) and Scene matching determine the Answer's Result-Code and AVPs.
+ * One instance = one running peer.
  */
 public class DiameterProtocolServer extends AbstractProtocolServer {
 
@@ -34,7 +36,7 @@ public class DiameterProtocolServer extends AbstractProtocolServer {
     }
 
     @Override
-    public java.util.List<java.util.Map<String, Object>> sessionsSnapshot() {
+    public List<Map<String, Object>> sessionsSnapshot() {
         return sessionManager.snapshot();
     }
 
@@ -52,7 +54,7 @@ public class DiameterProtocolServer extends AbstractProtocolServer {
             String host = server.getHost();
             String bindHost = StringUtils.isBlank(host) ? "0.0.0.0" : host.trim();
             channel = bootstrap.bind(bindHost, server.getPort()).sync().channel();
-            log.info("DIAMETER Peer 已启动: id={} port={} tls={}", server.getId(), server.getPort(), sslContext != null);
+            log.info("DIAMETER peer started: id={} port={} tls={}", server.getId(), server.getPort(), sslContext != null);
         } catch (Exception e) {
             boss.shutdownGracefully();
             worker.shutdownGracefully();
@@ -82,7 +84,7 @@ public class DiameterProtocolServer extends AbstractProtocolServer {
             }
         }
         if (c != null) {
-            log.info("DIAMETER Peer 已停止: id={}", server.getId());
+            log.info("DIAMETER peer stopped: id={}", server.getId());
         }
     }
 }

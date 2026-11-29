@@ -54,7 +54,7 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof PongWebSocketFrame) { got.set("pong"); latch.countDown(); } },
                     c -> c.writeAndFlush(new PingWebSocketFrame(Unpooled.wrappedBuffer("hi".getBytes(StandardCharsets.UTF_8)))));
             s.channels.add(ch);
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "预期收到 Pong");
+            assertTrue(latch.await(5, TimeUnit.SECONDS), "expected to receive a Pong");
             assertEquals("pong", got.get());
         }
     }
@@ -69,7 +69,7 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) { got.set(((TextWebSocketFrame) m).text()); latch.countDown(); } },
                     c -> c.writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(new byte[]{1, 2, 3}))));
             s.channels.add(ch);
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "预期收到文本响应");
+            assertTrue(latch.await(5, TimeUnit.SECONDS), "expected to receive a text response");
             assertEquals("ack", got.get());
         }
     }
@@ -93,7 +93,7 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) { r2.set(((TextWebSocketFrame) m).text()); latch.countDown(); } },
                     c -> bothReady.countDown());
             s.channels.add(c1); s.channels.add(c2);
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "两个客户端都应收到广播");
+            assertTrue(latch.await(5, TimeUnit.SECONDS), "both clients should receive the broadcast");
             assertEquals("ack", r1.get());
             assertEquals("ack", r2.get());
         }
@@ -113,8 +113,8 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) secondReceived.countDown(); }, null);
             first.channels.add(firstClient);
             second.channels.add(secondClient);
-            assertTrue(firstReceived.await(5, TimeUnit.SECONDS), "广播应送达同一 Mock Server 的客户端");
-            assertEquals(1, secondReceived.getCount(), "广播不能送达其他 Mock Server 的客户端");
+            assertTrue(firstReceived.await(5, TimeUnit.SECONDS), "broadcast should reach clients of the same Mock Server");
+            assertEquals(1, secondReceived.getCount(), "broadcast must not reach clients of another Mock Server");
         }
     }
 
@@ -133,11 +133,11 @@ class WebSocketBranchLoopTest {
             Channel channel = connect(port, group, "/events",
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) unexpected.countDown(); },
                     c -> c.writeAndFlush(new TextWebSocketFrame("{\"msg\":\"nope\"}")));
-            // 给服务端一个确定的处理窗口：有界等待替代固定 sleep（超时即视为“确实未收到业务帧”）
-            // 收到业务帧即刻结束等待（断言会失败）；未收到则等满窗口后断言连接仍存活
+            // Give the server a definite processing window: bounded wait instead of a fixed sleep (timeout means "no business frame was indeed received")
+            // Receiving a business frame ends the wait immediately (the assertion will fail); if none arrives, wait out the window and assert the connection is still alive
             awaitCondition(() -> unexpected.getCount() == 0 || !channel.isActive(), 800);
-            assertTrue(channel.isActive(), "场景未命中连接应保持");
-            assertEquals(1, unexpected.getCount(), "不应收到业务帧");
+            assertTrue(channel.isActive(), "connection should stay open on scene miss");
+            assertEquals(1, unexpected.getCount(), "should not receive a business frame");
             channel.close().sync();
         } finally {
             group.shutdownGracefully();
@@ -216,7 +216,7 @@ class WebSocketBranchLoopTest {
         try (ServerSocket socket = new ServerSocket(0)) { return socket.getLocalPort(); }
     }
 
-    /** 有界条件等待：满足条件立即返回，超时才失败（替代固定 sleep，规范「测试」规则 6）。 */
+    /** Bounded condition wait: returns as soon as the condition holds, only fails on timeout (replaces fixed sleep; spec "Testing" rule 6). */
     private static boolean awaitCondition(java.util.function.BooleanSupplier condition, long timeoutMillis) {
         long deadline = System.currentTimeMillis() + timeoutMillis;
         while (System.currentTimeMillis() < deadline) {

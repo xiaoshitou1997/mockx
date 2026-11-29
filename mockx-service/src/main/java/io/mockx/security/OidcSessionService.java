@@ -15,12 +15,13 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * OIDC 登录会话支撑：
- * 1. 一次性登录码——授权码流程成功后签发 256bit 随机码（Redis 60s 单次有效），前端持码换会话
- *    Cookie，JWT 不再经 URL 回传（浏览器历史/代理日志泄露面归零）；
- * 2. id_token 存档——按用户保存最近一次 OIDC 登录的 id_token（TTL 对齐会话有效期），
- *    登出时构造 IdP end_session 联邦登出地址。
- * Redis 可用时持久化，不可用时退化为进程内 Map（与 TokenBlacklistService 同策略）。
+ * OIDC login session support:
+ * 1. One-time login code — after the authorization code flow succeeds, issues a 256-bit random code (Redis, 60s,
+ *    single use); the frontend exchanges the code for a session cookie, and the JWT is no longer passed through
+ *    the URL (eliminating the browser-history/proxy-log leak surface);
+ * 2. id_token archive — saves the id_token of the most recent OIDC login per user (TTL aligned with session
+ *    lifetime), used at logout to build the IdP end_session federated logout URL.
+ * Persists to Redis when available; degrades to an in-process Map otherwise (same strategy as TokenBlacklistService).
  */
 @Service
 public class OidcSessionService {
@@ -43,13 +44,7 @@ public class OidcSessionService {
         this.clientRegistrationRepository = clientRegistrationRepository;
     }
 
-    /** 测试便捷构造：无 Redis、无 IdP 元数据。 */
-    public OidcSessionService() {
-        this.redis = null;
-        this.clientRegistrationRepository = null;
-    }
-
-    /** 签发一次性登录码，value 为待交换的 JWT；60s 单次有效。 */
+    /** Issues a one-time login code whose value is the JWT to be exchanged; valid for 60s, single use. */
     public String issueLoginCode(String jwt) {
         byte[] bytes = new byte[CODE_BYTES];
         random.nextBytes(bytes);
@@ -59,14 +54,14 @@ public class OidcSessionService {
                 redis.opsForValue().set(CODE_KEY_PREFIX + code, jwt, CODE_TTL);
                 return code;
             } catch (Exception e) {
-                log.warn("写入 Redis OIDC 一次性码失败，退化为进程内存放", e);
+                log.warn("Failed to write OIDC one-time code to Redis, falling back to in-process storage", e);
             }
         }
         localCodes.put(code, new LoginCode(jwt, System.currentTimeMillis() + CODE_TTL.toMillis()));
         return code;
     }
 
-    /** 原子消费一次性码；无效/过期/已用返回 null。 */
+    /** Atomically consumes the one-time code; returns null if invalid, expired, or already used. */
     public String consumeLoginCode(String code) {
         if (code == null || code.isBlank()) {
             return null;
@@ -75,7 +70,7 @@ public class OidcSessionService {
             try {
                 return redis.opsForValue().getAndDelete(CODE_KEY_PREFIX + code);
             } catch (Exception e) {
-                log.warn("读取 Redis OIDC 一次性码失败，退化为进程内校验", e);
+                log.warn("Failed to read OIDC one-time code from Redis, falling back to in-process verification", e);
             }
         }
         LoginCode entry = localCodes.remove(code);
@@ -85,7 +80,7 @@ public class OidcSessionService {
         return entry.jwt();
     }
 
-    /** 存档 id_token 供联邦登出使用，TTL 对齐会话有效期。 */
+    /** Archives the id_token for federated logout; TTL aligned with session lifetime. */
     public void storeIdToken(Long userId, String idToken, Duration ttl) {
         if (idToken == null || idToken.isBlank()) {
             return;
@@ -95,7 +90,7 @@ public class OidcSessionService {
                 redis.opsForValue().set(ID_TOKEN_KEY_PREFIX + userId, idToken, ttl);
                 return;
             } catch (Exception e) {
-                log.warn("写入 Redis id_token 存档失败，退化为进程内存放", e);
+                log.warn("Failed to write id_token archive to Redis, falling back to in-process storage", e);
             }
         }
         localIdTokens.put(String.valueOf(userId), new ExpiringValue(idToken, System.currentTimeMillis() + ttl.toMillis()));
@@ -106,7 +101,7 @@ public class OidcSessionService {
             try {
                 return redis.opsForValue().get(ID_TOKEN_KEY_PREFIX + userId);
             } catch (Exception e) {
-                log.warn("读取 Redis id_token 存档失败，退化为进程内校验", e);
+                log.warn("Failed to read id_token archive from Redis, falling back to in-process verification", e);
             }
         }
         ExpiringValue value = localIdTokens.get(String.valueOf(userId));
@@ -124,22 +119,22 @@ public class OidcSessionService {
             try {
                 redis.delete(ID_TOKEN_KEY_PREFIX + userId);
             } catch (Exception e) {
-                log.warn("删除 Redis id_token 存档失败", e);
+                log.warn("Failed to delete id_token archive from Redis", e);
             }
         }
         localIdTokens.remove(String.valueOf(userId));
     }
 
     /**
-     * 构造 IdP 联邦登出地址（end_session_endpoint + id_token_hint + 回跳地址）。
-     * IdP 元数据缺失或该用户无 id_token 存档时返回 null（仅本地登出）。
+     * Builds the IdP federated logout URL (end_session_endpoint + id_token_hint + post-logout redirect).
+     * Returns null when IdP metadata is missing or the user has no archived id_token (local logout only).
      */
     public String buildEndSessionUrl(Long userId, String appBaseUrl) {
         String idToken = getIdToken(userId);
         if (idToken == null || clientRegistrationRepository == null) {
             return null;
         }
-        // 单 IdP 接入（application.yml: logto）；多 IdP 时按主体来源路由
+        // Single IdP integration (application.yml: logto); with multiple IdPs, route by principal origin
         ClientRegistration registration = clientRegistrationRepository.findByRegistrationId("logto");
         if (registration == null) {
             return null;

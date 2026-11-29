@@ -18,13 +18,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 
+import java.util.UUID;
 /**
- * OIDC（Logto）授权码流程成功回调：
- * claims.sub → JIT 建号（用户名 oidc_&lt;sub&gt;，默认 USER，密码不可用）→ 签发 MockX JWT →
- * 一次性登录码（Redis 60s 单次有效）→ 302 回前端 /oidc-callback?code=...，
- * 前端持码调 /api/auth/oidc/exchange 换取 HttpOnly 会话 Cookie——JWT 不经 URL 回传。
- * id_token 同步存档（TTL 对齐会话有效期）供登出时构造 IdP 联邦登出地址。
- * 双通道设计：本地密码登录不受影响。
+ * OIDC (Logto) authorization code flow success callback:
+ * claims.sub → JIT account creation (username oidc_&lt;sub&gt;, default USER, password unusable) → issue a MockX JWT →
+ * one-time login code (Redis, 60s, single use) → 302 back to the frontend at /oidc-callback?code=...;
+ * the frontend calls /api/auth/oidc/exchange with the code to obtain an HttpOnly session cookie — the JWT is never
+ * passed back through the URL.
+ * The id_token is archived as well (TTL aligned with session lifetime) so logout can build the IdP federated logout URL.
+ * Dual-channel design: local password login is unaffected.
  */
 @Component
 public class OidcLoginSuccessHandler implements AuthenticationSuccessHandler {
@@ -67,13 +69,13 @@ public class OidcLoginSuccessHandler implements AuthenticationSuccessHandler {
         String username = "oidc_" + sub;
         String name = firstNonBlank(claims.get("name"), claims.get("username"), claims.get("email"), username);
 
-        // JIT：不存在则建号（默认 USER 角色）；存在则直接取用（sub 全局唯一，幂等）
+        // JIT: create the account if it does not exist (default USER role); otherwise take it as-is (sub is globally unique, idempotent)
         boolean exists = userService.getByUsername(username) != null;
         if (!exists) {
-            userService.register(username, java.util.UUID.randomUUID().toString(), name);
+            userService.register(username, UUID.randomUUID().toString(), name);
         }
         var user = userService.getByUsername(username);
-        // 禁用账号不签发会话：统一回前端错误页（与本地登录 USER_DISABLED 语义对齐）
+        // Disabled accounts get no session: uniformly redirect to the frontend error page (aligned with the local login USER_DISABLED semantics)
         if (user == null || user.getStatus() == UserStatus.DISABLED) {
             response.sendRedirect(appBaseUrl + "/oidc-callback?error="
                     + URLEncoder.encode("disabled", StandardCharsets.UTF_8));
@@ -81,7 +83,7 @@ public class OidcLoginSuccessHandler implements AuthenticationSuccessHandler {
         }
 
         String jwt = jwtService.generate(user.getId(), user.getUsername(), user.getRole());
-        // id_token 存档：联邦登出需要 id_token_hint，TTL 对齐会话有效期
+        // Archive the id_token: federated logout needs id_token_hint; TTL aligned with session lifetime
         if (oidcUser.getIdToken() != null) {
             oidcSessionService.storeIdToken(user.getId(), oidcUser.getIdToken().getTokenValue(),
                     Duration.ofMinutes(jwtProperties.getExpireMinutes()));

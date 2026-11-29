@@ -14,8 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 错误码契约校验：code 等于枚举常量名、全集唯一、messageKey 按 error.+code 派生、
- * HTTP 状态非空（规范：唯一性由单元测试扫描全部错误码枚举校验，不设人工号段表）。
+ * Error code contract checks: code equals the enum constant name, the full set is globally unique,
+ * messageKey is derived as error.+code, and HTTP status is non-null
+ * (per the standard: uniqueness is verified by unit tests scanning all error code enums; no manual code-range table is maintained).
  */
 class ErrorCodesTest {
 
@@ -44,7 +45,7 @@ class ErrorCodesTest {
     void codesAreGloballyUnique() {
         Set<String> seen = new HashSet<>();
         for (ErrorCode code : ALL_CODES) {
-            assertTrue(seen.add(code.code()), "重复错误码: " + code.code());
+            assertTrue(seen.add(code.code()), "Duplicate error code: " + code.code());
         }
     }
 
@@ -64,7 +65,7 @@ class ErrorCodesTest {
 
     @Test
     void commonEnumCarriesTheSharedCodes() {
-        // 公共码全集必须包含六个标准 COMMON_* 码；无业务归属的 404 兜底码（COMMON_NOT_FOUND）为附加项
+        // The common code set must contain the six standard COMMON_* codes; the 404 fallback code with no business owner (COMMON_NOT_FOUND) is an extra
         Set<String> common = new HashSet<>();
         for (CommonErrorCodeEnum code : CommonErrorCodeEnum.values()) {
             common.add(code.code());
@@ -72,7 +73,7 @@ class ErrorCodesTest {
         for (String expected : new String[]{
                 "COMMON_INTERNAL_ERROR", "COMMON_PARAM_INVALID", "COMMON_UNAUTHORIZED",
                 "COMMON_SESSION_EXPIRED", "COMMON_LOGIN_FAILED", "COMMON_FORBIDDEN"}) {
-            assertTrue(common.contains(expected), "缺少公共错误码: " + expected);
+            assertTrue(common.contains(expected), "Missing common error code: " + expected);
         }
     }
 }

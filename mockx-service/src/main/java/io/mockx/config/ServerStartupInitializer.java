@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 应用重启后恢复上次处于 RUNNING 状态的 mock server。
+ * Restores mock servers that were in the RUNNING state before the application restart.
  */
 @Component
 public class ServerStartupInitializer implements ApplicationRunner {
@@ -39,11 +39,11 @@ public class ServerStartupInitializer implements ApplicationRunner {
                 success++;
             } catch (Exception e) {
                 failed++;
-                log.warn("恢复运行中 Server 失败: id={}", server.getId(), e);
+                log.warn("Failed to restore running server: id={}", server.getId(), e);
             }
         }
         if (!servers.isEmpty()) {
-            log.info("运行中 Server 恢复完成: total={} success={} failed={}", servers.size(), success, failed);
+            log.info("Running-server restore finished: total={} success={} failed={}", servers.size(), success, failed);
         }
     }
 }

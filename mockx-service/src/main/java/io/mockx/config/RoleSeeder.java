@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.boot.ApplicationArguments;
 @Component
 public class RoleSeeder implements ApplicationRunner {
 
@@ -30,11 +31,12 @@ public class RoleSeeder implements ApplicationRunner {
     }
 
     @Override
-    public void run(org.springframework.boot.ApplicationArguments args) {
+    public void run(ApplicationArguments args) {
         seedPermissions();
-        // ADMIN 为纯管理角色（2026-09-20 裁决，收回 2026-09"兼具普通用户"裁决）：
-        // 仅保留管理运营 + 全平台业务配置只读浏览权限，不含任何业务写权限；业务操作请使用普通用户账号。
-        seedIfAbsent("ADMIN", "系统管理员（管理运营，业务配置只读）", true, new HashSet<>(Arrays.asList(
+        // ADMIN is a pure administration role (ruling of 2026-09-20, superseding the 2026-09 ruling of "also a regular user"):
+        // it keeps only operations management plus read-only browsing of platform-wide business config, with no business write
+        // permissions at all; business operations should use a regular user account.
+        seedIfAbsent("ADMIN", "System administrator (operations management, business config read-only)", true, new HashSet<>(Arrays.asList(
                 Permission.USER_VIEW, Permission.USER_CREATE, Permission.USER_UPDATE,
                 Permission.USER_DISABLE, Permission.USER_RESET_PASSWORD,
                 Permission.ROLE_VIEW, Permission.ROLE_UPDATE,
@@ -45,7 +47,7 @@ public class RoleSeeder implements ApplicationRunner {
                 Permission.DIAMETER_DICT_MANAGE, Permission.SCRIPT_VIEW
         )));
 
-        seedIfAbsent("USER", "普通用户（管理自己的 Server/Endpoint/Scene）", true, new HashSet<>(Arrays.asList(
+        seedIfAbsent("USER", "Regular user (manages own servers/endpoints/scenes)", true, new HashSet<>(Arrays.asList(
                 Permission.SERVER_LIST, Permission.SERVER_VIEW,
                 Permission.SERVER_CREATE, Permission.SERVER_UPDATE, Permission.SERVER_DELETE,
                 Permission.SERVER_START_STOP, Permission.SERVER_CLONE,
@@ -68,7 +70,7 @@ public class RoleSeeder implements ApplicationRunner {
             RoleEntity role = RoleEntity.of(name, description, isSystem);
             role.setPermissions(new HashSet<>(permissionRepository.findByCodeIn(permissions)));
             roleRepository.save(role);
-            log.info("已种入角色: {} ({} 个权限)", name, permissions.size());
+            log.info("Role seeded: {} ({} permissions)", name, permissions.size());
         }
     }
 

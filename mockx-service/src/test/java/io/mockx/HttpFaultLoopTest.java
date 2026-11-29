@@ -20,8 +20,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * HTTP 故障注入 / 错误分支闭环验收：真实 Netty 服务器 + HttpClient 触发
- * 场景命中、场景未命中、端点未命中、请求校验失败、路径变量、自定义 header/content-type、故障注入。
+ * HTTP fault injection / error branch end-to-end acceptance: a real Netty server + HttpClient trigger
+ * scene hit, scene miss, endpoint miss, request validation failure, path variables, custom headers/content-type, and fault injection.
  */
 class HttpFaultLoopTest {
 
@@ -29,7 +29,7 @@ class HttpFaultLoopTest {
     void sceneMissReturns404() throws Exception {
         int port = freePort();
         HttpProtocolServer server = new HttpProtocolServer(serverEntity(1L, port));
-        // 端点存在但没有任何 Scene → "No matching scene"
+        // Endpoint exists but has no Scene -> "No matching scene"
         apply(server, endpoint("GET", "/api/hello"), null);
         server.start();
         try {
@@ -61,9 +61,9 @@ class HttpFaultLoopTest {
         apply(server, e, null);
         server.start();
         try {
-            // 缺少必填 query 参数 → 400
+            // Missing required query parameter -> 400
             assertEquals(400, httpRequest("POST", "http://127.0.0.1:" + port + "/api/require", null));
-            // 提供则放行（无 scene → 404 No matching scene）
+            // Provided passes validation (no scene -> 404 No matching scene)
             assertEquals(404, httpRequest("POST", "http://127.0.0.1:" + port + "/api/require?key=x", null));
         } finally {
             server.stop();
@@ -174,10 +174,9 @@ class HttpFaultLoopTest {
         try {
             try {
                 int code = httpGet("http://127.0.0.1:" + port + "/api/reset");
-                // 某些环境因复用连接可能返回 200；这里不强断言错误码
-                System.out.println("reset fault code=" + code);
+                // Some environments may return 200 due to connection reuse; we do not strongly assert the error code here
             } catch (Exception e) {
-                // 预期连接被重置
+                // Expected: connection reset
             }
         } finally {
             server.stop();

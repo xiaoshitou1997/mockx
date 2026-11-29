@@ -70,11 +70,11 @@ public class SnmpCommandResponder implements CommandResponder {
         boolean v1Trap = message instanceof PDUv1;
         OID requestOid;
         if (v1Trap) {
-            // v1 Trap：主体标识为 enterprise OID，附带 generic/specific trap 编号
+            // v1 Trap: the primary identifier is the enterprise OID, along with generic/specific trap numbers
             PDUv1 v1Pdu = (PDUv1) message;
             requestOid = v1Pdu.getEnterprise();
         } else if (isTrap || isInform) {
-            // v2c：主 OID 取 snmpTrapOID varbind（首个 varbind 是 sysUpTime，不能用作匹配键）
+            // v2c: primary OID comes from the snmpTrapOID varbind (the first varbind is sysUpTime and cannot be used as the match key)
             requestOid = snmpTrapOidOf(message);
         } else {
             requestOid = message.get(0).getOid();
@@ -115,7 +115,7 @@ public class SnmpCommandResponder implements CommandResponder {
             requestPayload.put("value", String.valueOf(message.get(0).getVariable()));
         }
 
-        // Trap 无应答（RFC 1157/3416）：MockX 作为 Trap Sink 只落日志；命中/未命中用于排障可见性
+        // Traps get no reply (RFC 1157/3416): MockX acts as a Trap Sink and only logs; match/miss status aids troubleshooting visibility
         if (isTrap) {
             EndpointEntity endpoint = resolveEndpoint(pduType, requestOid);
             if (endpoint == null) {
@@ -201,14 +201,14 @@ public class SnmpCommandResponder implements CommandResponder {
                 }
             }
             if (fault != null) {
-                // Inform 故障注入 = 不应答（管理端按 RFC 3416 重试），Trap 分支已在上方返回
+                // Inform fault injection = no reply (the manager retries per RFC 3416); the Trap branch already returned above
                 record(traceId, endpointId, sceneId, requestPayload, responsePayload,
                         RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
                 return;
             }
             buildSceneResponse(responseMessage, responsePayload, endpoint, requestOid, pduType);
             if (isInform) {
-                // RFC 3416 Inform 应答：回显请求 varbinds（命中项的值由场景覆盖）
+                // RFC 3416 Inform response: echo the request varbinds (values of matched entries are overridden by the scene)
                 echoVarbinds(responseMessage, message, requestOid);
             }
             sendResponse(event, responseMessage);
@@ -256,7 +256,7 @@ public class SnmpCommandResponder implements CommandResponder {
                     new StatusInformation());
             event.setProcessed(true);
         } catch (MessageException e) {
-            log.warn("发送 SNMP 响应失败", e);
+            log.warn("Failed to send SNMP response", e);
         }
     }
 
@@ -346,7 +346,7 @@ public class SnmpCommandResponder implements CommandResponder {
         }
     }
 
-    /** v2c Trap/Inform 主 OID：取 snmpTrapOID(1.3.6.1.6.3.1.1.6.1) varbind 的值；缺失时回落首个 varbind。 */
+    /** Primary OID for v2c Trap/Inform: takes the snmpTrapOID(1.3.6.1.6.3.1.1.6.1) varbind value; falls back to the first varbind if missing. */
     private static OID snmpTrapOidOf(PDU message) {
         for (VariableBinding vb : message.toArray()) {
             if (SnmpConstants.snmpTrapOID.equals(vb.getOid()) && vb.getVariable() instanceof OID) {
@@ -356,7 +356,7 @@ public class SnmpCommandResponder implements CommandResponder {
         return message.size() > 0 ? message.get(0).getOid() : null;
     }
 
-    /** Inform 应答回显：追加请求中除主 OID/snmpTrapOID 之外的 varbinds（RFC 3416 语义；命中项已由场景 VB 承载）。 */
+    /** Inform reply echo: appends request varbinds other than the primary OID/snmpTrapOID (RFC 3416 semantics; matched entries are already carried by the scene VB). */
     private static void echoVarbinds(PDU responseMessage, PDU request, OID primaryOid) {
         for (VariableBinding vb : request.toArray()) {
             if (SnmpConstants.snmpTrapOID.equals(vb.getOid())) {

@@ -18,17 +18,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 真实隔离 PostgreSQL 集成测试（Testcontainers）。
+ * Real isolated PostgreSQL integration test (Testcontainers).
  *
- * <p>存在价值：H2 无法验证 PostgreSQL 方言相关的库层语义——本类专门验证规范化迁移
- * 在真实 PG 上生效，而不是靠 H2 近似：</p>
+ * <p>Why this exists: H2 cannot verify PostgreSQL-dialect database-layer semantics — this class
+ * specifically verifies that the normalization migrations take effect on real PG instead of
+ * relying on H2 approximations:</p>
  * <ul>
- *   <li>V2：{@code servers(workspace_id, name)} 唯一索引能真正拦住并发重复写入；</li>
- *   <li>V3：{@code created_by/updated_by} 审计列存在且可为 NULL（启动期播种写入无主体）。</li>
+ *   <li>V2: the {@code servers(workspace_id, name)} unique index genuinely blocks concurrent duplicate writes;</li>
+ *   <li>V3: the {@code created_by/updated_by} audit columns exist and are nullable (startup seeding writes have no actor).</li>
  * </ul>
  *
- * <p>宿主无 Docker 时整类跳过（规范：宿主不运行 Docker，受控 CI 才跑容器）；CI 的
- * bare-metal runner 有 Docker，因此这条断言在流水线中真实执行。</p>
+ * <p>The whole class is skipped when the host has no Docker (rule: the host does not run Docker;
+ * only controlled CI runs containers); CI's bare-metal runner has Docker, so this assertion
+ * really executes in the pipeline.</p>
  */
 @Testcontainers(disabledWithoutDocker = true)
 @DataJpaTest(properties = "spring.flyway.enabled=false")
@@ -42,7 +44,7 @@ class ServerSchemaPostgresIntegrationTest {
 
     @Test
     void v2UniqueIndexRejectsDuplicateNameInSameWorkspace() {
-        // 模拟 V2 迁移建立的唯一索引（@DataJpaTest 用 ddl-auto 建表，索引需显式补建）
+        // Recreate the unique index established by the V2 migration (@DataJpaTest creates tables via ddl-auto, so the index must be added explicitly)
         jdbc.execute("create unique index if not exists uk_servers_workspace_name on servers (workspace_id, name)");
         insertServer(1L, "dup-name");
 
@@ -68,9 +70,9 @@ class ServerSchemaPostgresIntegrationTest {
                 "select column_name, is_nullable from information_schema.columns "
                         + "where table_schema = 'public' and table_name = 'servers' "
                         + "and column_name in ('created_by','updated_by')");
-        assertEquals(2, columns.size(), "审计操作人列应存在: " + columns);
+        assertEquals(2, columns.size(), "audit actor columns should exist: " + columns);
         assertTrue(columns.stream().allMatch(c -> "YES".equalsIgnoreCase(String.valueOf(c.get("is_nullable")))),
-                "无认证主体的写入允许为空: " + columns);
+                "writes without an authenticated actor are allowed to be null: " + columns);
     }
 
     private void insertServer(long workspaceId, String name) {

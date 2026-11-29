@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** PROTO-03：SNMP Trap Sink（v1/v2c 只落日志不应答）与 Inform 应答（RFC 3416 回显）wire 级回路。 */
+/** PROTO-03: wire-level loop for SNMP Trap sink (v1/v2c logged only, no reply) and Inform reply (RFC 3416 echo). */
 class SnmpTrapInformLoopTest {
 
     private static final String TRAP_OID_MATCHED = "1.3.6.1.6.3.1.1.5.4";
@@ -90,12 +90,12 @@ class SnmpTrapInformLoopTest {
         inform.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID(INFORM_OID)));
         inform.add(new VariableBinding(new OID("1.3.6.1.4.1.99.1"), new OctetString("payload-x")));
         ResponseEvent event = manager.send(inform, target());
-        assertNotNull(event.getResponse(), "Inform 应答缺失（RFC 3416 要求 RESPONSE）");
+        assertNotNull(event.getResponse(), "missing Inform response (RFC 3416 requires a RESPONSE)");
         PDU response = event.getResponse();
         assertEquals(PDU.RESPONSE, response.getType());
         assertEquals(inform.getRequestID(), response.getRequestID());
-        // 回显语义：应答 varbind 覆盖请求全部 OID（命中项值由场景提供）
-        assertEquals(inform.size(), response.size(), "Inform 应答应回显全部 varbind");
+        // Echo semantics: the response varbinds must cover all request OIDs (matched values are provided by the scene)
+        assertEquals(inform.size(), response.size(), "Inform response should echo all varbinds");
     }
 
     @Test
@@ -106,9 +106,9 @@ class SnmpTrapInformLoopTest {
         trap.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID(TRAP_OID_MATCHED)));
         manager.send(trap, target());
         RequestLogEvent recorded = awaitRecord("TRAP");
-        assertNotNull(recorded, "v2c Trap 应落请求日志");
+        assertNotNull(recorded, "v2c Trap should be recorded in the request log");
         assertEquals(RequestLogStatusMatcher.MATCHED, recorded.getStatus());
-        assertEquals(TRAP_OID_MATCHED, recorded.getRequestPayload().get("oid"), "主 OID 应取 snmpTrapOID 而非首个 varbind(sysUpTime)");
+        assertEquals(TRAP_OID_MATCHED, recorded.getRequestPayload().get("oid"), "primary OID should come from snmpTrapOID, not the first varbind (sysUpTime)");
         assertNotNull(recorded.getRequestPayload().get("varbinds"));
     }
 
@@ -121,10 +121,10 @@ class SnmpTrapInformLoopTest {
         v1Trap.setSpecificTrap(7);
         v1Trap.setAgentAddress(new IpAddress("127.0.0.1"));
         v1Trap.add(new VariableBinding(new OID("1.3.6.1.4.1.8072.999.1"), new OctetString("v1")));
-        // v1 Trap 必须以 v1 消息版本发送（v2c target 会与 V1TRAP PDU 不匹配）
+        // A v1 Trap must be sent with the v1 message version (a v2c target would not match the V1TRAP PDU)
         manager.send(v1Trap, target(SnmpConstants.version1));
         RequestLogEvent recorded = awaitRecord("TRAP");
-        assertNotNull(recorded, "v1 Trap 应落请求日志");
+        assertNotNull(recorded, "v1 Trap should be recorded in the request log");
         assertEquals("1.3.6.1.4.1.8072.999", recorded.getRequestPayload().get("oid"));
         assertEquals(7, recorded.getRequestPayload().get("specific_trap"));
     }
@@ -137,7 +137,7 @@ class SnmpTrapInformLoopTest {
         trap.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID("1.3.6.1.6.3.1.1.5.99")));
         manager.send(trap, target());
         RequestLogEvent recorded = awaitRecord("TRAP");
-        assertNotNull(recorded, "未命中 Trap 也应落日志（排障可见性）");
+        assertNotNull(recorded, "unmatched Trap should also be logged (troubleshooting visibility)");
         assertEquals(RequestLogStatusMatcher.ENDPOINT_MISS, recorded.getStatus());
     }
 
@@ -170,7 +170,7 @@ class SnmpTrapInformLoopTest {
         return null;
     }
 
-    /** 避免在断言里直接 import 枚举造成与状态常量混淆的别名。 */
+    /** Alias that avoids importing the enum directly into assertions, which could be confused with the status constants. */
     private static final class RequestLogStatusMatcher {
         static final Object MATCHED = io.mockx.protocol.log.RequestLogStatus.MATCHED;
         static final Object ENDPOINT_MISS = io.mockx.protocol.log.RequestLogStatus.ENDPOINT_MISS;

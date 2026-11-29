@@ -3,8 +3,9 @@ package io.mockx.util;
 import java.util.ArrayList;
 import java.time.ZonedDateTime;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.jayway.jsonpath.JsonPath;
+import org.springframework.stereotype.Component;
+import static io.mockx.util.JsonUtils.defaultMapper;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -18,42 +19,43 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
- * Scene condition 求值：空值忽略、简单类型精确匹配、对象子集匹配、数组包含匹配，
- * 并支持 WireMock 风格的操作符（matches/contains/absent/doesNotContain/doesNotMatch/
- * greaterThan/lessThan/before/after 等）。
+ * Scene condition evaluation: blank values ignored, exact matching for simple types, subset matching for objects, containment matching for arrays,
+ * plus WireMock-style operators (matches/contains/absent/doesNotContain/doesNotMatch/
+ * greaterThan/lessThan/before/after, etc.).
  */
-public final class MatchUtils {
+@Component
+public class MatchUtils {
 
-    private static final ObjectMapper CANONICAL = new ObjectMapper()
-            .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
+    private static volatile ObjectMapper canonicalMapper = defaultMapper();
+
+    public MatchUtils(ObjectMapper objectMapper) {
+        MatchUtils.canonicalMapper = objectMapper;
+    }
 
     /**
-     * 已识别的操作符 key。condition 叶子节点的 Map 若 key 全部在此集合内，按操作符匹配。
+     * Recognized operator keys. If every key of a condition leaf node's Map is in this set, it is matched as operators.
      */
     private static final Set<String> OPERATORS = new HashSet<>(Arrays.asList(
             "equalTo", "equalToIgnoringCase", "matches", "contains", "doesNotContain",
             "doesNotMatch", "absent", "greaterThan", "lessThan", "before", "after", "jsonPath"
     ));
 
-    private MatchUtils() {
-    }
-
     /**
-     * 归一化 condition 的 canonical 字符串，用于同 Endpoint 下 Scene 精确重复判重。
-     * 递归按 key 排序、剔除空值，结构相同即返回相同字符串。
+     * Normalizes a condition into its canonical string, used to detect exact duplicate Scenes under the same Endpoint.
+     * Recursively sorts by key and prunes blank values; structurally identical conditions yield the same string.
      */
     public static String canonicalCondition(Map<String, Object> condition) {
         try {
             Object pruned = prune(condition);
             Object root = pruned == null ? new TreeMap<String, Object>() : pruned;
-            return CANONICAL.writeValueAsString(root);
+            return canonicalMapper.writeValueAsString(root);
         } catch (Exception e) {
-            throw new IllegalStateException("计算 condition canonical 失败", e);
+            throw new IllegalStateException("Failed to compute condition canonical form", e);
         }
     }
 
     /**
-     * 判断实际请求是否满足匹配条件（子集匹配 + 操作符匹配）。
+     * Determines whether the actual request satisfies the match conditions (subset matching + operator matching).
      */
     public static boolean matches(Object expected, Object actual) {
         if (isBlankValue(expected)) {
@@ -104,7 +106,7 @@ public final class MatchUtils {
     }
 
     /**
-     * Map 的所有 key 都在已知操作符集合内 → 当操作符 Map 处理。
+     * All keys of the Map are in the known operator set -> treat it as an operator Map.
      */
     private static boolean isOperatorMap(Map<?, ?> map) {
         if (map.isEmpty()) return false;
@@ -114,28 +116,34 @@ public final class MatchUtils {
         return true;
     }
 
+
+
     /**
-     * 对实际值应用操作符。
+     * Applies operators to the actual value.
      */
     private static boolean applyOperators(Map<?, ?> ops, Object actual) {
         Object value = actual;
-        if (ops.containsKey("jsonPath")) {
-            value = readJsonPath(actual, String.valueOf(ops.get("jsonPath")));
-            if (value == null) {
-                return false;
+        for (Map.Entry<?, ?> e : ops.entrySet()) {
+            if ("jsonPath".equals(e.getKey())) {
+                value = readJsonPath(actual, String.valueOf(e.getValue()));
+                if (value == null) {
+                    return false;
+                }
+                break;
             }
         }
-        if (ops.containsKey("absent")) {
-            boolean expectAbsent = Boolean.TRUE.equals(ops.get("absent"));
-            return expectAbsent ? isBlankValue(value) : !isBlankValue(value);
+        for (Map.Entry<?, ?> e : ops.entrySet()) {
+            if ("absent".equals(e.getKey())) {
+                boolean expectAbsent = Boolean.TRUE.equals(e.getValue());
+                return expectAbsent ? isBlankValue(value) : !isBlankValue(value);
+            }
         }
         for (Map.Entry<?, ?> e : ops.entrySet()) {
             String op = String.valueOf(e.getKey());
             if ("jsonPath".equals(op)) {
                 continue;
             }
-            Object expected = e.getValue();
-            if (!applyOperator(op, expected, value)) return false;
+            if (!applyOperator(op, e.getValue(), value)) return false;
         }
         return true;
     }
@@ -232,7 +240,7 @@ public final class MatchUtils {
     }
 
     /**
-     * 判断值是否为"空"（参与匹配时忽略）。
+     * Determines whether a value is "blank" (ignored during matching).
      */
     public static boolean isBlankValue(Object v) {
         if (v == null) {
@@ -251,7 +259,7 @@ public final class MatchUtils {
     }
 
     /**
-     * 递归剔除空字段、按 key 排序，得到用于 canonical 比对的归一化结构。
+     * Recursively prunes blank fields and sorts by key, producing the normalized structure for canonical comparison.
      */
     @SuppressWarnings("unchecked")
     private static Object prune(Object value) {
@@ -275,5 +283,10 @@ public final class MatchUtils {
             return result;
         }
         return value;
+    }
+
+    /** Test seam: pure unit tests run without the Spring container and inject the mapper explicitly. */
+    public static void setMapperForTesting(ObjectMapper objectMapper) {
+        canonicalMapper = objectMapper;
     }
 }

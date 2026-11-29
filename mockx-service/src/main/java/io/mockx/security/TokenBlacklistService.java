@@ -12,9 +12,11 @@ import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.beans.factory.ObjectProvider;
 /**
- * 登出 token 黑名单：logout 时按 token 指纹拉黑，鉴权过滤器先查黑名单。
- * Redis 可用时持久化（重启不失效），不可用时退化为进程内 Map。
+ * Logout token blacklist: blacklists by token fingerprint at logout; the auth filter checks the blacklist first.
+ * Persists to Redis when available (survives restarts); degrades to an in-process Map otherwise.
  */
 @Service
 public class TokenBlacklistService {
@@ -22,30 +24,25 @@ public class TokenBlacklistService {
     private static final Logger log = LoggerFactory.getLogger(TokenBlacklistService.class);
     private static final String KEY_PREFIX = "mockx:token-blacklist:";
 
-    private final org.springframework.data.redis.core.StringRedisTemplate redis;
+    private final StringRedisTemplate redis;
     private final Map<String, Long> local = new ConcurrentHashMap<>();
 
-    public TokenBlacklistService(org.springframework.beans.factory.ObjectProvider<org.springframework.data.redis.core.StringRedisTemplate> redisProvider) {
+    public TokenBlacklistService(ObjectProvider<StringRedisTemplate> redisProvider) {
         this.redis = redisProvider.getIfAvailable();
-    }
-
-    /** 测试便捷构造：无 Redis，仅进程内黑名单。 */
-    public TokenBlacklistService() {
-        this.redis = null;
     }
 
     public void revoke(Claims claims, String rawToken) {
         String fingerprint = fingerprint(claims, rawToken);
         long ttlMillis = remainingMillis(claims);
         if (ttlMillis <= 0) {
-            return; // 已过期的 token 无需拉黑
+            return; // Already-expired tokens need no blacklisting
         }
         if (redis != null) {
             try {
                 redis.opsForValue().set(KEY_PREFIX + fingerprint, "1", Duration.ofMillis(ttlMillis));
                 return;
             } catch (Exception e) {
-                log.warn("写入 Redis 黑名单失败，退化为进程内黑名单", e);
+                log.warn("Failed to write blacklist to Redis, falling back to in-process blacklist", e);
             }
         }
         local.put(fingerprint, System.currentTimeMillis() + ttlMillis);
@@ -59,7 +56,7 @@ public class TokenBlacklistService {
                     return true;
                 }
             } catch (Exception e) {
-                // Redis 不可用时退化为本地判断，但必须记录失败（规范条款14/16：不静默降级）
+                // Falls back to local judgment when Redis is unavailable, but the failure must be logged (standards clauses 14/16: no silent degradation)
                 log.warn("Token blacklist Redis check failed, fallback to local: {}", e.getMessage());
             }
         }
@@ -98,7 +95,7 @@ public class TokenBlacklistService {
             }
             return sb.toString();
         } catch (Exception e) {
-            // 摘要算法不可用时退化为原始 token（仍然唯一）
+            // Falls back to the raw token when the digest algorithm is unavailable (still unique)
             return value;
         }
     }

@@ -1,4 +1,11 @@
 package io.mockx.util;
+import org.junit.jupiter.api.BeforeAll;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +17,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MatchUtilsJsonPathTest {
+    @BeforeAll
+    static void initMappers() {
+        ObjectMapper mapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
 
     @Test
     void matchesNestedJsonPathValue() {

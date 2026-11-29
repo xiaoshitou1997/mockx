@@ -21,7 +21,8 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
- * AuthService 鍗曟祴锛氱櫥褰曞け璐ラ槻鏋氫妇銆佺鐢ㄨ处鍙锋嫆缁濄€佸け璐ユ鏁拌秴闄愬悗鐨勯檺娴併€? */
+ * AuthService unit tests: login failure anti-enumeration, disabled account rejection, and throttling after repeated failures.
+ */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
@@ -51,7 +52,7 @@ class AuthServiceTest {
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service().login(new LoginRequest("ghost", "whatever")));
 
-        // 璐﹀彿涓嶅瓨鍦ㄤ笌鍙ｄ护閿欒鍚岀爜锛岄槻璐﹀彿鏋氫妇
+        // Unknown account and wrong password share the same error code to prevent account enumeration
         assertEquals("COMMON_LOGIN_FAILED", ex.getErrorCode().code());
     }
 
@@ -100,7 +101,8 @@ class AuthServiceTest {
         for (int i = 0; i < 10; i++) {
             assertThrows(ServiceException.class, () -> service.login(new LoginRequest("bob", "wrong")));
         }
-        // 绗?11 娆″嵆浣垮彛浠ゆ纭篃搴旇闄愭祦鎷掔粷锛堢獥鍙ｆ湭杩囨湡锛夛紱璇?stub 鍦ㄩ檺娴佸墠缃懡涓悗涓嶄細琚墽琛?        lenient().when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
+        // The 11th attempt is throttled even with the correct password (window not expired); this stub would not be reached because the throttle check fires first.
+        lenient().when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.login(new LoginRequest("bob", "right")));
 

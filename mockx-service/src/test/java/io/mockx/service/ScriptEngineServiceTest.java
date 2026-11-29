@@ -117,7 +117,7 @@ class ScriptEngineServiceTest {
                 () -> service().execute("js", "java.lang.Thread.sleep(100000);", "HTTP", new LinkedHashMap<>()));
         long elapsed = System.currentTimeMillis() - start;
         assertEquals(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT, e.getErrorCode());
-        assertTrue(elapsed >= 1900, "应受 2s 超时约束，实际 " + elapsed + "ms");
+        assertTrue(elapsed >= 1900, "should be bounded by the 2s timeout, actual " + elapsed + "ms");
     }
 
     @Test

@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * SNMP 真实闭环验收：启动 SNMP4J Agent，用 SNMP4J 客户端发起 GET，校验返回配置的 VarBind 值。
+ * SNMP real end-to-end loop acceptance: starts an SNMP4J agent, issues a GET with an SNMP4J client, and verifies the configured VarBind value is returned.
  */
 class SnmpMockLoopTest {
 
@@ -60,7 +60,7 @@ class SnmpMockLoopTest {
             pdu.setType(PDU.GET);
 
             ResponseEvent event = snmp.send(pdu, target);
-            assertNotNull(event.getResponse(), "应收到 SNMP 响应");
+            assertNotNull(event.getResponse(), "should receive an SNMP response");
             String value = event.getResponse().get(0).getVariable().toString();
             assertEquals("MockX SNMP Agent", value);
             assertNotNull(requestLog.get());
@@ -109,8 +109,8 @@ class SnmpMockLoopTest {
             pdu.setType(PDU.GETBULK);
 
             ResponseEvent event = snmp.send(pdu, target);
-            assertNotNull(event.getResponse(), "应收到 GETBULK 响应");
-            assertEquals(3, event.getResponse().size(), "应返回 3 个 VarBinding");
+            assertNotNull(event.getResponse(), "should receive a GETBULK response");
+            assertEquals(3, event.getResponse().size(), "should return 3 VarBindings");
         } finally {
             snmp.close();
             server.stop();

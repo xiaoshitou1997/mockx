@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * DIAMETER 消息与 AVP 的编解码（RFC 6733 二进制格式）。
+ * Encoding and decoding of DIAMETER messages and AVPs (RFC 6733 binary format).
  */
 public final class DiameterCodec {
 
@@ -123,7 +123,7 @@ public final class DiameterCodec {
     private static void encodeAvp(ByteBuf out, String name, Object value) {
         AvpDictionary.Def def = AvpDictionary.byName(name);
         if (def == null) {
-            // 字典外 AVP:支持显式声明 Map{code, vendor_id?, type, value} / {avps:...}
+            // AVP not in the dictionary: supports explicit declaration as Map{code, vendor_id?, type, value} / {avps:...}
             if (value instanceof Map<?, ?>) {
                 Map<String, Object> declared = tryDeclaredAvp((Map<?, ?>) value);
                 if (declared != null) {
@@ -131,7 +131,7 @@ public final class DiameterCodec {
                     return;
                 }
             }
-            log.warn("DIAMETER 响应中 AVP 名称未登记,已忽略: {}", name);
+            log.warn("AVP name not registered in DIAMETER response, ignored: {}", name);
             return;
         }
         ByteBuf data = Unpooled.buffer();
@@ -168,9 +168,9 @@ public final class DiameterCodec {
     }
 
     /**
-     * 字典外 AVP 的显式声明形式:
-     * {"code":9999,"vendor_id":?,"type":"OCTETSTRING","value":...}。
-     * 二进制值可用 value_base64 / value_hex；Grouped AVP 可用 avps: {...} 或 avps: [{...}]。
+     * Explicit declaration form for AVPs not in the dictionary:
+     * {"code":9999,"vendor_id":?,"type":"OCTETSTRING","value":...}.
+     * Binary values can use value_base64 / value_hex; Grouped AVPs can use avps: {...} or avps: [{...}].
      */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> tryDeclaredAvp(Map<?, ?> map) {
@@ -308,7 +308,7 @@ public final class DiameterCodec {
                 encodeAddress(data, String.valueOf(value));
                 break;
             case GROUPED:
-                // 已在 encodeAvp 中处理；此处兜底为空
+                // Already handled in encodeAvp; falls through to empty here
                 break;
         }
     }

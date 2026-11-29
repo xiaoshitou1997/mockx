@@ -13,7 +13,7 @@ import java.net.InetAddress;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * RADIUS UDP 服务:DatagramSocket 收发,secret 从 server 扩展配置读取(默认 testing123)。
+ * RADIUS UDP server: send/receive via DatagramSocket, secret read from the server's extended config (default testing123).
  */
 public class RadiusProtocolServer extends AbstractProtocolServer {
 
@@ -39,13 +39,13 @@ public class RadiusProtocolServer extends AbstractProtocolServer {
             socket.setReuseAddress(true);
             socket.bind(new java.net.InetSocketAddress(InetAddress.getByName(host), server.getPort()));
         } catch (Exception e) {
-            throw new BindException("RADIUS 端口绑定失败: " + server.getPort());
+            throw new BindException("RADIUS port bind failed: " + server.getPort());
         }
         running.set(true);
         worker = new Thread(() -> serve(handler), "radius-server-" + server.getId());
         worker.setDaemon(true);
         worker.start();
-        log.info("RADIUS Server 已启动: id={} port={} secret=***", server.getId(), server.getPort());
+        log.info("RADIUS server started: id={} port={} secret=***", server.getId(), server.getPort());
     }
 
     @Override
@@ -59,7 +59,7 @@ public class RadiusProtocolServer extends AbstractProtocolServer {
             worker.interrupt();
             worker = null;
         }
-        log.info("RADIUS Server 已停止: id={}", server.getId());
+        log.info("RADIUS server stopped: id={}", server.getId());
     }
 
     private void serve(RadiusRequestHandler handler) {
@@ -75,7 +75,7 @@ public class RadiusProtocolServer extends AbstractProtocolServer {
                 }
             } catch (Exception e) {
                 if (running.get()) {
-                    log.warn("RADIUS 处理异常: id={}", server.getId(), e);
+                    log.warn("RADIUS processing error: id={}", server.getId(), e);
                 }
             }
         }

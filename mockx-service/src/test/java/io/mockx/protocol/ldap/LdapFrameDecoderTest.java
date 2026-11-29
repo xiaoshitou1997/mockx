@@ -41,7 +41,7 @@ class LdapFrameDecoderTest {
     @Test
     void partialMultiByteLengthWaitsForMore() {
         EmbeddedChannel channel = new EmbeddedChannel(new LdapFrameDecoder());
-        // 30 82 00 20 → 长度头 4 字节,先给 3 字节
+        // 30 82 00 20 -> the length header is 4 bytes; provide only 3 bytes first
         ByteBuf first = Unpooled.buffer();
         first.writeByte(0x30);
         first.writeByte((byte) 0x82);
@@ -82,7 +82,7 @@ class LdapFrameDecoderTest {
         EmbeddedChannel channel = new EmbeddedChannel(new LdapFrameDecoder());
         ByteBuf bad = Unpooled.buffer();
         bad.writeByte(0x30);
-        bad.writeByte((byte) 0x85); // 5 字节长度非法
+        bad.writeByte((byte) 0x85); // 5-byte length is invalid
         bad.writeByte(0x01);
         bad.writeByte(0x02);
         bad.writeByte(0x03);
@@ -94,7 +94,7 @@ class LdapFrameDecoderTest {
             channel.finishAndReleaseAll();
             fail("expected CorruptedFrameException");
         } catch (Throwable expected) {
-            // EmbeddedChannel 在 write/check/finish 任一环节抛出解码异常
+            // EmbeddedChannel throws the decoding exception at whichever of write/check/finish runs first
         }
     }
 

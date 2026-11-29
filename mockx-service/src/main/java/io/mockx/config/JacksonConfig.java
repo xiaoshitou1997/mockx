@@ -1,15 +1,22 @@
 package io.mockx.config;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Boot 4 默认序列化切到 Jackson 3（tools.jackson），不再自动配置 Jackson 2 ObjectMapper。
- * 项目内 JsonUtils / SecurityConfig / MatchUtils / TemplateSeeder / ManagementService
- * 均依赖 Jackson 2 API（jjwt-jackson 等三方库亦然），显式保留同一实例供注入使用；
- * HTTP 消息转换由 Boot 4 的 Jackson 3 承担，二者注解兼容（com.fasterxml 注解包不变）。
+ * Shared Jackson 2 ObjectMapper bean.
+ *
+ * <p>Boot 4 moved HTTP message conversion to Jackson 3 (tools.jackson); this bean keeps
+ * a single Jackson 2 instance for code that still relies on the Jackson 2 API
+ * (JsonUtils, converters, jjwt-jackson and other third-party libraries). The instance
+ * carries the union of previously scattered local configurations: JavaTimeModule for
+ * LocalDateTime-bearing DTOs (Agent tool results persisted to DB), ISO-8601 date
+ * output, lenient unknown properties (seed files and external payloads), and
+ * key-sorted canonical output (scene condition dedup).</p>
  */
 @Configuration
 public class JacksonConfig {
@@ -18,6 +25,8 @@ public class JacksonConfig {
     public ObjectMapper objectMapper() {
         return new ObjectMapper()
                 .registerModule(new JavaTimeModule())
-                .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
     }
 }

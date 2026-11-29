@@ -32,7 +32,7 @@ public class SnmpProtocolServer extends AbstractProtocolServer {
         try {
             transport = new DefaultUdpTransportMapping(address);
         } catch (IOException e) {
-            throw new BindException("SNMP 端口绑定失败: " + server.getPort());
+            throw new BindException("SNMP port bind failed: " + server.getPort());
         }
         Snmp s = new Snmp(transport);
         s.addCommandResponder(new SnmpCommandResponder(endpointRegistry, server.getId(), requestLogSink, responseResolver));
@@ -40,10 +40,10 @@ public class SnmpProtocolServer extends AbstractProtocolServer {
             transport.listen();
         } catch (IOException e) {
             s.close();
-            throw new BindException("SNMP 端口监听失败: " + server.getPort());
+            throw new BindException("SNMP port listen failed: " + server.getPort());
         }
         snmp = s;
-        log.info("SNMP Agent 已启动: id={} port={}", server.getId(), server.getPort());
+        log.info("SNMP agent started: id={} port={}", server.getId(), server.getPort());
     }
 
     @Override
@@ -54,9 +54,9 @@ public class SnmpProtocolServer extends AbstractProtocolServer {
             try {
                 s.close();
             } catch (IOException e) {
-                log.warn("关闭 SNMP Agent 失败: id={}", server.getId(), e);
+                log.warn("Failed to stop SNMP agent: id={}", server.getId(), e);
             }
-            log.info("SNMP Agent 已停止: id={}", server.getId());
+            log.info("SNMP agent stopped: id={}", server.getId());
         }
     }
 }

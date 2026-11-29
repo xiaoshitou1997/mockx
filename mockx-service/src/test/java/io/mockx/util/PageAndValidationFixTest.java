@@ -1,4 +1,11 @@
 package io.mockx.util;
+import org.junit.jupiter.api.BeforeAll;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 
 import io.mockx.dto.llm.MockPlanSceneValidation;
 import io.mockx.dto.llm.MockPlanValidation;
@@ -12,11 +19,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 功能测试（2026-09）发现的两个缺陷的回归用例：
- * 1. MockPlanValidation/MockPlanSceneValidation 缺 @NoArgsConstructor → /mock-plans/{id}/validate 500；
- * 2. 分页参数 size=0 直透 PageRequest.of → IllegalArgumentException → 列表接口 500。
+ * Regression cases for two defects found during functional testing (2026-09):
+ * 1. MockPlanValidation/MockPlanSceneValidation lacked @NoArgsConstructor, causing /mock-plans/{id}/validate to return 500;
+ * 2. page size=0 was passed straight through to PageRequest.of, causing an IllegalArgumentException and a 500 on list endpoints.
  */
 class PageAndValidationFixTest {
+    @BeforeAll
+    static void initMappers() {
+        ObjectMapper mapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
 
     @Test
     void mockPlanValidationDeserializesFromStoredJson() {

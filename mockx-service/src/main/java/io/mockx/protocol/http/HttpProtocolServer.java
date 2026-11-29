@@ -21,8 +21,8 @@ import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 真实 HTTP Server：Netty 监听，内置 HTTP 编解码、Keep-Alive、TLS 与基础 4xx/5xx。
- * 一个实例 = 一个运行中的 HTTP 服务，持有启动参数与 endpoints 快照。
+ * Real HTTP server: Netty listener with built-in HTTP codec, keep-alive, TLS, and basic 4xx/5xx handling.
+ * One instance = one running HTTP service, holding startup parameters and the endpoints snapshot.
  */
 public class HttpProtocolServer extends AbstractProtocolServer {
 
@@ -50,7 +50,7 @@ public class HttpProtocolServer extends AbstractProtocolServer {
             String host = server.getHost();
             String bindHost = StringUtils.isBlank(host) ? "0.0.0.0" : host.trim();
             channel = bootstrap.bind(bindHost, server.getPort()).sync().channel();
-            log.info("HTTP Server 已启动: id={} port={}", server.getId(), server.getPort());
+            log.info("HTTP server started: id={} port={}", server.getId(), server.getPort());
         } catch (Exception e) {
             boss.shutdownGracefully();
             worker.shutdownGracefully();
@@ -79,7 +79,7 @@ public class HttpProtocolServer extends AbstractProtocolServer {
             }
         }
         if (c != null) {
-            log.info("HTTP Server 已停止: id={}", server.getId());
+            log.info("HTTP server stopped: id={}", server.getId());
         }
     }
 

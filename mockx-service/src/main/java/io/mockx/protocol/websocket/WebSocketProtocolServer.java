@@ -23,6 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
+import java.util.List;
+import java.util.Map;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 /**
  * WebSocket server. Endpoint route uses path; a Scene response uses payload or body and optional broadcast=true.
  */
@@ -79,13 +83,13 @@ public class WebSocketProtocolServer extends AbstractProtocolServer {
     }
 
     @Override
-    public java.util.List<java.util.Map<String, Object>> sessionsSnapshot() {
-        java.util.List<java.util.Map<String, Object>> result = new java.util.ArrayList<>();
+    public List<Map<String, Object>> sessionsSnapshot() {
+        List<Map<String, Object>> result = new ArrayList<>();
         for (Channel client : clients) {
             if (!client.isActive()) {
                 continue;
             }
-            java.util.Map<String, Object> view = new java.util.LinkedHashMap<>();
+            Map<String, Object> view = new LinkedHashMap<>();
             view.put("remote", String.valueOf(client.remoteAddress()));
             result.add(view);
         }

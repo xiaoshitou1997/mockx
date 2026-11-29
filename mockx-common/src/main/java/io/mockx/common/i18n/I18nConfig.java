@@ -10,10 +10,11 @@ import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 
 import java.util.List;
 
+import java.util.Locale;
 /**
- * 国际化装配：语言资源按 {@code messages*.properties} 载体（properties 文件由可运行服务模块持有，
- * 库模块不携带）；请求语言按 {@code Accept-Language} 解析，失败回落 zh-CN；
- * Bean Validation 约束提示走同一 MessageSource，按请求 locale 解析。
+ * Internationalization wiring: language resources use the {@code messages*.properties} carrier (the properties files are owned by the runnable service modules,
+ * not carried by the library module); the request language is resolved from {@code Accept-Language}, falling back to zh-CN on failure;
+ * Bean Validation constraint messages go through the same MessageSource, resolved per request locale.
  */
 @Configuration
 public class I18nConfig {
@@ -23,19 +24,19 @@ public class I18nConfig {
         ResourceBundleMessageSource source = new ResourceBundleMessageSource();
         source.setBasenames("messages");
         source.setDefaultEncoding("UTF-8");
-        source.setDefaultLocale(java.util.Locale.SIMPLIFIED_CHINESE);
+        source.setDefaultLocale(Locale.SIMPLIFIED_CHINESE);
         return source;
     }
 
     @Bean
     public LocaleResolver localeResolver() {
         AcceptHeaderLocaleResolver resolver = new AcceptHeaderLocaleResolver();
-        resolver.setSupportedLocales(List.of(java.util.Locale.SIMPLIFIED_CHINESE, java.util.Locale.US));
-        resolver.setDefaultLocale(java.util.Locale.SIMPLIFIED_CHINESE);
+        resolver.setSupportedLocales(List.of(Locale.SIMPLIFIED_CHINESE, Locale.US));
+        resolver.setDefaultLocale(Locale.SIMPLIFIED_CHINESE);
         return resolver;
     }
 
-    /** Bean Validation 走 Spring MessageSource：约束提示按请求 locale 从 messages*.properties 解析，不在注解硬编码文案。 */
+    /** Bean Validation goes through the Spring MessageSource: constraint messages are resolved per request locale from messages*.properties, never hardcoded in annotations. */
     @Bean
     public LocalValidatorFactoryBean validator(MessageSource messageSource) {
         LocalValidatorFactoryBean bean = new LocalValidatorFactoryBean();

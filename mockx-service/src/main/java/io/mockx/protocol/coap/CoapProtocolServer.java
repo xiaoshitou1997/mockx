@@ -22,8 +22,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -38,7 +38,9 @@ public class CoapProtocolServer extends AbstractProtocolServer {
     }
 
     private CoapServer coapServer;
-    private final ScheduledExecutorService observeScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+    // Explicitly built single-thread scheduler (core=1, max=1, unbounded delayed queue is
+    // safe here: only per-endpoint observe notifications with bounded work are scheduled).
+    private final ScheduledExecutorService observeScheduler = new ScheduledThreadPoolExecutor(1, r -> {
         Thread t = new Thread(r, "coap-observe-" + server.getId());
         t.setDaemon(true);
         return t;

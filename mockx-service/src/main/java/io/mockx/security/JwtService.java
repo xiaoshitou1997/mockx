@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 
 @Component
@@ -19,21 +20,21 @@ public class JwtService {
     public JwtService(JwtProperties properties) {
         String secret = properties.getSecret();
         if (secret == null || secret.isBlank()) {
-            // fail-fast：签名密钥只能经环境变量注入，不允许空值或仓库内默认值
-            throw new IllegalStateException("MOCKX_JWT_SECRET 未配置：JWT 签名密钥必须经环境变量注入，拒绝启动");
+            // fail-fast: the signing secret can only be injected via environment variable; empty values or in-repo defaults are not allowed
+            throw new IllegalStateException("MOCKX_JWT_SECRET not configured: the JWT signing secret must be injected via environment variable, refusing to start");
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expireMillis = properties.getExpireMinutes() * 60_000L;
     }
 
     public String generate(Long userId, String username, String role) {
-        Date now = new Date();
+        Instant now = Instant.now();
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("username", username)
                 .claim("role", role)
-                .issuedAt(now)
-                .expiration(new Date(now.getTime() + expireMillis))
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(expireMillis)))
                 .signWith(key)
                 .compact();
     }

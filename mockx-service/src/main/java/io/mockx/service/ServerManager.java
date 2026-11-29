@@ -33,8 +33,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 平台侧 ProtocolServer 注册表 + 运行编排：按 serverId 持有运行中的 ProtocolServer 实例，
- * 负责启停/重载、DB 状态同步与异常归一化。id 只活在平台层。
+ * Platform-side ProtocolServer registry + run orchestration: holds running ProtocolServer instances keyed by serverId,
+ * responsible for start/stop/reload, DB state synchronization, and exception normalization. Ids live only at the platform layer.
  */
 @Component
 public class ServerManager {
@@ -69,8 +69,8 @@ public class ServerManager {
         this.serverStoreManager = serverStoreManager;
     }
 
-    // 事务边界：状态写入经 ServerStatusStore 独立小事务；Netty bind 与端点装配在事务外执行，
-    // ServerStartupInitializer 在启动恢复时无外层事务，本方法不依赖调用方事务。
+    // Transaction boundary: state writes go through ServerStatusStore's independent short transactions; Netty bind and endpoint assembly run outside transactions,
+    // ServerStartupInitializer has no outer transaction during startup recovery, and this method does not rely on the caller's transaction.
     public synchronized void start(ServerEntity server) {
         if (runningServers.containsKey(server.getId())) {
             return;
@@ -102,7 +102,7 @@ public class ServerManager {
                 ps.stop();
             }
             serverStatusStore.update(server.getId(), ServerStatus.ERROR);
-            log.error("Server 启动失败: id={}", server.getId(), e);
+            log.error("Server start failed: id={}", server.getId(), e);
             throw new ServiceException(MockxErrorCodeEnum.SERVER_START_FAILED, e.getMessage());
         }
     }
@@ -113,23 +113,23 @@ public class ServerManager {
             ps.stop();
         }
         serverStatusStore.update(server.getId(), ServerStatus.STOPPED);
-        // 缓存清理是防御性动作：Redis 抖动不应使 stop/delete 整体失败（键有 TTL 兜底）
+        // Cache cleanup is a defensive action: Redis flakiness must not fail stop/delete overall (keys have TTL as a fallback)
         try {
             serverCacheManager.clear(server.getId());
         } catch (Exception e) {
-            log.warn("清理 Server {} 缓存失败，忽略：{}", server.getId(), e.getMessage());
+            log.warn("Failed to clean cache of server {}, ignored: {}", server.getId(), e.getMessage());
         }
     }
 
     /**
-     * Server 被删除时彻底移除其 cache 和 store（区别于 stop 仅 clear cache）。
+     * When a Server is deleted, fully removes its cache and store (unlike stop, which only clears the cache).
      */
     public void destroyCache(long serverId) {
         try {
             serverCacheManager.evict(serverId);
             serverStoreManager.clear(serverId);
         } catch (Exception e) {
-            log.warn("清理 Server {} 缓存/存储失败，忽略：{}", serverId, e.getMessage());
+            log.warn("Failed to clean cache/store of server {}, ignored: {}", serverId, e.getMessage());
         }
     }
 
@@ -139,12 +139,12 @@ public class ServerManager {
     }
 
     /**
-     * Endpoint / Scene 变更：仅应用业务运行快照，不重绑端口。
+     * Endpoint / Scene changes: only applies the business runtime snapshot, without rebinding the port.
      * <p>
-     * 注意：CoAP 和 gRPC 的方法/资源在 {@code start()} 时注册，新增 Endpoint 仍需手动 stop→start，
-     * 但已有 Endpoint 的 Scene 变更（条件、响应体、故障注入等）可热更新。
+     * Note: CoAP and gRPC methods/resources are registered at {@code start()} time, so adding a new Endpoint still requires a manual stop→start,
+     * but Scene changes on existing Endpoints (conditions, response bodies, fault injection, etc.) can be hot-updated.
      */
-    // 独立只读事务：apply 由 Service 的 afterCommit 回调触发，此时无活动事务，REQUIRES_NEW 保证读取有明确事务边界。
+    // Independent read-only transaction: apply is triggered by the Service's afterCommit callback, when no active transaction exists; REQUIRES_NEW guarantees the read has a clear transaction boundary.
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public synchronized void apply(ServerEntity server) {
         ProtocolServer ps = runningServers.get(server.getId());
@@ -162,7 +162,7 @@ public class ServerManager {
     }
 
     /**
-     * 停掉某用户名下所有运行中的 Server（用户禁用时调用）。
+     * Stops all running Servers owned by a user (called when the user is disabled).
      */
     public synchronized void stopAllOfUser(Long userId) {
         List<ServerEntity> servers = serverRepository.findByOwnerUserIdAndStatus(userId, ServerStatus.RUNNING);
@@ -170,13 +170,13 @@ public class ServerManager {
             try {
                 stop(server);
             } catch (Exception e) {
-                log.warn("停止用户 Server 失败: id={}", server.getId(), e);
+                log.warn("Failed to stop user server: id={}", server.getId(), e);
             }
         }
     }
 
     /**
-     * 停掉某 Workspace 下所有运行中的 Server（删除 Workspace 前调用）。
+     * Stops all running Servers under a Workspace (called before deleting the Workspace).
      */
     public synchronized void stopAllInWorkspace(Long workspaceId) {
         List<ServerEntity> servers = serverRepository.findByUserAndStatus(workspaceId, ServerStatus.RUNNING);
@@ -184,7 +184,7 @@ public class ServerManager {
             try {
                 stop(server);
             } catch (Exception e) {
-                log.warn("停止 Workspace Server 失败: id={}", server.getId(), e);
+                log.warn("Failed to stop workspace server: id={}", server.getId(), e);
             }
         }
     }
@@ -193,7 +193,7 @@ public class ServerManager {
         List<EndpointEntity> endpoints = endpointRepository.findByServerIdOrderByIdDesc(server.getId());
         Map<Long, List<SceneEntity>> scenesByEndpointId = new HashMap<>();
         if (!endpoints.isEmpty()) {
-            // 单次 IN 批量取场景，替代逐 endpoint 循环单查（N+1）
+            // One IN batch query for scenes, replacing per-endpoint single queries in a loop (N+1)
             List<Long> endpointIds = endpoints.stream().map(EndpointEntity::getId).collect(Collectors.toList());
             for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
                 scenesByEndpointId.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(scene);

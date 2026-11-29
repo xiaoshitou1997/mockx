@@ -11,9 +11,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * 初始管理员（ApplicationRunner，Flyway 迁移完成后执行）：按 env 幂等 upsert 管理员账号；
- * env 注入 BCrypt 哈希（MOCKX_ADMIN_PASSWORD_HASH），改密 = 改 env 重启，不提供 UI 改密入口。
- * 账号缺失且 env 未配置时拒绝启动；日志记 created/skipped 不记凭据值。
+ * Initial admin account (ApplicationRunner, executed after Flyway migrations complete): idempotently upserts the admin
+ * account based on env; the BCrypt hash is injected via env (MOCKX_ADMIN_PASSWORD_HASH); changing the password = change
+ * env and restart; no UI password-change entry point is provided.
+ * Startup is refused when the account is missing and env is not configured; logs record created/skipped but never credential values.
  */
 @Component
 public class AdminInitializer implements ApplicationRunner {
@@ -39,45 +40,45 @@ public class AdminInitializer implements ApplicationRunner {
         if (adminCount == 0) {
             String passwordHash = adminProperties.getPasswordHash();
             if (passwordHash == null || passwordHash.isBlank()) {
-                // fail-fast：无管理员且未注入口令哈希时，不允许以默认弱口令拉起系统
-                throw new IllegalStateException("MOCKX_ADMIN_PASSWORD_HASH 未配置：初始管理员口令哈希必须经环境变量注入，拒绝启动");
+                // fail-fast: when no admin exists and no password hash is injected, do not allow booting with a default weak password
+                throw new IllegalStateException("MOCKX_ADMIN_PASSWORD_HASH not configured: the initial admin password hash must be injected via environment variable, refusing to start");
             }
             requireBcryptHash(passwordHash);
             UserEntity admin = new UserEntity();
             admin.setUsername(adminProperties.getUsername());
-            // 口令以 BCrypt 哈希形态注入，直接存储；登录时经编码器 matches 恒定时间比较
+            // The password is injected as a BCrypt hash and stored as-is; login compares via the encoder's constant-time matches()
             admin.setPassword(passwordHash);
             admin.setName("Administrator");
             admin.setRole("ADMIN");
             admin.setStatus(UserStatus.ENABLED);
             userRepository.save(admin);
-            log.info("已创建初始管理员账号: {}", adminProperties.getUsername());
+            log.info("Initial admin account created: {}", adminProperties.getUsername());
         }
         if (e2eProperties.isEnabled()) {
             String e2ePassword = e2eProperties.getPassword();
             if (e2ePassword == null || e2ePassword.isBlank()) {
-                // fail-fast：开启播种但未注入口令属配置错误
-                throw new IllegalStateException("MOCKX_E2E_PASSWORD 未配置：启用 E2E 账号播种时必须经环境变量注入口令");
+                // fail-fast: enabling seeding without injecting a password is a configuration error
+                throw new IllegalStateException("MOCKX_E2E_PASSWORD not configured: the E2E account password must be injected via environment variable when E2E seeding is enabled");
             }
             if (userRepository.findByUsername(e2eProperties.getUsername()) == null) {
                 UserEntity e2e = new UserEntity();
                 e2e.setUsername(e2eProperties.getUsername());
-                // e2e 账号为测试夹具：env 注入明文口令，播种时编码存储
+                // The e2e account is a test fixture: plain-text password injected via env, encoded at seeding time
                 e2e.setPassword(passwordEncoder.encode(e2ePassword));
                 e2e.setName("E2E Test User");
                 e2e.setRole("USER");
                 e2e.setStatus(UserStatus.ENABLED);
                 userRepository.save(e2e);
-                log.info("已创建 E2E 测试账号: {}", e2eProperties.getUsername());
+                log.info("E2E test account created: {}", e2eProperties.getUsername());
             }
         }
     }
 
-    /** 哈希形态校验：必须是 BCrypt（$2a/$2b/$2y 前缀），防止误注入明文口令造成弱凭据。 */
+    /** Hash format validation: must be BCrypt ($2a/$2b/$2y prefix), preventing accidental plain-text injection that would create weak credentials. */
     private void requireBcryptHash(String passwordHash) {
         boolean bcrypt = passwordHash.startsWith("$2a$") || passwordHash.startsWith("$2b$") || passwordHash.startsWith("$2y$");
         if (!bcrypt) {
-            throw new IllegalStateException("MOCKX_ADMIN_PASSWORD_HASH 必须是 BCrypt 哈希（$2a/$2b/$2y 前缀），不接受明文口令");
+            throw new IllegalStateException("MOCKX_ADMIN_PASSWORD_HASH must be a BCrypt hash ($2a/$2b/$2y prefix), plain-text passwords are not accepted");
         }
     }
 }

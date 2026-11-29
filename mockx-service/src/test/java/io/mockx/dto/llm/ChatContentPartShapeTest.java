@@ -1,6 +1,12 @@
 package io.mockx.dto.llm;
+import org.junit.jupiter.api.BeforeAll;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,11 +14,21 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 回归用例（2026-09 功能测试发现的 vision 缺陷）：
- * 图片 content part 必须序列化为 OpenAI 形状 {"type":"image_url","image_url":{"url":"..."}}，
- * 而不是 {"type":"image_url","imageUrl":"..."}（上游/litellm 会 KeyError 'image_url'）。
+ * Regression case (vision defect found in 2026-09 functional testing):
+ * an image content part must serialize to the OpenAI shape {"type":"image_url","image_url":{"url":"..."}} instead of {"type":"image_url","imageUrl":"..."} (upstream/litellm would KeyError on 'image_url').
  */
 class ChatContentPartShapeTest {
+    @BeforeAll
+    static void initMappers() {
+        ObjectMapper mapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
 
     @Test
     void imagePartSerializesAsNestedImageUrlObject() {

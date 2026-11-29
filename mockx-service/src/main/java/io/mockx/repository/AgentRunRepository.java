@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 import java.util.List;
 
+import io.mockx.enums.AgentRunStatus;
 public interface AgentRunRepository extends JpaRepository<AgentRunEntity, Long> {
     Optional<AgentRunEntity> findFirstByConversationIdOrderByIdDesc(Long conversationId);
 
@@ -13,7 +14,7 @@ public interface AgentRunRepository extends JpaRepository<AgentRunEntity, Long> 
 
     Optional<AgentRunEntity> findByIdAndConversationId(Long id, Long conversationId);
 
-    boolean existsByConversationIdAndStatus(Long conversationId, io.mockx.enums.AgentRunStatus status);
+    boolean existsByConversationIdAndStatus(Long conversationId, AgentRunStatus status);
 
     List<AgentRunEntity> findByConversationId(Long conversationId);
 

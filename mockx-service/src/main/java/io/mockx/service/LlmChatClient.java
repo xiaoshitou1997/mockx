@@ -38,11 +38,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.util.MimeType;
 /**
- * LLM 调用统一出口（Spring AI OpenAiChatModel，指向 LiteLLM 网关或任意 OpenAI 兼容端点）。
- * 工具调用走「框架关闭内部执行 + 本方显式工具环」：AgentRun 的逐工具拦截（记录/取消/BLOCKED 状态）
- * 由 MockxAgentTools 承载，Spring AI 的自动工具执行不适用（偏离记录见交付说明）。
- * 对外仍以产品 ChatCompletion* DTO 为 currency，ConversationService 工具环无需感知传输层。
+ * Unified exit point for LLM calls (Spring AI OpenAiChatModel, pointing at the LiteLLM gateway or any OpenAI-compatible endpoint).
+ * Tool calls use "framework internal execution disabled + our own explicit tool loop": per-tool interception for AgentRun
+ * (recording / cancellation / BLOCKED state) is carried by MockxAgentTools; Spring AI's automatic tool execution does not fit (deviation recorded in the delivery notes).
+ * Externally, the product ChatCompletion* DTOs remain the currency; the ConversationService tool loop needs no awareness of the transport layer.
  */
 @Service
 public class LlmChatClient {
@@ -81,7 +82,7 @@ public class LlmChatClient {
         try {
             response = chatModel.call(prompt);
         } catch (RestClientResponseException | ResourceAccessException e) {
-            // 上游限流(429)/网关(5xx)/读超时/断连统一转业务错误，避免未处理异常 500
+            // Upstream rate limiting (429) / gateway errors (5xx) / read timeouts / disconnects are uniformly converted to business errors, avoiding an unhandled-exception 500
             throw new ServiceException(MockxErrorCodeEnum.LLM_UPSTREAM_ERROR);
         }
         return toProductResponse(response);
@@ -95,7 +96,7 @@ public class LlmChatClient {
         return message == null ? null : message.getContent();
     }
 
-    // ── 请求侧：产品消息 → Spring AI 消息 ──
+    // ── Request side: product messages → Spring AI messages ──
 
     private Prompt toPrompt(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
         Map<String, String> toolNamesById = toolNamesById(history);
@@ -120,7 +121,7 @@ public class LlmChatClient {
         }
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
         if (tools != null && !tools.isEmpty()) {
-            // 仅声明工具 schema：2.1 直连 ChatModel 不执行工具，返回原始 tool_calls 由 MockX Agent 环编排
+            // Declare tool schemas only: 2.1 calls the ChatModel directly without executing tools, returning raw tool_calls for the MockX Agent loop to orchestrate
             options.toolCallbacks(toSchemaOnlyCallbacks(tools));
         }
         return new Prompt(messages, options.build());
@@ -160,7 +161,7 @@ public class LlmChatClient {
         }
     }
 
-    /** data URL 形如 data:image/png;base64,xxx；非 base64 data URL 按业务失败处理。 */
+    /** A data URL looks like data:image/png;base64,xxx; non-base64 data URLs are treated as a business failure. */
     private Media toMedia(String dataUrl) {
         int comma = dataUrl.indexOf(',');
         String header = comma > 0 ? dataUrl.substring(0, comma) : "";
@@ -170,7 +171,7 @@ public class LlmChatClient {
         }
         String mimeType = header.substring(5, header.indexOf(';'));
         byte[] bytes = Base64.getDecoder().decode(payload);
-        return new Media(org.springframework.util.MimeType.valueOf(mimeType), new ByteArrayResource(bytes));
+        return new Media(MimeType.valueOf(mimeType), new ByteArrayResource(bytes));
     }
 
     private List<AssistantMessage.ToolCall> toAssistantToolCalls(List<ChatToolCall> toolCalls) {
@@ -189,7 +190,7 @@ public class LlmChatClient {
         return result;
     }
 
-    // ── 工具 schema：仅声明，不执行（internalToolExecutionEnabled=false）──
+    // ── Tool schemas: declaration only, no execution (internalToolExecutionEnabled=false) ──
 
     private List<ToolCallback> toSchemaOnlyCallbacks(List<OpenAiToolDefinition> tools) {
         List<ToolCallback> callbacks = new ArrayList<>();
@@ -215,7 +216,7 @@ public class LlmChatClient {
         return callbacks;
     }
 
-    // ── 响应侧：Spring AI → 产品 ChatCompletionResponse ──
+    // ── Response side: Spring AI → product ChatCompletionResponse ──
 
     private ChatCompletionResponse toProductResponse(ChatResponse response) {
         if (response == null || response.getResult() == null) {

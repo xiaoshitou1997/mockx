@@ -1,4 +1,11 @@
 package io.mockx;
+import org.junit.jupiter.api.BeforeAll;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
 
@@ -34,6 +41,17 @@ import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class ServerServiceAuthorizationTest {
+    @BeforeAll
+    static void initMappers() {
+        ObjectMapper mapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
 
     @Mock private ServerRepository serverRepository;
     @Mock private EndpointRepository endpointRepository;
@@ -46,7 +64,7 @@ class ServerServiceAuthorizationTest {
 
     @BeforeEach
     void setUp() {
-        service = new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository, serverManager);
+        service = new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository, serverManager, null, null, null, null);
         server = new ServerEntity();
         server.setId(10L);
         server.setUserId(1L);
@@ -84,7 +102,7 @@ class ServerServiceAuthorizationTest {
 
     @Test
     void adminCannotWriteOthersServer() {
-        // 2026-09-20 裁决：admin 纯管理角色——requireWrite 一律拒绝 admin
+        // 2026-09-20 ruling: admin is a purely administrative role — requireWrite always rejects admin
         authenticate(99L, "ADMIN");
         io.mockx.service.WorkspaceService workspaceService =
                 org.mockito.Mockito.mock(io.mockx.service.WorkspaceService.class);
@@ -96,7 +114,7 @@ class ServerServiceAuthorizationTest {
         wsServer.setWorkspaceId(5L);
         when(serverRepository.findById(11L)).thenReturn(Optional.of(wsServer));
         ServerService full = new ServerService(serverRepository, endpointRepository, sceneRepository,
-                userRepository, serverManager, workspaceService);
+                userRepository, serverManager, workspaceService, null, null, null);
         assertError(MockxErrorCodeEnum.SERVER_FORBIDDEN, () -> full.getWritableOrThrow(11L));
     }
 

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import java.util.ArrayList;
 @Service
 public class RequestRecordingService {
 
@@ -55,7 +56,7 @@ public class RequestRecordingService {
                         org.springframework.data.domain.PageRequest.of(0, Math.min(maxScenes * 3, 500),
                                 Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent();
-        // 批量取数替代循环内单查（规范条款22：消除 N+1）；存在性判断只在内存比对
+        // Batch fetch replaces per-iteration single queries (standard clause 22: eliminate N+1); existence checks are done purely by in-memory comparison
         Map<Map<String, Object>, List<SceneEntity>> existingByRoute = existingScenesByRoute(serverId);
         int created = 0;
         for (RequestLogEntity log : logs) {
@@ -71,7 +72,7 @@ public class RequestRecordingService {
                 recordSingle(serverId, log);
                 created++;
             } catch (Exception e) {
-                // 单条录制失败按业务失败记日志后继续（规范条款16：不静默降级），不中断整批
+                // A single failed recording is logged as a business failure and the loop continues (standard clause 16: no silent degradation), without aborting the whole batch
                 org.slf4j.LoggerFactory.getLogger(RequestRecordingService.class)
                         .warn("recordAll skip log {}: {}", log.getId(), e.getMessage());
             }
@@ -82,7 +83,7 @@ public class RequestRecordingService {
         return created;
     }
 
-    /** 服务端点按 route 分组取已录制场景，一次批量查询。 */
+    /** Fetches recorded scenes for server endpoints grouped by route, in one batched query. */
     private Map<Map<String, Object>, List<SceneEntity>> existingScenesByRoute(long serverId) {
         List<EndpointEntity> endpoints = endpointRepository.findByServerIdOrderByIdDesc(serverId);
         if (endpoints.isEmpty()) return Map.of();
@@ -94,7 +95,7 @@ public class RequestRecordingService {
         for (SceneEntity scene : scenes) {
             EndpointEntity endpoint = endpointById.get(scene.getEndpointId());
             if (endpoint == null) continue;
-            result.computeIfAbsent(endpoint.getRoute(), key -> new java.util.ArrayList<>()).add(scene);
+            result.computeIfAbsent(endpoint.getRoute(), key -> new ArrayList<>()).add(scene);
         }
         return result;
     }

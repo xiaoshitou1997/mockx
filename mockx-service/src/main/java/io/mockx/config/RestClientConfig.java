@@ -7,11 +7,12 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 
+import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
 /**
- * 应用 HTTP 客户端配置：
- * 1. restClientBuilder —— 业务侧 HTTP 探测（Mock 方案校验）共用，超时取 mockx.llm.read-timeout-ms；
- * 2. OpenAiHttpClientBuilderCustomizer —— Spring AI 2.1 模型客户端（OpenAI 官方 SDK/okhttp）的
- *    请求超时注入点，默认 10 分钟级超时不可接受，显式对齐 LLM 读超时。
+ * Application HTTP client configuration:
+ * 1. restClientBuilder — shared by business-side HTTP probing (mock plan validation), with the timeout taken from mockx.llm.read-timeout-ms;
+ * 2. OpenAiHttpClientBuilderCustomizer — the request timeout injection point for the Spring AI 2.1 model client
+ *    (OpenAI official SDK/okhttp); the default 10-minute-scale timeout is unacceptable, so it is explicitly aligned with the LLM read timeout.
  */
 @Configuration
 public class RestClientConfig {
@@ -24,7 +25,7 @@ public class RestClientConfig {
     }
 
     @Bean
-    public org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer llmHttpClientTimeoutCustomizer(
+    public OpenAiHttpClientBuilderCustomizer llmHttpClientTimeoutCustomizer(
             LlmProperties properties) {
         return builder -> builder.timeout(Duration.ofMillis(properties.getReadTimeoutMs()));
     }

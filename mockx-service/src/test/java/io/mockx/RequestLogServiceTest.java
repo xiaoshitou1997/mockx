@@ -1,6 +1,14 @@
 package io.mockx;
+import org.junit.jupiter.api.BeforeAll;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 
 import io.mockx.enums.Protocol;
+import io.mockx.config.RequestLogProperties;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogStatus;
@@ -23,6 +31,17 @@ import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class RequestLogServiceTest {
+    @BeforeAll
+    static void initMappers() {
+        ObjectMapper mapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
 
     @Mock private RequestLogRepository requestLogRepository;
     @Mock private ThreadPoolTaskExecutor requestLogExecutor;
@@ -43,7 +62,7 @@ class RequestLogServiceTest {
 
         RequestLogEvent event = new RequestLogEvent("trace-1", 1L, 2L, 3L, Protocol.HTTP,
                 requestPayload, new LinkedHashMap<>(), RequestLogStatus.MATCHED, null, 12L);
-        new RequestLogService(requestLogRepository, requestLogExecutor).record(event);
+        new RequestLogService(requestLogRepository, requestLogExecutor, null, null, null, null, null, requestLogProperties()).record(event);
 
         ArgumentCaptor<RequestLogEntity> captor = ArgumentCaptor.forClass(RequestLogEntity.class);
         verify(requestLogRepository).save(captor.capture());
@@ -53,5 +72,11 @@ class RequestLogServiceTest {
         Map<?, ?> savedHeaders = (Map<?, ?>) entity.getRequestPayload().get("headers");
         assertEquals("***", savedHeaders.get("Authorization"));
         assertEquals("application/json", savedHeaders.get("Content-Type"));
+    }
+
+    private RequestLogProperties requestLogProperties() {
+        RequestLogProperties properties = new RequestLogProperties();
+        properties.setRetentionHours(168);
+        return properties;
     }
 }

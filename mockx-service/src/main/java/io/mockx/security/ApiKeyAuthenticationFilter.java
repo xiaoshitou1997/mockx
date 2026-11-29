@@ -66,7 +66,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                     Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
             SecurityContextHolder.getContext().setAuthentication(auth);
         } catch (Exception e) {
-            log.debug("API Key 认证失败", e);
+            log.debug("API key authentication failed", e);
         }
     }
 

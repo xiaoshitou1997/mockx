@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 错误码文案双语齐备检查：每个错误码的 messageKey（error.<code>）
- * 必须在 zh-CN 与 en-US 两份语言资源中同时存在（规范：完整性纳入项目检查）。
+ * Bilingual completeness check for error code messages: each error code's messageKey (error.<code>)
+ * must exist in both the zh-CN and en-US language resources (per the standard: completeness is part of project checks).
  */
 class ErrorMessageKeysTest {
 
@@ -43,12 +43,12 @@ class ErrorMessageKeysTest {
                 missing.add("en_US:" + key);
             }
         }
-        assertTrue(missing.isEmpty(), "错误码文案缺失: " + String.join(", ", missing));
+        assertTrue(missing.isEmpty(), "Missing error code message: " + String.join(", ", missing));
     }
 
     @Test
     void defaultBundleResolvesCommonCodes() {
-        // 默认包络文案可解析（handler 兜底用 code() 作默认值，此断言保证 keys 实际可读）
+        // Default bundle messages must be resolvable (the handler falls back to code() as the default; this assertion guarantees the keys are actually readable)
         ResourceBundle bundle = ResourceBundle.getBundle("messages", ZH_CN);
         assertEquals("用户名或密码错误", bundle.getString("error.COMMON_LOGIN_FAILED"));
         org.junit.jupiter.api.Assertions.assertThrows(MissingResourceException.class,

@@ -1,5 +1,11 @@
 package io.mockx.protocol.ldap;
+import org.junit.jupiter.api.BeforeAll;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
+import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 import org.junit.jupiter.api.Test;
 
@@ -12,10 +18,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LdapCodecTest {
+    @BeforeAll
+    static void initMappers() {
+        ObjectMapper mapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
 
     @Test
     void decodeBindRequestProducesExpectedFields() {
-        // simple bind 的密码是 context [0] tag(0x80),与 UnboundID 实际报文一致
+        // The simple bind password is context with a [0] tag (0x80), matching real UnboundID packets
         BerWriter bind = new BerWriter();
         BerWriter op = new BerWriter();
         op.writeInteger(LdapConstants.BER_INTEGER, 3);
@@ -58,7 +75,7 @@ class LdapCodecTest {
         byte[] encoded = LdapBerCodec.encodeResponse(7, LdapConstants.BIND_REQUEST, response);
         assertNotNull(encoded);
         assertTrue(encoded.length > 0);
-        // 外层 SEQUENCE
+        // Outer SEQUENCE
         assertEquals(LdapConstants.BER_SEQUENCE, encoded[0] & 0xFF);
     }
 }

@@ -37,14 +37,15 @@ class ServerStartupInitializerTest {
 
     @Test
     void applyStaysTransactionalAndStartRunsOutsideTransaction() throws Exception {
-        // 大文本列已走 LONGVARCHAR/text（方言层映射，无 oid 事务约束）：
-        // start 在事务外执行 Netty bind（事务内不做网络 IO），状态写入经 ServerStatusStore 独立小事务；
-        // apply 由 afterCommit 回调触发（无外层事务），保持 REQUIRES_NEW 只读事务。
+        // Large text columns now use LONGVARCHAR/text (mapped at the dialect layer, no oid transaction constraint):
+        // start performs the Netty bind outside the transaction (no network IO inside a transaction); status writes go through
+        // ServerStatusStore in an independent small transaction;
+        // apply is triggered by the afterCommit callback (no outer transaction) and keeps a REQUIRES_NEW read-only transaction.
         Method start = ServerManager.class.getMethod("start", ServerEntity.class);
         Method apply = ServerManager.class.getMethod("apply", ServerEntity.class);
         org.junit.jupiter.api.Assertions.assertNull(start.getAnnotation(Transactional.class),
-                "start 不得包整段事务（bind 须在事务外执行）");
-        assertNotNull(apply.getAnnotation(Transactional.class), "apply 保持独立只读事务");
+                "start must not wrap the whole transaction (bind must run outside the transaction)");
+        assertNotNull(apply.getAnnotation(Transactional.class), "apply keeps an independent read-only transaction");
     }
 
     private static ServerEntity server(long id) {

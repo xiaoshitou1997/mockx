@@ -25,15 +25,15 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * JWT 双通道认证：浏览器走 HttpOnly 会话 Cookie（SessionCookieService），API 客户端/e2e
- * 走 Authorization: Bearer。两者等效，同一黑名单校验。
+ * JWT dual-channel authentication: browsers use the HttpOnly session cookie (SessionCookieService), while API
+ * clients/e2e use Authorization: Bearer. The two are equivalent and share the same blacklist check.
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
-    /** 凭据过期标记：入口点据此映射 COMMON_SESSION_EXPIRED（其余未认证为 COMMON_UNAUTHORIZED）。 */
+    /** Expired-credential marker: the entry point maps it to COMMON_SESSION_EXPIRED (other unauthenticated cases map to COMMON_UNAUTHORIZED). */
     public static final String SESSION_EXPIRED_ATTRIBUTE = "MOCKX_SESSION_EXPIRED";
 
     private final JwtService jwtService;
@@ -79,13 +79,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (ExpiredJwtException e) {
-                // 过期凭据按未认证放行，但标记 SESSION_EXPIRED：入口点区分映射 COMMON_SESSION_EXPIRED
-                log.debug("会话凭据已过期");
+                // Expired credentials pass through as unauthenticated but are marked SESSION_EXPIRED: the entry point maps them to COMMON_SESSION_EXPIRED
+                log.debug("Session credential expired");
                 SecurityContextHolder.clearContext();
                 request.setAttribute(SESSION_EXPIRED_ATTRIBUTE, Boolean.TRUE);
             } catch (Exception e) {
-                // 无效凭据按未认证放行（由入口点统一返回 COMMON_UNAUTHORIZED）；仅记原因不记凭据值
-                log.debug("忽略非法凭据：{}", e.getMessage());
+                // Invalid credentials pass through as unauthenticated (the entry point uniformly returns COMMON_UNAUTHORIZED); log only the reason, never the credential value
+                log.debug("Ignoring invalid credential: {}", e.getMessage());
                 SecurityContextHolder.clearContext();
             }
         }
