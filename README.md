@@ -41,7 +41,7 @@ PostgreSQL 16+（团队基线库）。最快的本地方式：
 docker compose -f docker-compose.infra.yml up -d postgres
 ```
 
-自动建 `mockx` 库（默认用户 `infra`，密码经 `POSTGRES_PASSWORD` 覆盖；本机已有公共 infra PostgreSQL 占用 `15432` 时直接复用，无需重复启动）。表结构由 Hibernate 在启动时自动创建/补齐，业务数据默认**持久保留**（`spring.jpa.hibernate.ddl-auto=update`，可用 `MOCKX_DDL_AUTO` 覆盖；一次性开发/测试环境可设 `create-drop` 让每次重启清库）。首次启动自动播种内置模板，重复启动不会重复写入。
+自动建 `mockx` 库（默认用户 `infra`，密码经 `POSTGRES_PASSWORD` 覆盖；本机已有公共 infra PostgreSQL 占用 `15432` 时直接复用，无需重复启动）。表结构由 Hibernate 在启动时自动创建/补齐，业务数据默认**持久保留**（`spring.jpa.hibernate.ddl-auto=update`，可用 `MOCKX_DDL_AUTO` 覆盖；一次性开发/测试环境可设 `create-drop` 让每次重启清库）。内置模板与 Diameter AVP 字典由 Flyway 版本化迁移幂等播种（V15/V16），重复执行不会重复写入。
 
 ### 2. 启动后端
 
