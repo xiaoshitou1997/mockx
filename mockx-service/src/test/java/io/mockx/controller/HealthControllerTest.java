@@ -1,29 +1,55 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
+import io.mockx.security.ApiKeyAuthenticationFilter;
+import io.mockx.security.CsrfOriginGuardFilter;
+import io.mockx.security.JwtAuthenticationFilter;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.LivenessState;
+import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ActiveProfiles("test")
-@SpringBootTest
-@AutoConfigureMockMvc
+@WebMvcTest(value = HealthController.class,
+        excludeAutoConfiguration = OAuth2ClientWebSecurityAutoConfiguration.class,
+        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
+                classes = {ApiKeyAuthenticationFilter.class, JwtAuthenticationFilter.class,
+                        CsrfOriginGuardFilter.class}))
+@AutoConfigureMockMvc(addFilters = false)
 class HealthControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @MockitoBean
+    private ApplicationAvailability availability;
 
     @Test
     void healthIsPubliclyReachable() throws Exception {
-        mockMvc.perform(get("/api/health"))
+        when(availability.getLivenessState()).thenReturn(LivenessState.CORRECT);
+
+        mvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("OK"))
+                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
                 .andExpect(jsonPath("$.data.status").value("UP"));
     }
+
+    @Test
+    void brokenLivenessIsReportedAsDown() throws Exception {
+        when(availability.getLivenessState()).thenReturn(LivenessState.BROKEN);
+
+        mvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DOWN"));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private MockMvc mvc;
 }

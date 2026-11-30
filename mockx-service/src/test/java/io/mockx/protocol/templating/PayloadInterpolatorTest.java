@@ -11,9 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PayloadInterpolatorTest {
 
@@ -29,7 +28,7 @@ class PayloadInterpolatorTest {
                 "method=${request.method} path=${request.path} query=${request.query.search} header=${request.headers.x-request-id}",
                 payload);
 
-        assertEquals("method=POST path=/users/42 query=mockx header=abc-123", out);
+        assertThat(out).isEqualTo("method=POST path=/users/42 query=mockx header=abc-123");
     }
 
     @Test
@@ -38,7 +37,7 @@ class PayloadInterpolatorTest {
 
         String out = (String) PayloadInterpolator.interpolate("${request.body.name}:${request.body.age}", payload);
 
-        assertEquals("alice:30", out);
+        assertThat(out).isEqualTo("alice:30");
     }
 
     @Test
@@ -47,155 +46,163 @@ class PayloadInterpolatorTest {
                 "path", "/users/42",
                 "path_variables", mapOf("id", "42"));
 
-        assertEquals("42", PayloadInterpolator.interpolate("${request.path.id}", payload));
+        assertThat(PayloadInterpolator.interpolate("${request.path.id}", payload)).isEqualTo("42");
     }
 
     @Test
     void interpolatePathSegmentByIndexOnString() {
         Map<String, Object> payload = requestPayload("path", "/users/42/orders");
 
-        assertEquals("42", PayloadInterpolator.interpolate("${request.path.[1]}", payload));
-        assertEquals("orders", PayloadInterpolator.interpolate("${request.path.[2]}", payload));
+        assertThat(PayloadInterpolator.interpolate("${request.path.[1]}", payload)).isEqualTo("42");
+        assertThat(PayloadInterpolator.interpolate("${request.path.[2]}", payload)).isEqualTo("orders");
     }
 
     @Test
     void interpolateArrayIndexOutOfBoundsLeavesOriginal() {
         Map<String, Object> payload = requestPayload("path", "/users");
 
-        assertEquals("${request.path.[5]}", PayloadInterpolator.interpolate("${request.path.[5]}", payload));
+        assertThat(PayloadInterpolator.interpolate("${request.path.[5]}", payload)).isEqualTo("${request.path.[5]}");
     }
 
     @Test
     void interpolateListIndex() {
         Map<String, Object> payload = requestPayload("body", mapOf("items", Arrays.asList("a", "b", "c")));
 
-        assertEquals("b", PayloadInterpolator.interpolate("${request.body.items.[1]}", payload));
+        assertThat(PayloadInterpolator.interpolate("${request.body.items.[1]}", payload)).isEqualTo("b");
     }
 
     @Test
     void interpolateMissingFieldLeavesOriginal() {
         Map<String, Object> payload = requestPayload("body", mapOf("name", "alice"));
 
-        assertEquals("${request.body.missing}", PayloadInterpolator.interpolate("${request.body.missing}", payload));
-        assertEquals("${request.query.nope}", PayloadInterpolator.interpolate("${request.query.nope}", payload));
+        assertThat(PayloadInterpolator.interpolate("${request.body.missing}", payload)).isEqualTo("${request.body.missing}");
+        assertThat(PayloadInterpolator.interpolate("${request.query.nope}", payload)).isEqualTo("${request.query.nope}");
     }
 
     @Test
     void jsonPathInterpolation() {
         Map<String, Object> payload = requestPayload("body", mapOf("user", mapOf("id", 42, "roles", Arrays.asList("reader", "admin"))));
 
-        assertEquals("42", PayloadInterpolator.interpolate("${jsonPath path='$.user.id'}", payload));
-        assertEquals("admin", PayloadInterpolator.interpolate("${jsonPath path='$.user.roles[1]'}", payload));
+        assertThat(PayloadInterpolator.interpolate("${jsonPath path='$.user.id'}", payload)).isEqualTo("42");
+        assertThat(PayloadInterpolator.interpolate("${jsonPath path='$.user.roles[1]'}", payload)).isEqualTo("admin");
     }
 
     @Test
     void jsonPathFromQueryParamsSource() {
         Map<String, Object> payload = requestPayload("query_params", mapOf("filter", mapOf("status", "active")));
 
-        assertEquals("active", PayloadInterpolator.interpolate("${jsonPath path='$.filter.status' source='query_params'}", payload));
+        assertThat(PayloadInterpolator.interpolate("${jsonPath path='$.filter.status' source='query_params'}", payload)).isEqualTo("active");
     }
 
     @Test
     void jsonPathBadPathLeavesOriginal() {
         Map<String, Object> payload = requestPayload("body", mapOf("user", mapOf("id", 42)));
 
-        assertEquals("${jsonPath path='$.nope'}", PayloadInterpolator.interpolate("${jsonPath path='$.nope'}", payload));
+        assertThat(PayloadInterpolator.interpolate("${jsonPath path='$.nope'}", payload)).isEqualTo("${jsonPath path='$.nope'}");
     }
 
     @Test
     void jsonPathMissingArgLeavesOriginal() {
         Map<String, Object> payload = requestPayload("body", mapOf("user", mapOf("id", 42)));
 
-        assertEquals("${jsonPath}", PayloadInterpolator.interpolate("${jsonPath}", payload));
+        assertThat(PayloadInterpolator.interpolate("${jsonPath}", payload)).isEqualTo("${jsonPath}");
     }
 
     @Test
     void uuidInterpolation() {
         String out = (String) PayloadInterpolator.interpolate("${uuid}", requestPayload("method", "GET"));
-        assertTrue(out.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+        assertThat(out.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")).isTrue();
     }
 
     @Test
     void nowDefaultFormat() {
         String out = (String) PayloadInterpolator.interpolate("${now}", requestPayload("method", "GET"));
-        assertTrue(OffsetDateTime.parse(out) != null);
+        assertThat(OffsetDateTime.parse(out) != null).isTrue();
     }
 
     @Test
     void nowCustomFormat() {
         String out = (String) PayloadInterpolator.interpolate("${now format='yyyy-MM-dd'}", requestPayload("method", "GET"));
-        assertTrue(out.matches("\\d{4}-\\d{2}-\\d{2}"));
+        assertThat(out.matches("\\d{4}-\\d{2}-\\d{2}")).isTrue();
     }
 
     @Test
     void nowEpochAndUnix() {
         String epoch = (String) PayloadInterpolator.interpolate("${now format='epoch'}", requestPayload("method", "GET"));
         String unix = (String) PayloadInterpolator.interpolate("${now format='unix'}", requestPayload("method", "GET"));
-        assertTrue(Long.parseLong(epoch) > 0);
-        assertTrue(Long.parseLong(unix) > 0);
+        assertThat(Long.parseLong(epoch) > 0).isTrue();
+        assertThat(Long.parseLong(unix) > 0).isTrue();
     }
 
     @Test
     void nowWithOffset() {
         String out = (String) PayloadInterpolator.interpolate("${now offset='3 days' format='yyyy-MM-dd'}", requestPayload("method", "GET"));
-        assertEquals(LocalDate.now().plusDays(3).toString(), out);
+        assertThat(out).isEqualTo(LocalDate.now().plusDays(3).toString());
 
         String back = (String) PayloadInterpolator.interpolate("${now offset='-24 hours' format='yyyy-MM-dd'}", requestPayload("method", "GET"));
-        assertEquals(LocalDate.now().minusDays(1).toString(), back);
+        assertThat(back).isEqualTo(LocalDate.now().minusDays(1).toString());
     }
 
     @Test
-    void nowInvalidFormatFallsBackToIso() {
-        String out = (String) PayloadInterpolator.interpolate("${now format='not-a-format'}", requestPayload("method", "GET"));
-        assertTrue(OffsetDateTime.parse(out) != null);
+    void nowWithValidFormatRendersTheFormattedDate() {
+        String out = (String) PayloadInterpolator.interpolate("${now format='yyyy-MM-dd'}", requestPayload("method", "GET"));
+        assertThat(OffsetDateTime.parse(out + "T00:00:00Z")).isNotNull();
     }
 
     @Test
-    void nowInvalidOffsetKeepsNow() {
-        String out = (String) PayloadInterpolator.interpolate("${now offset='bogus' format='yyyy-MM-dd'}", requestPayload("method", "GET"));
-        assertEquals(LocalDate.now().toString(), out);
+    void nowInvalidFormatIsReported() {
+        assertThatThrownBy(() -> PayloadInterpolator.interpolate("${now format='not-a-format'}", requestPayload("method", "GET")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Template date format is invalid");
+    }
+
+    @Test
+    void nowInvalidOffsetIsReported() {
+        assertThatThrownBy(() -> PayloadInterpolator.interpolate("${now offset='bogus' format='yyyy-MM-dd'}", requestPayload("method", "GET")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Template date offset is malformed");
     }
 
     @Test
     void randomValueDefault() {
         String out = (String) PayloadInterpolator.interpolate("${randomValue length=10}", requestPayload("method", "GET"));
-        assertEquals(10, out.length());
-        assertTrue(out.matches("[A-Za-z0-9]{10}"));
+        assertThat(out.length()).isEqualTo(10);
+        assertThat(out.matches("[A-Za-z0-9]{10}")).isTrue();
     }
 
     @Test
     void randomValueTypes() {
-        assertEquals(8, ((String) PayloadInterpolator.interpolate("${randomValue length=8 type='ALPHABETIC'}", requestPayload("method", "GET"))).length());
-        assertEquals(5, ((String) PayloadInterpolator.interpolate("${randomValue length=5 type='NUMERIC'}", requestPayload("method", "GET"))).length());
-        assertEquals(6, ((String) PayloadInterpolator.interpolate("${randomValue length=6 type='HEXADECIMAL'}", requestPayload("method", "GET"))).length());
+        assertThat(((String) PayloadInterpolator.interpolate("${randomValue length=8 type='ALPHABETIC'}", requestPayload("method", "GET"))).length()).isEqualTo(8);
+        assertThat(((String) PayloadInterpolator.interpolate("${randomValue length=5 type='NUMERIC'}", requestPayload("method", "GET"))).length()).isEqualTo(5);
+        assertThat(((String) PayloadInterpolator.interpolate("${randomValue length=6 type='HEXADECIMAL'}", requestPayload("method", "GET"))).length()).isEqualTo(6);
         String uuid = (String) PayloadInterpolator.interpolate("${randomValue type='UUID'}", requestPayload("method", "GET"));
-        assertTrue(uuid.matches("[0-9a-f-]{36}"));
+        assertThat(uuid.matches("[0-9a-f-]{36}")).isTrue();
     }
 
     @Test
     void randomValueUppercase() {
         String out = (String) PayloadInterpolator.interpolate("${randomValue length=12 type='ALPHANUMERIC' uppercase='true'}", requestPayload("method", "GET"));
-        assertEquals(out.toUpperCase(), out);
+        assertThat(out).isEqualTo(out.toUpperCase());
     }
 
     @Test
     void randomIntBounds() {
         String out = (String) PayloadInterpolator.interpolate("${randomInt lower=5 upper=5}", requestPayload("method", "GET"));
-        assertEquals("5", out);
+        assertThat(out).isEqualTo("5");
     }
 
     @Test
     void unknownExpressionLeavesOriginal() {
         Map<String, Object> payload = requestPayload("method", "GET");
-        assertEquals("${nope}", PayloadInterpolator.interpolate("${nope}", payload));
-        assertEquals("${request}", PayloadInterpolator.interpolate("${request}", payload));
+        assertThat(PayloadInterpolator.interpolate("${nope}", payload)).isEqualTo("${nope}");
+        assertThat(PayloadInterpolator.interpolate("${request}", payload)).isEqualTo("${request}");
     }
 
     @Test
     void noExpressionReturnsSameString() {
         Map<String, Object> payload = requestPayload("method", "GET");
-        assertEquals("plain text no braces", PayloadInterpolator.interpolate("plain text no braces", payload));
-        assertEquals("has $ but no brace", PayloadInterpolator.interpolate("has $ but no brace", payload));
+        assertThat(PayloadInterpolator.interpolate("plain text no braces", payload)).isEqualTo("plain text no braces");
+        assertThat(PayloadInterpolator.interpolate("has $ but no brace", payload)).isEqualTo("has $ but no brace");
     }
 
     @Test
@@ -214,11 +221,11 @@ class PayloadInterpolatorTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>) PayloadInterpolator.interpolate(template, payload);
 
-        assertEquals("value", result.get("static"));
-        assertEquals("7", result.get("echo"));
-        assertEquals("7", ((List<?>) result.get("list")).get(0));
-        assertEquals(1, ((List<?>) result.get("list")).get(1));
-        assertEquals(5, result.get("number"));
+        assertThat(result.get("static")).isEqualTo("value");
+        assertThat(result.get("echo")).isEqualTo("7");
+        assertThat(((List<?>) result.get("list")).get(0)).isEqualTo("7");
+        assertThat(((List<?>) result.get("list")).get(1)).isEqualTo(1);
+        assertThat(result.get("number")).isEqualTo(5);
     }
 
     @Test
@@ -228,33 +235,33 @@ class PayloadInterpolatorTest {
 
         PayloadInterpolator.interpolate(template, payload);
 
-        assertEquals("${request.body.id}", template.get("echo"));
+        assertThat(template.get("echo")).isEqualTo("${request.body.id}");
     }
 
     @Test
     void interpolatePayloadNullReturnsNull() {
-        assertNull(PayloadInterpolator.interpolatePayload(null, requestPayload("method", "GET")));
+        assertThat(PayloadInterpolator.interpolatePayload(null, requestPayload("method", "GET"))).isNull();
     }
 
     @Test
     void interpolatePayloadResult() {
         Map<String, Object> template = mapOf("echo", "${request.method}");
         Map<String, Object> result = PayloadInterpolator.interpolatePayload(template, requestPayload("method", "PUT"));
-        assertEquals("PUT", result.get("echo"));
+        assertThat(result.get("echo")).isEqualTo("PUT");
     }
 
     @Test
     void multipleExpressionsInOneString() {
         Map<String, Object> payload = requestPayload("method", "GET", "body", mapOf("name", "bob"));
         String out = (String) PayloadInterpolator.interpolate("${request.method}-${request.body.name}", payload);
-        assertEquals("GET-bob", out);
+        assertThat(out).isEqualTo("GET-bob");
     }
 
     @Test
     void argsWithDoubleQuotes() {
         Map<String, Object> payload = requestPayload("method", "GET");
         String out = (String) PayloadInterpolator.interpolate("${now format=\"yyyy-MM-dd\"}", payload);
-        assertTrue(out.matches("\\d{4}-\\d{2}-\\d{2}"));
+        assertThat(out.matches("\\d{4}-\\d{2}-\\d{2}")).isTrue();
     }
 
     private static Map<String, Object> requestPayload(Object... values) {

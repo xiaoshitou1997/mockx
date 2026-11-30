@@ -5,7 +5,7 @@ import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogStatus;
-import io.mockx.protocol.smpp.SmppConstants;
+import io.mockx.protocol.smpp.SmppProtocol;
 import io.mockx.protocol.smpp.SmppMessageCodec;
 import io.mockx.protocol.smpp.SmppPdu;
 import io.mockx.protocol.smpp.SmppProtocolServer;
@@ -31,8 +31,7 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class SmppMockLoopTest {
 
@@ -52,30 +51,29 @@ class SmppMockLoopTest {
 
             write(output, SmppTestPdus.bind(1));
             SmppPdu bindResponse = read(input);
-            assertEquals(SmppConstants.responseId(SmppConstants.BIND_TRANSCEIVER), bindResponse.getCommandId());
-            assertEquals(SmppConstants.ESME_ROK, bindResponse.getCommandStatus());
+            assertThat(bindResponse.getCommandId()).isEqualTo(SmppProtocol.responseId(SmppProtocol.BIND_TRANSCEIVER));
+            assertThat(bindResponse.getCommandStatus()).isEqualTo(SmppProtocol.ESME_ROK);
 
             List<Map<String, Object>> sessions = server.sessionsSnapshot();
-            assertEquals(1, sessions.size());
-            assertEquals("bound", sessions.get(0).get("state"));
+            assertThat(sessions.size()).isEqualTo(1);
+            assertThat(sessions.get(0).get("state")).isEqualTo("bound");
 
             write(output, SmppTestPdus.submit(2, "1069", "13800138000", "hello"));
             SmppPdu submitResponse = read(input);
-            assertEquals("loop-message", SmppMessageCodec.decode(submitResponse).get("message_id"));
+            assertThat(SmppMessageCodec.decode(submitResponse).get("message_id")).isEqualTo("loop-message");
 
             SmppPdu delivery = read(input);
-            assertEquals(SmppConstants.DELIVER_SM, delivery.getCommandId());
+            assertThat(delivery.getCommandId()).isEqualTo(SmppProtocol.DELIVER_SM);
             Map<String, Object> deliveryFields = SmppMessageCodec.decode(delivery);
-            assertEquals("delivery accepted", deliveryFields.get("short_message"));
-            assertEquals("13800138000", deliveryFields.get("source_addr"));
-            assertEquals("1069", deliveryFields.get("destination_addr"));
-            write(output, new SmppPdu(SmppConstants.responseId(SmppConstants.DELIVER_SM), 0,
+            assertThat(deliveryFields.get("short_message")).isEqualTo("delivery accepted");
+            assertThat(deliveryFields.get("source_addr")).isEqualTo("13800138000");
+            assertThat(deliveryFields.get("destination_addr")).isEqualTo("1069");
+            write(output, new SmppPdu(SmppProtocol.responseId(SmppProtocol.DELIVER_SM), 0,
                     delivery.getSequenceNumber(), new byte[]{0}));
 
-            write(output, SmppTestPdus.empty(SmppConstants.ENQUIRE_LINK, 3));
-            assertEquals(SmppConstants.responseId(SmppConstants.ENQUIRE_LINK), read(input).getCommandId());
-            assertTrue(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED
-                    && "submit_sm".equals(log.getRequestPayload().get("command_id"))));
+            write(output, SmppTestPdus.empty(SmppProtocol.ENQUIRE_LINK, 3));
+            assertThat(read(input).getCommandId()).isEqualTo(SmppProtocol.responseId(SmppProtocol.ENQUIRE_LINK));
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "submit_sm".equals(log.getRequestPayload().get("command_id")))).isTrue();
         } finally {
             server.stop();
         }
@@ -100,7 +98,7 @@ class SmppMockLoopTest {
             DataInputStream input = new DataInputStream(socket.getInputStream());
             DataOutputStream output = new DataOutputStream(socket.getOutputStream());
             write(output, SmppTestPdus.bind(1));
-            assertEquals(SmppConstants.ESME_ROK, read(input).getCommandStatus());
+            assertThat(read(input).getCommandStatus()).isEqualTo(SmppProtocol.ESME_ROK);
         } finally {
             server.stop();
             certificate.delete();
@@ -144,7 +142,7 @@ class SmppMockLoopTest {
 
     private void write(DataOutputStream output, SmppPdu pdu) throws Exception {
         byte[] body = pdu.getBody() == null ? new byte[0] : pdu.getBody();
-        output.writeInt(SmppConstants.HEADER_LENGTH + body.length);
+        output.writeInt(SmppProtocol.HEADER_LENGTH + body.length);
         output.writeInt(pdu.getCommandId());
         output.writeInt(pdu.getCommandStatus());
         output.writeInt(pdu.getSequenceNumber());
@@ -157,7 +155,7 @@ class SmppMockLoopTest {
         int commandId = input.readInt();
         int status = input.readInt();
         int sequence = input.readInt();
-        byte[] body = new byte[length - SmppConstants.HEADER_LENGTH];
+        byte[] body = new byte[length - SmppProtocol.HEADER_LENGTH];
         input.readFully(body);
         return new SmppPdu(commandId, status, sequence, body);
     }

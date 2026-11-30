@@ -9,7 +9,6 @@ import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.ssl.SslContext;
 
-
 public class HttpChannelInitializer extends ChannelInitializer<SocketChannel> {
 
     private final SslContext sslContext;

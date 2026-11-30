@@ -2,13 +2,13 @@ package io.mockx.controller;
 
 import io.mockx.common.web.Page;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
-import io.mockx.dto.llm.AttachmentView;
 import io.mockx.dto.llm.CreateAttachmentRequest;
-import io.mockx.dto.llm.UserAttachmentView;
+import io.mockx.dto.llm.CreateAttachmentResponse;
+import io.mockx.dto.llm.ListAttachmentRow;
+import io.mockx.dto.llm.ListUserAttachmentRow;
+import io.mockx.dto.llm.UploadAttachmentResponse;
 import io.mockx.service.AttachmentService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,9 +20,9 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import jakarta.validation.Valid;
-import java.util.List;
 import java.nio.charset.StandardCharsets;
 
 @RestController
@@ -33,41 +33,43 @@ public class AttachmentController {
         this.service = service;
     }
 
+    @Operation(summary = "登记服务下的附件元数据")
     @PostMapping("/api/servers/{serverId}/attachments")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<AttachmentView> createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentRequest request) {
-        return ApiResponse.ok(service.createAttachment(serverId, request));
+    @PreAuthorize("hasAuthority('conversation:list:chat')")
+    public CreateAttachmentResponse createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentRequest request) {
+        return new CreateAttachmentResponse(service.createAttachment(serverId, request));
     }
 
+    @Operation(summary = "上传附件文件")
     @PostMapping(value = "/api/servers/{serverId}/attachments/upload", consumes = "multipart/form-data")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<AttachmentView> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
-        return ApiResponse.ok(service.uploadAttachment(serverId, file));
+    @PreAuthorize("hasAuthority('conversation:list:chat')")
+    public UploadAttachmentResponse uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
+        return new UploadAttachmentResponse(service.uploadAttachment(serverId, file));
     }
 
+    @Operation(summary = "查询服务下的附件列表")
     @GetMapping("/api/servers/{serverId}/attachments")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<Page<AttachmentView>> listAttachments(@PathVariable Long serverId) {
-        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public Page<ListAttachmentRow> listAttachments(@PathVariable Long serverId) {
         var rows = service.listAttachments(serverId);
-        return ApiResponse.ok(new Page<>(rows, rows.size()));
+        return new Page<>(rows, rows.size());
     }
 
+    @Operation(summary = "查询当前用户的全部附件列表")
     @GetMapping("/api/attachments")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<Page<UserAttachmentView>> listUserAttachments() {
-        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public Page<ListUserAttachmentRow> listUserAttachments() {
         var rows = service.listUserAttachments();
-        return ApiResponse.ok(new Page<>(rows, rows.size()));
+        return new Page<>(rows, rows.size());
     }
 
+    @Operation(summary = "下载当前用户附件的原始内容")
     @GetMapping("/api/attachments/{id}/content")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
+    @PreAuthorize("hasAuthority('conversation:list')")
     public ResponseEntity<byte[]> attachmentContent(@PathVariable Long id) {
         var content = service.currentUserAttachmentContent(id);
         MediaType contentType;
         try {
-            // 坏 contentType 按业务降级为 octet-stream：解析失败有明确意图，非吞异常（规范条款13）
             contentType = MediaType.parseMediaType(content.contentType());
         } catch (Exception e) {
             contentType = MediaType.APPLICATION_OCTET_STREAM;

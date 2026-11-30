@@ -18,10 +18,9 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
 class JwtAuthenticationFilterTest {
@@ -40,7 +39,7 @@ class JwtAuthenticationFilterTest {
     void noAuthHeaderLeavesContextEmpty() throws Exception {
         when(request.getHeader("Authorization")).thenReturn(null);
         newFilter().doFilter(request, response, chain);
-        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(chain).doFilter(request, response);
     }
 
@@ -48,14 +47,14 @@ class JwtAuthenticationFilterTest {
     void nonBearerHeaderLeavesContextEmpty() throws Exception {
         when(request.getHeader("Authorization")).thenReturn("Basic abc");
         newFilter().doFilter(request, response, chain);
-        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test
     void invalidTokenClearsContext() throws Exception {
         when(request.getHeader("Authorization")).thenReturn("Bearer not-a-jwt");
         newFilter().doFilter(request, response, chain);
-        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test
@@ -65,7 +64,7 @@ class JwtAuthenticationFilterTest {
         user.setStatus(UserStatus.DISABLED);
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         newFilter().doFilter(request, response, chain);
-        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test
@@ -73,7 +72,7 @@ class JwtAuthenticationFilterTest {
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token());
         when(userRepository.findById(7L)).thenReturn(Optional.empty());
         newFilter().doFilter(request, response, chain);
-        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test
@@ -87,15 +86,16 @@ class JwtAuthenticationFilterTest {
         newFilter().doFilter(request, response, chain);
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        assertNotNull(auth);
+        assertThat(auth).isNotNull();
         UserPrincipal principal = (UserPrincipal) auth.getPrincipal();
-        assertNotNull(principal);
-        assertNotNull(auth.getAuthorities());
+        assertThat(principal).isNotNull();
+        assertThat(auth.getAuthorities()).isNotNull();
     }
 
     private JwtAuthenticationFilter newFilter() {
         return new JwtAuthenticationFilter(service(), userRepository, org.mockito.Mockito.mock(io.mockx.security.PermissionResolver.class),
-                new io.mockx.security.TokenBlacklistService());
+                new io.mockx.security.TokenBlacklistService(
+                        org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class)));
     }
 
     private JwtService service() {

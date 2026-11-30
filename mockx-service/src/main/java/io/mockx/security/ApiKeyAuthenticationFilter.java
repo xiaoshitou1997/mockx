@@ -20,7 +20,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Collections;
 
 @Component
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
@@ -63,7 +62,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             principal.setPermissions(permissionResolver.resolveGlobal(user.getRole()));
             UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                     principal, null,
-                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
+                    permissionResolver.authoritiesFor(user.getRole()));
             SecurityContextHolder.getContext().setAuthentication(auth);
         } catch (Exception e) {
             log.debug("API key authentication failed", e);

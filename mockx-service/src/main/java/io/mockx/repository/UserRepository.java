@@ -13,6 +13,14 @@ import java.util.List;
 
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
+    int MAX_USER_ID_BATCH = 200;
+
+    interface UserNameView {
+        Long getId();
+
+        String getName();
+    }
+
     UserEntity findByUsername(String username);
 
     long countByUsername(String username);
@@ -21,7 +29,6 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Page<UserEntity> findByStatus(UserStatus status, Pageable pageable);
 
-    /** 用户页搜索：用户名或姓名包含关键字，可叠加状态过滤（管理端全量分页，不做前端单页过滤）。 */
     @Query("select u from UserEntity u where (:status is null or u.status = :status) "
             + "and (lower(u.username) like lower(concat('%', :keyword, '%')) "
             + "or lower(coalesce(u.name, '')) like lower(concat('%', :keyword, '%')))")
@@ -30,4 +37,9 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                             Pageable pageable);
 
     List<UserEntity> findByIdIn(Collection<Long> ids);
+
+    List<UserEntity> findTop200ByIdIn(Collection<Long> ids);
+
+    @Query("select u.id as id, u.name as name from UserEntity u where u.id in :ids")
+    List<UserNameView> findNamesByIds(@Param("ids") Collection<Long> ids);
 }

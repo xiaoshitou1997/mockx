@@ -1,20 +1,21 @@
 package io.mockx.controller;
+import jakarta.validation.Valid;
 
-import io.mockx.common.web.ApiResponse;
 import io.mockx.common.web.Page;
-import io.mockx.dto.audit.AuditLogView;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
+import io.mockx.dto.audit.ListAuditLogRow;
 import io.mockx.service.AuditLogService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import io.mockx.dto.audit.ListAuditLogsRequest;
+import org.springframework.web.bind.annotation.ModelAttribute;
 
 @RestController
+@Validated
 @RequestMapping("/api/audit-logs")
 public class AuditLogController {
 
@@ -24,15 +25,13 @@ public class AuditLogController {
         this.auditLogService = auditLogService;
     }
 
+    @Operation(summary = "分页查询操作审计日志")
     @GetMapping
-    @RequirePermission(Permission.AUDIT_VIEW)
-    public ApiResponse<Page<AuditLogView>> page(
+    @PreAuthorize("hasAuthority('audit:list')")
+    public Page<ListAuditLogRow> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "20") long size,
-            @RequestParam(required = false) AuditAction action,
-            @RequestParam(required = false) AuditResourceType resourceType,
-            @RequestParam(required = false) String keyword) {
-        return ApiResponse.ok(auditLogService.page(workspaceId, page, size, action, resourceType, keyword));
+            @Valid @ModelAttribute ListAuditLogsRequest request) {
+        return auditLogService.page(workspaceId, request.page(), request.size(), request.getAction(),
+                request.getResourceType(), request.getKeyword());
     }
 }

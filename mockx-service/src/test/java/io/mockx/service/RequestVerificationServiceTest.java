@@ -1,7 +1,7 @@
 package io.mockx.service;
 
-import io.mockx.dto.requestlog.VerificationResult;
-import io.mockx.dto.requestlog.VerifyRequest;
+import io.mockx.dto.requestlog.VerifyServerRequestsResponse;
+import io.mockx.dto.requestlog.VerifyServerRequestsRequest;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.repository.RequestLogRepository;
 import org.junit.jupiter.api.Test;
@@ -16,12 +16,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
 class RequestVerificationServiceTest {
@@ -31,7 +29,7 @@ class RequestVerificationServiceTest {
 
     @Test
     void verifyCountsMatches() {
-        VerifyRequest req = new VerifyRequest();
+        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
         req.setCondition(mapOf("route", mapOf("method", "GET", "path", "/api/hello")));
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(Arrays.asList(
                 log("GET", "/api/hello"),
@@ -39,50 +37,50 @@ class RequestVerificationServiceTest {
                 log("GET", "/api/other")));
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        VerificationResult result = svc.verify(1L, req);
+        VerifyServerRequestsResponse result = svc.verify(1L, req);
 
-        assertEquals(2, result.getMatchedCount());
-        assertTrue(result.isMatches());
+        assertThat(result.getMatchedCount()).isEqualTo(2);
+        assertThat(result.isMatches()).isTrue();
     }
 
     @Test
     void exactlyConstraint() {
-        VerifyRequest req = new VerifyRequest();
+        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
         req.setCondition(mapOf("method", "GET"));
         req.setExactly(2L);
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        assertTrue(svc.verify(1L, req).isMatches());
+        assertThat(svc.verify(1L, req).isMatches()).isTrue();
 
         req.setExactly(3L);
-        assertFalse(svc.verify(1L, req).isMatches());
+        assertThat(svc.verify(1L, req).isMatches()).isFalse();
     }
 
     @Test
     void minMaxConstraints() {
-        VerifyRequest req = new VerifyRequest();
+        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
         req.setCondition(mapOf("method", "GET"));
         req.setMinCount(1L);
         req.setMaxCount(5L);
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        assertTrue(svc.verify(1L, req).isMatches());
+        assertThat(svc.verify(1L, req).isMatches()).isTrue();
 
         req.setMaxCount(1L);
-        assertFalse(svc.verify(1L, req).isMatches());
+        assertThat(svc.verify(1L, req).isMatches()).isFalse();
     }
 
     @Test
     void noConditionMatchesAll() {
-        VerifyRequest req = new VerifyRequest();
+        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        VerificationResult result = svc.verify(1L, req);
-        assertEquals(3, result.getMatchedCount());
-        assertTrue(result.isMatches());
+        VerifyServerRequestsResponse result = svc.verify(1L, req);
+        assertThat(result.getMatchedCount()).isEqualTo(3);
+        assertThat(result.isMatches()).isTrue();
     }
 
     private static RequestLogEntity log(String method, String path) {

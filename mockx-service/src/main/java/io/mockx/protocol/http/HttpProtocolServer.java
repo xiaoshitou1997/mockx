@@ -10,20 +10,12 @@ import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.ssl.SslContext;
-import io.netty.handler.ssl.SslContextBuilder;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Real HTTP server: Netty listener with built-in HTTP codec, keep-alive, TLS, and basic 4xx/5xx handling.
- * One instance = one running HTTP service, holding startup parameters and the endpoints snapshot.
- */
 public class HttpProtocolServer extends AbstractProtocolServer {
 
     private static final Logger log = LoggerFactory.getLogger(HttpProtocolServer.class);

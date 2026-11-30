@@ -20,7 +20,6 @@ public class JwtService {
     public JwtService(JwtProperties properties) {
         String secret = properties.getSecret();
         if (secret == null || secret.isBlank()) {
-            // fail-fast: the signing secret can only be injected via environment variable; empty values or in-repo defaults are not allowed
             throw new IllegalStateException("MOCKX_JWT_SECRET not configured: the JWT signing secret must be injected via environment variable, refusing to start");
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));

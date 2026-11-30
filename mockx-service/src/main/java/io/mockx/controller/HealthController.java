@@ -1,23 +1,27 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
+import io.mockx.dto.health.GetHealthResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.LivenessState;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
-import java.util.Map;
-
-/**
- * 存活探测端点，供容器编排与监控探活使用。
- * 不访问数据库、Redis 或 OSS；无需认证，因此只返回最小信息。
- */
 @RestController
 @RequestMapping("/api/health")
 public class HealthController {
 
+    private final ApplicationAvailability availability;
+
+    public HealthController(ApplicationAvailability availability) {
+        this.availability = availability;
+    }
+
+    @Operation(summary = "查询应用存活状态")
     @GetMapping
-    public ApiResponse<Map<String, String>> health() {
-        return ApiResponse.ok(Collections.singletonMap("status", "UP"));
+    public GetHealthResponse health() {
+        LivenessState state = availability.getLivenessState();
+        return new GetHealthResponse(state == LivenessState.CORRECT ? "UP" : "DOWN");
     }
 }

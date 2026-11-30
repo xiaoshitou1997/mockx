@@ -9,7 +9,7 @@ public class SmppFrameEncoder extends MessageToByteEncoder<SmppPdu> {
     @Override
     protected void encode(ChannelHandlerContext context, SmppPdu message, ByteBuf output) {
         byte[] body = message.getBody() == null ? new byte[0] : message.getBody();
-        output.writeInt(SmppConstants.HEADER_LENGTH + body.length);
+        output.writeInt(SmppProtocol.HEADER_LENGTH + body.length);
         output.writeInt(message.getCommandId());
         output.writeInt(message.getCommandStatus());
         output.writeInt(message.getSequenceNumber());

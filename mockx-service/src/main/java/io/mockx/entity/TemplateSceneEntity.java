@@ -4,6 +4,7 @@ import io.mockx.persistence.JsonMapConverter;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SoftDelete;
 import java.sql.Types;
 
 import jakarta.persistence.Column;
@@ -15,19 +16,21 @@ import java.util.Map;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SoftDelete(columnName = "deleted")
 @Table(name = "template_scenes")
 public class TemplateSceneEntity extends BaseEntity {
+
 
     @Column(name = "template_endpoint_id", nullable = false)
     private Long templateEndpointId;
 
-    @Column(nullable = false)
+    @Column(name = "name", nullable = false, length = 128)
     private String name;
 
     @Column(name = "sort_order")
     private Integer sortOrder;
 
-    @Column(nullable = false)
+    @Column(name = "priority", nullable = false)
     private Integer priority = 0;
 
     @Convert(converter = JsonMapConverter.class)

@@ -1,9 +1,5 @@
 package io.mockx.protocol.ldap;
 
-/**
- * BER 读取器:按 TLV 逐个读取,position 由调用方推进。
- * 所有读取在越界时抛 IllegalArgumentException(协议错误)。
- */
 public final class BerReader {
 
     private static final int SINGLE_BYTE_TAG_MASK = 0x1F;
@@ -33,9 +29,6 @@ public final class BerReader {
         return limit - position;
     }
 
-    /**
-     * 读取 tag,返回 [tagValue, tagBytes];数据不足返回 null。
-     */
     public int[] readTag() {
         if (available() < 1) {
             return null;
@@ -53,9 +46,6 @@ public final class BerReader {
         return new int[]{first, 1};
     }
 
-    /**
-     * 读取 length。返回 -1 表示数据不足。
-     */
     public int readLength() {
         if (available() < 1) {
             return -1;
@@ -80,9 +70,6 @@ public final class BerReader {
         return (int) length;
     }
 
-    /**
-     * 读取 INTEGER(限定 tag),返回 long 以容纳 unsigned 32 位。
-     */
     public long readInteger(int expectedTag) {
         int[] tag = readTag();
         if (tag == null || tag[0] != expectedTag) {
@@ -100,12 +87,9 @@ public final class BerReader {
         return value;
     }
 
-    /**
-     * 读取 BOOLEAN。
-     */
     public boolean readBoolean() {
         int[] tag = readTag();
-        if (tag == null || tag[0] != LdapConstants.BER_BOOLEAN) {
+        if (tag == null || tag[0] != LdapProtocol.BER_BOOLEAN) {
             throw new IllegalArgumentException("Expected BOOLEAN tag");
         }
         int length = readLength();
@@ -116,9 +100,6 @@ public final class BerReader {
         return (data[position++] & 0xFF) != 0;
     }
 
-    /**
-     * 读取 OCTET STRING(不校验 context tag),返回 UTF-8 字符串。
-     */
     public String readOctetString() {
         int[] tag = readTag();
         if (tag == null) {
@@ -127,9 +108,6 @@ public final class BerReader {
         return readOctetStringBody();
     }
 
-    /**
-     * 已读完 tag/length 后,读取 OCTET STRING 内容。
-     */
     public String readOctetStringBody() {
         int length = readLength();
         if (length < 0) {
@@ -142,9 +120,6 @@ public final class BerReader {
         return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    /**
-     * 跳过当前 TLV 值(已读过 tag,读取 length 后跳过内容)。
-     */
     public void skipValue() {
         int length = readLength();
         if (length < 0) {
@@ -154,9 +129,6 @@ public final class BerReader {
         position += length;
     }
 
-    /**
-     * 已知长度直接读字符串(presence filter 等无内嵌 TLV 的内容)。
-     */
     public String readString(int length) {
         if (length < 0) {
             throw new IllegalArgumentException("Invalid string length");

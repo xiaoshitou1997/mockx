@@ -1,8 +1,8 @@
 package io.mockx.protocol.radius;
 
+import io.mockx.common.web.RequestContext;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.enums.Protocol;
-import io.mockx.protocol.ProtocolConstants;
 import io.mockx.protocol.fault.FaultInjection;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
@@ -10,21 +10,18 @@ import io.mockx.protocol.log.RequestLogStatus;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.protocol.response.ResponseResolution;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/**
- * RADIUS 请求处理:Access/Accounting/Disconnect/CoA 走 Endpoint 路由 + Scene 裁决。
- */
 public class RadiusRequestHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(RadiusRequestHandler.class);
 
     private final EndpointRegistry endpointRegistry;
     private final long serverId;
@@ -41,10 +38,17 @@ public class RadiusRequestHandler {
         this.sharedSecret = sharedSecret;
     }
 
-    /**
-     * 处理一条 UDP 报文;返回应答字节(无需应答返回 null)。
-     */
     public byte[] handle(DatagramPacket datagram) {
+        String runId = UUID.randomUUID().toString();
+        RequestContext.beginTrace(runId);
+        try {
+            return tracedHandle(datagram);
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    public byte[] tracedHandle(DatagramPacket datagram) {
         long startedNanos = System.nanoTime();
         String traceId = UUID.randomUUID().toString();
         byte[] data = new byte[datagram.getLength()];
@@ -60,7 +64,7 @@ public class RadiusRequestHandler {
         }
 
         Map<String, Object> requestPayload = buildRequestPayload(request);
-        String codeName = RadiusConstants.codeName(request.getCode());
+        String codeName = RadiusProtocol.codeName(request.getCode());
         if (codeName == null) {
             record(traceId, null, null, requestPayload, null, RequestLogStatus.ERROR,
                     "unknown code " + request.getCode(), startedNanos);
@@ -92,7 +96,7 @@ public class RadiusRequestHandler {
             }
             if (fault != null) {
                 record(traceId, endpoint.getId(), sceneId, requestPayload, responsePayload,
-                        RequestLogStatus.MATCHED, ProtocolConstants.FAULT_PREFIX + fault, startedNanos);
+                        RequestLogStatus.MATCHED, RequestLogEvent.FAULT_PREFIX + fault, startedNanos);
                 return null;
             }
             byte[] response = buildResponse(request, responsePayload);
@@ -105,6 +109,7 @@ public class RadiusRequestHandler {
                     RequestLogStatus.ERROR, e.getMessage(), startedNanos);
             return null;
         } catch (Exception e) {
+            log.error("RADIUS request handling failed: traceId={}, code={}", traceId, request.getCode(), e);
             record(traceId, endpoint.getId(), sceneId, requestPayload, null,
                     RequestLogStatus.ERROR, e.getMessage(), startedNanos);
             return null;
@@ -126,30 +131,38 @@ public class RadiusRequestHandler {
             return ((Number) configured).intValue();
         }
         if (configured instanceof String) {
-            int named = RadiusConstants.codeValue(String.valueOf(configured));
-            if (named > 0) {
-                return named;
-            }
-            try {
-                return Integer.parseInt(String.valueOf(configured));
-            } catch (NumberFormatException ignored) {
-                // fall through
-            }
+            return parseConfiguredCode(String.valueOf(configured));
         }
-        // 默认配对
-        if (request.getCode() == RadiusConstants.ACCESS_REQUEST) {
-            return RadiusConstants.ACCESS_ACCEPT;
+        return defaultResponseCode(request);
+    }
+
+    private int parseConfiguredCode(String configured) {
+        int named = RadiusProtocol.codeValue(configured);
+        if (named > 0) {
+            return named;
         }
-        if (request.getCode() == RadiusConstants.ACCOUNTING_REQUEST) {
-            return RadiusConstants.ACCOUNTING_RESPONSE;
+        try {
+            return Integer.parseInt(configured);
+        } catch (NumberFormatException e) {
+            log.warn("RADIUS response code could not be parsed: code={}", configured);
+            throw new IllegalArgumentException("RADIUS response code could not be parsed: " + configured, e);
         }
-        if (request.getCode() == RadiusConstants.DISCONNECT_REQUEST) {
-            return RadiusConstants.DISCONNECT_ACK;
+    }
+
+    private int defaultResponseCode(RadiusPacket request) {
+        if (request.getCode() == RadiusProtocol.ACCESS_REQUEST) {
+            return RadiusProtocol.ACCESS_ACCEPT;
         }
-        if (request.getCode() == RadiusConstants.COA_REQUEST) {
-            return RadiusConstants.COA_ACK;
+        if (request.getCode() == RadiusProtocol.ACCOUNTING_REQUEST) {
+            return RadiusProtocol.ACCOUNTING_RESPONSE;
         }
-        return RadiusConstants.ACCESS_REJECT;
+        if (request.getCode() == RadiusProtocol.DISCONNECT_REQUEST) {
+            return RadiusProtocol.DISCONNECT_ACK;
+        }
+        if (request.getCode() == RadiusProtocol.COA_REQUEST) {
+            return RadiusProtocol.COA_ACK;
+        }
+        return RadiusProtocol.ACCESS_REJECT;
     }
 
     private EndpointEntity resolveEndpoint(String codeName) {
@@ -164,12 +177,12 @@ public class RadiusRequestHandler {
 
     private Map<String, Object> buildRequestPayload(RadiusPacket packet) {
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("code", RadiusConstants.codeName(packet.getCode()));
+        payload.put("code", RadiusProtocol.codeName(packet.getCode()));
         payload.put("identifier", packet.getIdentifier());
         Map<String, Object> attributes = new LinkedHashMap<>();
         for (RadiusAttribute attribute : packet.getAttributes()) {
-            String name = RadiusConstants.attrName(attribute.getType());
-            if (attribute.getType() == RadiusConstants.ATTR_USER_PASSWORD) {
+            String name = RadiusProtocol.attrName(attribute.getType());
+            if (attribute.getType() == RadiusProtocol.ATTR_USER_PASSWORD) {
                 attributes.put(name, "***");
             } else {
                 attributes.put(name, attribute.valueAsString());
@@ -177,8 +190,8 @@ public class RadiusRequestHandler {
         }
         payload.put("attributes", attributes);
         Map<String, Object> route = new LinkedHashMap<>();
-        route.put("code", RadiusConstants.codeName(packet.getCode()));
-        payload.put(ProtocolConstants.ROUTE, route);
+        route.put("code", RadiusProtocol.codeName(packet.getCode()));
+        payload.put(RequestLogEvent.ROUTE, route);
         return payload;
     }
 

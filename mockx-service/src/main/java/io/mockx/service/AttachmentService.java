@@ -1,15 +1,20 @@
 package io.mockx.service;
 
-import io.mockx.dto.llm.AttachmentView;
+import io.mockx.dto.llm.ListAttachmentRow;
 import io.mockx.dto.llm.CreateAttachmentRequest;
-import io.mockx.dto.llm.UserAttachmentView;
+import io.mockx.dto.llm.ListUserAttachmentRow;
 import io.mockx.entity.AttachmentEntity;
 import io.mockx.enums.AttachmentParseStatus;
+import io.mockx.common.error.Asserts;
 import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AttachmentRepository;
 import io.mockx.security.SecurityUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -22,6 +27,17 @@ import java.util.stream.Collectors;
 
 @Service
 public class AttachmentService {
+
+    private static final Logger log = LoggerFactory.getLogger(AttachmentService.class);
+
+    private static final long MAX_UPLOAD_BYTES = 20L * 1024 * 1024;
+
+    private static final String DEFAULT_FILE_NAME = "document";
+
+    private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
+
+    private static final String OBJECT_KEY_PREFIX = "mockx/";
+
     private final AttachmentRepository attachmentRepository;
     private final ServerService serverService;
     private final S3CompatibleClient s3CompatibleClient;
@@ -41,94 +57,104 @@ public class AttachmentService {
     }
 
     @Transactional
-    public AttachmentView createAttachment(Long serverId, CreateAttachmentRequest request) {
+    public ListAttachmentRow createAttachment(Long serverId, CreateAttachmentRequest request) {
         serverService.getWritableOrThrow(serverId);
         AttachmentEntity entity = new AttachmentEntity();
         entity.setUserId(SecurityUtils.currentUserId());
         entity.setServerId(serverId);
         entity.setName(request.getName());
-        entity.setObjectKey(request.getObjectKey());
+        entity.setObjectKey(objectKey(serverId, request.getName()));
         entity.setContentType(request.getContentType());
         entity.setSizeBytes(request.getSizeBytes());
-        return toView(attachmentRepository.save(entity));
+        return toResponse(attachmentRepository.save(entity));
     }
 
-    /** 单文件上传：S3 写入在事务外，落库走 {@link AttachmentTxService} 的独立短事务。 */
-    public AttachmentView uploadAttachment(Long serverId, MultipartFile file) {
+    public ListAttachmentRow uploadAttachment(Long serverId, MultipartFile file) {
         serverService.getWritableOrThrow(serverId);
-        return upload(serverId, null, null, file);
+        return upload(new AttachmentUploadRequest(serverId, null, null, List.of(file)));
     }
 
-    /**
-     * 逐文件上传：S3 put 是网络 IO，放在事务外（规范条款 27）；落库由
-     * {@link AttachmentTxService} 以独立事务完成，避免同类自调用使 @Transactional 失效。
-     */
-    public List<AttachmentView> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
-                                                              List<MultipartFile> files) {
-        serverService.getWritableOrThrow(serverId);
-        return files.stream().map(file -> uploadOne(serverId, conversationId, messageId, file)).collect(Collectors.toList());
-    }
-
-    private AttachmentView uploadOne(Long serverId, Long conversationId, Long messageId, MultipartFile file) {
-        return upload(serverId, conversationId, messageId, file);
-    }
-
-    private AttachmentView upload(Long serverId, Long conversationId, Long messageId, MultipartFile file) {
-        if (file == null || file.isEmpty() || file.getSize() > 20L * 1024 * 1024)
-            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_SIZE_LIMIT);
-        String name = file.getOriginalFilename() == null ? "document" : file.getOriginalFilename();
-        String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
-        if (!isSupportedAttachment(contentType, name))
-            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_UNSUPPORTED);
-        String objectKey = "mockx/" + SecurityUtils.currentUserId() + "/" + serverId + "/" + UUID.randomUUID() + "-" + name.replaceAll("[^A-Za-z0-9._-]", "_");
-        boolean uploaded = false;
-        try {
-            byte[] bytes = file.getBytes();
-            s3CompatibleClient.put(objectKey, contentType, bytes);
-            uploaded = true;
-            AttachmentEntity entity = new AttachmentEntity();
-            entity.setUserId(SecurityUtils.currentUserId());
-            entity.setServerId(serverId);
-            entity.setConversationId(conversationId);
-            entity.setMessageId(messageId);
-            entity.setName(name);
-            entity.setObjectKey(objectKey);
-            entity.setContentType(contentType);
-            entity.setSizeBytes((long) bytes.length);
-            entity.setParseStatus(AttachmentParseStatus.PARSING);
-            entity.setParsedText(attachmentParserService.parse(contentType, name, bytes));
-            entity.setParseStatus(AttachmentParseStatus.READY);
-            return toView(attachmentTxService.saveInNewTransaction(entity));
-        } catch (Exception e) {
-            if (uploaded) s3CompatibleClient.remove(objectKey);
-            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED, e.getMessage());
-        }
-    }
-
-    private boolean isSupportedAttachment(String contentType, String name) {
-        String type = contentType.toLowerCase();
-        String lowerName = name.toLowerCase();
-        return type.startsWith("text/") || type.startsWith("image/") || type.contains("pdf")
-                || lowerName.matches(".*\\.(txt|md|csv|json|ya?ml|xml|log|png|jpe?g|webp|pdf|docx?|xlsx|pptx)$");
-    }
-
-    public List<AttachmentView> listAttachments(Long serverId) {
-        serverService.getOrThrow(serverId);
-        Long userId = SecurityUtils.currentUserId();
-        return attachmentRepository.findByServerIdOrderByIdDesc(serverId).stream()
-                .filter(d -> userId.equals(d.getUserId()))
-                .map(this::toView)
+    public List<ListAttachmentRow> uploadConversationAttachments(AttachmentUploadRequest request) {
+        serverService.getWritableOrThrow(request.serverId());
+        return request.files().stream()
+                .map(file -> upload(new AttachmentUploadRequest(request.serverId(), request.conversationId(),
+                        request.messageId(), List.of(file))))
                 .collect(Collectors.toList());
     }
 
-    /** 批量预取 Server 名称，避免逐附件单查（规范条款 22：消除 N+1）。 */
-    public List<UserAttachmentView> listUserAttachments() {
-        List<AttachmentEntity> attachments = attachmentRepository.findByUserIdOrderByIdDesc(SecurityUtils.currentUserId());
+    public List<ListAttachmentRow> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
+                                                              List<MultipartFile> files) {
+        return uploadConversationAttachments(new AttachmentUploadRequest(serverId, conversationId, messageId, files));
+    }
+
+    private ListAttachmentRow upload(AttachmentUploadRequest request) {
+        MultipartFile file = request.files().get(0);
+        Asserts.isTrue(file != null && !file.isEmpty() && file.getSize() <= MAX_UPLOAD_BYTES,
+                MockxErrorCodeEnum.ATTACHMENT_SIZE_LIMIT);
+        String name = file.getOriginalFilename() == null ? DEFAULT_FILE_NAME : file.getOriginalFilename();
+        String contentType = file.getContentType() == null ? DEFAULT_CONTENT_TYPE : file.getContentType();
+        String objectKey = objectKey(request.serverId(), name);
+        boolean uploaded = false;
+        try {
+            byte[] bytes = file.getBytes();
+            attachmentParserService.detect(contentType, name, bytes);
+            s3CompatibleClient.put(objectKey, contentType, bytes);
+            uploaded = true;
+            return toResponse(attachmentTxService.saveInNewTransaction(
+                    newAttachment(request, name, contentType, objectKey, bytes)));
+        } catch (ServiceException e) {
+            if (uploaded) {
+                s3CompatibleClient.remove(objectKey);
+            }
+            throw e;
+        } catch (Exception e) {
+            if (uploaded) {
+                s3CompatibleClient.remove(objectKey);
+            }
+            log.error("Attachment upload failed: name={}, objectKey={}", name, objectKey, e);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_UPLOAD_FAILED, objectKey);
+        }
+    }
+
+    private AttachmentEntity newAttachment(AttachmentUploadRequest request, String name, String contentType,
+                                            String objectKey, byte[] bytes) {
+        AttachmentEntity entity = new AttachmentEntity();
+        entity.setUserId(SecurityUtils.currentUserId());
+        entity.setServerId(request.serverId());
+        entity.setConversationId(request.conversationId());
+        entity.setMessageId(request.messageId());
+        entity.setName(name);
+        entity.setObjectKey(objectKey);
+        entity.setContentType(contentType);
+        entity.setSizeBytes((long) bytes.length);
+        entity.setParseStatus(AttachmentParseStatus.PARSING);
+        entity.setParsedText(attachmentParserService.parse(contentType, name, bytes));
+        entity.setParseStatus(AttachmentParseStatus.READY);
+        return entity;
+    }
+
+    private String objectKey(Long serverId, String name) {
+        String sanitized = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        return OBJECT_KEY_PREFIX + SecurityUtils.currentUserId() + "/" + serverId + "/" + UUID.randomUUID() + "-" + sanitized;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListAttachmentRow> listAttachments(Long serverId) {
+        serverService.getOrThrow(serverId);
+        Long userId = SecurityUtils.currentUserId();
+        return attachmentRepository.findTop200ByServerIdAndUserIdOrderByIdDesc(serverId, userId).stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListUserAttachmentRow> listUserAttachments() {
+        List<AttachmentEntity> attachments = attachmentRepository.findTop200ByUserIdOrderByIdDesc(SecurityUtils.currentUserId());
         Set<Long> serverIds = attachments.stream().map(AttachmentEntity::getServerId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> serverNames = serverService.namesByIds(serverIds);
         return attachments.stream()
-                .map(attachment -> new UserAttachmentView(attachment.getId(), attachment.getServerId(),
+                .map(attachment -> new ListUserAttachmentRow(attachment.getId(), attachment.getServerId(),
                         serverNames.get(attachment.getServerId()), attachment.getName(),
                         attachment.getContentType(), attachment.getSizeBytes(), attachment.getParseStatus(),
                         attachment.getCreatedAt(), attachment.getUpdatedAt()))
@@ -139,34 +165,42 @@ public class AttachmentService {
         return s3CompatibleClient.get(attachment.getObjectKey());
     }
 
-    /** 下载内容载体：不向 Controller 泄露持久层 Entity（规范条款6）。 */
-    public record AttachmentContent(Long id, String name, String contentType, byte[] bytes) {
-    }
-
-    /** 归属校验 + 读取内容一步完成，Controller 只拿载体。 */
     public AttachmentContent currentUserAttachmentContent(Long id) {
         AttachmentEntity attachment = currentUserAttachment(id);
         return new AttachmentContent(attachment.getId(), attachment.getName(),
                 attachment.getContentType(), readOriginalBytes(attachment));
     }
 
-    /** 删除会话附件：先在事务外清理 S3 对象，再以独立事务删库，避免事务内网络 IO（条款 27）。 */
     public void deleteConversationAttachments(Long conversationId) {
         List<AttachmentEntity> attachments = attachmentRepository.findByConversationId(conversationId);
-        attachments.forEach(attachment -> s3CompatibleClient.remove(attachment.getObjectKey()));
         attachmentTxService.deleteByIds(attachments);
+        List<String> objectKeys = attachments.stream().map(AttachmentEntity::getObjectKey).toList();
+        afterCommit(() -> objectKeys.forEach(s3CompatibleClient::remove));
     }
 
-    public AttachmentEntity currentUserAttachment(Long id) {
-        AttachmentEntity attachment = attachmentRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ATTACHMENT_NOT_FOUND));
-        if (!SecurityUtils.currentUserId().equals(attachment.getUserId())) {
-            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_FORBIDDEN);
+    private void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
         }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public AttachmentEntity currentUserAttachment(Long id) {
+        AttachmentEntity attachment = Asserts.notNull(attachmentRepository.findById(id).orElse(null),
+                MockxErrorCodeEnum.ATTACHMENT_NOT_FOUND);
+        Asserts.isTrue(SecurityUtils.currentUserId().equals(attachment.getUserId()),
+                MockxErrorCodeEnum.ATTACHMENT_FORBIDDEN);
         return attachment;
     }
 
-    private AttachmentView toView(AttachmentEntity e) {
-        return new AttachmentView(e.getId(), e.getServerId(), e.getName(), e.getObjectKey(), e.getContentType(), e.getSizeBytes());
+    private ListAttachmentRow toResponse(AttachmentEntity e) {
+        return new ListAttachmentRow(e.getId(), e.getServerId(), e.getName(), e.getObjectKey(), e.getContentType(), e.getSizeBytes());
     }
 }

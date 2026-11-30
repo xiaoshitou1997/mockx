@@ -15,10 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class SmppChannelHandlerTest {
 
@@ -30,21 +28,21 @@ class SmppChannelHandlerTest {
         EmbeddedChannel channel = new EmbeddedChannel(new SmppChannelHandler(registry, 1L, logs::add,
                 EndpointResponseResolver.SCENE_ONLY, sessions));
 
-        assertFalse(channel.writeInbound(SmppTestPdus.bind(1)));
+        assertThat(channel.writeInbound(SmppTestPdus.bind(1))).isFalse();
         SmppPdu bindResponse = channel.readOutbound();
-        assertEquals(SmppConstants.responseId(SmppConstants.BIND_TRANSCEIVER), bindResponse.getCommandId());
-        assertEquals(1, sessions.boundCount());
+        assertThat(bindResponse.getCommandId()).isEqualTo(SmppProtocol.responseId(SmppProtocol.BIND_TRANSCEIVER));
+        assertThat(sessions.boundCount()).isEqualTo(1);
 
-        assertFalse(channel.writeInbound(SmppTestPdus.submit(2, "1000", "13800138000", "hello")));
+        assertThat(channel.writeInbound(SmppTestPdus.submit(2, "1000", "13800138000", "hello"))).isFalse();
         SmppPdu submitResponse = channel.readOutbound();
-        assertEquals(SmppConstants.responseId(SmppConstants.SUBMIT_SM), submitResponse.getCommandId());
-        assertEquals("mock-id", SmppMessageCodec.decode(submitResponse).get("message_id"));
+        assertThat(submitResponse.getCommandId()).isEqualTo(SmppProtocol.responseId(SmppProtocol.SUBMIT_SM));
+        assertThat(SmppMessageCodec.decode(submitResponse).get("message_id")).isEqualTo("mock-id");
         channel.runScheduledPendingTasks();
         SmppPdu delivery = channel.readOutbound();
-        assertNotNull(delivery);
-        assertEquals(SmppConstants.DELIVER_SM, delivery.getCommandId());
-        assertEquals("accepted", SmppMessageCodec.decode(delivery).get("short_message"));
-        assertEquals(RequestLogStatus.MATCHED, logs.get(logs.size() - 1).getStatus());
+        assertThat(delivery).isNotNull();
+        assertThat(delivery.getCommandId()).isEqualTo(SmppProtocol.DELIVER_SM);
+        assertThat(SmppMessageCodec.decode(delivery).get("short_message")).isEqualTo("accepted");
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
         channel.finishAndReleaseAll();
     }
 
@@ -54,11 +52,11 @@ class SmppChannelHandlerTest {
         EmbeddedChannel channel = new EmbeddedChannel(new SmppChannelHandler(new EndpointRegistry(), 1L,
                 logs::add, EndpointResponseResolver.SCENE_ONLY, new SmppSessionManager()));
 
-        assertFalse(channel.writeInbound(SmppTestPdus.submit(1, "1", "2", "x")));
+        assertThat(channel.writeInbound(SmppTestPdus.submit(1, "1", "2", "x"))).isFalse();
         SmppPdu response = channel.readOutbound();
 
-        assertEquals(SmppConstants.ESME_RINVBNDSTS, response.getCommandStatus());
-        assertEquals(RequestLogStatus.ERROR, logs.get(0).getStatus());
+        assertThat(response.getCommandStatus()).isEqualTo(SmppProtocol.ESME_RINVBNDSTS);
+        assertThat(logs.get(0).getStatus()).isEqualTo(RequestLogStatus.ERROR);
         channel.finishAndReleaseAll();
     }
 
@@ -71,12 +69,12 @@ class SmppChannelHandlerTest {
         channel.writeInbound(SmppTestPdus.bind(1));
         channel.readOutbound();
 
-        channel.writeInbound(SmppTestPdus.empty(SmppConstants.QUERY_SM, 2));
-        assertEquals(SmppConstants.ESME_RINVCMDID, ((SmppPdu) channel.readOutbound()).getCommandStatus());
+        channel.writeInbound(SmppTestPdus.empty(SmppProtocol.QUERY_SM, 2));
+        assertThat(((SmppPdu) channel.readOutbound()).getCommandStatus()).isEqualTo(SmppProtocol.ESME_RINVCMDID);
         channel.writeInbound(SmppTestPdus.submit(3, "1", "2", "x"));
-        assertEquals(SmppConstants.ESME_RSYSERR, ((SmppPdu) channel.readOutbound()).getCommandStatus());
-        assertEquals(RequestLogStatus.ENDPOINT_MISS, logs.get(logs.size() - 2).getStatus());
-        assertEquals(RequestLogStatus.SCENE_MISS, logs.get(logs.size() - 1).getStatus());
+        assertThat(((SmppPdu) channel.readOutbound()).getCommandStatus()).isEqualTo(SmppProtocol.ESME_RSYSERR);
+        assertThat(logs.get(logs.size() - 2).getStatus()).isEqualTo(RequestLogStatus.ENDPOINT_MISS);
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.SCENE_MISS);
         channel.finishAndReleaseAll();
     }
 
@@ -86,10 +84,10 @@ class SmppChannelHandlerTest {
         EmbeddedChannel channel = new EmbeddedChannel(new SmppChannelHandler(new EndpointRegistry(), 1L,
                 logs::add, EndpointResponseResolver.SCENE_ONLY, new SmppSessionManager()));
 
-        channel.writeInbound(new SmppPdu(SmppConstants.responseId(SmppConstants.DELIVER_SM), 0, 8, new byte[]{0}));
+        channel.writeInbound(new SmppPdu(SmppProtocol.responseId(SmppProtocol.DELIVER_SM), 0, 8, new byte[]{0}));
 
-        assertFalse(channel.outboundMessages().iterator().hasNext());
-        assertEquals(RequestLogStatus.MATCHED, logs.get(0).getStatus());
+        assertThat(channel.outboundMessages().iterator().hasNext()).isFalse();
+        assertThat(logs.get(0).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
         channel.finishAndReleaseAll();
     }
 
@@ -98,14 +96,14 @@ class SmppChannelHandlerTest {
         List<RequestLogEvent> logs = new ArrayList<>();
         EmbeddedChannel channel = new EmbeddedChannel(new SmppChannelHandler(new EndpointRegistry(), 1L,
                 logs::add, EndpointResponseResolver.SCENE_ONLY, new SmppSessionManager()));
-        channel.writeInbound(SmppTestPdus.bind(SmppConstants.BIND_RECEIVER, 1));
+        channel.writeInbound(SmppTestPdus.bind(SmppProtocol.BIND_RECEIVER, 1));
         channel.readOutbound();
 
         channel.writeInbound(SmppTestPdus.bind(2));
-        assertEquals(SmppConstants.ESME_RALYBND, ((SmppPdu) channel.readOutbound()).getCommandStatus());
+        assertThat(((SmppPdu) channel.readOutbound()).getCommandStatus()).isEqualTo(SmppProtocol.ESME_RALYBND);
         channel.writeInbound(SmppTestPdus.submit(3, "1", "2", "x"));
-        assertEquals(SmppConstants.ESME_RINVBNDSTS, ((SmppPdu) channel.readOutbound()).getCommandStatus());
-        assertEquals("***", logs.get(0).getRequestPayload().get("password"));
+        assertThat(((SmppPdu) channel.readOutbound()).getCommandStatus()).isEqualTo(SmppProtocol.ESME_RINVBNDSTS);
+        assertThat(logs.get(0).getRequestPayload().get("password")).isEqualTo("***");
         channel.finishAndReleaseAll();
     }
 

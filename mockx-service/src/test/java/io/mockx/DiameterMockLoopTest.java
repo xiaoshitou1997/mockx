@@ -3,9 +3,10 @@ package io.mockx;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
+import io.mockx.protocol.diameter.DiameterPeerHandler;
 import io.mockx.protocol.diameter.DiameterProtocolServer;
 import io.mockx.protocol.diameter.codec.DiameterCodec;
-import io.mockx.protocol.diameter.codec.DiameterConstants;
+import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.protocol.diameter.codec.DiameterMessage;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogStatus;
@@ -27,15 +28,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * DIAMETER 真实闭环验收：启动 Peer，客户端完成 CER/CEA 握手后发送业务 CCR，
- * 校验 Adapter 按 Scene 返回 Answer 的 Result-Code 与业务 AVP。
- */
 class DiameterMockLoopTest {
+
+    private static final DiameterCodec CODEC = TestAvpDefinitions.codec();
 
     private static final int CMD_CCR = 272;
     private static final long APP_ID = 4;
@@ -43,7 +40,7 @@ class DiameterMockLoopTest {
     @Test
     void diameterBusinessAnswer() throws Exception {
         int port = freePort();
-        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "test-diameter", port));
+        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "test-diameter", port), CODEC);
         AtomicReference<RequestLogEvent> requestLog = new AtomicReference<>();
         CountDownLatch requestLogLatch = new CountDownLatch(1);
         server.setRequestLogSink(event -> {
@@ -58,23 +55,21 @@ class DiameterMockLoopTest {
             OutputStream out = socket.getOutputStream();
             InputStream in = socket.getInputStream();
 
-            // CER -> CEA
             write(out, cer());
             DiameterMessage cea = read(in);
-            assertEquals(DiameterConstants.CMD_CER, cea.getCommandCode());
-            assertEquals(2001L, ((Number) cea.avp("Result-Code")).longValue());
+            assertThat(cea.getCommandCode()).isEqualTo(DiameterPeerHandler.CMD_CER);
+            assertThat(((Number) cea.avp("Result-Code")).longValue()).isEqualTo(2001L);
 
-            // 业务 CCR -> CCA
             write(out, ccr());
             DiameterMessage cca = read(in);
-            assertEquals(CMD_CCR, cca.getCommandCode());
-            assertEquals(false, cca.isRequest());
-            assertEquals(2001L, ((Number) cca.avp("Result-Code")).longValue());
-            assertEquals(0L, ((Number) cca.avp("CC-Request-Number")).longValue());
-            assertEquals("sess-1", cca.avp("Session-Id"));
+            assertThat(cca.getCommandCode()).isEqualTo(CMD_CCR);
+            assertThat(cca.isRequest()).isFalse();
+            assertThat(((Number) cca.avp("Result-Code")).longValue()).isEqualTo(2001L);
+            assertThat(((Number) cca.avp("CC-Request-Number")).longValue()).isEqualTo(0L);
+            assertThat(cca.avp("Session-Id")).isEqualTo("sess-1");
             requestLogLatch.await(1, TimeUnit.SECONDS);
-            assertNotNull(requestLog.get());
-            assertEquals(RequestLogStatus.MATCHED, requestLog.get().getStatus());
+            assertThat(requestLog.get()).isNotNull();
+            assertThat(requestLog.get().getStatus()).isEqualTo(RequestLogStatus.MATCHED);
         } finally {
             server.stop();
         }
@@ -83,7 +78,7 @@ class DiameterMockLoopTest {
     @Test
     void diameterWatchdogAndDisconnect() throws Exception {
         int port = freePort();
-        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "dwr-test", port));
+        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "dwr-test", port), CODEC);
         server.start();
 
         try (Socket socket = new Socket("127.0.0.1", port)) {
@@ -96,7 +91,7 @@ class DiameterMockLoopTest {
 
             DiameterMessage dwr = new DiameterMessage();
             dwr.setRequest(true);
-            dwr.setCommandCode(DiameterConstants.CMD_DWR);
+            dwr.setCommandCode(DiameterPeerHandler.CMD_DWR);
             dwr.setApplicationId(0);
             dwr.setHopByHopId(3);
             dwr.setEndToEndId(3);
@@ -104,13 +99,13 @@ class DiameterMockLoopTest {
             dwr.putAvp("Origin-Realm", "mockx.local");
             write(out, dwr);
             DiameterMessage dwa = read(in);
-            assertEquals(DiameterConstants.CMD_DWR, dwa.getCommandCode());
-            assertEquals(false, dwa.isRequest());
-            assertEquals(2001L, ((Number) dwa.avp("Result-Code")).longValue());
+            assertThat(dwa.getCommandCode()).isEqualTo(DiameterPeerHandler.CMD_DWR);
+            assertThat(dwa.isRequest()).isFalse();
+            assertThat(((Number) dwa.avp("Result-Code")).longValue()).isEqualTo(2001L);
 
             DiameterMessage dpr = new DiameterMessage();
             dpr.setRequest(true);
-            dpr.setCommandCode(DiameterConstants.CMD_DPR);
+            dpr.setCommandCode(DiameterPeerHandler.CMD_DPR);
             dpr.setApplicationId(0);
             dpr.setHopByHopId(4);
             dpr.setEndToEndId(4);
@@ -118,8 +113,8 @@ class DiameterMockLoopTest {
             dpr.putAvp("Origin-Realm", "mockx.local");
             write(out, dpr);
             DiameterMessage dpa = read(in);
-            assertEquals(DiameterConstants.CMD_DPR, dpa.getCommandCode());
-            assertEquals(2001L, ((Number) dpa.avp("Result-Code")).longValue());
+            assertThat(dpa.getCommandCode()).isEqualTo(DiameterPeerHandler.CMD_DPR);
+            assertThat(((Number) dpa.avp("Result-Code")).longValue()).isEqualTo(2001L);
         } finally {
             server.stop();
         }
@@ -128,7 +123,7 @@ class DiameterMockLoopTest {
     @Test
     void diameterSceneMissReturnsUnableToDeliver() throws Exception {
         int port = freePort();
-        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "miss-test", port));
+        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "miss-test", port), CODEC);
         EndpointEntity endpoint = new EndpointEntity();
         endpoint.setId(1L); endpoint.setName("CCR");
         endpoint.setRoute(mapOf("command_code", CMD_CCR, "application_id", (int) APP_ID));
@@ -143,7 +138,7 @@ class DiameterMockLoopTest {
             read(in);
             write(out, ccr());
             DiameterMessage cca = read(in);
-            assertEquals(3002L, ((Number) cca.avp("Result-Code")).longValue());
+            assertThat(((Number) cca.avp("Result-Code")).longValue()).isEqualTo(3002L);
         } finally {
             server.stop();
         }
@@ -152,7 +147,7 @@ class DiameterMockLoopTest {
     @Test
     void diameterEndpointMissReturnsCommandUnsupported() throws Exception {
         int port = freePort();
-        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "ep-miss", port));
+        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "ep-miss", port), CODEC);
         server.start();
 
         try (Socket socket = new Socket("127.0.0.1", port)) {
@@ -163,7 +158,7 @@ class DiameterMockLoopTest {
             read(in);
             write(out, ccr());
             DiameterMessage cca = read(in);
-            assertEquals(3001L, ((Number) cca.avp("Result-Code")).longValue());
+            assertThat(((Number) cca.avp("Result-Code")).longValue()).isEqualTo(3001L);
         } finally {
             server.stop();
         }
@@ -172,7 +167,7 @@ class DiameterMockLoopTest {
     @Test
     void diameterAnswerMessageRecorded() throws Exception {
         int port = freePort();
-        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "answer-test", port));
+        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(1L, "answer-test", port), CODEC);
         List<RequestLogEvent> logs = Collections.synchronizedList(new ArrayList<>());
         server.setRequestLogSink(logs::add);
         server.start();
@@ -186,25 +181,23 @@ class DiameterMockLoopTest {
 
             DiameterMessage answer = new DiameterMessage();
             answer.setRequest(false);
-            answer.setCommandCode(DiameterConstants.CMD_DWR);
+            answer.setCommandCode(DiameterPeerHandler.CMD_DWR);
             answer.setApplicationId(0);
             answer.setHopByHopId(5);
             answer.setEndToEndId(5);
             answer.putAvp("Result-Code", 2001L);
             write(out, answer);
-            // 等待 answer 日志异步落库：有界轮询替代固定 sleep
             awaitCondition(() -> logs.stream().anyMatch(l -> "answer-received".equals(l.getErrorMessage())), 3000);
         } finally {
             server.stop();
         }
-        assertTrue(logs.stream().anyMatch(l -> "answer-received".equals(l.getErrorMessage())),
-                "应记录 incoming answer 消息");
+        assertThat(logs.stream().anyMatch(l -> "answer-received".equals(l.getErrorMessage()))).as("应记录 incoming answer 消息").isTrue();
     }
 
     private DiameterMessage cer() {
         DiameterMessage msg = new DiameterMessage();
         msg.setRequest(true);
-        msg.setCommandCode(DiameterConstants.CMD_CER);
+        msg.setCommandCode(DiameterPeerHandler.CMD_CER);
         msg.setApplicationId(0);
         msg.setHopByHopId(1);
         msg.setEndToEndId(1);
@@ -272,7 +265,7 @@ class DiameterMockLoopTest {
     }
 
     private void write(OutputStream out, DiameterMessage msg) throws Exception {
-        ByteBuf buf = DiameterCodec.encode(msg);
+        ByteBuf buf = CODEC.encode(msg);
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
         buf.release();
@@ -289,7 +282,7 @@ class DiameterMockLoopTest {
         System.arraycopy(rest, 0, full, 4, rest.length);
         ByteBuf buf = Unpooled.wrappedBuffer(full);
         try {
-            return DiameterCodec.decode(buf);
+            return CODEC.decode(buf);
         } finally {
             buf.release();
         }
@@ -314,7 +307,6 @@ class DiameterMockLoopTest {
         }
     }
 
-    /** 有界条件等待：满足条件立即返回，超时才失败（替代固定 sleep，规范「测试」规则 6）。 */
     private static boolean awaitCondition(java.util.function.BooleanSupplier condition, long timeoutMillis) {
         long deadline = System.currentTimeMillis() + timeoutMillis;
         while (System.currentTimeMillis() < deadline) {

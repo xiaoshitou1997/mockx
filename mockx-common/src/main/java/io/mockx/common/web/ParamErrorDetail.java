@@ -1,16 +1,16 @@
 package io.mockx.common.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-/**
- * 入口校验失败的字段级明细：字段名保留 API 契约标识，提示按请求 locale 渲染。
- * 以列表放统一包络 {@code data}，供前端定位到具体字段。
- */
+@Schema(description = "参数校验失败的字段级明细")
 @Data
 @AllArgsConstructor
 public class ParamErrorDetail {
 
+    @Schema(description = "校验失败的字段或参数名")
     private String field;
+    @Schema(description = "按请求 locale 渲染的校验失败说明")
     private String message;
 }

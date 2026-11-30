@@ -19,13 +19,12 @@ public class ApiKeyEntity extends BaseEntity {
     @Column(name = "key_hash", nullable = false, unique = true, length = 128)
     private String keyHash;
 
-    /** 明文前缀（如 mk_Ab12），仅用于列表辨认，不含完整密钥 */
     @Column(name = "key_prefix", length = 16)
     private String keyPrefix;
 
-    @Column(nullable = false)
+    @Column(name = "name", nullable = false, length = 64)
     private String name;
 
-    @Column(nullable = false)
+    @Column(name = "active", nullable = false)
     private Boolean active = true;
 }

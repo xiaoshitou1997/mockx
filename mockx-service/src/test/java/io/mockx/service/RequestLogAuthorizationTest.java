@@ -1,9 +1,14 @@
 package io.mockx.service;
+import org.junit.jupiter.api.BeforeAll;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
+import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 
 import io.mockx.config.RequestLogProperties;
 import io.mockx.common.web.Page;
-import io.mockx.dto.requestlog.RequestLogQuery;
-import io.mockx.dto.requestlog.RequestLogView;
+import io.mockx.dto.requestlog.ListRequestLogsRequest;
+import io.mockx.dto.requestlog.ListRequestLogRow;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.enums.Protocol;
 import io.mockx.common.error.ServiceException;
@@ -27,20 +32,28 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 @ExtendWith(MockitoExtension.class)
 class RequestLogAuthorizationTest {
+    @BeforeAll
+    static void initMappers() {
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
 
     @Mock
     private RequestLogRepository requestLogRepository;
@@ -81,32 +94,32 @@ class RequestLogAuthorizationTest {
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity)));
         when(serverRepository.findAllById(Collections.singletonList(11L))).thenReturn(Collections.emptyList());
 
-        Page<RequestLogView> result = service.page(3L, new RequestLogQuery());
+        Page<ListRequestLogRow> result = service.page(3L, new ListRequestLogsRequest());
 
         verify(workspaceService).requireRead(3L);
-        assertEquals("checkout-mock", result.getRows().get(0).getServerName());
-        assertFalse(result.getRows().get(0).isServerAvailable());
+        assertThat(result.getRows().get(0).getServerName()).isEqualTo("checkout-mock");
+        assertThat(result.getRows().get(0).isServerAvailable()).isFalse();
     }
 
     @Test
     void detailRejectsLogFromAnotherWorkspace() {
         when(requestLogRepository.findById(91L)).thenReturn(Optional.of(requestLog(4L, 11L)));
 
-        ServiceException exception = assertThrows(ServiceException.class,
-                () -> service.getInWorkspace(3L, 91L));
+        ServiceException exception = catchThrowableOfType(() -> service.getInWorkspace(3L, 91L), ServiceException.class);
+        assertThat(exception).isNotNull();
 
-        assertEquals(MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN, exception.getErrorCode());
+        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
     }
 
     @Test
     void serverDetailRejectsLogThatBelongsToAnotherServer() {
         when(requestLogRepository.findById(91L)).thenReturn(Optional.of(requestLog(3L, 12L)));
 
-        ServiceException exception = assertThrows(ServiceException.class,
-                () -> service.getForServer(11L, 91L));
+        ServiceException exception = catchThrowableOfType(() -> service.getForServer(11L, 91L), ServiceException.class);
+        assertThat(exception).isNotNull();
 
         verify(serverService).getOrThrow(11L);
-        assertEquals(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND, exception.getErrorCode());
+        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
     @SuppressWarnings("unchecked")
@@ -125,7 +138,7 @@ class RequestLogAuthorizationTest {
         entity.setStatus(RequestLogStatus.MATCHED);
         entity.setDurationMs(12L);
         entity.setRequestPayload(Collections.singletonMap("path", "/orders"));
-        entity.setCreatedAt(LocalDateTime.now());
+        entity.setCreatedAt(Instant.now());
         return entity;
     }
 }

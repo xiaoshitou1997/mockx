@@ -29,11 +29,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
-/** PROTO-03: wire-level loop for SNMP Trap sink (v1/v2c logged only, no reply) and Inform reply (RFC 3416 echo). */
 class SnmpTrapInformLoopTest {
 
     private static final String TRAP_OID_MATCHED = "1.3.6.1.6.3.1.1.5.4";
@@ -90,12 +88,11 @@ class SnmpTrapInformLoopTest {
         inform.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID(INFORM_OID)));
         inform.add(new VariableBinding(new OID("1.3.6.1.4.1.99.1"), new OctetString("payload-x")));
         ResponseEvent event = manager.send(inform, target());
-        assertNotNull(event.getResponse(), "missing Inform response (RFC 3416 requires a RESPONSE)");
+        assertThat(event.getResponse()).as("missing Inform response (RFC 3416 requires a RESPONSE)").isNotNull();
         PDU response = event.getResponse();
-        assertEquals(PDU.RESPONSE, response.getType());
-        assertEquals(inform.getRequestID(), response.getRequestID());
-        // Echo semantics: the response varbinds must cover all request OIDs (matched values are provided by the scene)
-        assertEquals(inform.size(), response.size(), "Inform response should echo all varbinds");
+        assertThat(response.getType()).isEqualTo(PDU.RESPONSE);
+        assertThat(response.getRequestID()).isEqualTo(inform.getRequestID());
+        assertThat(response.size()).as("Inform response should echo all varbinds").isEqualTo(inform.size());
     }
 
     @Test
@@ -106,10 +103,10 @@ class SnmpTrapInformLoopTest {
         trap.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID(TRAP_OID_MATCHED)));
         manager.send(trap, target());
         RequestLogEvent recorded = awaitRecord("TRAP");
-        assertNotNull(recorded, "v2c Trap should be recorded in the request log");
-        assertEquals(RequestLogStatusMatcher.MATCHED, recorded.getStatus());
-        assertEquals(TRAP_OID_MATCHED, recorded.getRequestPayload().get("oid"), "primary OID should come from snmpTrapOID, not the first varbind (sysUpTime)");
-        assertNotNull(recorded.getRequestPayload().get("varbinds"));
+        assertThat(recorded).as("v2c Trap should be recorded in the request log").isNotNull();
+        assertThat(recorded.getStatus()).isEqualTo(RequestLogStatusMatcher.MATCHED);
+        assertThat(recorded.getRequestPayload().get("oid")).as("primary OID should come from snmpTrapOID, not the first varbind (sysUpTime)").isEqualTo(TRAP_OID_MATCHED);
+        assertThat(recorded.getRequestPayload().get("varbinds")).isNotNull();
     }
 
     @Test
@@ -121,12 +118,11 @@ class SnmpTrapInformLoopTest {
         v1Trap.setSpecificTrap(7);
         v1Trap.setAgentAddress(new IpAddress("127.0.0.1"));
         v1Trap.add(new VariableBinding(new OID("1.3.6.1.4.1.8072.999.1"), new OctetString("v1")));
-        // A v1 Trap must be sent with the v1 message version (a v2c target would not match the V1TRAP PDU)
         manager.send(v1Trap, target(SnmpConstants.version1));
         RequestLogEvent recorded = awaitRecord("TRAP");
-        assertNotNull(recorded, "v1 Trap should be recorded in the request log");
-        assertEquals("1.3.6.1.4.1.8072.999", recorded.getRequestPayload().get("oid"));
-        assertEquals(7, recorded.getRequestPayload().get("specific_trap"));
+        assertThat(recorded).as("v1 Trap should be recorded in the request log").isNotNull();
+        assertThat(recorded.getRequestPayload().get("oid")).isEqualTo("1.3.6.1.4.1.8072.999");
+        assertThat(recorded.getRequestPayload().get("specific_trap")).isEqualTo(7);
     }
 
     @Test
@@ -137,11 +133,9 @@ class SnmpTrapInformLoopTest {
         trap.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID("1.3.6.1.6.3.1.1.5.99")));
         manager.send(trap, target());
         RequestLogEvent recorded = awaitRecord("TRAP");
-        assertNotNull(recorded, "unmatched Trap should also be logged (troubleshooting visibility)");
-        assertEquals(RequestLogStatusMatcher.ENDPOINT_MISS, recorded.getStatus());
+        assertThat(recorded).as("unmatched Trap should also be logged (troubleshooting visibility)").isNotNull();
+        assertThat(recorded.getStatus()).isEqualTo(RequestLogStatusMatcher.ENDPOINT_MISS);
     }
-
-    // ---------- helpers ----------
 
     private org.snmp4j.CommunityTarget target() {
         return target(SnmpConstants.version2c);
@@ -170,7 +164,6 @@ class SnmpTrapInformLoopTest {
         return null;
     }
 
-    /** Alias that avoids importing the enum directly into assertions, which could be confused with the status constants. */
     private static final class RequestLogStatusMatcher {
         static final Object MATCHED = io.mockx.protocol.log.RequestLogStatus.MATCHED;
         static final Object ENDPOINT_MISS = io.mockx.protocol.log.RequestLogStatus.ENDPOINT_MISS;

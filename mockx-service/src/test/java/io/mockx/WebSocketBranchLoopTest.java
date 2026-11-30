@@ -39,8 +39,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class WebSocketBranchLoopTest {
 
@@ -54,8 +53,8 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof PongWebSocketFrame) { got.set("pong"); latch.countDown(); } },
                     c -> c.writeAndFlush(new PingWebSocketFrame(Unpooled.wrappedBuffer("hi".getBytes(StandardCharsets.UTF_8)))));
             s.channels.add(ch);
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "expected to receive a Pong");
-            assertEquals("pong", got.get());
+            assertThat(latch.await(5, TimeUnit.SECONDS)).as("expected to receive a Pong").isTrue();
+            assertThat(got.get()).isEqualTo("pong");
         }
     }
 
@@ -69,8 +68,8 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) { got.set(((TextWebSocketFrame) m).text()); latch.countDown(); } },
                     c -> c.writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(new byte[]{1, 2, 3}))));
             s.channels.add(ch);
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "expected to receive a text response");
-            assertEquals("ack", got.get());
+            assertThat(latch.await(5, TimeUnit.SECONDS)).as("expected to receive a text response").isTrue();
+            assertThat(got.get()).isEqualTo("ack");
         }
     }
 
@@ -93,9 +92,9 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) { r2.set(((TextWebSocketFrame) m).text()); latch.countDown(); } },
                     c -> bothReady.countDown());
             s.channels.add(c1); s.channels.add(c2);
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "both clients should receive the broadcast");
-            assertEquals("ack", r1.get());
-            assertEquals("ack", r2.get());
+            assertThat(latch.await(5, TimeUnit.SECONDS)).as("both clients should receive the broadcast").isTrue();
+            assertThat(r1.get()).isEqualTo("ack");
+            assertThat(r2.get()).isEqualTo("ack");
         }
     }
 
@@ -113,8 +112,8 @@ class WebSocketBranchLoopTest {
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) secondReceived.countDown(); }, null);
             first.channels.add(firstClient);
             second.channels.add(secondClient);
-            assertTrue(firstReceived.await(5, TimeUnit.SECONDS), "broadcast should reach clients of the same Mock Server");
-            assertEquals(1, secondReceived.getCount(), "broadcast must not reach clients of another Mock Server");
+            assertThat(firstReceived.await(5, TimeUnit.SECONDS)).as("broadcast should reach clients of the same Mock Server").isTrue();
+            assertThat(secondReceived.getCount()).as("broadcast must not reach clients of another Mock Server").isEqualTo(1);
         }
     }
 
@@ -133,11 +132,9 @@ class WebSocketBranchLoopTest {
             Channel channel = connect(port, group, "/events",
                     (ctx, m) -> { if (m instanceof TextWebSocketFrame) unexpected.countDown(); },
                     c -> c.writeAndFlush(new TextWebSocketFrame("{\"msg\":\"nope\"}")));
-            // Give the server a definite processing window: bounded wait instead of a fixed sleep (timeout means "no business frame was indeed received")
-            // Receiving a business frame ends the wait immediately (the assertion will fail); if none arrives, wait out the window and assert the connection is still alive
             awaitCondition(() -> unexpected.getCount() == 0 || !channel.isActive(), 800);
-            assertTrue(channel.isActive(), "connection should stay open on scene miss");
-            assertEquals(1, unexpected.getCount(), "should not receive a business frame");
+            assertThat(channel.isActive()).as("connection should stay open on scene miss").isTrue();
+            assertThat(unexpected.getCount()).as("should not receive a business frame").isEqualTo(1);
             channel.close().sync();
         } finally {
             group.shutdownGracefully();
@@ -216,7 +213,6 @@ class WebSocketBranchLoopTest {
         try (ServerSocket socket = new ServerSocket(0)) { return socket.getLocalPort(); }
     }
 
-    /** Bounded condition wait: returns as soon as the condition holds, only fails on timeout (replaces fixed sleep; spec "Testing" rule 6). */
     private static boolean awaitCondition(java.util.function.BooleanSupplier condition, long timeoutMillis) {
         long deadline = System.currentTimeMillis() + timeoutMillis;
         while (System.currentTimeMillis() < deadline) {

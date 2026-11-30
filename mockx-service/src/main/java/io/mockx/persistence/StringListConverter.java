@@ -1,6 +1,6 @@
 package io.mockx.persistence;
 
-import com.fasterxml.jackson.core.type.TypeReference;
+import tools.jackson.core.type.TypeReference;
 import io.mockx.util.JsonUtils;
 
 import jakarta.persistence.AttributeConverter;

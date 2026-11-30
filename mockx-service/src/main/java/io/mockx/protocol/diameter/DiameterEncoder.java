@@ -8,8 +8,15 @@ import io.netty.handler.codec.MessageToMessageEncoder;
 import java.util.List;
 
 public class DiameterEncoder extends MessageToMessageEncoder<DiameterMessage> {
+
+    private final DiameterCodec codec;
+
+    public DiameterEncoder(DiameterCodec codec) {
+        this.codec = codec;
+    }
+
     @Override
     protected void encode(ChannelHandlerContext ctx, DiameterMessage message, List<Object> out) {
-        out.add(DiameterCodec.encode(message));
+        out.add(codec.encode(message));
     }
 }

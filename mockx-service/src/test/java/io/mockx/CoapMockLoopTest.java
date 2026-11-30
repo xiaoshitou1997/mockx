@@ -12,8 +12,7 @@ import java.net.ServerSocket;
 import java.util.Collections;
 import java.util.HashMap;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class CoapMockLoopTest {
 
@@ -36,8 +35,8 @@ class CoapMockLoopTest {
         server.start();
         try {
             CoapResponse response = new CoapClient("coap://127.0.0.1:" + port + "/sensors/temperature").get();
-            assertNotNull(response);
-            assertEquals("{\"value\":22.5}", response.getResponseText());
+            assertThat(response).isNotNull();
+            assertThat(response.getResponseText()).isEqualTo("{\"value\":22.5}");
         } finally {
             server.stop();
         }

@@ -7,8 +7,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class HttpRequestSchemaValidatorTest {
 
@@ -17,31 +16,28 @@ class HttpRequestSchemaValidatorTest {
         Map<String, Object> schema = schema(field("age", "integer", true, "minimum", 18));
         Map<String, Object> payload = payload("age", "21");
 
-        assertNull(HttpRequestSchemaValidator.validate(schema, payload));
+        assertThat(HttpRequestSchemaValidator.validate(schema, payload)).isNull();
     }
 
     @Test
     void validate_missingRequiredField_returnsMessage() {
         Map<String, Object> schema = schema(field("name", "string", true));
 
-        assertEquals("query parameter 'name' is required",
-                HttpRequestSchemaValidator.validate(schema, payload()));
+        assertThat(HttpRequestSchemaValidator.validate(schema, payload())).isEqualTo("query parameter 'name' is required");
     }
 
     @Test
     void validate_wrongType_returnsMessage() {
         Map<String, Object> schema = schema(field("active", "boolean", false));
 
-        assertEquals("query parameter 'active' must be a boolean",
-                HttpRequestSchemaValidator.validate(schema, payload("active", "yes")));
+        assertThat(HttpRequestSchemaValidator.validate(schema, payload("active", "yes"))).isEqualTo("query parameter 'active' must be a boolean");
     }
 
     @Test
     void validate_outOfRangeNumber_returnsMessage() {
         Map<String, Object> schema = schema(field("count", "number", false, "maximum", 10));
 
-        assertEquals("query parameter 'count' must be at most 10",
-                HttpRequestSchemaValidator.validate(schema, payload("count", "11")));
+        assertThat(HttpRequestSchemaValidator.validate(schema, payload("count", "11"))).isEqualTo("query parameter 'count' must be at most 10");
     }
 
     private Map<String, Object> schema(Map<String, Object>... fields) {

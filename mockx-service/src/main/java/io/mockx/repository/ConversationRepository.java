@@ -15,22 +15,29 @@ import java.util.Optional;
 import java.util.List;
 
 public interface ConversationRepository extends JpaRepository<ConversationEntity, Long> {
+
+    int MAX_CONVERSATION_ROWS = 200;
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from ConversationEntity c where c.id = :id")
     Optional<ConversationEntity> findByIdForUpdate(@Param("id") Long id);
 
     List<ConversationEntity> findByServerIdOrderByIdDesc(Long serverId);
 
+    List<ConversationEntity> findTop200ByServerIdOrderByIdDesc(Long serverId);
+
     List<ConversationEntity> findByEndpointIdOrderByIdDesc(Long endpointId);
 
+    List<ConversationEntity> findTop200ByEndpointIdOrderByIdDesc(Long endpointId);
+
     List<ConversationEntity> findByUserIdOrderByIdDesc(Long userId);
+
+    List<ConversationEntity> findTop200ByUserIdOrderByIdDesc(Long userId);
 
     Page<ConversationEntity> findByServerIdAndUserId(Long serverId, Long userId, Pageable pageable);
 
     Page<ConversationEntity> findByUserId(Long userId, Pageable pageable);
 
-    // exists 子查询排除 Server 已删除的历史孤儿会话：列表视图会过滤它们，
-    // 若统计不过滤，分页 total 与实际返回条数不一致（出现空白页）
     @Query("select c from ConversationEntity c where c.userId = :userId "
             + "and exists (select s.id from ServerEntity s where s.id = c.serverId) "
             + "and (:status is null or c.status = :status) "

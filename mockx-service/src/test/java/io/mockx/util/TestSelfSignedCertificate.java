@@ -12,10 +12,6 @@ import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.Date;
 
-/**
- * netty SelfSignedCertificate 的 JDK21 兼容测试替身（netty 的 OpenJdkSelfSignedCertGenerator
- * 在 JDK 21+ 拒绝工作）。纯内存生成，无临时文件。
- */
 public class TestSelfSignedCertificate {
 
     private final X509Certificate cert;
@@ -52,6 +48,5 @@ public class TestSelfSignedCertificate {
     }
 
     public void delete() {
-        // 纯内存实现，无临时文件
     }
 }

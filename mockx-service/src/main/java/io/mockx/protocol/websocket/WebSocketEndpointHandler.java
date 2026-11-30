@@ -1,5 +1,6 @@
 package io.mockx.protocol.websocket;
 
+import io.mockx.common.web.RequestContext;
 import org.springframework.util.AntPathMatcher;
 import io.mockx.protocol.fault.FaultActions;
 import io.mockx.enums.Protocol;
@@ -13,10 +14,10 @@ import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.protocol.response.ResponseResolution;
 import io.mockx.util.JsonUtils;
 import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.group.ChannelGroup;
-import io.netty.channel.group.DefaultChannelGroup;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.QueryStringDecoder;
@@ -29,9 +30,10 @@ import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketServerHandshaker;
 import io.netty.handler.codec.http.websocketx.WebSocketServerHandshakerFactory;
 import io.netty.util.AttributeKey;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -39,6 +41,8 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object> {
+
+    private static final Logger log = LoggerFactory.getLogger(WebSocketEndpointHandler.class);
 
     private static final AttributeKey<String> PATH = AttributeKey.valueOf("mockx.ws.path");
     private static final AttributeKey<Map<String, Object>> HANDSHAKE_META = AttributeKey.valueOf("mockx.ws.meta");
@@ -59,8 +63,11 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Object message) throws Exception {
-        if (message instanceof FullHttpRequest) handshake(ctx, (FullHttpRequest) message);
-        else if (message instanceof WebSocketFrame) frame(ctx, (WebSocketFrame) message);
+        if (message instanceof FullHttpRequest) {
+            handshake(ctx, (FullHttpRequest) message);
+        } else if (message instanceof WebSocketFrame) {
+            frame(ctx, (WebSocketFrame) message);
+        }
     }
 
     private void handshake(ChannelHandlerContext ctx, FullHttpRequest request) {
@@ -84,7 +91,9 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
         String scheme = ctx.pipeline().get("ssl") == null ? "ws" : "wss";
         String location = scheme + "://" + request.headers().get(HttpHeaderNames.HOST) + request.uri();
         WebSocketServerHandshaker handshaker = new WebSocketServerHandshakerFactory(location, null, true).newHandshaker(request);
-        if (handshaker == null) WebSocketServerHandshakerFactory.sendUnsupportedVersionResponse(ctx.channel());
+        if (handshaker == null) {
+            WebSocketServerHandshakerFactory.sendUnsupportedVersionResponse(ctx.channel());
+        }
         else {
             ctx.channel().attr(PATH).set(path);
             ctx.channel().attr(HANDSHAKE_META).set(meta);
@@ -94,6 +103,16 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
     }
 
     private void frame(ChannelHandlerContext ctx, WebSocketFrame frame) throws Exception {
+        String runId = UUID.randomUUID().toString();
+        RequestContext.beginTrace(runId);
+        try {
+            tracedFrame(ctx, frame);
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    private void tracedFrame(ChannelHandlerContext ctx, WebSocketFrame frame) throws Exception {
         if (frame instanceof CloseWebSocketFrame) {
             ctx.close();
             return;
@@ -102,7 +121,9 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
             ctx.writeAndFlush(new PongWebSocketFrame(frame.content().retain()));
             return;
         }
-        if (!(frame instanceof TextWebSocketFrame) && !(frame instanceof BinaryWebSocketFrame)) return;
+        if (!(frame instanceof TextWebSocketFrame) && !(frame instanceof BinaryWebSocketFrame)) {
+            return;
+        }
         String path = ctx.channel().attr(PATH).get();
         Map<String, Object> meta = ctx.channel().attr(HANDSHAKE_META).get();
         EndpointEntity endpoint = resolve(path);
@@ -113,8 +134,16 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
         long started = System.nanoTime();
         String traceId = UUID.randomUUID().toString();
         boolean isText = frame instanceof TextWebSocketFrame;
-        Object body = isText ? parse(((TextWebSocketFrame) frame).text())
-                : Base64.getEncoder().encodeToString(ByteBufUtil.getBytes(frame.content()));
+        Object body;
+        try {
+            body = isText ? parse(((TextWebSocketFrame) frame).text())
+                    : Base64.getEncoder().encodeToString(ByteBufUtil.getBytes(frame.content()));
+        } catch (IllegalArgumentException e) {
+            record(traceId, endpoint.getId(), null, new LinkedHashMap<>(), null,
+                    RequestLogStatus.ERROR, e.getMessage(), started);
+            ctx.close();
+            return;
+        }
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("path", path);
         request.put("payload", body);
@@ -136,14 +165,18 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
             Map<String, Object> response = resolution.getResponsePayload();
             long delay = FaultInjection.consumeDelay(response);
             String fault = FaultInjection.consumeFault(response);
-            if (delay > 0) Thread.sleep(delay);
+            if (delay > 0) {
+                Thread.sleep(delay);
+            }
             if (fault != null) {
                 FaultActions.applyNettyFault(ctx, fault);
                 record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatus.MATCHED, "fault:" + fault, started);
                 return;
             }
-            io.netty.handler.codec.http.websocketx.WebSocketFrame outbound = buildResponseFrame(response);
-            if (Boolean.TRUE.equals(response.get("broadcast"))) clients.writeAndFlush(outbound);
+            WebSocketFrame outbound = buildResponseFrame(response);
+            if (Boolean.TRUE.equals(response.get("broadcast"))) {
+                clients.writeAndFlush(outbound);
+            }
             else ctx.writeAndFlush(outbound);
             record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatus.MATCHED, null, started);
         } catch (Exception e) {
@@ -155,7 +188,7 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
     private WebSocketFrame buildResponseFrame(Map<String, Object> response) {
         if (response.get("binary_base64") != null) {
             byte[] binary = Base64.getDecoder().decode(String.valueOf(response.get("binary_base64")));
-            return new BinaryWebSocketFrame(io.netty.buffer.Unpooled.wrappedBuffer(binary));
+            return new BinaryWebSocketFrame(Unpooled.wrappedBuffer(binary));
         }
         return new TextWebSocketFrame(text(response.get("payload") == null ? response.get("body") : response.get("payload")));
     }
@@ -165,7 +198,9 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
         for (EndpointEntity endpoint : endpointRegistry.endpoints()) {
             if (endpoint.getRoute() != null && path != null) {
                 String pattern = String.valueOf(endpoint.getRoute().get("path"));
-                if (path.equals(pattern) || matcher.match(pattern, path)) return endpoint;
+                if (path.equals(pattern) || matcher.match(pattern, path)) {
+                    return endpoint;
+                }
             }
         }
         return null;
@@ -189,7 +224,8 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
         try {
             return JsonUtils.read(text, Object.class);
         } catch (Exception e) {
-            return text;
+            log.warn("WebSocket text frame is not valid JSON: cause={}", e.getClass().getSimpleName());
+            throw new IllegalArgumentException("WebSocket frame is not valid JSON");
         }
     }
 

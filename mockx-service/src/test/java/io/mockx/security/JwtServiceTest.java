@@ -5,8 +5,7 @@ import io.jsonwebtoken.Claims;
 import io.mockx.config.JwtProperties;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class JwtServiceTest {
 
@@ -17,10 +16,10 @@ class JwtServiceTest {
         JwtService svc = new JwtService(properties);
         String token = svc.generate(7L, "alice", "ADMIN");
         Claims claims = svc.parse(token);
-        assertEquals("7", claims.getSubject());
-        assertEquals("alice", claims.get("username", String.class));
-        assertEquals("ADMIN", claims.get("role", String.class));
-        assertTrue(claims.getExpiration().after(new Date()));
+        assertThat(claims.getSubject()).isEqualTo("7");
+        assertThat(claims.get("username", String.class)).isEqualTo("alice");
+        assertThat(claims.get("role", String.class)).isEqualTo("ADMIN");
+        assertThat(claims.getExpiration().after(new Date())).isTrue();
     }
 
     @Test
@@ -29,9 +28,8 @@ class JwtServiceTest {
         long start = System.currentTimeMillis();
         String token = svc.generate(1L, "bob", "USER");
         Claims claims = svc.parse(token);
-        // expireMinutes=60 => ~3600s
         long diff = claims.getExpiration().getTime() - start;
-        assertTrue(diff >= 3_500_000 && diff <= 3_700_000, "expiry=" + diff);
+        assertThat(diff >= 3_500_000 && diff <= 3_700_000).as("expiry=" + diff).isTrue();
     }
 
     private static JwtProperties properties() {

@@ -9,10 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SmppCodecTest {
 
@@ -20,17 +18,17 @@ class SmppCodecTest {
     void frameCodecSupportsFragmentedPdu() {
         EmbeddedChannel encoder = new EmbeddedChannel(new SmppFrameEncoder());
         SmppPdu request = SmppTestPdus.submit(7, "1000", "13800138000", "hello");
-        assertTrue(encoder.writeOutbound(request));
+        assertThat(encoder.writeOutbound(request)).isTrue();
         ByteBuf encoded = encoder.readOutbound();
 
         EmbeddedChannel decoder = new EmbeddedChannel(new SmppFrameDecoder());
-        assertFalse(decoder.writeInbound(encoded.readRetainedSlice(8)));
-        assertTrue(decoder.writeInbound(encoded.readRetainedSlice(encoded.readableBytes())));
+        assertThat(decoder.writeInbound(encoded.readRetainedSlice(8))).isFalse();
+        assertThat(decoder.writeInbound(encoded.readRetainedSlice(encoded.readableBytes()))).isTrue();
         SmppPdu decoded = decoder.readInbound();
 
-        assertEquals(SmppConstants.SUBMIT_SM, decoded.getCommandId());
-        assertEquals(7, decoded.getSequenceNumber());
-        assertEquals("hello", SmppMessageCodec.decode(decoded).get("short_message"));
+        assertThat(decoded.getCommandId()).isEqualTo(SmppProtocol.SUBMIT_SM);
+        assertThat(decoded.getSequenceNumber()).isEqualTo(7);
+        assertThat(SmppMessageCodec.decode(decoded).get("short_message")).isEqualTo("hello");
         encoded.release();
         encoder.finishAndReleaseAll();
         decoder.finishAndReleaseAll();
@@ -40,7 +38,7 @@ class SmppCodecTest {
     void decoderRejectsInvalidLength() {
         EmbeddedChannel channel = new EmbeddedChannel(new SmppFrameDecoder());
         ByteBuf input = Unpooled.buffer().writeInt(12).writeZero(12);
-        assertThrows(CorruptedFrameException.class, () -> channel.writeInbound(input));
+        assertThatThrownBy(() -> channel.writeInbound(input)).isInstanceOf(CorruptedFrameException.class);
         channel.finishAndReleaseAll();
     }
 
@@ -49,32 +47,38 @@ class SmppCodecTest {
         Map<String, Object> fields = SmppMessageCodec.decode(
                 SmppTestPdus.submit(9, "1069", "13800138000", "status"));
 
-        assertEquals("submit_sm", fields.get("command_id"));
-        assertEquals("1069", fields.get("source_addr"));
-        assertEquals("13800138000", fields.get("destination_addr"));
-        assertEquals("status", fields.get("short_message"));
-        assertEquals("abc", map(fields.get("tlvs")).get("receipted_message_id"));
+        assertThat(fields.get("command_id")).isEqualTo("submit_sm");
+        assertThat(fields.get("source_addr")).isEqualTo("1069");
+        assertThat(fields.get("destination_addr")).isEqualTo("13800138000");
+        assertThat(fields.get("short_message")).isEqualTo("status");
+        assertThat(map(fields.get("tlvs")).get("receipted_message_id")).isEqualTo("abc");
     }
 
     @Test
     void deliveryEncoderSupportsUnicodeAndTlvs() {
         Map<String, Object> delivery = values("source_addr", "1069", "destination_addr", "13800138000",
                 "data_coding", 8, "short_message", "测试", "tlvs", values("message_state", 2));
-        SmppPdu pdu = new SmppPdu(SmppConstants.DELIVER_SM, 0, 10,
+        SmppPdu pdu = new SmppPdu(SmppProtocol.DELIVER_SM, 0, 10,
                 SmppMessageCodec.deliverBody(delivery));
 
         Map<String, Object> decoded = SmppMessageCodec.decode(pdu);
-        assertEquals("测试", decoded.get("short_message"));
-        assertEquals(2, map(decoded.get("tlvs")).get("message_state"));
+        assertThat(decoded.get("short_message")).isEqualTo("测试");
+        assertThat(map(decoded.get("tlvs")).get("message_state")).isEqualTo(2);
     }
 
     @Test
     void namedAndNumericStatusesAreAccepted() {
-        assertEquals(SmppConstants.ESME_RINVSYSID, SmppConstants.status("ESME_RINVSYSID", 0));
-        assertEquals(15, SmppConstants.status("0x0F", 0));
-        assertEquals(7, SmppConstants.status("bad", 7));
-        assertEquals(SmppConstants.SUBMIT_SM, SmppConstants.commandId("SUBMIT_SM"));
-        assertTrue(SmppConstants.isResponse(SmppConstants.responseId(SmppConstants.SUBMIT_SM)));
+        assertThat(SmppProtocol.status("ESME_RINVSYSID", 0)).isEqualTo(SmppProtocol.ESME_RINVSYSID);
+        assertThat(SmppProtocol.status("0x0F", 0)).isEqualTo(15);
+        assertThat(SmppProtocol.commandId("SUBMIT_SM")).isEqualTo(SmppProtocol.SUBMIT_SM);
+        assertThat(SmppProtocol.isResponse(SmppProtocol.responseId(SmppProtocol.SUBMIT_SM))).isTrue();
+    }
+
+    @Test
+    void statusRejectsUnknownName() {
+        assertThatThrownBy(() -> SmppProtocol.status("bad", 7))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SMPP command status could not be parsed");
     }
 
     @SuppressWarnings("unchecked")

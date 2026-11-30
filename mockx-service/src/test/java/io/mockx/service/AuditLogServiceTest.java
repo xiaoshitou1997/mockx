@@ -1,7 +1,7 @@
 package io.mockx.service;
 
 import io.mockx.common.web.Page;
-import io.mockx.dto.audit.AuditLogView;
+import io.mockx.dto.audit.ListAuditLogRow;
 import io.mockx.entity.AuditLogEntity;
 import io.mockx.enums.AuditAction;
 import io.mockx.enums.AuditResourceType;
@@ -19,13 +19,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collections;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
 class AuditLogServiceTest {
@@ -47,9 +47,9 @@ class AuditLogServiceTest {
 
         ArgumentCaptor<AuditLogEntity> captor = ArgumentCaptor.forClass(AuditLogEntity.class);
         verify(auditLogRepository).save(captor.capture());
-        assertEquals(2L, captor.getValue().getActorId());
-        assertEquals("alice", captor.getValue().getActorName());
-        assertEquals("retired-api", captor.getValue().getResourceName());
+        assertThat(captor.getValue().getActorId()).isEqualTo(2L);
+        assertThat(captor.getValue().getActorName()).isEqualTo("alice");
+        assertThat(captor.getValue().getResourceName()).isEqualTo("retired-api");
     }
 
     @Test
@@ -67,15 +67,15 @@ class AuditLogServiceTest {
         audit.setResourceType(AuditResourceType.ENDPOINT);
         audit.setResourceId(7L);
         audit.setResourceName("orders");
-        audit.setCreatedAt(LocalDateTime.now());
+        audit.setCreatedAt(Instant.now());
         when(auditLogRepository.findPage(5L, AuditAction.UPDATE, AuditResourceType.ENDPOINT,
                 "orders", pageable)).thenReturn(new PageImpl<>(Collections.singletonList(audit), pageable, 1));
 
-        Page<AuditLogView> result = service.page(5L, 1, 20, AuditAction.UPDATE,
+        Page<ListAuditLogRow> result = service.page(5L, 1, 20, AuditAction.UPDATE,
                 AuditResourceType.ENDPOINT, " orders ");
 
         verify(workspaceService).requireRead(5L);
-        assertEquals("orders", result.getRows().get(0).getResourceName());
+        assertThat(result.getRows().get(0).getResourceName()).isEqualTo("orders");
     }
 
     private void authenticate() {

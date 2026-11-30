@@ -1,5 +1,6 @@
 package io.mockx.dto.role;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -8,17 +9,20 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-/** 创建自定义角色请求：权限编码取值域在 Service 校验（44003）。 */
+@Schema(description = "创建角色请求载体")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreateRoleRequest {
 
+    @Schema(description = "角色名称，必填，最长 64 字符，需全局唯一")
     @NotBlank(message = "{validation.role.name.notBlank}")
     @Size(max = 64, message = "{validation.role.name.size}")
     private String name;
 
+    @Schema(description = "角色描述，选填")
     private String description;
 
+    @Schema(description = "授予该角色的权限点编码列表，选填，编码必须已存在")
     private List<String> permissions;
 }

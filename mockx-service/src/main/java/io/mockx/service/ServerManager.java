@@ -10,13 +10,23 @@ import io.mockx.enums.ServerStatus;
 import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
+import io.mockx.protocol.coap.CoapProtocolServer;
+import io.mockx.protocol.diameter.DiameterProtocolServer;
+import io.mockx.protocol.diameter.codec.AvpDictionary;
+import io.mockx.protocol.diameter.codec.DiameterCodec;
+import io.mockx.protocol.http.HttpProtocolServer;
+import io.mockx.protocol.ldap.LdapProtocolServer;
+import io.mockx.protocol.radius.RadiusProtocolServer;
+import io.mockx.protocol.smpp.SmppProtocolServer;
+import io.mockx.protocol.snmp.SnmpProtocolServer;
+import io.mockx.protocol.websocket.WebSocketProtocolServer;
 import io.mockx.protocol.log.RequestLogSink;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
-import io.mockx.service.cache.ServerCacheManager;
-import io.mockx.service.store.ServerStoreManager;
+import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.store.ServerStoreRegistry;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,10 +42,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Platform-side ProtocolServer registry + run orchestration: holds running ProtocolServer instances keyed by serverId,
- * responsible for start/stop/reload, DB state synchronization, and exception normalization. Ids live only at the platform layer.
- */
 @Component
 public class ServerManager {
 
@@ -47,8 +53,9 @@ public class ServerManager {
     private final ServerStatusStore serverStatusStore;
     private final RequestLogSink requestLogSink;
     private final EndpointResponseResolver responseResolver;
-    private final ServerCacheManager serverCacheManager;
-    private final ServerStoreManager serverStoreManager;
+    private final ServerCacheRegistry serverCacheRegistry;
+    private final ServerStoreRegistry serverStoreRegistry;
+    private final AvpDictionary avpDictionary;
     private final ConcurrentMap<Long, ProtocolServer> runningServers = new ConcurrentHashMap<>();
 
     public ServerManager(EndpointRepository endpointRepository,
@@ -57,20 +64,20 @@ public class ServerManager {
                          ServerStatusStore serverStatusStore,
                          RequestLogSink requestLogSink,
                          EndpointResponseResolver responseResolver,
-                         ServerCacheManager serverCacheManager,
-                         ServerStoreManager serverStoreManager) {
+                         ServerCacheRegistry serverCacheRegistry,
+                         ServerStoreRegistry serverStoreRegistry,
+                         AvpDictionary avpDictionary) {
         this.endpointRepository = endpointRepository;
         this.sceneRepository = sceneRepository;
         this.serverRepository = serverRepository;
         this.serverStatusStore = serverStatusStore;
         this.requestLogSink = requestLogSink;
         this.responseResolver = responseResolver;
-        this.serverCacheManager = serverCacheManager;
-        this.serverStoreManager = serverStoreManager;
+        this.serverCacheRegistry = serverCacheRegistry;
+        this.serverStoreRegistry = serverStoreRegistry;
+        this.avpDictionary = avpDictionary;
     }
 
-    // Transaction boundary: state writes go through ServerStatusStore's independent short transactions; Netty bind and endpoint assembly run outside transactions,
-    // ServerStartupInitializer has no outer transaction during startup recovery, and this method does not rely on the caller's transaction.
     public synchronized void start(ServerEntity server) {
         if (runningServers.containsKey(server.getId())) {
             return;
@@ -84,7 +91,7 @@ public class ServerManager {
         ProtocolServer ps = null;
         try {
             serverStatusStore.update(server.getId(), ServerStatus.STARTING);
-            ps = protocol.getPsClass().getConstructor(ServerEntity.class).newInstance(server);
+            ps = createProtocolServer(protocol, server);
             ps.setRequestLogSink(requestLogSink);
             ps.setResponseResolver(responseResolver);
             applyTo(server, ps);
@@ -96,15 +103,28 @@ public class ServerManager {
                 ps.stop();
             }
             serverStatusStore.update(server.getId(), ServerStatus.ERROR);
-            throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE, String.valueOf(server.getPort()));
+            throw new ServiceException(MockxErrorCodeEnum.SERVER_PORT_BIND_FAILED, String.valueOf(server.getPort()));
         } catch (Exception e) {
             if (ps != null) {
                 ps.stop();
             }
             serverStatusStore.update(server.getId(), ServerStatus.ERROR);
             log.error("Server start failed: id={}", server.getId(), e);
-            throw new ServiceException(MockxErrorCodeEnum.SERVER_START_FAILED, e.getMessage());
+            throw new ServiceException(MockxErrorCodeEnum.SERVER_START_FAILED, String.valueOf(server.getId()));
         }
+    }
+
+    private ProtocolServer createProtocolServer(Protocol protocol, ServerEntity server) {
+        return switch (protocol) {
+            case HTTP -> new HttpProtocolServer(server);
+            case SNMP -> new SnmpProtocolServer(server);
+            case DIAMETER -> new DiameterProtocolServer(server, new DiameterCodec(avpDictionary));
+            case COAP -> new CoapProtocolServer(server);
+            case WEBSOCKET -> new WebSocketProtocolServer(server);
+            case SMPP -> new SmppProtocolServer(server);
+            case LDAP -> new LdapProtocolServer(server);
+            case RADIUS -> new RadiusProtocolServer(server);
+        };
     }
 
     public synchronized void stop(ServerEntity server) {
@@ -113,21 +133,17 @@ public class ServerManager {
             ps.stop();
         }
         serverStatusStore.update(server.getId(), ServerStatus.STOPPED);
-        // Cache cleanup is a defensive action: Redis flakiness must not fail stop/delete overall (keys have TTL as a fallback)
         try {
-            serverCacheManager.clear(server.getId());
+            serverCacheRegistry.clear(server.getId());
         } catch (Exception e) {
             log.warn("Failed to clean cache of server {}, ignored: {}", server.getId(), e.getMessage());
         }
     }
 
-    /**
-     * When a Server is deleted, fully removes its cache and store (unlike stop, which only clears the cache).
-     */
     public void destroyCache(long serverId) {
         try {
-            serverCacheManager.evict(serverId);
-            serverStoreManager.clear(serverId);
+            serverCacheRegistry.evict(serverId);
+            serverStoreRegistry.clear(serverId);
         } catch (Exception e) {
             log.warn("Failed to clean cache/store of server {}, ignored: {}", serverId, e.getMessage());
         }
@@ -138,13 +154,6 @@ public class ServerManager {
         start(server);
     }
 
-    /**
-     * Endpoint / Scene changes: only applies the business runtime snapshot, without rebinding the port.
-     * <p>
-     * Note: CoAP and gRPC methods/resources are registered at {@code start()} time, so adding a new Endpoint still requires a manual stop→start,
-     * but Scene changes on existing Endpoints (conditions, response bodies, fault injection, etc.) can be hot-updated.
-     */
-    // Independent read-only transaction: apply is triggered by the Service's afterCommit callback, when no active transaction exists; REQUIRES_NEW guarantees the read has a clear transaction boundary.
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public synchronized void apply(ServerEntity server) {
         ProtocolServer ps = runningServers.get(server.getId());
@@ -161,11 +170,9 @@ public class ServerManager {
         return runningServers.get(serverId);
     }
 
-    /**
-     * Stops all running Servers owned by a user (called when the user is disabled).
-     */
     public synchronized void stopAllOfUser(Long userId) {
-        List<ServerEntity> servers = serverRepository.findByOwnerUserIdAndStatus(userId, ServerStatus.RUNNING);
+        List<ServerEntity> servers = serverRepository.findByOwnerUserIdAndStatus(userId, ServerStatus.RUNNING,
+                org.springframework.data.domain.PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS)).getContent();
         for (ServerEntity server : servers) {
             try {
                 stop(server);
@@ -175,25 +182,10 @@ public class ServerManager {
         }
     }
 
-    /**
-     * Stops all running Servers under a Workspace (called before deleting the Workspace).
-     */
-    public synchronized void stopAllInWorkspace(Long workspaceId) {
-        List<ServerEntity> servers = serverRepository.findByUserAndStatus(workspaceId, ServerStatus.RUNNING);
-        for (ServerEntity server : servers) {
-            try {
-                stop(server);
-            } catch (Exception e) {
-                log.warn("Failed to stop workspace server: id={}", server.getId(), e);
-            }
-        }
-    }
-
     private void applyTo(ServerEntity server, ProtocolServer protocolServer) {
         List<EndpointEntity> endpoints = endpointRepository.findByServerIdOrderByIdDesc(server.getId());
         Map<Long, List<SceneEntity>> scenesByEndpointId = new HashMap<>();
         if (!endpoints.isEmpty()) {
-            // One IN batch query for scenes, replacing per-endpoint single queries in a loop (N+1)
             List<Long> endpointIds = endpoints.stream().map(EndpointEntity::getId).collect(Collectors.toList());
             for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
                 scenesByEndpointId.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(scene);

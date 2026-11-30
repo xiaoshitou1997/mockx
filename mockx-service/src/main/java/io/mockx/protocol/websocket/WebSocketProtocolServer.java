@@ -15,21 +15,15 @@ import io.netty.channel.group.DefaultChannelGroup;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.ssl.SslContext;
-import io.netty.handler.ssl.SslContextBuilder;
 import org.apache.commons.lang3.StringUtils;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-/**
- * WebSocket server. Endpoint route uses path; a Scene response uses payload or body and optional broadcast=true.
- */
+
 public class WebSocketProtocolServer extends AbstractProtocolServer {
 
     private Channel channel;
@@ -52,7 +46,9 @@ public class WebSocketProtocolServer extends AbstractProtocolServer {
                     .childHandler(new io.netty.channel.ChannelInitializer<SocketChannel>() {
                         @Override
                         protected void initChannel(SocketChannel socket) {
-                            if (sslContext != null) socket.pipeline().addLast(sslContext.newHandler(socket.alloc()));
+                            if (sslContext != null) {
+                                socket.pipeline().addLast(sslContext.newHandler(socket.alloc()));
+                            }
                             socket.pipeline().addLast(new HttpServerCodec());
                             socket.pipeline().addLast(new HttpObjectAggregator(10 * 1024 * 1024));
                             socket.pipeline().addLast(new WebSocketEndpointHandler(endpointRegistry, server.getId(),
@@ -70,7 +66,9 @@ public class WebSocketProtocolServer extends AbstractProtocolServer {
     public void stop() {
         Channel current = channel;
         channel = null;
-        if (current != null) current.close().syncUninterruptibly();
+        if (current != null) {
+            current.close().syncUninterruptibly();
+        }
         clients.close().awaitUninterruptibly();
         if (boss != null) {
             boss.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();

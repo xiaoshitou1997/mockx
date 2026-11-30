@@ -1,45 +1,49 @@
 package io.mockx.service;
 
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AttachmentParserServiceTest {
+
+    private static final byte[] PNG_MAGIC = {(byte) 0x89, 'P', 'N', 'G'};
 
     private final AttachmentParserService parser = new AttachmentParserService();
 
     @Test
-    void parsesTextContentType() throws Exception {
-        assertEquals("hello", parser.parse("text/plain", "note", "hello".getBytes(StandardCharsets.UTF_8)));
+    void parsesTextContentType() {
+        assertThat(parser.parse("text/plain", "note", "hello".getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo("hello");
     }
 
     @Test
-    void parsesTextByExtensionWhenContentTypeNull() throws Exception {
-        assertEquals("abc\n", parser.parse(null, "data.csv", "abc\n".getBytes(StandardCharsets.UTF_8)));
+    void parsesTextWhenNoContentTypeIsDeclared() {
+        assertThat(parser.parse(null, "data.csv", "abc\n".getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo("abc\n");
     }
 
     @Test
-    void parsesMdByExtensionIgnoringCase() throws Exception {
-        assertEquals("# t", parser.parse("application/octet-stream", "README.MD", "# t".getBytes(StandardCharsets.UTF_8)));
+    void parsesTextWhenTheDeclaredTypeIsGeneric() {
+        assertThat(parser.parse("application/octet-stream", "README.MD", "# t".getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo("# t");
     }
 
     @Test
-    void returnsEmptyForImage() throws Exception {
-        assertEquals("", parser.parse("image/png", "pic", new byte[]{1, 2, 3}));
-    }
-
-    @Test
-    void returnsEmptyForImageExtension() throws Exception {
-        assertEquals("", parser.parse(null, "photo.jpeg", new byte[]{1}));
+    void returnsEmptyTextForARealImage() {
+        assertThat(parser.parse("image/png", "pic", PNG_MAGIC)).isEmpty();
     }
 
     @Test
@@ -56,13 +60,46 @@ class AttachmentParserServiceTest {
             }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             doc.save(out);
-            String text = parser.parse("application/pdf", "a.pdf", out.toByteArray());
-            assertTrue(text.contains("pdf extract me"));
+            assertThat(parser.parse("application/pdf", "a.pdf", out.toByteArray()))
+                    .contains("pdf extract me");
         }
     }
 
     @Test
-    void throwsForUnsupportedType() {
-        assertThrows(IllegalArgumentException.class, () -> parser.parse("video/mp4", "clip.mp4", new byte[]{1}));
+    void rejectsUndetectableContent() {
+        assertThatThrownBy(() -> parser.parse("video/mp4", "clip.mp4", new byte[]{1}))
+                .isInstanceOf(ServiceException.class)
+                .extracting(ex -> ((ServiceException) ex).getErrorCode())
+                .isEqualTo(MockxErrorCodeEnum.ATTACHMENT_TYPE_UNDETECTABLE);
+    }
+
+    @Test
+    void rejectsEmptyContent() {
+        assertThatThrownBy(() -> parser.parse("text/plain", "empty.txt", new byte[0]))
+                .isInstanceOf(ServiceException.class)
+                .extracting(ex -> ((ServiceException) ex).getErrorCode())
+                .isEqualTo(MockxErrorCodeEnum.ATTACHMENT_EMPTY);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "text/plain,    image/png",
+            "image/png,     text/plain",
+            "application/pdf, text/plain"
+    })
+    void rejectsMisDeclaredMimeType(String declaredContentType, String actualContentType) {
+        byte[] content = "image/png".equals(actualContentType) ? PNG_MAGIC : "plain text".getBytes(StandardCharsets.UTF_8);
+
+        assertThatThrownBy(() -> parser.parse(declaredContentType, "file", content))
+                .isInstanceOf(ServiceException.class)
+                .extracting(ex -> ((ServiceException) ex).getErrorCode())
+                .isEqualTo(MockxErrorCodeEnum.ATTACHMENT_TYPE_MISMATCH);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"application/octet-stream", "binary/unknown", ""})
+    void acceptsGenericDeclaredMimeType(String declaredContentType) {
+        assertThat(parser.parse(declaredContentType, "file", "plain text".getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo("plain text");
     }
 }

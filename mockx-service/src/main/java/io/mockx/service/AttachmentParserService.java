@@ -1,5 +1,7 @@
 package io.mockx.service;
 
+import io.mockx.common.error.ServiceException;
+import io.mockx.exception.MockxErrorCodeEnum;
 import org.apache.poi.xslf.usermodel.XSLFShape;
 import org.apache.poi.xslf.usermodel.XSLFTextShape;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -10,53 +12,234 @@ import org.apache.poi.xslf.usermodel.XMLSlideShow;
 import org.apache.poi.xslf.usermodel.XSLFSlide;
 import org.apache.poi.hwpf.HWPFDocument;
 import org.apache.poi.hwpf.extractor.WordExtractor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 @Service
 public class AttachmentParserService {
-    public String parse(String contentType, String name, byte[] bytes) throws Exception {
-        String type = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
-        String lowerName = name.toLowerCase(Locale.ROOT);
-        if (type.startsWith("text/") || lowerName.matches(".*\\.(txt|md|csv|json|ya?ml|xml|log)$"))
-            return new String(bytes, StandardCharsets.UTF_8);
-        if (type.startsWith("image/") || lowerName.matches(".*\\.(png|jpe?g|webp)$")) return "";
-        if (type.contains("pdf") || lowerName.endsWith(".pdf")) return pdf(bytes);
-        if (lowerName.endsWith(".docx")) return docx(bytes);
-        if (lowerName.endsWith(".doc")) return doc(bytes);
-        if (lowerName.endsWith(".xlsx")) return xlsx(bytes);
-        if (lowerName.endsWith(".pptx")) return pptx(bytes);
-        throw new IllegalArgumentException("Unsupported attachment type");
+
+    private static final Logger log = LoggerFactory.getLogger(AttachmentParserService.class);
+
+    public enum ContentType {
+        TEXT,
+        PDF,
+        IMAGE,
+        DOCX,
+        DOC,
+        XLSX,
+        PPTX
     }
 
-    private String pdf(byte[] bytes) throws Exception {
+    private static final byte[] PDF_MAGIC = {'%', 'P', 'D', 'F'};
+    private static final byte[] PNG_MAGIC = {(byte) 0x89, 'P', 'N', 'G'};
+    private static final byte[] JPEG_MAGIC = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+    private static final byte[] GIF_MAGIC = {'G', 'I', 'F', '8'};
+    private static final byte[] ZIP_MAGIC = {'P', 'K', 0x03, 0x04};
+
+    private static final byte[] OLE2_MAGIC = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0,
+            (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1};
+
+    public String parse(String declaredContentType, String name, byte[] bytes) {
+        ContentType contentType = detect(declaredContentType, name, bytes);
+        switch (contentType) {
+            case TEXT:
+                return new String(bytes, StandardCharsets.UTF_8);
+            case IMAGE:
+                return "";
+            case PDF:
+                return pdf(bytes);
+            case DOCX:
+                return docx(bytes);
+            case DOC:
+                return doc(bytes);
+            case XLSX:
+                return xlsx(bytes);
+            case PPTX:
+                return pptx(bytes);
+            default:
+                throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_UNSUPPORTED);
+        }
+    }
+
+    public ContentType detect(String declaredContentType, String name, byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_EMPTY);
+        }
+        ContentType detected = sniff(bytes);
+        if (detected == null) {
+            detected = detectPlainText(bytes);
+        }
+        if (detected == null) {
+            log.warn("Attachment content type could not be detected: name={}", name);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_TYPE_UNDETECTABLE);
+        }
+        if (isMismatch(declaredContentType, detected)) {
+            log.warn("Attachment content type mismatch: name={}, declared={}, detected={}",
+                    name, declaredContentType, detected);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_TYPE_MISMATCH);
+        }
+        return detected;
+    }
+
+    private ContentType sniff(byte[] bytes) {
+        if (startsWith(bytes, PDF_MAGIC)) {
+            return ContentType.PDF;
+        }
+        if (startsWith(bytes, PNG_MAGIC)) {
+            return ContentType.IMAGE;
+        }
+        if (startsWith(bytes, JPEG_MAGIC)) {
+            return ContentType.IMAGE;
+        }
+        if (startsWith(bytes, GIF_MAGIC)) {
+            return ContentType.IMAGE;
+        }
+        if (startsWith(bytes, OLE2_MAGIC)) {
+            return ContentType.DOC;
+        }
+        if (startsWith(bytes, ZIP_MAGIC)) {
+            return zipContentType(bytes);
+        }
+        return null;
+    }
+
+    private ContentType zipContentType(byte[] bytes) {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                String name = entry.getName();
+                if ("word/document.xml".equals(name)) {
+                    return ContentType.DOCX;
+                }
+                if ("xl/workbook.xml".equals(name)) {
+                    return ContentType.XLSX;
+                }
+                if ("ppt/presentation.xml".equals(name)) {
+                    return ContentType.PPTX;
+                }
+                if ("mimetype".equals(name)) {
+                    String mime = new String(zip.readAllBytes(), StandardCharsets.US_ASCII);
+                    if (mime.contains("opendocument.text")) {
+                        return ContentType.DOC;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to inspect ZIP container of attachment", e);
+        }
+        return null;
+    }
+
+    private ContentType detectPlainText(byte[] bytes) {
+        try {
+            StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes));
+        } catch (CharacterCodingException e) {
+            return null;
+        }
+        String text = new String(bytes, StandardCharsets.UTF_8);
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\t' || c == '\r' || c == '\n') {
+                continue;
+            }
+            if (c < 0x20 || c == 0x7F) {
+                return null;
+            }
+        }
+        return ContentType.TEXT;
+    }
+
+    private boolean isMismatch(String declaredContentType, ContentType detected) {
+        if (declaredContentType == null || declaredContentType.isBlank()) {
+            return false;
+        }
+        String declared = declaredContentType.toLowerCase(Locale.ROOT);
+        if (declared.startsWith("text/")) {
+            return detected != ContentType.TEXT;
+        }
+        if (declared.startsWith("image/")) {
+            return detected != ContentType.IMAGE;
+        }
+        if (declared.contains("pdf")) {
+            return detected != ContentType.PDF;
+        }
+        if (declared.contains("wordprocessingml") || declared.contains("msword")) {
+            return detected != ContentType.DOCX && detected != ContentType.DOC;
+        }
+        if (declared.contains("spreadsheetml") || declared.contains("ms-excel")) {
+            return detected != ContentType.XLSX;
+        }
+        if (declared.contains("presentationml") || declared.contains("ms-powerpoint")) {
+            return detected != ContentType.PPTX;
+        }
+        if (declared.contains("opendocument.text")) {
+            return detected != ContentType.DOC;
+        }
+        if (declared.contains("officedocument")) {
+            return detected != ContentType.DOCX && detected != ContentType.XLSX && detected != ContentType.PPTX;
+        }
+        return false;
+    }
+
+    private boolean startsWith(byte[] bytes, byte[] magic) {
+        if (bytes.length < magic.length) {
+            return false;
+        }
+        for (int i = 0; i < magic.length; i++) {
+            if (bytes[i] != magic[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private String pdf(byte[] bytes) {
         try (PDDocument document = PDDocument.load(bytes)) {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setEndPage(Math.min(document.getNumberOfPages(), 20));
             String text = stripper.getText(document).trim();
             return text;
+        } catch (Exception e) {
+            log.warn("Failed to parse PDF attachment", e);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
-    private String docx(byte[] bytes) throws Exception {
+    private String docx(byte[] bytes) {
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(bytes))) {
             StringBuilder out = new StringBuilder();
             document.getParagraphs().forEach(p -> out.append(p.getText()).append('\n'));
             return out.toString();
+        } catch (Exception e) {
+            log.warn("Failed to parse DOCX attachment", e);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
-    private String doc(byte[] bytes) throws Exception {
+    private String doc(byte[] bytes) {
         try (HWPFDocument document = new HWPFDocument(new ByteArrayInputStream(bytes));
              WordExtractor extractor = new WordExtractor(document)) {
             return extractor.getText();
+        } catch (Exception e) {
+            log.warn("Failed to parse DOC attachment", e);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
-    private String xlsx(byte[] bytes) throws Exception {
+    private String xlsx(byte[] bytes) {
         try (XSSFWorkbook book = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             StringBuilder out = new StringBuilder();
             for (int s = 0; s < book.getNumberOfSheets(); s++) {
@@ -67,10 +250,13 @@ public class AttachmentParserService {
                 });
             }
             return out.toString();
+        } catch (Exception e) {
+            log.warn("Failed to parse XLSX attachment", e);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
-    private String pptx(byte[] bytes) throws Exception {
+    private String pptx(byte[] bytes) {
         try (XMLSlideShow slideshow = new XMLSlideShow(new ByteArrayInputStream(bytes))) {
             StringBuilder out = new StringBuilder();
             for (XSLFSlide slide : slideshow.getSlides()) {
@@ -81,6 +267,9 @@ public class AttachmentParserService {
                 }
             }
             return out.toString();
+        } catch (Exception e) {
+            log.warn("Failed to parse PPTX attachment", e);
+            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 }

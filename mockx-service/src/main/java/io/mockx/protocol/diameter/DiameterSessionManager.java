@@ -8,9 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Diameter peer 注册表:连接与 CER 交换的 Origin 信息,供管理面板快照。
- */
 public class DiameterSessionManager {
 
     private final Map<Channel, PeerSession> sessions = new ConcurrentHashMap<>();

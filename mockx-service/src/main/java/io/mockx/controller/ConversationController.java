@@ -1,36 +1,48 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
 import io.mockx.common.web.Page;
+import io.mockx.dto.llm.ArchiveConversationResponse;
 import io.mockx.dto.llm.ChatRequest;
-import io.mockx.dto.llm.ConversationView;
+import io.mockx.dto.llm.ChatResponse;
+import io.mockx.dto.llm.ContinueChatResponse;
+import io.mockx.dto.llm.CreateConversationResponse;
+import io.mockx.dto.llm.ExecuteMockPlanResponse;
+import io.mockx.dto.llm.GetUserConversationResponse;
+import io.mockx.dto.llm.ListConversationRow;
+import io.mockx.dto.llm.ListServerConversationsRequest;
 import io.mockx.dto.llm.CreateConversationRequest;
-import io.mockx.dto.llm.AgentRunView;
-import io.mockx.dto.llm.MockPlanView;
-import io.mockx.dto.llm.MessageView;
-import io.mockx.dto.llm.UserConversationView;
+import io.mockx.dto.llm.GetAgentRunResponse;
+import io.mockx.dto.llm.GetMockPlanResponse;
+import io.mockx.dto.llm.ListMessageRow;
+import io.mockx.dto.llm.ListUserConversationsRequest;
+import io.mockx.dto.llm.ListUserConversationRow;
+import io.mockx.dto.llm.RenameConversationResponse;
+import io.mockx.dto.llm.RestoreConversationResponse;
 import io.mockx.dto.llm.UpdateConversationRequest;
-import io.mockx.enums.ConversationStatus;
 import io.mockx.enums.AgentMode;
+import io.mockx.service.ChatWithAttachmentsRequest;
 import io.mockx.service.ConversationService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
 import java.util.List;
 
 @RestController
+@Validated
 public class ConversationController {
     private final ConversationService service;
 
@@ -38,142 +50,154 @@ public class ConversationController {
         this.service = service;
     }
 
+    @Operation(summary = "在服务下新建对话")
     @PostMapping("/api/servers/{serverId}/conversations")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<ConversationView> createServerConversation(@PathVariable Long serverId, @Valid @RequestBody CreateConversationRequest request) {
-        return ApiResponse.ok(service.createConversation(serverId, null, request));
+    @PreAuthorize("hasAuthority('conversation:list:create')")
+    public CreateConversationResponse createServerConversation(@PathVariable Long serverId, @Valid @RequestBody CreateConversationRequest request) {
+        return new CreateConversationResponse(service.createConversation(serverId, null, request));
     }
 
+    @Operation(summary = "在接口下新建对话")
     @PostMapping("/api/endpoints/{endpointId}/conversations")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<ConversationView> createEndpointConversation(@PathVariable Long endpointId, @Valid @RequestBody CreateConversationRequest request) {
-        return ApiResponse.ok(service.createConversation(null, endpointId, request));
+    @PreAuthorize("hasAuthority('conversation:list:create')")
+    public CreateConversationResponse createEndpointConversation(@PathVariable Long endpointId, @Valid @RequestBody CreateConversationRequest request) {
+        return new CreateConversationResponse(service.createConversation(null, endpointId, request));
     }
 
+    @Operation(summary = "查询当前用户的全部对话列表")
     @GetMapping("/api/conversations")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<Page<UserConversationView>> listUserConversations() {
-        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public Page<ListUserConversationRow> listUserConversations() {
         var rows = service.listUserConversations();
-        return ApiResponse.ok(new Page<>(rows, rows.size()));
+        return new Page<>(rows, rows.size());
     }
 
+    @Operation(summary = "分页查询当前用户的对话列表")
     @GetMapping("/api/conversations/page")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<Page<UserConversationView>> pageUserConversations(
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) ConversationStatus status) {
-        return ApiResponse.ok(service.pageUserConversations(page, size, keyword, status));
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public Page<ListUserConversationRow> pageUserConversations(
+            @Valid @ModelAttribute ListUserConversationsRequest request) {
+        return service.pageUserConversations(request.page(), request.size(), request.getKeyword(), request.getStatus());
     }
 
+    @Operation(summary = "查询单个对话详情")
     @GetMapping("/api/conversations/{id}")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<UserConversationView> getUserConversation(@PathVariable Long id) {
-        return ApiResponse.ok(service.getUserConversation(id));
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public GetUserConversationResponse getUserConversation(@PathVariable Long id) {
+        return new GetUserConversationResponse(service.getUserConversation(id));
     }
 
+    @Operation(summary = "重命名对话")
     @PutMapping("/api/conversations/{id}")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<UserConversationView> rename(@PathVariable Long id,
-                                                     @Valid @RequestBody UpdateConversationRequest request) {
-        return ApiResponse.ok(service.rename(id, request));
+    @PreAuthorize("hasAuthority('conversation:list:rename')")
+    public RenameConversationResponse rename(@PathVariable Long id,
+                                             @Valid @RequestBody UpdateConversationRequest request) {
+        return new RenameConversationResponse(service.rename(id, request));
     }
 
+    @Operation(summary = "归档对话")
     @PostMapping("/api/conversations/{id}/archive")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<UserConversationView> archive(@PathVariable Long id) {
-        return ApiResponse.ok(service.archive(id));
+    @PreAuthorize("hasAuthority('conversation:list:archive')")
+    public ArchiveConversationResponse archive(@PathVariable Long id) {
+        return new ArchiveConversationResponse(service.archive(id));
     }
 
+    @Operation(summary = "恢复已归档的对话")
     @PostMapping("/api/conversations/{id}/restore")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<UserConversationView> restore(@PathVariable Long id) {
-        return ApiResponse.ok(service.restore(id));
+    @PreAuthorize("hasAuthority('conversation:list:restore')")
+    public RestoreConversationResponse restore(@PathVariable Long id) {
+        return new RestoreConversationResponse(service.restore(id));
     }
 
+    @Operation(summary = "删除对话")
     @DeleteMapping("/api/conversations/{id}")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    @PreAuthorize("hasAuthority('conversation:list:delete')")
+    public void delete(@PathVariable Long id) {
         service.delete(id);
-        return ApiResponse.ok();
     }
 
+    @Operation(summary = "查询服务下的对话列表")
     @GetMapping("/api/servers/{serverId}/conversations")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<Page<ConversationView>> listConversations(@PathVariable Long serverId) {
-        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public Page<ListConversationRow> listConversations(@PathVariable Long serverId) {
         var rows = service.listConversations(serverId);
-        return ApiResponse.ok(new Page<>(rows, rows.size()));
+        return new Page<>(rows, rows.size());
     }
 
+    @Operation(summary = "分页查询服务下的对话列表")
     @GetMapping("/api/servers/{serverId}/conversations/page")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<Page<ConversationView>> pageConversations(@PathVariable Long serverId,
-                                                                       @RequestParam(defaultValue = "1") long page,
-                                                                       @RequestParam(defaultValue = "10") long size) {
-        return ApiResponse.ok(service.pageConversations(serverId, page, size));
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public Page<ListConversationRow> pageConversations(@PathVariable Long serverId,
+                                                       @Valid @ModelAttribute ListServerConversationsRequest request) {
+        return service.pageConversations(serverId, request.getPage(), request.getSize());
     }
 
+    @Operation(summary = "查询对话的消息列表")
     @GetMapping("/api/conversations/{id}/messages")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<Page<MessageView>> listMessages(@PathVariable Long id) {
-        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public Page<ListMessageRow> listMessages(@PathVariable Long id) {
         var rows = service.listMessages(id);
-        return ApiResponse.ok(new Page<>(rows, rows.size()));
+        return new Page<>(rows, rows.size());
     }
 
+    @Operation(summary = "查询对话最近一次 Agent 运行")
     @GetMapping("/api/conversations/{id}/agent-runs/latest")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<AgentRunView> latestAgentRun(@PathVariable Long id) {
-        return ApiResponse.ok(service.latestAgentRun(id));
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public GetAgentRunResponse latestAgentRun(@PathVariable Long id) {
+        return service.findLatestAgentRun(id);
     }
 
+    @Operation(summary = "查询对话最近一次 Mock 方案")
     @GetMapping("/api/conversations/{id}/mock-plans/latest")
-    @RequirePermission(Permission.CONVERSATION_VIEW)
-    public ApiResponse<MockPlanView> latestMockPlan(@PathVariable Long id) {
-        return ApiResponse.ok(service.latestMockPlan(id));
+    @PreAuthorize("hasAuthority('conversation:list')")
+    public GetMockPlanResponse findLatestMockPlan(@PathVariable Long id) {
+        return service.findLatestMockPlan(id);
     }
 
+    @Operation(summary = "执行 Mock 方案落地为服务端配置")
     @PostMapping("/api/conversations/{id}/mock-plans/{planId}/execute")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<MessageView> executeMockPlan(@PathVariable Long id, @PathVariable Long planId) {
-        return ApiResponse.ok(service.executeMockPlan(id, planId));
+    @PreAuthorize("hasAuthority('conversation:list:manage_plan')")
+    public ExecuteMockPlanResponse executeMockPlan(@PathVariable Long id, @PathVariable Long planId) {
+        return new ExecuteMockPlanResponse(service.executeMockPlan(id, planId));
     }
 
+    @Operation(summary = "校验 Mock 方案的场景是否符合预期")
     @PostMapping("/api/conversations/{id}/mock-plans/{planId}/validate")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<MockPlanView> validateMockPlan(@PathVariable Long id, @PathVariable Long planId) {
-        return ApiResponse.ok(service.validateMockPlan(id, planId));
+    @PreAuthorize("hasAuthority('conversation:list:manage_plan')")
+    public GetMockPlanResponse validateMockPlan(@PathVariable Long id, @PathVariable Long planId) {
+        return service.validateMockPlan(id, planId);
     }
 
+    @Operation(summary = "取消进行中的 Agent 运行")
     @PostMapping("/api/conversations/{id}/agent-runs/{runId}/cancel")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<Void> cancelAgentRun(@PathVariable Long id, @PathVariable Long runId) {
+    @PreAuthorize("hasAuthority('conversation:list:manage_plan')")
+    public void cancelAgentRun(@PathVariable Long id, @PathVariable Long runId) {
         service.cancelAgentRun(id, runId);
-        return ApiResponse.ok();
     }
 
+    @Operation(summary = "发送对话消息（纯文本）")
     @PostMapping("/api/conversations/{id}/messages")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<MessageView> chat(@PathVariable Long id, @Valid @RequestBody ChatRequest request) {
-        return ApiResponse.ok(service.chat(id, request));
+    @PreAuthorize("hasAuthority('conversation:list:chat')")
+    public ChatResponse chat(@PathVariable Long id, @Valid @RequestBody ChatRequest request) {
+        return new ChatResponse(service.chat(id, request));
     }
 
+    @Operation(summary = "继续上一轮中断的 Agent 运行")
     @PostMapping("/api/conversations/{id}/continue")
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<MessageView> continueChat(@PathVariable Long id) {
-        return ApiResponse.ok(service.continueChat(id));
+    @PreAuthorize("hasAuthority('conversation:list:chat')")
+    public ContinueChatResponse continueChat(@PathVariable Long id) {
+        return new ContinueChatResponse(service.continueChat(id));
     }
 
+    @Operation(summary = "发送对话消息并携带附件")
     @PostMapping(value = "/api/conversations/{id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @RequirePermission(Permission.CONVERSATION_CREATE)
-    public ApiResponse<MessageView> chatWithAttachments(@PathVariable Long id,
-                                                        @RequestPart(value = "content", required = false) String content,
-                                                        @RequestParam(required = false) AgentMode mode,
-                                                        @RequestPart(value = "files", required = false) List<MultipartFile> files) {
-        return ApiResponse.ok(service.chatWithAttachments(id, content, files, mode == null ? AgentMode.PLAN : mode));
+    @PreAuthorize("hasAuthority('conversation:list:chat')")
+    public ChatResponse chatWithAttachments(@PathVariable Long id,
+                                            @RequestPart(value = "content", required = false) String content,
+                                            @RequestParam(required = false) AgentMode mode,
+                                            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return new ChatResponse(service.chatWithAttachments(
+                new ChatWithAttachmentsRequest(id, content, files, mode == null ? AgentMode.PLAN : mode)));
     }
 
 }

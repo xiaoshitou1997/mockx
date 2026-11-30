@@ -8,10 +8,6 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
-/**
- * 集中处理 Server 证书/私钥 PEM（或 Base64 编码 PEM）→ Netty {@link SslContext} 的构建，
- * 供所有基于 Netty 的协议（HTTP / WebSocket / SSE / Diameter）复用。
- */
 public final class TlsSupport {
 
     private TlsSupport() {

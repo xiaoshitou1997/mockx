@@ -1,10 +1,13 @@
 package io.mockx.entity;
 
+import io.mockx.enums.Protocol;
+import io.mockx.enums.TemplateScope;
+import io.mockx.enums.TemplateSource;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.hibernate.annotations.Type;
 
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SoftDelete;
 import java.sql.Types;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,42 +15,39 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
-import io.mockx.enums.Protocol;
-import io.mockx.enums.TemplateScope;
-
 @Data
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SoftDelete(columnName = "deleted")
 @Table(name = "templates")
 public class TemplateEntity extends BaseEntity {
 
-    @Column(nullable = false)
+
+    @Column(name = "name", nullable = false, length = 128)
     private String name;
 
-    // 描述参与关键字搜索（LOWER(COALESCE(description,''))）：PostgreSQL 下 @Lob 会映射为 oid。
-    // LONGVARCHAR：PostgreSQL=text、H2 兼容，可事务外读取。
     @JdbcTypeCode(Types.LONGVARCHAR)
-    @Column
+    @Column(name = "description")
     private String description;
 
-    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
+    @Column(name = "protocol", nullable = false, length = 16)
     private Protocol protocol;
 
-    @Column
+    @Column(name = "category", length = 50)
     private String category;
 
-    @Column
+    @Column(name = "version", length = 20)
     private String version;
 
-    @Column
+    @Column(name = "host", length = 255)
     private String host;
 
-    @Column
+    @Column(name = "port")
     private Integer port;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
+    @Column(name = "scope", nullable = false, length = 16)
     private TemplateScope scope = TemplateScope.SYSTEM;
 
     @Column(name = "workspace_id")
@@ -56,10 +56,10 @@ public class TemplateEntity extends BaseEntity {
     @Column(name = "user_id")
     private Long userId;
 
-    @Column(nullable = false, length = 16)
-    private String source = "BUILTIN";
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source", nullable = false, length = 16)
+    private TemplateSource source = TemplateSource.BUILTIN;
 
-    // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "panels_json")
     private String panelsJson;

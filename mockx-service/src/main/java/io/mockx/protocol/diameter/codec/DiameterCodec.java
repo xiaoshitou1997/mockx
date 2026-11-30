@@ -1,5 +1,6 @@
 package io.mockx.protocol.diameter.codec;
 
+import io.mockx.enums.AvpType;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.slf4j.Logger;
@@ -12,17 +13,21 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Encoding and decoding of DIAMETER messages and AVPs (RFC 6733 binary format).
- */
 public final class DiameterCodec {
+
+    public static final int AVP_FLAG_VENDOR = 0x80;
+    public static final int AVP_FLAG_MANDATORY = 0x40;
+
 
     private static final Logger log = LoggerFactory.getLogger(DiameterCodec.class);
 
-    private DiameterCodec() {
+    private final AvpDictionary dictionary;
+
+    public DiameterCodec(AvpDictionary dictionary) {
+        this.dictionary = dictionary;
     }
 
-    public static DiameterMessage decode(ByteBuf in) {
+    public DiameterMessage decode(ByteBuf in) {
         DiameterMessage message = new DiameterMessage();
         message.setVersion(in.readUnsignedByte());
         int length = readInt3(in);
@@ -36,7 +41,7 @@ public final class DiameterCodec {
         return message;
     }
 
-    private static void decodeAvps(ByteBuf in, int totalBytes, Map<String, Object> target,
+    private void decodeAvps(ByteBuf in, int totalBytes, Map<String, Object> target,
                                    List<String> unknown) {
         int end = in.readerIndex() + totalBytes;
         while (in.readerIndex() + 8 <= end && in.readableBytes() >= 8) {
@@ -45,7 +50,7 @@ public final class DiameterCodec {
             int avpLen = readInt3(in);
             long vendorId = 0;
             int headerLen = 8;
-            if ((flags & DiameterConstants.AVP_FLAG_VENDOR) != 0) {
+            if ((flags & DiameterCodec.AVP_FLAG_VENDOR) != 0) {
                 vendorId = in.readUnsignedInt();
                 headerLen = 12;
             }
@@ -58,7 +63,7 @@ public final class DiameterCodec {
             int pad = (4 - (avpLen % 4)) % 4;
             in.skipBytes(Math.min(pad, in.readableBytes()));
 
-            AvpDictionary.Def def = AvpDictionary.byCode((int) code, vendorId);
+            AvpDictionary.Def def = dictionary.findByCode((int) code, vendorId);
             if (def == null) {
                 unknown.add("AVP-" + code);
                 target.put("AVP-" + code, toHex(data));
@@ -68,7 +73,7 @@ public final class DiameterCodec {
         }
     }
 
-    private static Object decodeValue(AvpType type, byte[] data) {
+    private Object decodeValue(AvpType type, byte[] data) {
         switch (type) {
             case UNSIGNED32:
             case ENUMERATED:
@@ -100,7 +105,7 @@ public final class DiameterCodec {
         }
     }
 
-    public static ByteBuf encode(DiameterMessage message) {
+    public ByteBuf encode(DiameterMessage message) {
         ByteBuf avpBuf = Unpooled.buffer();
         for (Map.Entry<String, Object> entry : message.getAvps().entrySet()) {
             encodeAvp(avpBuf, entry.getKey(), entry.getValue());
@@ -120,10 +125,9 @@ public final class DiameterCodec {
     }
 
     @SuppressWarnings("unchecked")
-    private static void encodeAvp(ByteBuf out, String name, Object value) {
-        AvpDictionary.Def def = AvpDictionary.byName(name);
+    private void encodeAvp(ByteBuf out, String name, Object value) {
+        AvpDictionary.Def def = dictionary.findByName(name);
         if (def == null) {
-            // AVP not in the dictionary: supports explicit declaration as Map{code, vendor_id?, type, value} / {avps:...}
             if (value instanceof Map<?, ?>) {
                 Map<String, Object> declared = tryDeclaredAvp((Map<?, ?>) value);
                 if (declared != null) {
@@ -144,10 +148,10 @@ public final class DiameterCodec {
             } else {
                 encodeValue(data, def.type(), value);
             }
-            int flags = DiameterConstants.AVP_FLAG_MANDATORY;
+            int flags = DiameterCodec.AVP_FLAG_MANDATORY;
             int headerLen = 8;
             if (def.vendorId() != 0) {
-                flags |= DiameterConstants.AVP_FLAG_VENDOR;
+                flags |= DiameterCodec.AVP_FLAG_VENDOR;
                 headerLen = 12;
             }
             int avpLen = headerLen + data.readableBytes();
@@ -167,11 +171,6 @@ public final class DiameterCodec {
         }
     }
 
-    /**
-     * Explicit declaration form for AVPs not in the dictionary:
-     * {"code":9999,"vendor_id":?,"type":"OCTETSTRING","value":...}.
-     * Binary values can use value_base64 / value_hex; Grouped AVPs can use avps: {...} or avps: [{...}].
-     */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> tryDeclaredAvp(Map<?, ?> map) {
         Object codeObj = map.get("code");
@@ -221,7 +220,7 @@ public final class DiameterCodec {
     }
 
     @SuppressWarnings("unchecked")
-    private static void encodeDeclaredAvp(ByteBuf out, Map<String, Object> declared) {
+    private void encodeDeclaredAvp(ByteBuf out, Map<String, Object> declared) {
         long code = (Long) declared.get("code");
         AvpType type = (AvpType) declared.get("type");
         long vendorId = declared.get("vendor_id") == null ? 0L
@@ -248,13 +247,13 @@ public final class DiameterCodec {
             } else {
                 encodeDeclaredValue(data, type, declared);
             }
-            int flags = bool(declared.get("mandatory"), true) ? DiameterConstants.AVP_FLAG_MANDATORY : 0;
+            int flags = bool(declared.get("mandatory"), true) ? DiameterCodec.AVP_FLAG_MANDATORY : 0;
             if (bool(declared.get("protected"), false)) {
                 flags |= 0x20;
             }
             int headerLen = 8;
             if (vendorId != 0) {
-                flags |= DiameterConstants.AVP_FLAG_VENDOR;
+                flags |= DiameterCodec.AVP_FLAG_VENDOR;
                 headerLen = 12;
             }
             int avpLen = headerLen + data.readableBytes();
@@ -308,7 +307,6 @@ public final class DiameterCodec {
                 encodeAddress(data, String.valueOf(value));
                 break;
             case GROUPED:
-                // Already handled in encodeAvp; falls through to empty here
                 break;
         }
     }

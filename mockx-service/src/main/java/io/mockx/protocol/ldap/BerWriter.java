@@ -3,9 +3,6 @@ package io.mockx.protocol.ldap;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
-/**
- * BER 写入器:先写内容后补长度。
- */
 public final class BerWriter {
 
     private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -41,17 +38,17 @@ public final class BerWriter {
     }
 
     public void writeEnumerated(int value) {
-        writeInteger(LdapConstants.BER_ENUMERATED, value);
+        writeInteger(LdapProtocol.BER_ENUMERATED, value);
     }
 
     public void writeBoolean(boolean value) {
-        writeTag(LdapConstants.BER_BOOLEAN);
+        writeTag(LdapProtocol.BER_BOOLEAN);
         writeLength(1);
         buffer.write(value ? 0xFF : 0x00);
     }
 
     public void writeOctetString(String value) {
-        writeTag(LdapConstants.BER_OCTET_STRING);
+        writeTag(LdapProtocol.BER_OCTET_STRING);
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         writeLength(bytes.length);
         buffer.write(bytes, 0, bytes.length);

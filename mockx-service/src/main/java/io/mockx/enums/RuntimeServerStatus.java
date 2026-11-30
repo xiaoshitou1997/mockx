@@ -1,6 +1,15 @@
 package io.mockx.enums;
 
-public enum RuntimeServerStatus {
+import io.mockx.common.i18n.I18nEnum;
+
+import java.util.Locale;
+
+public enum RuntimeServerStatus implements I18nEnum {
     RUNNING,
-    STOPPED
+    STOPPED;
+
+    @Override
+    public String messageKey() {
+        return "status.runtime_server_status." + name().toLowerCase(Locale.ROOT);
+    }
 }

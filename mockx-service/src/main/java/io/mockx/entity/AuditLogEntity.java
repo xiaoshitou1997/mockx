@@ -16,25 +16,31 @@ import jakarta.persistence.Table;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "audit_logs", indexes = {
-        @Index(name = "idx_audit_workspace_created", columnList = "workspace_id,created_at"),
-        @Index(name = "idx_audit_resource", columnList = "resource_type,resource_id")
+        @Index(name = "idx_audit_logs_workspace_id_created_at", columnList = "workspace_id,created_at"),
+        @Index(name = "idx_audit_logs_resource_type_resource_id", columnList = "resource_type,resource_id")
 })
 public class AuditLogEntity extends BaseEntity {
 
     @Column(name = "workspace_id", nullable = false)
     private Long workspaceId;
+
     @Column(name = "actor_id", nullable = false)
     private Long actorId;
-    @Column(name = "actor_name", nullable = false)
+
+    @Column(name = "actor_name", nullable = false, length = 64)
     private String actorName;
+
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "action", nullable = false, length = 16)
     private AuditAction action;
+
     @Enumerated(EnumType.STRING)
-    @Column(name = "resource_type", nullable = false)
+    @Column(name = "resource_type", nullable = false, length = 16)
     private AuditResourceType resourceType;
+
     @Column(name = "resource_id", nullable = false)
     private Long resourceId;
-    @Column(name = "resource_name", nullable = false)
+
+    @Column(name = "resource_name", nullable = false, length = 128)
     private String resourceName;
 }

@@ -1,11 +1,11 @@
 package io.mockx.entity;
 
+import io.mockx.enums.AttachmentParseStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import io.mockx.enums.AttachmentParseStatus;
-import org.hibernate.annotations.Type;
 
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SoftDelete;
 import java.sql.Types;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,28 +16,39 @@ import jakarta.persistence.Table;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SoftDelete(columnName = "deleted")
 @Table(name = "attachments")
 public class AttachmentEntity extends BaseEntity {
+
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
     @Column(name = "server_id", nullable = false)
     private Long serverId;
+
     @Column(name = "conversation_id")
     private Long conversationId;
+
     @Column(name = "message_id")
     private Long messageId;
-    @Column(nullable = false)
+
+    @Column(name = "name", nullable = false, length = 128)
     private String name;
-    @Column(name = "object_key", nullable = false)
+
+    @Column(name = "object_key", nullable = false, length = 255)
     private String objectKey;
-    @Column(name = "content_type")
+
+    @Column(name = "content_type", length = 255)
     private String contentType;
+
     @Column(name = "size_bytes")
     private Long sizeBytes;
-    @Column(name = "parse_status", nullable = false, length = 32)
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "parse_status", nullable = false, length = 16)
     private AttachmentParseStatus parseStatus = AttachmentParseStatus.PENDING;
-    // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
+
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "parsed_text")
     private String parsedText;

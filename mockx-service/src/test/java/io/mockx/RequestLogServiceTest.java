@@ -1,9 +1,7 @@
 package io.mockx;
 import org.junit.jupiter.api.BeforeAll;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 
@@ -24,24 +22,21 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
 class RequestLogServiceTest {
     @BeforeAll
     static void initMappers() {
-        ObjectMapper mapper = new ObjectMapper()
-                .registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
         JsonUtils.setMapperForTesting(mapper);
         MatchUtils.setMapperForTesting(mapper);
     }
-
 
     @Mock private RequestLogRepository requestLogRepository;
     @Mock private ThreadPoolTaskExecutor requestLogExecutor;
@@ -67,11 +62,11 @@ class RequestLogServiceTest {
         ArgumentCaptor<RequestLogEntity> captor = ArgumentCaptor.forClass(RequestLogEntity.class);
         verify(requestLogRepository).save(captor.capture());
         RequestLogEntity entity = captor.getValue();
-        assertEquals("trace-1", entity.getTraceId());
-        assertEquals("***", entity.getRequestPayload().get("password"));
+        assertThat(entity.getTraceId()).isEqualTo("trace-1");
+        assertThat(entity.getRequestPayload().get("password")).isEqualTo("***");
         Map<?, ?> savedHeaders = (Map<?, ?>) entity.getRequestPayload().get("headers");
-        assertEquals("***", savedHeaders.get("Authorization"));
-        assertEquals("application/json", savedHeaders.get("Content-Type"));
+        assertThat(savedHeaders.get("Authorization")).isEqualTo("***");
+        assertThat(savedHeaders.get("Content-Type")).isEqualTo("application/json");
     }
 
     private RequestLogProperties requestLogProperties() {

@@ -14,10 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.beans.factory.ObjectProvider;
-/**
- * Logout token blacklist: blacklists by token fingerprint at logout; the auth filter checks the blacklist first.
- * Persists to Redis when available (survives restarts); degrades to an in-process Map otherwise.
- */
+
 @Service
 public class TokenBlacklistService {
 
@@ -26,6 +23,7 @@ public class TokenBlacklistService {
 
     private final StringRedisTemplate redis;
     private final Map<String, Long> local = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicBoolean redisEverReachable = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     public TokenBlacklistService(ObjectProvider<StringRedisTemplate> redisProvider) {
         this.redis = redisProvider.getIfAvailable();
@@ -35,11 +33,12 @@ public class TokenBlacklistService {
         String fingerprint = fingerprint(claims, rawToken);
         long ttlMillis = remainingMillis(claims);
         if (ttlMillis <= 0) {
-            return; // Already-expired tokens need no blacklisting
+            return;
         }
         if (redis != null) {
             try {
                 redis.opsForValue().set(KEY_PREFIX + fingerprint, "1", Duration.ofMillis(ttlMillis));
+                redisEverReachable.set(true);
                 return;
             } catch (Exception e) {
                 log.warn("Failed to write blacklist to Redis, falling back to in-process blacklist", e);
@@ -52,12 +51,16 @@ public class TokenBlacklistService {
         String fingerprint = fingerprint(claims, rawToken);
         if (redis != null) {
             try {
-                if (Boolean.TRUE.equals(redis.hasKey(KEY_PREFIX + fingerprint))) {
+                boolean revoked = Boolean.TRUE.equals(redis.hasKey(KEY_PREFIX + fingerprint));
+                redisEverReachable.set(true);
+                if (revoked) {
                     return true;
                 }
             } catch (Exception e) {
-                // Falls back to local judgment when Redis is unavailable, but the failure must be logged (standards clauses 14/16: no silent degradation)
-                log.warn("Token blacklist Redis check failed, fallback to local: {}", e.getMessage());
+                if (redisEverReachable.get()) {
+                    return failClosedAfterRedisOutage(fingerprint, e);
+                }
+                log.warn("Token blacklist Redis unreachable since startup, using in-process blacklist: {}", e.getMessage());
             }
         }
         Long until = local.get(fingerprint);
@@ -69,6 +72,12 @@ public class TokenBlacklistService {
             return false;
         }
         return true;
+    }
+
+    private boolean failClosedAfterRedisOutage(String fingerprint, Exception e) {
+        log.warn("Token blacklist Redis check failed after prior connectivity, failing closed: {}", e.getMessage());
+        Long until = local.get(fingerprint);
+        return until == null || until >= System.currentTimeMillis();
     }
 
     private String fingerprint(Claims claims, String rawToken) {
@@ -95,7 +104,6 @@ public class TokenBlacklistService {
             }
             return sb.toString();
         } catch (Exception e) {
-            // Falls back to the raw token when the digest algorithm is unavailable (still unique)
             return value;
         }
     }

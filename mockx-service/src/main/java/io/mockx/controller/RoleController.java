@@ -2,14 +2,16 @@ package io.mockx.controller;
 
 import io.mockx.common.web.Page;
 
-import io.mockx.common.web.ApiResponse;
 import io.mockx.dto.role.CreateRoleRequest;
+import io.mockx.dto.role.CreateRoleResponse;
+import io.mockx.dto.role.ListRolePermissionsResponse;
 import io.mockx.dto.role.RenameRoleRequest;
-import io.mockx.dto.role.RoleView;
+import io.mockx.dto.role.RenameRoleResponse;
+import io.mockx.dto.role.ListRoleRow;
 import io.mockx.dto.role.UpdateRolePermissionsRequest;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
+import io.mockx.dto.role.UpdateRolePermissionsResponse;
 import io.mockx.service.RoleService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,10 +20,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import jakarta.validation.Valid;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/roles")
@@ -33,43 +35,47 @@ public class RoleController {
         this.roleService = roleService;
     }
 
+    @Operation(summary = "查询全部角色列表")
     @GetMapping
-    @RequirePermission(Permission.ROLE_VIEW)
-    public ApiResponse<Page<RoleView>> list() {
-        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+    @PreAuthorize("hasAuthority('role:list')")
+    public Page<ListRoleRow> list() {
         var rows = roleService.list();
-        return ApiResponse.ok(new Page<>(rows, rows.size()));
+        return new Page<>(rows, rows.size());
     }
 
+    @Operation(summary = "查询可分配给角色的权限点编码集合")
     @GetMapping("/permissions")
-    @RequirePermission(Permission.ROLE_VIEW)
-    public ApiResponse<List<String>> permissions() {
-        return ApiResponse.ok(roleService.permissions());
+    @PreAuthorize("hasAuthority('role:list')")
+    public ListRolePermissionsResponse permissions() {
+        return new ListRolePermissionsResponse(roleService.permissions());
     }
 
+    @Operation(summary = "全量覆盖指定角色的权限点")
     @PutMapping("/{id}/permissions")
-    @RequirePermission(Permission.ROLE_UPDATE)
-    public ApiResponse<RoleView> updatePermissions(@PathVariable Long id,
-                                                    @Valid @RequestBody UpdateRolePermissionsRequest request) {
-        return ApiResponse.ok(roleService.updatePermissions(id, request));
+    @PreAuthorize("hasAuthority('role:list:update')")
+    public UpdateRolePermissionsResponse updatePermissions(@PathVariable Long id,
+                                                           @Valid @RequestBody UpdateRolePermissionsRequest request) {
+        return new UpdateRolePermissionsResponse(roleService.updatePermissions(id, request));
     }
 
+    @Operation(summary = "创建角色并绑定权限点")
     @PostMapping
-    @RequirePermission(Permission.ROLE_UPDATE)
-    public ApiResponse<RoleView> create(@Valid @RequestBody CreateRoleRequest request) {
-        return ApiResponse.ok(roleService.create(request.getName(), request.getDescription(), request.getPermissions()));
+    @PreAuthorize("hasAuthority('role:list:create')")
+    public CreateRoleResponse create(@Valid @RequestBody CreateRoleRequest request) {
+        return new CreateRoleResponse(roleService.create(request.getName(), request.getDescription(), request.getPermissions()));
     }
 
+    @Operation(summary = "修改指定角色的名称与描述")
     @PutMapping("/{id}")
-    @RequirePermission(Permission.ROLE_UPDATE)
-    public ApiResponse<RoleView> rename(@PathVariable Long id, @Valid @RequestBody RenameRoleRequest request) {
-        return ApiResponse.ok(roleService.rename(id, request.getName(), request.getDescription()));
+    @PreAuthorize("hasAuthority('role:list:update')")
+    public RenameRoleResponse rename(@PathVariable Long id, @Valid @RequestBody RenameRoleRequest request) {
+        return new RenameRoleResponse(roleService.rename(id, request.getName(), request.getDescription()));
     }
 
+    @Operation(summary = "删除指定角色")
     @DeleteMapping("/{id}")
-    @RequirePermission(Permission.ROLE_UPDATE)
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    @PreAuthorize("hasAuthority('role:list:delete')")
+    public void delete(@PathVariable Long id) {
         roleService.delete(id);
-        return ApiResponse.ok(null);
     }
 }

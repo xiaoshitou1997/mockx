@@ -10,12 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 class ServerStartupInitializerTest {
 
@@ -25,11 +26,12 @@ class ServerStartupInitializerTest {
         ServerManager manager = mock(ServerManager.class);
         ServerEntity first = server(1L);
         ServerEntity second = server(2L);
-        when(repository.findByUserAndStatus(null, ServerStatus.RUNNING))
-                .thenReturn(Arrays.asList(first, second));
+        when(repository.findByUserAndStatus(org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(ServerStatus.RUNNING), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(Arrays.asList(first, second)));
         doThrow(new RuntimeException("port busy")).when(manager).start(second);
 
-        assertDoesNotThrow(() -> new ServerStartupInitializer(repository, manager).run(null));
+        assertThatCode(() -> new ServerStartupInitializer(repository, manager).run(null)).doesNotThrowAnyException();
 
         verify(manager).start(first);
         verify(manager).start(second);
@@ -37,15 +39,11 @@ class ServerStartupInitializerTest {
 
     @Test
     void applyStaysTransactionalAndStartRunsOutsideTransaction() throws Exception {
-        // Large text columns now use LONGVARCHAR/text (mapped at the dialect layer, no oid transaction constraint):
-        // start performs the Netty bind outside the transaction (no network IO inside a transaction); status writes go through
-        // ServerStatusStore in an independent small transaction;
-        // apply is triggered by the afterCommit callback (no outer transaction) and keeps a REQUIRES_NEW read-only transaction.
         Method start = ServerManager.class.getMethod("start", ServerEntity.class);
         Method apply = ServerManager.class.getMethod("apply", ServerEntity.class);
         org.junit.jupiter.api.Assertions.assertNull(start.getAnnotation(Transactional.class),
                 "start must not wrap the whole transaction (bind must run outside the transaction)");
-        assertNotNull(apply.getAnnotation(Transactional.class), "apply keeps an independent read-only transaction");
+        assertThat(apply.getAnnotation(Transactional.class)).as("apply keeps an independent read-only transaction").isNotNull();
     }
 
     private static ServerEntity server(long id) {

@@ -17,15 +17,15 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.Collections;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.mockito.ArgumentCaptor;
 
 class AttachmentServiceTest {
-    /** 用真实 save 语义的 tx bean，避免 mock 掉被测的落库路径。 */
+
     private AttachmentTxService txService(AttachmentRepository attachmentRepository) {
         return new AttachmentTxService(attachmentRepository);
     }
@@ -43,14 +43,14 @@ class AttachmentServiceTest {
         attachment.setServerId(4L);
         attachment.setName("reference.pdf");
         attachment.setParseStatus(AttachmentParseStatus.READY);
-        when(attachmentRepository.findByUserIdOrderByIdDesc(3L)).thenReturn(Collections.singletonList(attachment));
+        when(attachmentRepository.findTop200ByUserIdOrderByIdDesc(3L)).thenReturn(Collections.singletonList(attachment));
         when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
         AttachmentService service = new AttachmentService(attachmentRepository, serverService,
                 mock(S3CompatibleClient.class), mock(AttachmentParserService.class), txService(attachmentRepository));
 
-        assertEquals(AttachmentParseStatus.READY, service.listUserAttachments().get(0).getParseStatus());
-        verify(attachmentRepository).findByUserIdOrderByIdDesc(3L);
+        assertThat(service.listUserAttachments().get(0).getParseStatus()).isEqualTo(AttachmentParseStatus.READY);
+        verify(attachmentRepository).findTop200ByUserIdOrderByIdDesc(3L);
     }
 
     @Test
@@ -70,7 +70,7 @@ class AttachmentServiceTest {
 
         ArgumentCaptor<AttachmentEntity> attachmentCaptor = ArgumentCaptor.forClass(AttachmentEntity.class);
         verify(attachmentRepository).save(attachmentCaptor.capture());
-        assertEquals(20L, attachmentCaptor.getValue().getMessageId());
-        assertEquals(6L, attachmentCaptor.getValue().getConversationId());
+        assertThat(attachmentCaptor.getValue().getMessageId()).isEqualTo(20L);
+        assertThat(attachmentCaptor.getValue().getConversationId()).isEqualTo(6L);
     }
 }

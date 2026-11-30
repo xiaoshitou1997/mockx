@@ -5,10 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 解析后的 DIAMETER 消息。avps 以名称->值的形式承载（Grouped AVP 值为嵌套 Map）。
- */
 public class DiameterMessage {
+    public static final int FLAG_REQUEST = 0x80;
+    public static final int FLAG_PROXIABLE = 0x40;
+    public static final int FLAG_ERROR = 0x20;
+    public static final int FLAG_RETRANSMIT = 0x10;
+
 
     private int version = 1;
     private int flags;
@@ -20,14 +22,14 @@ public class DiameterMessage {
     private final List<String> unknownAvps = new ArrayList<>();
 
     public boolean isRequest() {
-        return (flags & DiameterConstants.FLAG_REQUEST) != 0;
+        return (flags & DiameterMessage.FLAG_REQUEST) != 0;
     }
 
     public void setRequest(boolean request) {
         if (request) {
-            flags |= DiameterConstants.FLAG_REQUEST;
+            flags |= DiameterMessage.FLAG_REQUEST;
         } else {
-            flags &= ~DiameterConstants.FLAG_REQUEST;
+            flags &= ~DiameterMessage.FLAG_REQUEST;
         }
     }
 

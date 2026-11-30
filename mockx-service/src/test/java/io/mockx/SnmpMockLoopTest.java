@@ -26,12 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * SNMP real end-to-end loop acceptance: starts an SNMP4J agent, issues a GET with an SNMP4J client, and verifies the configured VarBind value is returned.
- */
 class SnmpMockLoopTest {
 
     @Test
@@ -60,11 +56,11 @@ class SnmpMockLoopTest {
             pdu.setType(PDU.GET);
 
             ResponseEvent event = snmp.send(pdu, target);
-            assertNotNull(event.getResponse(), "should receive an SNMP response");
+            assertThat(event.getResponse()).as("should receive an SNMP response").isNotNull();
             String value = event.getResponse().get(0).getVariable().toString();
-            assertEquals("MockX SNMP Agent", value);
-            assertNotNull(requestLog.get());
-            assertEquals(RequestLogStatus.MATCHED, requestLog.get().getStatus());
+            assertThat(value).isEqualTo("MockX SNMP Agent");
+            assertThat(requestLog.get()).isNotNull();
+            assertThat(requestLog.get().getStatus()).isEqualTo(RequestLogStatus.MATCHED);
         } finally {
             snmp.close();
             server.stop();
@@ -109,8 +105,8 @@ class SnmpMockLoopTest {
             pdu.setType(PDU.GETBULK);
 
             ResponseEvent event = snmp.send(pdu, target);
-            assertNotNull(event.getResponse(), "should receive a GETBULK response");
-            assertEquals(3, event.getResponse().size(), "should return 3 VarBindings");
+            assertThat(event.getResponse()).as("should receive a GETBULK response").isNotNull();
+            assertThat(event.getResponse().size()).as("should return 3 VarBindings").isEqualTo(3);
         } finally {
             snmp.close();
             server.stop();

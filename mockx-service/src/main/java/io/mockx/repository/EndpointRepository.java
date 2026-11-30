@@ -11,7 +11,11 @@ import java.util.List;
 
 public interface EndpointRepository extends JpaRepository<EndpointEntity, Long> {
 
+    int MAX_ENDPOINT_ROWS = 200;
+
     List<EndpointEntity> findByServerIdOrderByIdDesc(Long serverId);
+
+    List<EndpointEntity> findTop200ByServerIdOrderByIdDesc(Long serverId);
 
     Page<EndpointEntity> findByServerId(Long serverId, Pageable pageable);
 

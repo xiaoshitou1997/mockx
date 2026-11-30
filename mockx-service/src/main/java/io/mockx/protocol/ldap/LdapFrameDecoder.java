@@ -7,9 +7,6 @@ import io.netty.handler.codec.CorruptedFrameException;
 
 import java.util.List;
 
-/**
- * LDAP BER 分帧:按外层 SEQUENCE 的 length 切帧,输出完整帧字节(tag+length+content)。
- */
 public class LdapFrameDecoder extends ByteToMessageDecoder {
 
     @Override
@@ -18,12 +15,12 @@ public class LdapFrameDecoder extends ByteToMessageDecoder {
         if (input.readableBytes() < 2) {
             return;
         }
-        if ((input.readByte() & 0xFF) != LdapConstants.BER_SEQUENCE) {
+        if ((input.readByte() & 0xFF) != LdapProtocol.BER_SEQUENCE) {
             throw new CorruptedFrameException("LDAP message must start with SEQUENCE");
         }
         int length = readBerLength(input);
-        if (length < 0 || length > LdapConstants.MAX_MESSAGE_LENGTH) {
-            if (length > LdapConstants.MAX_MESSAGE_LENGTH) {
+        if (length < 0 || length > LdapProtocol.MAX_MESSAGE_LENGTH) {
+            if (length > LdapProtocol.MAX_MESSAGE_LENGTH) {
                 throw new CorruptedFrameException("LDAP message too large: " + length);
             }
             input.readerIndex(frameStart);
@@ -42,9 +39,6 @@ public class LdapFrameDecoder extends ByteToMessageDecoder {
         output.add(frame);
     }
 
-    /**
-     * 读取 BER length;数据不足返回 -1,非法长度头抛 CorruptedFrameException。
-     */
     private int readBerLength(ByteBuf input) {
         if (input.readableBytes() < 1) {
             return -1;

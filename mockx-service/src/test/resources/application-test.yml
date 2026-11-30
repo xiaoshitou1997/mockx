@@ -35,6 +35,7 @@ mockx:
   request-log:
     retention-hours: 168
   e2e:
+    enabled: true
     username: system-e2e
     password: system-e2e-password
   oss:

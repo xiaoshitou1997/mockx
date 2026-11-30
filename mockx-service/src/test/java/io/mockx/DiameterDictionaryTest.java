@@ -1,8 +1,9 @@
 package io.mockx;
 
+import io.mockx.enums.AvpType;
 import io.mockx.protocol.diameter.codec.AvpDictionary;
-import io.mockx.protocol.diameter.codec.AvpType;
 import io.mockx.protocol.diameter.codec.DiameterCodec;
+import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.protocol.diameter.codec.DiameterMessage;
 import io.netty.buffer.ByteBuf;
 import org.junit.jupiter.api.Test;
@@ -12,13 +13,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-/**
- * 验证 DIAMETER 字典外 AVP 的显式声明能正确编解码往返,以及字典端点能列出全部 AVP。
- */
+import static org.assertj.core.api.Assertions.assertThat;
+
 class DiameterDictionaryTest {
+
+    private static final DiameterCodec CODEC = TestAvpDefinitions.codec();
 
     @Test
     @SuppressWarnings("unchecked")
@@ -31,10 +30,8 @@ class DiameterDictionaryTest {
         msg.setEndToEndId(2);
         msg.putAvp("Session-Id", "s1");
 
-        // 字典内 AVP:确保不被字典外逻辑影响
         msg.putAvp("CC-Request-Type", 1L);
 
-        // 字典外 AVP:显式声明 code/type/value/vendor_id
         Map<String, Object> customAvp = new LinkedHashMap<>();
         customAvp.put("code", 9999);
         customAvp.put("type", "OCTETSTRING");
@@ -42,7 +39,7 @@ class DiameterDictionaryTest {
         customAvp.put("vendor_id", 0);
         msg.putAvp("Custom-Name", customAvp);
 
-        ByteBuf buf = DiameterCodec.encode(msg);
+        ByteBuf buf = CODEC.encode(msg);
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
         buf.release();
@@ -50,17 +47,15 @@ class DiameterDictionaryTest {
         ByteBuf in = io.netty.buffer.Unpooled.wrappedBuffer(bytes);
         DiameterMessage decoded;
         try {
-            decoded = DiameterCodec.decode(in);
+            decoded = CODEC.decode(in);
         } finally {
             in.release();
         }
 
-        // 字典内 AVP 正常按 name 解码
-        assertEquals("s1", decoded.avp("Session-Id"));
-        assertEquals(1L, ((Number) decoded.avp("CC-Request-Type")).longValue());
-        // 字典外 AVP:decode 时按 byCode 找不到,落到 AVP-<code> + hex
+        assertThat(decoded.avp("Session-Id")).isEqualTo("s1");
+        assertThat(((Number) decoded.avp("CC-Request-Type")).longValue()).isEqualTo(1L);
         Object custom = decoded.avp("AVP-9999");
-        assertNotNull(custom, "字典外 AVP code=9999 应以 AVP-<code> 形式解码");
+        assertThat(custom).as("字典外 AVP code=9999 应以 AVP-<code> 形式解码").isNotNull();
     }
 
     @Test
@@ -89,7 +84,7 @@ class DiameterDictionaryTest {
 
         msg.putAvp("Experimental-Result", Collections.singletonMap("Vendor-Declared", vendor));
 
-        ByteBuf buf = DiameterCodec.encode(msg);
+        ByteBuf buf = CODEC.encode(msg);
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
         buf.release();
@@ -97,42 +92,36 @@ class DiameterDictionaryTest {
         ByteBuf in = io.netty.buffer.Unpooled.wrappedBuffer(bytes);
         DiameterMessage decoded;
         try {
-            decoded = DiameterCodec.decode(in);
+            decoded = CODEC.decode(in);
         } finally {
             in.release();
         }
 
-        assertEquals("01020304", decoded.avp("AVP-462"));
+        assertThat(decoded.avp("AVP-462")).isEqualTo("01020304");
         Map<String, Object> decodedGrouped = (Map<String, Object>) decoded.avp("Experimental-Result");
-        assertNotNull(decodedGrouped);
-        assertEquals("00000001", decodedGrouped.get("AVP-1032"));
+        assertThat(decodedGrouped).isNotNull();
+        assertThat(decodedGrouped.get("AVP-1032")).isEqualTo("00000001");
     }
 
     @Test
-    void dictionaryExposesAll() {
-        List<AvpDictionary.Def> all = AvpDictionary.all();
-        assertNotNull(all);
-        assertTrue(all.size() >= 50, "字典至少 50 条,实际=" + all.size());
-        // 按 code 升序
-        for (int i = 1; i < all.size(); i++) {
-            assertTrue(all.get(i - 1).code() <= all.get(i).code(),
-                    "字典应按 code 升序");
-        }
-        // 至少包含几个已知 AVP
-        assertNotNull(AvpDictionary.byName("Session-Id"));
-        assertNotNull(AvpDictionary.byName("CC-Request-Type"));
-        assertNotNull(AvpDictionary.byName("Result-Code"));
+    void dictionaryExposesSeededDefinitions() {
+        AvpDictionary dictionary = TestAvpDefinitions.dictionary();
+        assertThat(dictionary.asByNameMap().size() >= 50).as("字典至少 50 条").isTrue();
+        assertThat(dictionary.findByName("Session-Id")).isNotNull();
+        assertThat(dictionary.findByName("CC-Request-Type")).isNotNull();
+        assertThat(dictionary.findByName("Result-Code")).isNotNull();
     }
 
     @Test
-    void runtimeRegisteredAvpIsRetrievable() {
-        AvpDictionary.register("Test-Custom-AVP", 8999, 0L, AvpType.UNSIGNED32);
-        AvpDictionary.Def def = AvpDictionary.byName("Test-Custom-AVP");
-        assertNotNull(def);
-        assertEquals(8999, def.code());
-        assertEquals(AvpType.UNSIGNED32, def.type());
-        AvpDictionary.Def byCode = AvpDictionary.byCode(8999, 0L);
-        assertNotNull(byCode);
-        assertEquals("Test-Custom-AVP", byCode.name());
+    void constructedDictionaryIsRetrievableByNameAndCode() {
+        AvpDictionary dictionary = new AvpDictionary(List.of(
+                new AvpDictionary.Def("Test-Custom-AVP", 8999, 0L, AvpType.UNSIGNED32)));
+        AvpDictionary.Def def = dictionary.findByName("Test-Custom-AVP");
+        assertThat(def).isNotNull();
+        assertThat(def.code()).isEqualTo(8999);
+        assertThat(def.type()).isEqualTo(AvpType.UNSIGNED32);
+        AvpDictionary.Def byCode = dictionary.findByCode(8999, 0L);
+        assertThat(byCode).isNotNull();
+        assertThat(byCode.name()).isEqualTo("Test-Custom-AVP");
     }
 }

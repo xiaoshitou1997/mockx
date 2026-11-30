@@ -14,8 +14,8 @@ public abstract class AbstractProtocolServer implements ProtocolServer {
 
     protected final ServerEntity server;
     protected final EndpointRegistry endpointRegistry = new EndpointRegistry();
-    protected RequestLogSink requestLogSink = RequestLogSink.NOOP;
-    protected EndpointResponseResolver responseResolver = EndpointResponseResolver.SCENE_ONLY;
+    protected volatile RequestLogSink requestLogSink = RequestLogSink.NOOP;
+    protected volatile EndpointResponseResolver responseResolver = EndpointResponseResolver.SCENE_ONLY;
 
     protected AbstractProtocolServer(ServerEntity server) {
         this.server = server;

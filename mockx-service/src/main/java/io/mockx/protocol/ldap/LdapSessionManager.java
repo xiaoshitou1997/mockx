@@ -8,9 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * LDAP 会话注册表:连接与 bind 状态,供管理面板快照。
- */
 public class LdapSessionManager {
 
     private final Map<Channel, LdapSession> sessions = new ConcurrentHashMap<>();

@@ -6,9 +6,10 @@ import io.mockx.enums.ServerStatus;
 import io.mockx.persistence.StringListConverter;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.hibernate.annotations.Type;
 
+import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.descriptor.jdbc.VarcharJdbcType;
 import java.sql.Types;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -25,46 +26,58 @@ import java.util.List;
 @Table(name = "servers")
 public class ServerEntity extends BaseEntity {
 
-    @Column(nullable = false)
+    @Column(name = "name", nullable = false, length = 128)
     private String name;
-    @Column(length = 2000)
+
+    @Column(name = "description", length = 2000)
     private String description;
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "environment", length = 16)
     private ServerEnvironment environment;
-    // 标签需参与 lower()/like 过滤：不能用 @Lob（PostgreSQL 下映射为 oid，lower(oid) 不存在）；
-    // TextType 又不能与 AttributeConverter 同时使用（Hibernate 注解约束），故按定长字符串存储。
-    // @JdbcType 强钉 VARCHAR：Hibernate 7 对 Collection 域 AttributeConverter 推断为 bytea 绑定
-    // （lower(bytea) 无此函数），@JdbcTypeCode 会被 converter 推断覆盖，须用注解引用具体 JdbcType
-    @Column(length = 4096)
-    @org.hibernate.annotations.JdbcType(org.hibernate.type.descriptor.jdbc.VarcharJdbcType.class)
+
+    @Column(name = "tags", length = 4096)
+    @JdbcType(VarcharJdbcType.class)
     @Convert(converter = StringListConverter.class)
     private List<String> tags = new ArrayList<>();
-    @Column(nullable = false)
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "protocol", nullable = false, length = 16)
     private Protocol protocol;
+
+    @Column(name = "host", length = 255)
     private String host;
-    @Column(nullable = false)
+
+    @Column(name = "port", nullable = false)
     private Integer port;
+
     @Column(name = "tls_enabled")
     private Boolean tlsEnabled;
-    // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
+
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "cert_pem")
     private String certPem;
+
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "key_pem")
     private String keyPem;
-    @Column(nullable = false)
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 16)
     private ServerStatus status;
+
     @Column(name = "restart_required", nullable = false)
     private Boolean restartRequired = false;
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
     @Column(name = "workspace_id", nullable = false)
     private Long workspaceId;
+
     @Column(name = "source_template_id")
     private Long sourceTemplateId;
+
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "panels_json")
     private String panelsJson;

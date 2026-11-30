@@ -11,12 +11,12 @@ public class SmppFrameDecoder extends ByteToMessageDecoder {
 
     @Override
     protected void decode(ChannelHandlerContext context, ByteBuf input, List<Object> output) {
-        if (input.readableBytes() < SmppConstants.HEADER_LENGTH) {
+        if (input.readableBytes() < SmppProtocol.HEADER_LENGTH) {
             return;
         }
         input.markReaderIndex();
         int length = input.readInt();
-        if (length < SmppConstants.HEADER_LENGTH || length > SmppConstants.MAX_PDU_LENGTH) {
+        if (length < SmppProtocol.HEADER_LENGTH || length > SmppProtocol.MAX_PDU_LENGTH) {
             throw new CorruptedFrameException("Invalid SMPP PDU length: " + length);
         }
         if (input.readableBytes() < length - Integer.BYTES) {
@@ -26,7 +26,7 @@ public class SmppFrameDecoder extends ByteToMessageDecoder {
         int commandId = input.readInt();
         int commandStatus = input.readInt();
         int sequenceNumber = input.readInt();
-        byte[] body = new byte[length - SmppConstants.HEADER_LENGTH];
+        byte[] body = new byte[length - SmppProtocol.HEADER_LENGTH];
         input.readBytes(body);
         output.add(new SmppPdu(commandId, commandStatus, sequenceNumber, body));
     }

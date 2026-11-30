@@ -9,10 +9,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 通用 Scene 选择器：按 priority DESC → id ASC 遍历 Endpoint 下 Scene，首个 condition 命中即返回。
- * condition 为 Map，沿用 MatchUtils 子集匹配语义。
- */
 public final class SceneSelector {
 
     private SceneSelector() {

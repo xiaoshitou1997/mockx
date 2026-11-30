@@ -1,13 +1,12 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
 import io.mockx.config.LlmProperties;
-import io.mockx.dto.llm.LlmCapabilitiesView;
+import io.mockx.dto.llm.GetLlmCapabilitiesResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/llm")
@@ -18,14 +17,15 @@ public class LlmController {
         this.properties = properties;
     }
 
+    @Operation(summary = "查询大模型能力配置")
     @GetMapping("/capabilities")
-    @RequirePermission(Permission.LLM_VIEW)
-    public ApiResponse<LlmCapabilitiesView> capabilities() {
-        LlmCapabilitiesView view = new LlmCapabilitiesView(
+    @PreAuthorize("hasAuthority('platform:llm')")
+    public GetLlmCapabilitiesResponse capabilities() {
+        GetLlmCapabilitiesResponse view = new GetLlmCapabilitiesResponse(
                 properties.getModel().getId(),
                 properties.getModel().getInput(),
                 properties.getModel().getContext(),
                 properties.supportsVision());
-        return ApiResponse.ok(view);
+        return view;
     }
 }

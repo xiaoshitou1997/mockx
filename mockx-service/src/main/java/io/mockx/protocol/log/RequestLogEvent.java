@@ -9,6 +9,11 @@ import java.util.Map;
 @Data
 @AllArgsConstructor
 public class RequestLogEvent {
+
+    public static final String ROUTE = "route";
+
+    public static final String FAULT_PREFIX = "fault:";
+
     private String traceId;
     private Long serverId;
     private Long endpointId;

@@ -2,11 +2,11 @@ package io.mockx.service;
 
 import io.mockx.common.web.Page;
 import io.mockx.util.PageUtils;
-import io.mockx.dto.audit.AuditLogView;
+import io.mockx.dto.audit.ListAuditLogRow;
 import io.mockx.entity.AuditLogEntity;
 import io.mockx.enums.AuditAction;
 import io.mockx.enums.AuditResourceType;
-import io.mockx.common.error.ServiceException;
+import io.mockx.common.error.Asserts;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AuditLogRepository;
 import io.mockx.security.SecurityUtils;
@@ -15,6 +15,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -44,11 +45,10 @@ public class AuditLogService {
         auditLogRepository.save(audit);
     }
 
-    public Page<AuditLogView> page(Long workspaceId, long page, long size, AuditAction action,
+    @Transactional(readOnly = true)
+    public Page<ListAuditLogRow> page(Long workspaceId, long page, long size, AuditAction action,
                                          AuditResourceType resourceType, String keyword) {
-        if (workspaceId == null && !SecurityUtils.isAdmin()) {
-            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
-        }
+        Asserts.isTrue(workspaceId != null || SecurityUtils.isAdmin(), MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         }
@@ -56,12 +56,12 @@ public class AuditLogService {
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         var result = auditLogRepository.findPage(workspaceId, action, resourceType,
                 StringUtils.trimToNull(keyword), pageable);
-        List<AuditLogView> records = result.getContent().stream().map(this::toView).collect(Collectors.toList());
+        List<ListAuditLogRow> records = result.getContent().stream().map(this::toResponse).collect(Collectors.toList());
         return new Page<>(records, result.getTotalElements());
     }
 
-    private AuditLogView toView(AuditLogEntity audit) {
-        return new AuditLogView(audit.getId(), audit.getWorkspaceId(), audit.getActorId(), audit.getActorName(),
+    private ListAuditLogRow toResponse(AuditLogEntity audit) {
+        return new ListAuditLogRow(audit.getId(), audit.getWorkspaceId(), audit.getActorId(), audit.getActorName(),
                 audit.getAction(), audit.getResourceType(), audit.getResourceId(), audit.getResourceName(),
                 audit.getCreatedAt());
     }

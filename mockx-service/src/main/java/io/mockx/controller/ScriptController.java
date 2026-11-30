@@ -1,14 +1,12 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
+import io.mockx.dto.script.ListScriptLanguagesResponse;
 import io.mockx.service.ScriptEngineService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/scripts")
@@ -20,9 +18,10 @@ public class ScriptController {
         this.scriptEngineService = scriptEngineService;
     }
 
+    @Operation(summary = "查询脚本引擎支持的脚本语言")
     @GetMapping("/languages")
-    @RequirePermission(Permission.SCRIPT_VIEW)
-    public ApiResponse<List<String>> languages() {
-        return ApiResponse.ok(scriptEngineService.supportedLanguages());
+    @PreAuthorize("hasAuthority('platform:script')")
+    public ListScriptLanguagesResponse languages() {
+        return new ListScriptLanguagesResponse(scriptEngineService.supportedLanguages());
     }
 }

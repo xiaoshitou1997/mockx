@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Arrays;
 import java.util.Collections;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ScenePriorityTest {
 
@@ -16,7 +16,7 @@ class ScenePriorityTest {
         SceneEntity low = scene(1L, 0, Collections.emptyMap());
         SceneEntity high = scene(2L, 10, Collections.emptyMap());
         SceneSelection result = SceneSelector.select(Arrays.asList(low, high), Collections.emptyMap());
-        assertEquals(2L, result.getScene().getId(), "priority=10 should win over priority=0");
+        assertThat(result.getScene().getId()).as("priority=10 should win over priority=0").isEqualTo(2L);
     }
 
     @Test
@@ -24,7 +24,7 @@ class ScenePriorityTest {
         SceneEntity first = scene(1L, 5, Collections.emptyMap());
         SceneEntity second = scene(2L, 5, Collections.emptyMap());
         SceneSelection result = SceneSelector.select(Arrays.asList(second, first), Collections.emptyMap());
-        assertEquals(1L, result.getScene().getId(), "same priority falls back to id ASC");
+        assertThat(result.getScene().getId()).as("same priority falls back to id ASC").isEqualTo(1L);
     }
 
     @Test
@@ -32,7 +32,7 @@ class ScenePriorityTest {
         SceneEntity nullPrio = scene(1L, null, Collections.emptyMap());
         SceneEntity zero = scene(2L, 0, Collections.emptyMap());
         SceneSelection result = SceneSelector.select(Arrays.asList(nullPrio, zero), Collections.emptyMap());
-        assertEquals(1L, result.getScene().getId(), "null priority is treated as 0, id ASC");
+        assertThat(result.getScene().getId()).as("null priority is treated as 0, id ASC").isEqualTo(1L);
     }
 
     private SceneEntity scene(long id, Integer priority, Map<String, Object> condition) {

@@ -5,26 +5,18 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * RADIUS 报文编解码(RFC 2865)。
- * Code(1) + Identifier(1) + Length(2) + Authenticator(16) + Attributes...
- * 响应 Authenticator = MD5(Code+ID+Length+RequestAuth+Attributes+Secret)。
- */
 public final class RadiusPacketCodec {
 
     private RadiusPacketCodec() {
     }
 
-    /**
-     * 解析 UDP 载荷;长度非法或截断抛 IllegalArgumentException。
-     */
     public static RadiusPacket decode(byte[] data) {
-        if (data == null || data.length < RadiusConstants.HEADER_LENGTH) {
+        if (data == null || data.length < RadiusProtocol.HEADER_LENGTH) {
             throw new IllegalArgumentException("RADIUS packet too short");
         }
         int length = ((data[2] & 0xFF) << 8) | (data[3] & 0xFF);
-        if (length < RadiusConstants.HEADER_LENGTH || length > data.length
-                || length > RadiusConstants.MAX_PACKET_LENGTH) {
+        if (length < RadiusProtocol.HEADER_LENGTH || length > data.length
+                || length > RadiusProtocol.MAX_PACKET_LENGTH) {
             throw new IllegalArgumentException("Invalid RADIUS length: " + length);
         }
         RadiusPacket packet = new RadiusPacket();
@@ -35,7 +27,7 @@ public final class RadiusPacketCodec {
         packet.setAuthenticator(authenticator);
 
         List<RadiusAttribute> attributes = new ArrayList<>();
-        int position = RadiusConstants.HEADER_LENGTH;
+        int position = RadiusProtocol.HEADER_LENGTH;
         while (position < length) {
             int type = data[position] & 0xFF;
             int attrLength = data[position + 1] & 0xFF;
@@ -51,9 +43,6 @@ public final class RadiusPacketCodec {
         return packet;
     }
 
-    /**
-     * 编码响应报文并计算 Response Authenticator。
-     */
     public static byte[] encodeResponse(RadiusPacket response, byte[] requestAuthenticator, String secret) {
         byte[] body = encodeWithoutAuthenticator(response, requestAuthenticator);
         byte[] digest = md5(body, secret);
@@ -63,16 +52,13 @@ public final class RadiusPacketCodec {
         return out;
     }
 
-    /**
-     * 编码时 Authenticator 占位用请求的值(计算 MD5 前的中间产物)。
-     */
     private static byte[] encodeWithoutAuthenticator(RadiusPacket response, byte[] requestAuthenticator) {
         int attributesLength = 0;
         for (RadiusAttribute attribute : response.getAttributes()) {
             attributesLength += 2 + attribute.getValue().length;
         }
-        int total = RadiusConstants.HEADER_LENGTH + attributesLength;
-        if (total > RadiusConstants.MAX_PACKET_LENGTH) {
+        int total = RadiusProtocol.HEADER_LENGTH + attributesLength;
+        if (total > RadiusProtocol.MAX_PACKET_LENGTH) {
             throw new IllegalArgumentException("RADIUS response too large");
         }
         ByteBuffer buffer = ByteBuffer.allocate(total);
@@ -88,9 +74,6 @@ public final class RadiusPacketCodec {
         return buffer.array();
     }
 
-    /**
-     * Response Authenticator = MD5(Code+ID+Length+RequestAuth+Attributes+Secret)。
-     */
     private static byte[] md5(byte[] body, String secret) {
         try {
             MessageDigest digest = MessageDigest.getInstance("MD5");

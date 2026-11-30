@@ -1,9 +1,7 @@
 package io.mockx;
 import org.junit.jupiter.api.BeforeAll;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 
@@ -33,25 +31,22 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.Collections;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.lenient;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 @ExtendWith(MockitoExtension.class)
 class ServerServiceAuthorizationTest {
     @BeforeAll
     static void initMappers() {
-        ObjectMapper mapper = new ObjectMapper()
-                .registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
         JsonUtils.setMapperForTesting(mapper);
         MatchUtils.setMapperForTesting(mapper);
     }
-
 
     @Mock private ServerRepository serverRepository;
     @Mock private EndpointRepository endpointRepository;
@@ -79,13 +74,13 @@ class ServerServiceAuthorizationTest {
     @Test
     void ownerCanReadServer() {
         authenticate(1L, "USER");
-        assertSame(server, service.getOrThrow(10L));
+        assertThat(service.getOrThrow(10L)).isSameAs(server);
     }
 
     @Test
     void ownerCanWriteServer() {
         authenticate(1L, "USER");
-        assertSame(server, service.getWritableOrThrow(10L));
+        assertThat(service.getWritableOrThrow(10L)).isSameAs(server);
     }
 
     @Test
@@ -97,12 +92,11 @@ class ServerServiceAuthorizationTest {
     @Test
     void adminCanReadServer() {
         authenticate(99L, "ADMIN");
-        assertSame(server, service.getOrThrow(10L));
+        assertThat(service.getOrThrow(10L)).isSameAs(server);
     }
 
     @Test
     void adminCannotWriteOthersServer() {
-        // 2026-09-20 ruling: admin is a purely administrative role — requireWrite always rejects admin
         authenticate(99L, "ADMIN");
         io.mockx.service.WorkspaceService workspaceService =
                 org.mockito.Mockito.mock(io.mockx.service.WorkspaceService.class);
@@ -137,7 +131,8 @@ class ServerServiceAuthorizationTest {
     }
 
     private void assertError(ErrorCode expected, Runnable action) {
-        ServiceException exception = assertThrows(ServiceException.class, action::run);
-        assertEquals(expected, exception.getErrorCode());
+        ServiceException exception = catchThrowableOfType(action::run, ServiceException.class);
+        assertThat(exception).isNotNull();
+        assertThat(exception.getErrorCode()).isEqualTo(expected);
     }
 }

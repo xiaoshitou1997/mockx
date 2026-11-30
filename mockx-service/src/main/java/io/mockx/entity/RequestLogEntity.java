@@ -23,39 +23,50 @@ public class RequestLogEntity extends BaseEntity {
 
     @Column(name = "trace_id", nullable = false, length = 64)
     private String traceId;
+
     @Column(name = "server_id", nullable = false)
     private Long serverId;
+
     @Column(name = "workspace_id")
     private Long workspaceId;
-    @Column(name = "server_name")
+
+    @Column(name = "server_name", length = 128)
     private String serverName;
+
     @Column(name = "endpoint_id")
     private Long endpointId;
-    @Column(name = "endpoint_name")
+
+    @Column(name = "endpoint_name", length = 128)
     private String endpointName;
+
     @Column(name = "scene_id")
     private Long sceneId;
-    @Column(name = "scene_name")
+
+    @Column(name = "scene_name", length = 128)
     private String sceneName;
-    @Column(nullable = false, length = 16)
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "protocol", nullable = false, length = 16)
     private Protocol protocol;
+
     @Convert(converter = JsonMapConverter.class)
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "request_payload", nullable = false)
     private Map<String, Object> requestPayload;
+
     @Convert(converter = JsonMapConverter.class)
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "response_payload")
     private Map<String, Object> responsePayload;
-    @Column(nullable = false, length = 32)
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 16)
     private RequestLogStatus status;
-    // 错误信息参与关键字搜索（builder.lower(errorMessage)）：PostgreSQL 下 @Lob 会映射为 oid。
-    // LONGVARCHAR：PostgreSQL=text、H2 兼容，可事务外读取。
+
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "error_message")
     private String errorMessage;
+
     @Column(name = "duration_ms", nullable = false)
     private Long durationMs;
 }

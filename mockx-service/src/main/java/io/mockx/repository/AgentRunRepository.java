@@ -7,7 +7,11 @@ import java.util.Optional;
 import java.util.List;
 
 import io.mockx.enums.AgentRunStatus;
+
 public interface AgentRunRepository extends JpaRepository<AgentRunEntity, Long> {
+
+    int MAX_AGENT_RUN_ROWS = 200;
+
     Optional<AgentRunEntity> findFirstByConversationIdOrderByIdDesc(Long conversationId);
 
     Optional<AgentRunEntity> findFirstByMockPlanIdOrderByIdDesc(Long mockPlanId);
@@ -17,6 +21,8 @@ public interface AgentRunRepository extends JpaRepository<AgentRunEntity, Long> 
     boolean existsByConversationIdAndStatus(Long conversationId, AgentRunStatus status);
 
     List<AgentRunEntity> findByConversationId(Long conversationId);
+
+    List<AgentRunEntity> findTop200ByConversationIdOrderByIdDesc(Long conversationId);
 
     void deleteByConversationId(Long conversationId);
 }

@@ -9,11 +9,6 @@ import org.springframework.stereotype.Service;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
 
-/**
- * 浏览器会话 Cookie：HttpOnly + SameSite=Lax，浏览器不接触 token 本体（XSS 无法窃取长效凭据）。
- * API 客户端/e2e 仍走 Authorization: Bearer 双通道（见 JwtAuthenticationFilter）。
- * CSRF 姿态：SameSite=Lax 拦截跨站写请求携带 Cookie + CORS 仅显式白名单，决策记录见交付说明。
- */
 @Service
 public class SessionCookieService {
 
@@ -49,7 +44,6 @@ public class SessionCookieService {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
-    /** 以应用基址是否 https 决定 Secure（本地 http 联调可用，生产 https 自动开启）。 */
     private boolean isSecureContext() {
         String baseUrl = appProperties.getBaseUrl();
         return baseUrl != null && baseUrl.toLowerCase().startsWith("https");

@@ -2,6 +2,8 @@ package io.mockx.protocol.smpp;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +12,8 @@ import java.util.Map;
 
 public final class SmppMessageCodec {
 
+    private static final Logger log = LoggerFactory.getLogger(SmppMessageCodec.class);
+
     private static final Charset GSM_COMPATIBLE_CHARSET = StandardCharsets.ISO_8859_1;
 
     private SmppMessageCodec() {
@@ -17,27 +21,27 @@ public final class SmppMessageCodec {
 
     public static Map<String, Object> decode(SmppPdu pdu) {
         Map<String, Object> fields = new LinkedHashMap<>();
-        String commandName = SmppConstants.commandName(pdu.getCommandId());
+        String commandName = SmppProtocol.commandName(pdu.getCommandId());
         fields.put("command_id", commandName == null ? unsignedHex(pdu.getCommandId()) : commandName);
         fields.put("command_status", pdu.getCommandStatus());
         fields.put("sequence_number", pdu.getSequenceNumber());
-        fields.put("is_response", SmppConstants.isResponse(pdu.getCommandId()));
+        fields.put("is_response", SmppProtocol.isResponse(pdu.getCommandId()));
         ByteBuf body = Unpooled.wrappedBuffer(pdu.getBody() == null ? new byte[0] : pdu.getBody());
         try {
             int commandId = pdu.getCommandId() & 0x7FFFFFFF;
-            if (SmppConstants.isResponse(pdu.getCommandId())) {
+            if (SmppProtocol.isResponse(pdu.getCommandId())) {
                 decodeResponseBody(commandId, body, fields);
-            } else if (SmppConstants.isBind(commandId)) {
+            } else if (SmppProtocol.isBind(commandId)) {
                 decodeBind(body, fields);
-            } else if (commandId == SmppConstants.SUBMIT_SM || commandId == SmppConstants.DELIVER_SM) {
+            } else if (commandId == SmppProtocol.SUBMIT_SM || commandId == SmppProtocol.DELIVER_SM) {
                 decodeSubmitOrDeliver(body, fields);
-            } else if (commandId == SmppConstants.QUERY_SM) {
+            } else if (commandId == SmppProtocol.QUERY_SM) {
                 decodeQuery(body, fields);
-            } else if (commandId == SmppConstants.CANCEL_SM) {
+            } else if (commandId == SmppProtocol.CANCEL_SM) {
                 decodeCancel(body, fields);
-            } else if (commandId == SmppConstants.REPLACE_SM) {
+            } else if (commandId == SmppProtocol.REPLACE_SM) {
                 decodeReplace(body, fields);
-            } else if (commandId == SmppConstants.DATA_SM) {
+            } else if (commandId == SmppProtocol.DATA_SM) {
                 decodeDataSm(body, fields);
             }
             if (body.isReadable()) {
@@ -53,13 +57,13 @@ public final class SmppMessageCodec {
         ByteBuf body = Unpooled.buffer();
         try {
             int commandId = requestCommandId & 0x7FFFFFFF;
-            if (SmppConstants.isBind(commandId)) {
-                int status = SmppConstants.status(response.get("command_status"), SmppConstants.ESME_ROK);
-                writeCString(body, text(response, "system_id", status == SmppConstants.ESME_ROK ? "MockX" : ""));
-            } else if (commandId == SmppConstants.SUBMIT_SM || commandId == SmppConstants.DELIVER_SM
-                    || commandId == SmppConstants.DATA_SM) {
-                writeCString(body, text(response, "message_id", commandId == SmppConstants.DELIVER_SM ? "" : newMessageId()));
-            } else if (commandId == SmppConstants.QUERY_SM) {
+            if (SmppProtocol.isBind(commandId)) {
+                int status = SmppProtocol.status(response.get("command_status"), SmppProtocol.ESME_ROK);
+                writeCString(body, text(response, "system_id", status == SmppProtocol.ESME_ROK ? "MockX" : ""));
+            } else if (commandId == SmppProtocol.SUBMIT_SM || commandId == SmppProtocol.DELIVER_SM
+                    || commandId == SmppProtocol.DATA_SM) {
+                writeCString(body, text(response, "message_id", commandId == SmppProtocol.DELIVER_SM ? "" : newMessageId()));
+            } else if (commandId == SmppProtocol.QUERY_SM) {
                 writeCString(body, text(response, "message_id", text(request, "message_id", "")));
                 writeCString(body, text(response, "final_date", ""));
                 body.writeByte(number(response, "message_state", 2));
@@ -182,12 +186,12 @@ public final class SmppMessageCodec {
         if (!body.isReadable()) {
             return;
         }
-        if (SmppConstants.isBind(commandId)) {
+        if (SmppProtocol.isBind(commandId)) {
             fields.put("system_id", readCString(body));
-        } else if (commandId == SmppConstants.SUBMIT_SM || commandId == SmppConstants.DELIVER_SM
-                || commandId == SmppConstants.DATA_SM) {
+        } else if (commandId == SmppProtocol.SUBMIT_SM || commandId == SmppProtocol.DELIVER_SM
+                || commandId == SmppProtocol.DATA_SM) {
             fields.put("message_id", readCString(body));
-        } else if (commandId == SmppConstants.QUERY_SM) {
+        } else if (commandId == SmppProtocol.QUERY_SM) {
             fields.put("message_id", readCString(body));
             fields.put("final_date", readCString(body));
             fields.put("message_state", readUnsignedByte(body));
@@ -203,11 +207,11 @@ public final class SmppMessageCodec {
             byte[] value = readBytes(body, length);
             String decoded = new String(value, StandardCharsets.UTF_8);
             tlvs.put(String.format("0x%04X", tag), decoded);
-            if (tag == SmppConstants.TLV_MESSAGE_PAYLOAD) {
+            if (tag == SmppProtocol.TLV_MESSAGE_PAYLOAD) {
                 tlvs.put("message_payload", decoded);
-            } else if (tag == SmppConstants.TLV_RECEIPTED_MESSAGE_ID) {
+            } else if (tag == SmppProtocol.TLV_RECEIPTED_MESSAGE_ID) {
                 tlvs.put("receipted_message_id", trimNull(decoded));
-            } else if (tag == SmppConstants.TLV_MESSAGE_STATE && value.length > 0) {
+            } else if (tag == SmppProtocol.TLV_MESSAGE_STATE && value.length > 0) {
                 tlvs.put("message_state", value[0] & 0xFF);
             }
         }
@@ -220,7 +224,7 @@ public final class SmppMessageCodec {
             if (tag < 0) {
                 continue;
             }
-            byte[] value = entry.getValue() instanceof Number && tag == SmppConstants.TLV_MESSAGE_STATE
+            byte[] value = entry.getValue() instanceof Number && tag == SmppProtocol.TLV_MESSAGE_STATE
                     ? new byte[]{((Number) entry.getValue()).byteValue()}
                     : String.valueOf(entry.getValue()).getBytes(StandardCharsets.UTF_8);
             body.writeShort(tag);
@@ -230,9 +234,15 @@ public final class SmppMessageCodec {
     }
 
     private static int tlvTag(String key) {
-        if ("message_payload".equals(key)) return SmppConstants.TLV_MESSAGE_PAYLOAD;
-        if ("receipted_message_id".equals(key)) return SmppConstants.TLV_RECEIPTED_MESSAGE_ID;
-        if ("message_state".equals(key)) return SmppConstants.TLV_MESSAGE_STATE;
+        if ("message_payload".equals(key)) {
+            return SmppProtocol.TLV_MESSAGE_PAYLOAD;
+        }
+        if ("receipted_message_id".equals(key)) {
+            return SmppProtocol.TLV_RECEIPTED_MESSAGE_ID;
+        }
+        if ("message_state".equals(key)) {
+            return SmppProtocol.TLV_MESSAGE_STATE;
+        }
         try {
             return key.startsWith("0x") || key.startsWith("0X")
                     ? Integer.parseInt(key.substring(2), 16) : Integer.parseInt(key);
@@ -289,11 +299,17 @@ public final class SmppMessageCodec {
 
     private static int number(Map<String, Object> values, String key, int defaultValue) {
         Object value = values == null ? null : values.get(key);
-        if (value instanceof Number) return ((Number) value).intValue();
-        try {
-            return value == null ? defaultValue : Integer.parseInt(String.valueOf(value));
-        } catch (NumberFormatException ignored) {
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        if (value == null) {
             return defaultValue;
+        }
+        try {
+            return Integer.parseInt(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            log.warn("SMPP numeric field could not be parsed: field={}, value={}", key, value);
+            throw new IllegalArgumentException("SMPP numeric field could not be parsed: " + key, e);
         }
     }
 

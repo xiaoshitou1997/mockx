@@ -1,12 +1,15 @@
 package io.mockx.service;
 
 import io.mockx.common.error.ServiceException;
+import io.mockx.common.web.RequestContext;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.service.cache.ServerCache;
-import io.mockx.service.cache.ServerCacheManager;
+import io.mockx.service.cache.ServerCacheRegistry;
 import io.mockx.service.store.ServerStore;
-import io.mockx.service.store.ServerStoreManager;
+import io.mockx.service.store.ServerStoreRegistry;
 import io.mockx.util.JsonUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PreDestroy;
@@ -19,21 +22,20 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * Endpoint「脚本响应」执行器：脚本在独立线程池中限时执行，防止失控脚本阻塞 Mock 请求线程。
- * 池显式声明（有界队列 + Caller 饱和拒绝），超时任务强制中断；语言查询复用单例 ScriptEngineManager。
- */
 @Service
 public class ScriptEngineService {
 
-    /** 单脚本执行上限；脚本用于轻量请求变换，超出即视为失控。 */
+    private static final Logger log = LoggerFactory.getLogger(ScriptEngineService.class);
+
     private static final long EXECUTE_TIMEOUT_MILLIS = 2000;
     private static final int POOL_CORE = 4;
     private static final int POOL_MAX = 8;
@@ -47,19 +49,24 @@ public class ScriptEngineService {
                 return thread;
             },
             new ThreadPoolExecutor.AbortPolicy());
-    private final ScriptEngineManager engineManager = new ScriptEngineManager();
-    private final ServerCacheManager serverCacheManager;
-    private final ServerStoreManager serverStoreManager;
+    private final List<ScriptEngineFactory> engineFactories;
+    private final ServerCacheRegistry serverCacheRegistry;
+    private final ServerStoreRegistry serverStoreRegistry;
 
-    public ScriptEngineService(ServerCacheManager serverCacheManager, ServerStoreManager serverStoreManager) {
-        this.serverCacheManager = serverCacheManager;
-        this.serverStoreManager = serverStoreManager;
+    public ScriptEngineService(ServerCacheRegistry serverCacheRegistry, ServerStoreRegistry serverStoreRegistry) {
+        this.serverCacheRegistry = serverCacheRegistry;
+        this.serverStoreRegistry = serverStoreRegistry;
+        this.engineFactories = new ArrayList<>(new ScriptEngineManager().getEngineFactories());
     }
 
     public List<String> supportedLanguages() {
         List<String> languages = new ArrayList<>();
-        for (ScriptEngineFactory factory : engineManager.getEngineFactories()) {
-            for (String name : factory.getNames()) if (!languages.contains(name)) languages.add(name);
+        for (ScriptEngineFactory factory : engineFactories) {
+            for (String name : factory.getNames()) {
+                if (!languages.contains(name)) {
+                    languages.add(name);
+                }
+            }
         }
         Collections.sort(languages);
         return languages;
@@ -67,55 +74,90 @@ public class ScriptEngineService {
 
     public Map<String, Object> execute(String language, String script, String protocol,
                                        Map<String, Object> requestPayload) {
-        return execute(language, script, protocol, requestPayload, null);
+        return execute(new ScriptExecutionRequest(language, script, protocol, requestPayload, null));
     }
 
     public Map<String, Object> execute(String language, String script, String protocol,
                                        Map<String, Object> requestPayload, Long serverId) {
-        Future<Map<String, Object>> task = executor.submit(() -> evaluate(language, script, protocol, requestPayload, serverId));
+        return execute(new ScriptExecutionRequest(language, script, protocol, requestPayload, serverId));
+    }
+
+    public Map<String, Object> execute(ScriptExecutionRequest request) {
+        Map<String, String> context = RequestContext.capture();
+        Future<Map<String, Object>> task = executor.submit(() -> {
+            RequestContext.restore(context);
+            try {
+                return evaluate(request);
+            } finally {
+                RequestContext.clear();
+            }
+        });
         try {
             return task.get(EXECUTE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            // 超时必须中断：失控脚本（死循环/阻塞 IO）不能继续占用线程池
             task.cancel(true);
             throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
-        } catch (java.util.concurrent.ExecutionException e) {
-            // 任务内抛出的业务异常（语言不可用/结果非对象）解包保留原分类，不并入「执行失败」
+        } catch (ExecutionException e) {
             if (e.getCause() instanceof ServiceException biz) {
                 throw biz;
             }
+            log.error("Script execution failed: language={}, cause={}",
+                    request.language(), e.getCause() == null ? null : e.getCause().getClass().getSimpleName());
             throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
-        } catch (java.util.concurrent.CancellationException e) {
+        } catch (CancellationException e) {
             throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_INTERRUPTED);
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
+            log.error("Script execution failed: language={}, cause={}",
+                    request.language(), e.getClass().getSimpleName());
             throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
         }
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> evaluate(String language, String script, String protocol,
-                                         Map<String, Object> requestPayload, Long serverId) throws Exception {
-        ScriptEngine engine = engineManager.getEngineByName(language);
-        if (engine == null) throw new ServiceException(MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, language);
+    private Map<String, Object> evaluate(ScriptExecutionRequest request) throws Exception {
+        ScriptEngine engine = newEngine(request.language());
+        if (engine == null) {
+            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, request.language());
+        }
         Bindings bindings = engine.createBindings();
-        bindings.put("request", requestPayload);
-        bindings.put("protocol", protocol);
-        if (serverId != null) {
-            ServerCache cache = serverCacheManager.getOrCreate(serverId);
+        bindings.put("request", request.requestPayload());
+        bindings.put("protocol", request.protocol());
+        if (request.serverId() != null) {
+            ServerCache cache = serverCacheRegistry.getOrCreate(request.serverId());
             bindings.put("cache", cache);
-            ServerStore store = serverStoreManager.getOrCreate(serverId);
+            ServerStore store = serverStoreRegistry.getOrCreate(request.serverId());
             bindings.put("store", store);
         }
-        Object value = engine.eval(script, bindings);
+        Object value = engine.eval(request.script(), bindings);
         Object response = bindings.getOrDefault("response", value);
         Map<String, Object> result = JsonUtils.convertValue(response, Map.class);
-        if (result == null) throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+        if (result == null) {
+            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_RESULT_INVALID);
+        }
         return new LinkedHashMap<>(result);
+    }
+
+    private ScriptEngine newEngine(String language) {
+        for (ScriptEngineFactory factory : engineFactories) {
+            for (String name : factory.getNames()) {
+                if (name.equalsIgnoreCase(language)) {
+                    return sandboxed(factory);
+                }
+            }
+        }
+        return null;
+    }
+
+    private ScriptEngine sandboxed(ScriptEngineFactory factory) {
+        if (factory instanceof org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory nashorn) {
+            return nashorn.getScriptEngine(className -> false);
+        }
+        return factory.getScriptEngine();
     }
 
     @PreDestroy

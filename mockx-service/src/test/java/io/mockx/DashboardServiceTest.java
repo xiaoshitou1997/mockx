@@ -1,8 +1,13 @@
 package io.mockx;
+import org.junit.jupiter.api.BeforeAll;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
+import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 
 import io.mockx.enums.Protocol;
-import io.mockx.dto.dashboard.DashboardLogRow;
-import io.mockx.dto.dashboard.DashboardView;
+import io.mockx.dto.dashboard.DashboardLogItem;
+import io.mockx.dto.dashboard.GetDashboardResponse;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.ServerStatus;
@@ -29,24 +34,33 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 @ExtendWith(MockitoExtension.class)
 class DashboardServiceTest {
+    @BeforeAll
+    static void initMappers() {
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
 
     @Mock private UserRepository userRepository;
     @Mock private ServerRepository serverRepository;
@@ -62,7 +76,7 @@ class DashboardServiceTest {
     @BeforeEach
     void setUp() {
         ServerService serverService = new ServerService(serverRepository, endpointRepository,
-                sceneRepository, userRepository, serverManager);
+                sceneRepository, userRepository, serverManager, null, null, null, null);
         service = new DashboardService(userRepository, serverRepository, endpointRepository,
                 sceneRepository, requestLogRepository, serverService, serverManager, workspaceService);
 
@@ -90,45 +104,45 @@ class DashboardServiceTest {
     @Test
     void endpointAggregatesMetricsForOwner() {
         authenticate(1L, "USER");
-        LocalDateTime lastRequestAt = LocalDateTime.of(2026, 7, 30, 12, 0);
+        Instant lastRequestAt = Instant.parse("2026-07-30T12:00:00Z");
         when(sceneRepository.countByEndpointId(20L)).thenReturn(3L);
         when(requestLogRepository.countByEndpointId(20L)).thenReturn(12L);
         when(requestLogRepository.countByEndpointIdAndStatus(20L, RequestLogStatus.MATCHED))
                 .thenReturn(9L);
         when(requestLogRepository.findLatestByEndpointId(20L)).thenReturn(lastRequestAt);
 
-        DashboardView view = service.endpoint(20L);
+        GetDashboardResponse view = service.endpoint(20L);
 
-        assertEquals(0L, view.getUsers());
-        assertEquals(1L, view.getServers());
-        assertEquals(1L, view.getRunningServers());
-        assertEquals(1L, view.getEndpoints());
-        assertEquals(3L, view.getScenes());
-        assertEquals(12L, view.getRequests());
-        assertEquals(9L, view.getMatchedRequests());
-        assertEquals(3L, view.getFailedRequests());
-        assertEquals(lastRequestAt, view.getLastRequestAt());
-        assertEquals("HTTP", view.getProtocolOverview().getProtocol());
+        assertThat(view.getUsers()).isEqualTo(0L);
+        assertThat(view.getServers()).isEqualTo(1L);
+        assertThat(view.getRunningServers()).isEqualTo(1L);
+        assertThat(view.getEndpoints()).isEqualTo(1L);
+        assertThat(view.getScenes()).isEqualTo(3L);
+        assertThat(view.getRequests()).isEqualTo(12L);
+        assertThat(view.getMatchedRequests()).isEqualTo(9L);
+        assertThat(view.getFailedRequests()).isEqualTo(3L);
+        assertThat(view.getLastRequestAt()).isEqualTo(lastRequestAt);
+        assertThat(view.getProtocolOverview().getProtocol()).isEqualTo("HTTP");
     }
 
     @Test
     void adminCanViewEndpointDashboard() {
         authenticate(99L, "ADMIN");
 
-        DashboardView view = service.endpoint(20L);
+        GetDashboardResponse view = service.endpoint(20L);
 
-        assertEquals(1L, view.getServers());
-        assertEquals(1L, view.getEndpoints());
+        assertThat(view.getServers()).isEqualTo(1L);
+        assertThat(view.getEndpoints()).isEqualTo(1L);
     }
 
     @Test
     void otherUserCannotViewEndpointDashboard() {
         authenticate(2L, "USER");
 
-        ServiceException exception = assertThrows(ServiceException.class, () -> service.endpoint(20L));
+        ServiceException exception = catchThrowableOfType(() -> service.endpoint(20L), ServiceException.class);
+        assertThat(exception).isNotNull();
 
-        // 无工作区 Server 的越权读在 ServerService.getOrThrow 归属校验处拒绝（SERVER_FORBIDDEN）
-        assertEquals(MockxErrorCodeEnum.SERVER_FORBIDDEN, exception.getErrorCode());
+        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_FORBIDDEN);
         verifyNoInteractions(requestLogRepository);
     }
 
@@ -139,9 +153,9 @@ class DashboardServiceTest {
         workspaceServer.setId(30L);
         workspaceServer.setName("Shared API");
         workspaceServer.setWorkspaceId(7L);
-        DashboardLogRow matched = requestLog(101L, 30L, RequestLogStatus.MATCHED, 12L);
-        DashboardLogRow failed = requestLog(102L, 30L, RequestLogStatus.ERROR, 40L);
-        DashboardLogRow deletedServerLog = requestLog(103L, 99L, RequestLogStatus.ERROR, 20L);
+        DashboardLogItem matched = requestLog(101L, 30L, RequestLogStatus.MATCHED, 12L);
+        DashboardLogItem failed = requestLog(102L, 30L, RequestLogStatus.ERROR, 40L);
+        DashboardLogItem deletedServerLog = requestLog(103L, 99L, RequestLogStatus.ERROR, 20L);
         deletedServerLog.setServerName("Deleted Billing");
         when(serverRepository.countByWorkspaceId(7L)).thenReturn(2L);
         when(serverRepository.countByWorkspaceIdAndStatus(7L, ServerStatus.RUNNING)).thenReturn(1L);
@@ -149,30 +163,32 @@ class DashboardServiceTest {
         when(sceneRepository.countByWorkspaceId(7L)).thenReturn(8L);
         when(requestLogRepository.countByWorkspaceId(7L)).thenReturn(20L);
         when(requestLogRepository.countByWorkspaceIdAndStatus(7L, RequestLogStatus.MATCHED)).thenReturn(15L);
-        when(requestLogRepository.findDashboardByWorkspaceId(eq(7L), any(LocalDateTime.class), any(Pageable.class)))
+        when(requestLogRepository.findDashboardByWorkspaceId(eq(7L), any(Instant.class), any(Pageable.class)))
                 .thenReturn(Arrays.asList(failed, matched, deletedServerLog));
-        when(serverRepository.findByUserAndStatus(7L, null)).thenReturn(Collections.singletonList(workspaceServer));
+        when(serverRepository.findByUserAndStatus(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.isNull(), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(Collections.singletonList(workspaceServer)));
 
-        DashboardView view = service.mine(7L, 24);
+        GetDashboardResponse view = service.mine(7L, 24);
 
         verify(workspaceService).requireRead(7L);
-        assertEquals(2L, view.getServers());
-        assertEquals(20L, view.getRequests());
-        assertEquals(24, view.getRangeHours());
-        assertEquals(24, view.getRequestTrend().size());
-        assertEquals(1, view.getProblemServers().size());
-        assertEquals("Shared API", view.getProblemServers().get(0).getServerName());
-        assertEquals(3, view.getRecentRequests().size());
-        assertEquals("Deleted Billing", view.getRecentRequests().get(2).getServerName());
+        assertThat(view.getServers()).isEqualTo(2L);
+        assertThat(view.getRequests()).isEqualTo(20L);
+        assertThat(view.getRangeHours()).isEqualTo(24);
+        assertThat(view.getRequestTrend().size()).isEqualTo(24);
+        assertThat(view.getProblemServers().size()).isEqualTo(1);
+        assertThat(view.getProblemServers().get(0).getServerName()).isEqualTo("Shared API");
+        assertThat(view.getRecentRequests().size()).isEqualTo(3);
+        assertThat(view.getRecentRequests().get(2).getServerName()).isEqualTo("Deleted Billing");
     }
 
     @Test
     void mineRequiresWorkspaceContext() {
         authenticate(2L, "USER");
 
-        ServiceException exception = assertThrows(ServiceException.class, () -> service.mine(null, 168));
+        ServiceException exception = catchThrowableOfType(() -> service.mine(null, 168), ServiceException.class);
+        assertThat(exception).isNotNull();
 
-        assertEquals(MockxErrorCodeEnum.WORKSPACE_REQUIRED, exception.getErrorCode());
+        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         verifyNoInteractions(workspaceService, requestLogRepository);
     }
 
@@ -186,21 +202,21 @@ class DashboardServiceTest {
         when(sceneRepository.count()).thenReturn(27L);
         when(requestLogRepository.count()).thenReturn(100L);
         when(requestLogRepository.countByStatus(RequestLogStatus.MATCHED)).thenReturn(80L);
-        when(requestLogRepository.findDashboardSince(any(LocalDateTime.class), any(Pageable.class)))
+        when(requestLogRepository.findDashboardSince(any(Instant.class), any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
-        when(serverRepository.findAllNames()).thenReturn(Collections.emptyList());
+        when(serverRepository.findAllNames(any(org.springframework.data.domain.Pageable.class))).thenReturn(Collections.emptyList());
 
-        DashboardView view = service.admin(168);
+        GetDashboardResponse view = service.admin(168);
 
-        assertEquals(12L, view.getUsers());
-        assertEquals(9L, view.getServers());
-        assertEquals(100L, view.getRequests());
-        assertEquals(80L, view.getMatchedRequests());
+        assertThat(view.getUsers()).isEqualTo(12L);
+        assertThat(view.getServers()).isEqualTo(9L);
+        assertThat(view.getRequests()).isEqualTo(100L);
+        assertThat(view.getMatchedRequests()).isEqualTo(80L);
         verifyNoInteractions(workspaceService);
     }
 
-    private DashboardLogRow requestLog(Long id, Long serverId, RequestLogStatus status, Long durationMs) {
-        return new DashboardLogRow(id, serverId, null, Protocol.HTTP, status, durationMs, LocalDateTime.now());
+    private DashboardLogItem requestLog(Long id, Long serverId, RequestLogStatus status, Long durationMs) {
+        return new DashboardLogItem(id, serverId, null, Protocol.HTTP, status, durationMs, Instant.now());
     }
 
     private void authenticate(Long userId, String role) {

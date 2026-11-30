@@ -1,7 +1,7 @@
 package io.mockx.service;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.dto.apikey.ApiKeyCreatedView;
+import io.mockx.dto.apikey.CreateApiKeyResponse;
 import io.mockx.entity.ApiKeyEntity;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.ApiKeyRepository;
@@ -19,32 +19,30 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.Collections;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
-/**
- * ApiKeyService 单测：密钥一次性明文、哈希落库、归属校验与吊销语义。
- * 认证上下文使用真实 SecurityContextHolder 主体对象（不 mock 静态主体）。
- */
 @ExtendWith(MockitoExtension.class)
 class ApiKeyServiceTest {
 
     @Mock ApiKeyRepository apiKeyRepository;
 
     private ApiKeyService service() {
-        return new ApiKeyService(apiKeyRepository);
+        org.springframework.context.support.ResourceBundleMessageSource messageSource =
+                new org.springframework.context.support.ResourceBundleMessageSource();
+        messageSource.setBasename("messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
+        return new ApiKeyService(apiKeyRepository, messageSource);
     }
 
     @BeforeEach
     void authenticate() {
-        // SecurityUtils 依赖 UserPrincipal 主体形态（真实主体对象，不 mock 静态上下文）
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(new UserPrincipal(21L, "owner", null), null));
     }
@@ -71,44 +69,45 @@ class ApiKeyServiceTest {
             return saved;
         });
 
-        ApiKeyCreatedView view = service().create("ci");
+        CreateApiKeyResponse view = service().create("ci");
 
-        assertTrue(view.getKey().startsWith("mk_"));
-        // 落库值必须是哈希而不是明文
+        assertThat(view.getKey().startsWith("mk_")).isTrue();
         ArgumentCaptor<ApiKeyEntity> captor = ArgumentCaptor.forClass(ApiKeyEntity.class);
         verify(apiKeyRepository).save(captor.capture());
         ApiKeyEntity saved = captor.getValue();
-        assertNotEquals(view.getKey(), saved.getKeyHash());
-        assertEquals(64, saved.getKeyHash().length(), "SHA-256 hex 长度");
-        assertEquals(view.getKey().substring(0, 8), saved.getKeyPrefix());
-        assertEquals(21L, saved.getUserId());
-        assertTrue(saved.getActive());
+        assertThat(saved.getKeyHash()).isNotEqualTo(view.getKey());
+        assertThat(saved.getKeyHash().length()).as("SHA-256 hex length").isEqualTo(64);
+        assertThat(saved.getKeyPrefix()).isEqualTo(view.getKey().substring(0, 8));
+        assertThat(saved.getUserId()).isEqualTo(21L);
+        assertThat(saved.getActive()).isTrue();
     }
 
     @Test
     void listOnlyReturnsCurrentUserKeys() {
-        when(apiKeyRepository.findByUserId(21L)).thenReturn(Collections.singletonList(key(1L, 21L, true)));
+        when(apiKeyRepository.findTop100ByUserId(21L)).thenReturn(Collections.singletonList(key(1L, 21L, true)));
 
-        assertEquals(1, service().list().size());
-        verify(apiKeyRepository).findByUserId(21L);
+        assertThat(service().list().size()).isEqualTo(1);
+        verify(apiKeyRepository).findTop100ByUserId(21L);
     }
 
     @Test
     void revokeRejectsMissingKey() {
         when(apiKeyRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ServiceException ex = assertThrows(ServiceException.class, () -> service().revoke(99L));
+        ServiceException ex = catchThrowableOfType(() -> service().revoke(99L), ServiceException.class);
+        assertThat(ex).isNotNull();
 
-        assertEquals(MockxErrorCodeEnum.API_KEY_NOT_FOUND, ex.getErrorCode());
+        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.API_KEY_NOT_FOUND);
     }
 
     @Test
     void revokeRejectsForeignKey() {
         when(apiKeyRepository.findById(9L)).thenReturn(Optional.of(key(9L, 33L, true)));
 
-        ServiceException ex = assertThrows(ServiceException.class, () -> service().revoke(9L));
+        ServiceException ex = catchThrowableOfType(() -> service().revoke(9L), ServiceException.class);
+        assertThat(ex).isNotNull();
 
-        assertEquals(MockxErrorCodeEnum.API_KEY_FORBIDDEN, ex.getErrorCode());
+        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.API_KEY_FORBIDDEN);
         verify(apiKeyRepository, never()).save(any());
     }
 
@@ -120,6 +119,6 @@ class ApiKeyServiceTest {
 
         service().revoke(9L);
 
-        assertFalse(own.getActive());
+        assertThat(own.getActive()).isFalse();
     }
 }

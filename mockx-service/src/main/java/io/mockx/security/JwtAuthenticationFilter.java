@@ -21,19 +21,13 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Collections;
 import java.util.List;
 
-/**
- * JWT dual-channel authentication: browsers use the HttpOnly session cookie (SessionCookieService), while API
- * clients/e2e use Authorization: Bearer. The two are equivalent and share the same blacklist check.
- */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
-    /** Expired-credential marker: the entry point maps it to COMMON_SESSION_EXPIRED (other unauthenticated cases map to COMMON_UNAUTHORIZED). */
     public static final String SESSION_EXPIRED_ATTRIBUTE = "MOCKX_SESSION_EXPIRED";
 
     private final JwtService jwtService;
@@ -74,17 +68,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String roleName = claims.get("role", String.class);
                 UserPrincipal principal = new UserPrincipal(userId, username, roleName);
                 principal.setPermissions(permissionResolver.resolveGlobal(roleName));
-                List<SimpleGrantedAuthority> authorities = Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + roleName));
+                List<SimpleGrantedAuthority> authorities = permissionResolver.authoritiesFor(roleName);
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (ExpiredJwtException e) {
-                // Expired credentials pass through as unauthenticated but are marked SESSION_EXPIRED: the entry point maps them to COMMON_SESSION_EXPIRED
                 log.debug("Session credential expired");
                 SecurityContextHolder.clearContext();
                 request.setAttribute(SESSION_EXPIRED_ATTRIBUTE, Boolean.TRUE);
             } catch (Exception e) {
-                // Invalid credentials pass through as unauthenticated (the entry point uniformly returns COMMON_UNAUTHORIZED); log only the reason, never the credential value
                 log.debug("Ignoring invalid credential: {}", e.getMessage());
                 SecurityContextHolder.clearContext();
             }

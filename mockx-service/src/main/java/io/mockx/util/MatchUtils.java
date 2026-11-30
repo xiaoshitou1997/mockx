@@ -2,15 +2,18 @@ package io.mockx.util;
 
 import java.util.ArrayList;
 import java.time.ZonedDateTime;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import com.jayway.jsonpath.InvalidPathException;
 import com.jayway.jsonpath.JsonPath;
+import com.jayway.jsonpath.PathNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import static io.mockx.util.JsonUtils.defaultMapper;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,32 +21,22 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
-/**
- * Scene condition evaluation: blank values ignored, exact matching for simple types, subset matching for objects, containment matching for arrays,
- * plus WireMock-style operators (matches/contains/absent/doesNotContain/doesNotMatch/
- * greaterThan/lessThan/before/after, etc.).
- */
 @Component
 public class MatchUtils {
 
-    private static volatile ObjectMapper canonicalMapper = defaultMapper();
+    private static final Logger log = LoggerFactory.getLogger(MatchUtils.class);
 
-    public MatchUtils(ObjectMapper objectMapper) {
-        MatchUtils.canonicalMapper = objectMapper;
+    private static volatile JsonMapper canonicalMapper = defaultMapper();
+
+    public MatchUtils(JsonMapper jsonMapper) {
+        MatchUtils.canonicalMapper = jsonMapper;
     }
 
-    /**
-     * Recognized operator keys. If every key of a condition leaf node's Map is in this set, it is matched as operators.
-     */
     private static final Set<String> OPERATORS = new HashSet<>(Arrays.asList(
             "equalTo", "equalToIgnoringCase", "matches", "contains", "doesNotContain",
             "doesNotMatch", "absent", "greaterThan", "lessThan", "before", "after", "jsonPath"
     ));
 
-    /**
-     * Normalizes a condition into its canonical string, used to detect exact duplicate Scenes under the same Endpoint.
-     * Recursively sorts by key and prunes blank values; structurally identical conditions yield the same string.
-     */
     public static String canonicalCondition(Map<String, Object> condition) {
         try {
             Object pruned = prune(condition);
@@ -54,73 +47,72 @@ public class MatchUtils {
         }
     }
 
-    /**
-     * Determines whether the actual request satisfies the match conditions (subset matching + operator matching).
-     */
     public static boolean matches(Object expected, Object actual) {
         if (isBlankValue(expected)) {
             return true;
         }
         if (expected instanceof Map<?, ?>) {
-            Map<?, ?> expectedMap = (Map<?, ?>) expected;
-            if (isOperatorMap(expectedMap)) {
-                return applyOperators(expectedMap, actual);
-            }
-            if (!(actual instanceof Map<?, ?>)) {
-                return false;
-            }
-            Map<?, ?> actualMap = (Map<?, ?>) actual;
-            for (Map.Entry<?, ?> entry : expectedMap.entrySet()) {
-                Object expVal = entry.getValue();
-                if (isBlankValue(expVal)) {
-                    continue;
-                }
-                Object actVal = actualMap.get(entry.getKey());
-                if (!matches(expVal, actVal)) {
-                    return false;
-                }
-            }
-            return true;
+            return matchesMap((Map<?, ?>) expected, actual);
         }
         if (expected instanceof Collection<?>) {
-            Collection<?> expectedList = (Collection<?>) expected;
-            if (!(actual instanceof Collection<?>)) {
-                return false;
-            }
-            Collection<?> actualList = (Collection<?>) actual;
-            for (Object expItem : expectedList) {
-                boolean found = false;
-                for (Object actItem : actualList) {
-                    if (matches(expItem, actItem)) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    return false;
-                }
-            }
-            return true;
+            return matchesCollection((Collection<?>) expected, actual);
         }
         return scalarEquals(expected, actual);
     }
 
-    /**
-     * All keys of the Map are in the known operator set -> treat it as an operator Map.
-     */
-    private static boolean isOperatorMap(Map<?, ?> map) {
-        if (map.isEmpty()) return false;
-        for (Object k : map.keySet()) {
-            if (!OPERATORS.contains(String.valueOf(k))) return false;
+    private static boolean matchesMap(Map<?, ?> expected, Object actual) {
+        if (isOperatorMap(expected)) {
+            return applyOperators(expected, actual);
+        }
+        if (!(actual instanceof Map<?, ?>)) {
+            return false;
+        }
+        Map<?, ?> actualMap = (Map<?, ?>) actual;
+        for (Map.Entry<?, ?> entry : expected.entrySet()) {
+            if (isBlankValue(entry.getValue())) {
+                continue;
+            }
+            if (!matches(entry.getValue(), actualMap.get(entry.getKey()))) {
+                return false;
+            }
         }
         return true;
     }
 
+    private static boolean matchesCollection(Collection<?> expected, Object actual) {
+        if (!(actual instanceof Collection<?>)) {
+            return false;
+        }
+        Collection<?> actualList = (Collection<?>) actual;
+        for (Object expItem : expected) {
+            if (!containsMatch(expItem, actualList)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
+    private static boolean containsMatch(Object expected, Collection<?> actual) {
+        for (Object actItem : actual) {
+            if (matches(expected, actItem)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
-    /**
-     * Applies operators to the actual value.
-     */
+    private static boolean isOperatorMap(Map<?, ?> map) {
+        if (map.isEmpty()) {
+            return false;
+        }
+        for (Object k : map.keySet()) {
+            if (!OPERATORS.contains(String.valueOf(k))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean applyOperators(Map<?, ?> ops, Object actual) {
         Object value = actual;
         for (Map.Entry<?, ?> e : ops.entrySet()) {
@@ -143,7 +135,9 @@ public class MatchUtils {
             if ("jsonPath".equals(op)) {
                 continue;
             }
-            if (!applyOperator(op, e.getValue(), value)) return false;
+            if (!applyOperator(op, e.getValue(), value)) {
+                return false;
+            }
         }
         return true;
     }
@@ -154,8 +148,15 @@ public class MatchUtils {
         }
         try {
             return JsonPath.parse(JsonUtils.write(value)).read(path);
-        } catch (Exception e) {
+        } catch (PathNotFoundException e) {
+            log.debug("Scene condition jsonPath matched no value: path={}", path);
             return null;
+        } catch (InvalidPathException e) {
+            log.warn("Scene condition jsonPath is invalid: path={}", path);
+            throw new IllegalStateException("Scene condition jsonPath is invalid: " + path, e);
+        } catch (Exception e) {
+            log.warn("Scene condition jsonPath could not be evaluated: path={}, cause={}", path, e.getClass().getSimpleName());
+            throw new IllegalStateException("Scene condition jsonPath could not be evaluated: " + path, e);
         }
     }
 
@@ -168,23 +169,13 @@ public class MatchUtils {
             case "equalToIgnoringCase":
                 return actStr != null && actStr.equalsIgnoreCase(expStr);
             case "matches":
-                if (actStr == null) return false;
-                try {
-                    return Pattern.compile(expStr).matcher(actStr).matches();
-                } catch (Exception e) {
-                    return false;
-                }
+                return matchesPattern(expStr, actStr);
             case "contains":
                 return actStr != null && actStr.contains(expStr);
             case "doesNotContain":
                 return actStr == null || !actStr.contains(expStr);
             case "doesNotMatch":
-                if (actStr == null) return true;
-                try {
-                    return !Pattern.compile(expStr).matcher(actStr).matches();
-                } catch (Exception e) {
-                    return true;
-                }
+                return actStr == null || !matchesPattern(expStr, actStr);
             case "greaterThan":
                 return compareNum(actual, expected) > 0;
             case "lessThan":
@@ -197,29 +188,51 @@ public class MatchUtils {
         }
     }
 
+    private static boolean matchesPattern(String pattern, String value) {
+        if (value == null) {
+            return false;
+        }
+        try {
+            return Pattern.compile(pattern).matcher(value).matches();
+        } catch (Exception e) {
+            log.warn("Scene condition regex is invalid: pattern={}, cause={}", pattern, e.getClass().getSimpleName());
+            throw new IllegalStateException("Scene condition regex is invalid: " + pattern, e);
+        }
+    }
+
     private static int compareNum(Object actual, Object expected) {
+        if (actual == null || expected == null) {
+            throw new IllegalStateException("Scene condition numeric comparison has a missing value");
+        }
         try {
             return new BigDecimal(String.valueOf(actual)).compareTo(new BigDecimal(String.valueOf(expected)));
         } catch (Exception e) {
-            return -1;
+            log.warn("Scene condition numeric comparison failed: actual={}, expected={}", actual, expected);
+            throw new IllegalStateException("Scene condition numeric comparison failed", e);
         }
     }
 
     private static boolean compareDate(Object actual, Object expected, boolean strictAfter) {
-        try {
-            ZonedDateTime a = parseDate(String.valueOf(actual));
-            ZonedDateTime e = parseDate(String.valueOf(expected));
-            if (a == null || e == null) return false;
-            return strictAfter ? a.isAfter(e) : a.isBefore(e);
-        } catch (Exception ex) {
+        if (actual == null || expected == null) {
             return false;
         }
+        ZonedDateTime a = parseDate(String.valueOf(actual));
+        ZonedDateTime e = parseDate(String.valueOf(expected));
+        if (a == null || e == null) {
+            log.warn("Scene condition date comparison failed: actual={}, expected={}", actual, expected);
+            throw new IllegalStateException("Scene condition date comparison failed");
+        }
+        return strictAfter ? a.isAfter(e) : a.isBefore(e);
     }
 
     private static ZonedDateTime parseDate(String s) {
-        if (s == null || s.isEmpty()) return null;
+        if (s == null || s.isEmpty()) {
+            return null;
+        }
         try {
-            if (s.endsWith("Z")) return ZonedDateTime.parse(s);
+            if (s.endsWith("Z")) {
+                return ZonedDateTime.parse(s);
+            }
             return ZonedDateTime.parse(s + "Z");
         } catch (Exception e) {
             return null;
@@ -239,9 +252,6 @@ public class MatchUtils {
         return String.valueOf(expected).equals(String.valueOf(actual));
     }
 
-    /**
-     * Determines whether a value is "blank" (ignored during matching).
-     */
     public static boolean isBlankValue(Object v) {
         if (v == null) {
             return true;
@@ -258,9 +268,6 @@ public class MatchUtils {
         return false;
     }
 
-    /**
-     * Recursively prunes blank fields and sorts by key, producing the normalized structure for canonical comparison.
-     */
     @SuppressWarnings("unchecked")
     private static Object prune(Object value) {
         if (value instanceof Map<?, ?>) {
@@ -285,8 +292,7 @@ public class MatchUtils {
         return value;
     }
 
-    /** Test seam: pure unit tests run without the Spring container and inject the mapper explicitly. */
-    public static void setMapperForTesting(ObjectMapper objectMapper) {
-        canonicalMapper = objectMapper;
+    public static void setMapperForTesting(JsonMapper jsonMapper) {
+        canonicalMapper = jsonMapper;
     }
 }

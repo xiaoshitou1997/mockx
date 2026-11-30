@@ -15,10 +15,10 @@ import java.net.URI;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MockPlanValidatorTest {
     @Test
@@ -28,14 +28,11 @@ class MockPlanValidatorTest {
         RestClient.Builder builder = mock(RestClient.Builder.class);
         MockPlanValidator validator = new MockPlanValidator(builder, mock(EndpointService.class));
 
-        assertEquals("NOT_RUN", validator.validate(server, null,
-                new MockPlan("", Collections.emptyList())).getStatus());
+        assertThat(validator.validate(server, null, new MockPlan("", Collections.emptyList())).getStatus()).isEqualTo("NOT_RUN");
     }
 
     @Test
     void validateChecksExpectedResponseFields() {
-        // 逐链显式接线（doReturn），镜像生产调用序列：
-        // method → uri → headers → body → retrieve → toEntity
         RestClient restClient = mock(RestClient.class);
         RestClient.RequestBodyUriSpec uriSpec = mock(RestClient.RequestBodyUriSpec.class);
         RestClient.RequestBodySpec bodySpec = mock(RestClient.RequestBodySpec.class);
@@ -59,13 +56,12 @@ class MockPlanValidatorTest {
                 null, null, Collections.singletonList(scene), null)));
 
         String status = new MockPlanValidator(builder, mock(EndpointService.class)).validate(server, null, plan).getStatus();
-        // 链路契约（先于结果断言，便于定位断点）：探测请求确实走完整链并取回响应实体
         Mockito.verify(restClient).method(Mockito.any(HttpMethod.class));
         Mockito.verify(uriSpec).uri(Mockito.any(URI.class));
         Mockito.verify(bodySpec).headers(Mockito.any());
         Mockito.verify(bodySpec).body(Mockito.nullable(Object.class));
         Mockito.verify(bodySpec).retrieve();
         Mockito.verify(responseSpec).toEntity(String.class);
-        assertEquals("PASSED", status);
+        assertThat(status).isEqualTo("PASSED");
     }
 }

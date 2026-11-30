@@ -14,15 +14,6 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * OIDC login session support:
- * 1. One-time login code — after the authorization code flow succeeds, issues a 256-bit random code (Redis, 60s,
- *    single use); the frontend exchanges the code for a session cookie, and the JWT is no longer passed through
- *    the URL (eliminating the browser-history/proxy-log leak surface);
- * 2. id_token archive — saves the id_token of the most recent OIDC login per user (TTL aligned with session
- *    lifetime), used at logout to build the IdP end_session federated logout URL.
- * Persists to Redis when available; degrades to an in-process Map otherwise (same strategy as TokenBlacklistService).
- */
 @Service
 public class OidcSessionService {
 
@@ -44,7 +35,6 @@ public class OidcSessionService {
         this.clientRegistrationRepository = clientRegistrationRepository;
     }
 
-    /** Issues a one-time login code whose value is the JWT to be exchanged; valid for 60s, single use. */
     public String issueLoginCode(String jwt) {
         byte[] bytes = new byte[CODE_BYTES];
         random.nextBytes(bytes);
@@ -61,7 +51,6 @@ public class OidcSessionService {
         return code;
     }
 
-    /** Atomically consumes the one-time code; returns null if invalid, expired, or already used. */
     public String consumeLoginCode(String code) {
         if (code == null || code.isBlank()) {
             return null;
@@ -80,7 +69,6 @@ public class OidcSessionService {
         return entry.jwt();
     }
 
-    /** Archives the id_token for federated logout; TTL aligned with session lifetime. */
     public void storeIdToken(Long userId, String idToken, Duration ttl) {
         if (idToken == null || idToken.isBlank()) {
             return;
@@ -125,16 +113,11 @@ public class OidcSessionService {
         localIdTokens.remove(String.valueOf(userId));
     }
 
-    /**
-     * Builds the IdP federated logout URL (end_session_endpoint + id_token_hint + post-logout redirect).
-     * Returns null when IdP metadata is missing or the user has no archived id_token (local logout only).
-     */
     public String buildEndSessionUrl(Long userId, String appBaseUrl) {
         String idToken = getIdToken(userId);
         if (idToken == null || clientRegistrationRepository == null) {
             return null;
         }
-        // Single IdP integration (application.yml: logto); with multiple IdPs, route by principal origin
         ClientRegistration registration = clientRegistrationRepository.findByRegistrationId("logto");
         if (registration == null) {
             return null;

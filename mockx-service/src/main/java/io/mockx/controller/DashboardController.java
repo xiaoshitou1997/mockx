@@ -1,18 +1,22 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
-import io.mockx.dto.dashboard.DashboardView;
+import io.mockx.dto.dashboard.GetDashboardRequest;
+import io.mockx.dto.dashboard.GetDashboardResponse;
 import io.mockx.service.DashboardService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+
+import jakarta.validation.Valid;
 
 @RestController
+@Validated
 @RequestMapping("/api")
 public class DashboardController {
 
@@ -22,29 +26,33 @@ public class DashboardController {
         this.dashboardService = dashboardService;
     }
 
+    @Operation(summary = "查询管理端全局总览统计")
     @GetMapping("/dashboard/admin")
-    @RequirePermission(Permission.DASHBOARD_ADMIN)
-    public ApiResponse<DashboardView> admin(@RequestParam(defaultValue = "168") int rangeHours) {
-        return ApiResponse.ok(dashboardService.admin(rangeHours));
+    @PreAuthorize("hasAuthority('platform:dashboard:view_all')")
+    public GetDashboardResponse admin(@Valid @ModelAttribute GetDashboardRequest request) {
+        return dashboardService.admin(request.getRangeHours());
     }
 
+    @Operation(summary = "查询指定工作区的总览统计")
     @GetMapping("/dashboard/me")
-    @RequirePermission(Permission.SERVER_LIST)
-    public ApiResponse<DashboardView> mine(
+    @PreAuthorize("hasAuthority('platform:dashboard')")
+    public GetDashboardResponse mine(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @RequestParam(defaultValue = "168") int rangeHours) {
-        return ApiResponse.ok(dashboardService.mine(workspaceId, rangeHours));
+            @Valid @ModelAttribute GetDashboardRequest request) {
+        return dashboardService.mine(workspaceId, request.getRangeHours());
     }
 
+    @Operation(summary = "查询指定服务器的总览统计")
     @GetMapping("/servers/{id}/dashboard")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<DashboardView> server(@PathVariable Long id) {
-        return ApiResponse.ok(dashboardService.server(id));
+    @PreAuthorize("hasAuthority('server:detail')")
+    public GetDashboardResponse server(@PathVariable Long id) {
+        return dashboardService.server(id);
     }
 
+    @Operation(summary = "查询指定端点的总览统计")
     @GetMapping("/endpoints/{id}/dashboard")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<DashboardView> endpoint(@PathVariable Long id) {
-        return ApiResponse.ok(dashboardService.endpoint(id));
+    @PreAuthorize("hasAuthority('endpoint:page')")
+    public GetDashboardResponse endpoint(@PathVariable Long id) {
+        return dashboardService.endpoint(id);
     }
 }

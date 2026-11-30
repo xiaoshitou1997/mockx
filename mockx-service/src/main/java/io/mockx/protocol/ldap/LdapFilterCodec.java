@@ -1,15 +1,14 @@
 package io.mockx.protocol.ldap;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
-/**
- * LDAP 搜索过滤器解码:支持 presence / equality / substring / and / or / not,
- * 解码为可读字符串如 {@code (|(uid=alice)(uid=bob))},供 Scene 条件匹配。
- */
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public final class LdapFilterCodec {
+
+    private static final Logger log = LoggerFactory.getLogger(LdapFilterCodec.class);
 
     private static final int FILTER_AND = 0xA0;
     private static final int FILTER_OR = 0xA1;
@@ -25,15 +24,13 @@ public final class LdapFilterCodec {
     private LdapFilterCodec() {
     }
 
-    /**
-     * 从 BER 读取并解析过滤器,返回可读字符串;解析失败返回原始描述。
-     */
     public static String decodeFilter(BerReader reader) {
         try {
             Object filter = parseFilter(reader);
             return String.valueOf(filter);
         } catch (Exception e) {
-            return "(unknown-filter)";
+            log.warn("LDAP search filter could not be decoded: cause={}", e.getClass().getSimpleName());
+            throw new IllegalArgumentException("LDAP search filter could not be decoded", e);
         }
     }
 
@@ -79,7 +76,7 @@ public final class LdapFilterCodec {
                 String attr = reader.readOctetString();
                 StringBuilder value = new StringBuilder();
                 int[] subTag = reader.readTag();
-                if (subTag != null && subTag[0] == LdapConstants.BER_SEQUENCE) {
+                if (subTag != null && subTag[0] == LdapProtocol.BER_SEQUENCE) {
                     int subLength = reader.readLength();
                     int subEnd = reader.position() + subLength;
                     while (reader.position() < subEnd) {
@@ -132,7 +129,6 @@ public final class LdapFilterCodec {
                 return "(" + attr + "~=" + value + ")";
             }
             default: {
-                // extensibleMatch 等未知形式:跳过
                 reader.skipValue();
                 return "(extensible)";
             }

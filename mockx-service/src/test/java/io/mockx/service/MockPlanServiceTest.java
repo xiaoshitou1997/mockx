@@ -1,7 +1,10 @@
 package io.mockx.service;
+import org.junit.jupiter.api.BeforeAll;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
 
 import io.mockx.dto.llm.MockPlan;
-import io.mockx.dto.llm.MockPlanView;
+import io.mockx.dto.llm.GetMockPlanResponse;
 import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
 import io.mockx.entity.MockPlanEntity;
@@ -10,6 +13,7 @@ import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.MockPlanRepository;
 import io.mockx.security.UserPrincipal;
 import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -18,11 +22,20 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.Collections;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MockPlanServiceTest {
+    @BeforeAll
+    static void initMappers() {
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
@@ -37,19 +50,13 @@ class MockPlanServiceTest {
         when(repository.findById(9L)).thenReturn(Optional.of(plan(9L, conversation)));
         authenticate();
 
-        // 无 BUILD run → 待执行
         when(agentRunRepository.findFirstByMockPlanIdOrderByIdDesc(9L)).thenReturn(Optional.empty());
-        assertEquals(MockPlanView.STATUS_DRAFT, service.getOwned(conversation, 9L).getStatus());
+        assertThat(service.getOwned(conversation, 9L).getStatus()).isEqualTo(GetMockPlanResponse.STATUS_DRAFT);
 
-        // 最新 run 状态逐一映射；CANCELLED 回到待执行（可重新执行）
-        assertEquals(MockPlanView.STATUS_BUILDING,
-                derived(service, conversation, run(AgentRunStatus.RUNNING), agentRunRepository, 9L));
-        assertEquals(MockPlanView.STATUS_APPLIED,
-                derived(service, conversation, run(AgentRunStatus.COMPLETED), agentRunRepository, 9L));
-        assertEquals(MockPlanView.STATUS_FAILED,
-                derived(service, conversation, run(AgentRunStatus.FAILED), agentRunRepository, 9L));
-        assertEquals(MockPlanView.STATUS_DRAFT,
-                derived(service, conversation, run(AgentRunStatus.CANCELLED), agentRunRepository, 9L));
+        assertThat(derived(service, conversation, run(AgentRunStatus.RUNNING), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_BUILDING);
+        assertThat(derived(service, conversation, run(AgentRunStatus.COMPLETED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_APPLIED);
+        assertThat(derived(service, conversation, run(AgentRunStatus.FAILED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_FAILED);
+        assertThat(derived(service, conversation, run(AgentRunStatus.CANCELLED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_DRAFT);
     }
 
     private String derived(MockPlanService service, ConversationEntity conversation, AgentRunEntity run,

@@ -1,5 +1,6 @@
 package io.mockx.protocol.smpp;
 
+import io.mockx.common.web.RequestContext;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.enums.Protocol;
 import io.mockx.protocol.fault.FaultInjection;
@@ -13,6 +14,8 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.CorruptedFrameException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -23,6 +26,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
+
+    private static final Logger log = LoggerFactory.getLogger(SmppChannelHandler.class);
 
     private final EndpointRegistry endpointRegistry;
     private final long serverId;
@@ -56,45 +61,55 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
 
     @Override
     protected void channelRead0(ChannelHandlerContext context, SmppPdu pdu) {
+        String runId = UUID.randomUUID().toString();
+        RequestContext.beginTrace(runId);
+        try {
+            tracedChannelRead0(context, pdu);
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    protected void tracedChannelRead0(ChannelHandlerContext context, SmppPdu pdu) {
         long startedNanos = System.nanoTime();
         String traceId = UUID.randomUUID().toString();
         Map<String, Object> request = SmppMessageCodec.decode(pdu);
         request.put("route", route(request.get("command_id")));
 
-        if (SmppConstants.isResponse(pdu.getCommandId())) {
+        if (SmppProtocol.isResponse(pdu.getCommandId())) {
             record(traceId, null, null, request, Collections.<String, Object>emptyMap(),
                     RequestLogStatus.MATCHED, null, startedNanos);
             return;
         }
 
-        String commandName = SmppConstants.commandName(pdu.getCommandId());
+        String commandName = SmppProtocol.commandName(pdu.getCommandId());
         if (commandName == null) {
-            respond(context, pdu, SmppConstants.GENERIC_NACK, SmppConstants.ESME_RINVCMDID,
+            respond(context, pdu, SmppProtocol.GENERIC_NACK, SmppProtocol.ESME_RINVCMDID,
                     Collections.<String, Object>emptyMap(), request);
-            record(traceId, null, null, request, responsePayload(SmppConstants.ESME_RINVCMDID),
+            record(traceId, null, null, request, responsePayload(SmppProtocol.ESME_RINVCMDID),
                     RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
             return;
         }
 
-        if (bound && SmppConstants.isBind(pdu.getCommandId())) {
-            Map<String, Object> response = responsePayload(SmppConstants.ESME_RALYBND);
-            respond(context, pdu, SmppConstants.responseId(pdu.getCommandId()),
-                    SmppConstants.ESME_RALYBND, response, request);
+        if (bound && SmppProtocol.isBind(pdu.getCommandId())) {
+            Map<String, Object> response = responsePayload(SmppProtocol.ESME_RALYBND);
+            respond(context, pdu, SmppProtocol.responseId(pdu.getCommandId()),
+                    SmppProtocol.ESME_RALYBND, response, request);
             record(traceId, null, null, request, response, RequestLogStatus.ERROR, null, startedNanos);
             return;
         }
 
-        if (!bound && !SmppConstants.isBind(pdu.getCommandId())) {
-            respond(context, pdu, SmppConstants.responseId(pdu.getCommandId()), SmppConstants.ESME_RINVBNDSTS,
+        if (!bound && !SmppProtocol.isBind(pdu.getCommandId())) {
+            respond(context, pdu, SmppProtocol.responseId(pdu.getCommandId()), SmppProtocol.ESME_RINVBNDSTS,
                     Collections.<String, Object>emptyMap(), request);
-            record(traceId, null, null, request, responsePayload(SmppConstants.ESME_RINVBNDSTS),
+            record(traceId, null, null, request, responsePayload(SmppProtocol.ESME_RINVBNDSTS),
                     RequestLogStatus.ERROR, null, startedNanos);
             return;
         }
-        if (bound && requiresTransmitter(pdu.getCommandId()) && bindCommandId == SmppConstants.BIND_RECEIVER) {
-            Map<String, Object> response = responsePayload(SmppConstants.ESME_RINVBNDSTS);
-            respond(context, pdu, SmppConstants.responseId(pdu.getCommandId()),
-                    SmppConstants.ESME_RINVBNDSTS, response, request);
+        if (bound && requiresTransmitter(pdu.getCommandId()) && bindCommandId == SmppProtocol.BIND_RECEIVER) {
+            Map<String, Object> response = responsePayload(SmppProtocol.ESME_RINVBNDSTS);
+            respond(context, pdu, SmppProtocol.responseId(pdu.getCommandId()),
+                    SmppProtocol.ESME_RINVBNDSTS, response, request);
             record(traceId, null, null, request, response, RequestLogStatus.ERROR, null, startedNanos);
             return;
         }
@@ -102,15 +117,17 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
         EndpointEntity endpoint = resolveEndpoint(commandName);
         boolean automaticControl = isAutomaticControl(pdu.getCommandId());
         if (endpoint == null && automaticControl) {
-            Map<String, Object> response = responsePayload(SmppConstants.ESME_ROK);
-            if (SmppConstants.isBind(pdu.getCommandId())) response.put("system_id", "MockX");
+            Map<String, Object> response = responsePayload(SmppProtocol.ESME_ROK);
+            if (SmppProtocol.isBind(pdu.getCommandId())) {
+                response.put("system_id", "MockX");
+            }
             sendAndUpdateSession(context, pdu, response, request);
             record(traceId, null, null, request, response, RequestLogStatus.MATCHED, null, startedNanos);
             return;
         }
         if (endpoint == null) {
-            Map<String, Object> response = responsePayload(SmppConstants.ESME_RINVCMDID);
-            respond(context, pdu, SmppConstants.responseId(pdu.getCommandId()), SmppConstants.ESME_RINVCMDID,
+            Map<String, Object> response = responsePayload(SmppProtocol.ESME_RINVCMDID);
+            respond(context, pdu, SmppProtocol.responseId(pdu.getCommandId()), SmppProtocol.ESME_RINVCMDID,
                     response, request);
             record(traceId, null, null, request, response, RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
             return;
@@ -121,10 +138,10 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
             ResponseResolution resolution = responseResolver.resolve(Protocol.SMPP, endpoint,
                     endpointRegistry.scenesOf(endpoint.getId()), request);
             if (!resolution.hasResponse()) {
-                int status = SmppConstants.isBind(pdu.getCommandId())
-                        ? SmppConstants.ESME_RBINDFAIL : SmppConstants.ESME_RSYSERR;
+                int status = SmppProtocol.isBind(pdu.getCommandId())
+                        ? SmppProtocol.ESME_RBINDFAIL : SmppProtocol.ESME_RSYSERR;
                 Map<String, Object> response = responsePayload(status);
-                respond(context, pdu, SmppConstants.responseId(pdu.getCommandId()), status, response, request);
+                respond(context, pdu, SmppProtocol.responseId(pdu.getCommandId()), status, response, request);
                 record(traceId, endpoint.getId(), null, request, response,
                         RequestLogStatus.SCENE_MISS, null, startedNanos);
                 return;
@@ -149,11 +166,11 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             context.close();
-            record(traceId, endpoint.getId(), sceneId, request, responsePayload(SmppConstants.ESME_RSYSERR),
+            record(traceId, endpoint.getId(), sceneId, request, responsePayload(SmppProtocol.ESME_RSYSERR),
                     RequestLogStatus.ERROR, e.getMessage(), startedNanos);
         } catch (Exception e) {
-            Map<String, Object> response = responsePayload(SmppConstants.ESME_RSYSERR);
-            respond(context, pdu, SmppConstants.responseId(pdu.getCommandId()), SmppConstants.ESME_RSYSERR,
+            Map<String, Object> response = responsePayload(SmppProtocol.ESME_RSYSERR);
+            respond(context, pdu, SmppProtocol.responseId(pdu.getCommandId()), SmppProtocol.ESME_RSYSERR,
                     response, request);
             record(traceId, endpoint.getId(), sceneId, request, response,
                     RequestLogStatus.ERROR, e.getMessage(), startedNanos);
@@ -163,7 +180,7 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
     @Override
     public void exceptionCaught(ChannelHandlerContext context, Throwable cause) {
         if (cause instanceof CorruptedFrameException) {
-            context.writeAndFlush(new SmppPdu(SmppConstants.GENERIC_NACK, SmppConstants.ESME_RINVMSGLEN,
+            context.writeAndFlush(new SmppPdu(SmppProtocol.GENERIC_NACK, SmppProtocol.ESME_RINVMSGLEN,
                     0, new byte[0])).addListener(future -> context.close());
         } else {
             context.close();
@@ -172,18 +189,18 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
 
     private void sendAndUpdateSession(ChannelHandlerContext context, SmppPdu requestPdu,
                                       Map<String, Object> response, Map<String, Object> request) {
-        int status = SmppConstants.status(response.get("command_status"), SmppConstants.ESME_ROK);
-        ChannelFuture responseFuture = respond(context, requestPdu, SmppConstants.responseId(requestPdu.getCommandId()),
+        int status = SmppProtocol.status(response.get("command_status"), SmppProtocol.ESME_ROK);
+        ChannelFuture responseFuture = respond(context, requestPdu, SmppProtocol.responseId(requestPdu.getCommandId()),
                 status, response, request);
-        if (SmppConstants.isBind(requestPdu.getCommandId()) && status == SmppConstants.ESME_ROK) {
+        if (SmppProtocol.isBind(requestPdu.getCommandId()) && status == SmppProtocol.ESME_ROK) {
             bound = true;
             bindCommandId = requestPdu.getCommandId();
             sessionManager.bound(context.channel());
             sessionManager.bindInfo(context.channel(),
                     String.valueOf(request.get("system_id") == null ? "-" : request.get("system_id")),
-                    SmppConstants.commandName(bindCommandId));
+                    SmppProtocol.commandName(bindCommandId));
         }
-        if (requestPdu.getCommandId() == SmppConstants.UNBIND) {
+        if (requestPdu.getCommandId() == SmppProtocol.UNBIND) {
             bound = false;
             responseFuture.addListener(future -> context.close());
         }
@@ -191,7 +208,7 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
 
     private ChannelFuture respond(ChannelHandlerContext context, SmppPdu requestPdu, int responseCommandId, int status,
                                   Map<String, Object> response, Map<String, Object> request) {
-        byte[] body = responseCommandId == SmppConstants.GENERIC_NACK
+        byte[] body = responseCommandId == SmppProtocol.GENERIC_NACK
                 ? new byte[0] : SmppMessageCodec.responseBody(requestPdu.getCommandId(), response, request);
         return context.writeAndFlush(new SmppPdu(responseCommandId, status, requestPdu.getSequenceNumber(), body));
     }
@@ -199,7 +216,7 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
     private void scheduleDeliveries(ChannelHandlerContext context, Map<String, Object> response,
                                     Map<String, Object> request) {
         Object value = response.get("deliver_sm");
-        if (!(value instanceof List) || bindCommandId == SmppConstants.BIND_TRANSMITTER) {
+        if (!(value instanceof List) || bindCommandId == SmppProtocol.BIND_TRANSMITTER) {
             return;
         }
         for (Object item : (List<?>) value) {
@@ -212,7 +229,7 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
             long delayMs = longValue(delivery.get("delay_ms"), 0L);
             context.executor().schedule(() -> {
                 if (context.channel().isActive() && bound) {
-                    context.writeAndFlush(new SmppPdu(SmppConstants.DELIVER_SM, SmppConstants.ESME_ROK,
+                    context.writeAndFlush(new SmppPdu(SmppProtocol.DELIVER_SM, SmppProtocol.ESME_ROK,
                             nextSequence(), SmppMessageCodec.deliverBody(delivery)));
                 }
             }, Math.max(delayMs, 0L), TimeUnit.MILLISECONDS);
@@ -230,14 +247,14 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
     }
 
     private boolean isAutomaticControl(int commandId) {
-        return SmppConstants.isBind(commandId) || commandId == SmppConstants.ENQUIRE_LINK
-                || commandId == SmppConstants.UNBIND;
+        return SmppProtocol.isBind(commandId) || commandId == SmppProtocol.ENQUIRE_LINK
+                || commandId == SmppProtocol.UNBIND;
     }
 
     private boolean requiresTransmitter(int commandId) {
-        return commandId == SmppConstants.SUBMIT_SM || commandId == SmppConstants.QUERY_SM
-                || commandId == SmppConstants.CANCEL_SM || commandId == SmppConstants.REPLACE_SM
-                || commandId == SmppConstants.DATA_SM;
+        return commandId == SmppProtocol.SUBMIT_SM || commandId == SmppProtocol.QUERY_SM
+                || commandId == SmppProtocol.CANCEL_SM || commandId == SmppProtocol.REPLACE_SM
+                || commandId == SmppProtocol.DATA_SM;
     }
 
     private Map<String, Object> route(Object commandId) {
@@ -258,11 +275,17 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
     }
 
     private long longValue(Object value, long defaultValue) {
-        if (value instanceof Number) return ((Number) value).longValue();
-        try {
-            return value == null ? defaultValue : Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException ignored) {
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        if (value == null) {
             return defaultValue;
+        }
+        try {
+            return Long.parseLong(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            log.warn("SMPP delivery numeric field could not be parsed: value={}", value);
+            throw new IllegalArgumentException("SMPP delivery numeric field could not be parsed", e);
         }
     }
 

@@ -11,7 +11,7 @@ public final class SmppTestPdus {
     }
 
     public static SmppPdu bind(int sequence) {
-        return bind(SmppConstants.BIND_TRANSCEIVER, sequence);
+        return bind(SmppProtocol.BIND_TRANSCEIVER, sequence);
     }
 
     public static SmppPdu bind(int commandId, int sequence) {
@@ -41,13 +41,13 @@ public final class SmppTestPdus {
             byte[] messageBytes = message.getBytes(StandardCharsets.ISO_8859_1);
             output.writeByte(messageBytes.length);
             output.write(messageBytes);
-            output.writeShort(SmppConstants.TLV_RECEIPTED_MESSAGE_ID);
+            output.writeShort(SmppProtocol.TLV_RECEIPTED_MESSAGE_ID);
             output.writeShort(4);
             output.write("abc\0".getBytes(StandardCharsets.ISO_8859_1));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        return new SmppPdu(SmppConstants.SUBMIT_SM, 0, sequence, bytes.toByteArray());
+        return new SmppPdu(SmppProtocol.SUBMIT_SM, 0, sequence, bytes.toByteArray());
     }
 
     public static SmppPdu empty(int commandId, int sequence) {

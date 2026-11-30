@@ -1,13 +1,13 @@
 package io.mockx.service;
 
-import io.mockx.common.error.ServiceException;
+import io.mockx.common.error.Asserts;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.enums.Protocol;
 import io.mockx.enums.AuditAction;
 import io.mockx.enums.AuditResourceType;
 import io.mockx.common.web.Page;
 import io.mockx.dto.scene.CreateSceneRequest;
-import io.mockx.dto.scene.SceneView;
+import io.mockx.dto.scene.ListSceneRow;
 import io.mockx.dto.scene.UpdateSceneRequest;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
@@ -15,7 +15,6 @@ import io.mockx.entity.ServerEntity;
 import io.mockx.repository.SceneRepository;
 import io.mockx.util.MatchUtils;
 import io.mockx.util.PageUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -23,6 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Collections;
@@ -40,14 +42,6 @@ public class SceneService {
     public SceneService(SceneRepository sceneRepository,
                         EndpointService endpointService,
                         ServerService serverService,
-                        ServerManager serverManager) {
-        this(sceneRepository, endpointService, serverService, serverManager, null);
-    }
-
-    @Autowired
-    public SceneService(SceneRepository sceneRepository,
-                        EndpointService endpointService,
-                        ServerService serverService,
                         ServerManager serverManager,
                         AuditLogService auditLogService) {
         this.sceneRepository = sceneRepository;
@@ -57,22 +51,23 @@ public class SceneService {
         this.auditLogService = auditLogService;
     }
 
+    @Transactional(readOnly = true)
     public SceneEntity getOrThrow(Long id) {
-        SceneEntity scene = sceneRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SCENE_NOT_FOUND));
+        SceneEntity scene = Asserts.notNull(sceneRepository.findById(id).orElse(null),
+                MockxErrorCodeEnum.SCENE_NOT_FOUND);
         endpointService.getOrThrow(scene.getEndpointId());
         return scene;
     }
 
     private SceneEntity getWritableOrThrow(Long id) {
-        SceneEntity scene = sceneRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SCENE_NOT_FOUND));
+        SceneEntity scene = Asserts.notNull(sceneRepository.findById(id).orElse(null),
+                MockxErrorCodeEnum.SCENE_NOT_FOUND);
         endpointService.getWritableOrThrow(scene.getEndpointId());
         return scene;
     }
 
     @Transactional
-    public SceneView create(Long endpointId, CreateSceneRequest request) {
+    public ListSceneRow create(Long endpointId, CreateSceneRequest request) {
         EndpointEntity endpoint = endpointService.getWritableOrThrow(endpointId);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
         validateSchemaFields(endpoint, request.getCondition(), request.getResponsePayload());
@@ -87,11 +82,11 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditAction.CREATE);
         afterCommit(() -> serverManager.apply(server));
-        return toView(scene);
+        return toResponse(scene);
     }
 
     @Transactional
-    public SceneView update(Long id, UpdateSceneRequest request) {
+    public ListSceneRow update(Long id, UpdateSceneRequest request) {
         SceneEntity scene = getWritableOrThrow(id);
         EndpointEntity endpoint = endpointService.getWritableOrThrow(scene.getEndpointId());
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
@@ -105,7 +100,7 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditAction.UPDATE);
         afterCommit(() -> serverManager.apply(server));
-        return toView(scene);
+        return toResponse(scene);
     }
 
     @Transactional
@@ -118,33 +113,40 @@ public class SceneService {
         afterCommit(() -> serverManager.apply(server));
     }
 
-    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
-    public SceneView get(Long id) {
+    public ListSceneRow get(Long id) {
         SceneEntity scene = getOrThrow(id);
-        return toView(scene);
+        return toResponse(scene);
     }
 
     @Transactional(readOnly = true)
-    public List<SceneView> listByEndpoint(Long endpointId) {
+    public List<ListSceneRow> listByEndpoint(Long endpointId) {
         endpointService.getOrThrow(endpointId);
-        return sceneRepository.findByEndpointIdOrderByIdAsc(endpointId)
-                .stream().map(this::toView).collect(Collectors.toList());
+        return sceneRepository.findTop200ByEndpointIdOrderByIdAsc(endpointId)
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public Page<SceneView> pageByEndpoint(Long endpointId, long page, long size) {
+    public Map<Long, List<ListSceneRow>> listByEndpoints(Collection<Long> endpointIds) {
+        if (endpointIds == null || endpointIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, List<ListSceneRow>> result = new HashMap<>();
+        for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
+            result.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(toResponse(scene));
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ListSceneRow> pageByEndpoint(Long endpointId, long page, long size) {
         endpointService.getOrThrow(endpointId);
         Pageable pageable = PageUtils.of(page, size,
                 Sort.by(Sort.Direction.DESC, "priority").and(Sort.by(Sort.Direction.ASC, "id")));
         var result = sceneRepository.findByEndpointId(endpointId, pageable);
-        return new Page<>(result.getContent().stream().map(this::toView).collect(Collectors.toList()), result.getTotalElements());
+        return new Page<>(result.getContent().stream().map(this::toResponse).collect(Collectors.toList()), result.getTotalElements());
     }
 
-    /**
-     * 同 Endpoint 下 condition canonical 相同即视为重复，拒绝。
-     * 语义重叠不可判定，由运行期 id 升序首命中兜底。
-     */
     private void ensureNoDuplicateCondition(Long endpointId, Map<String, Object> condition, Long excludeId) {
         String conditionCanonical = MatchUtils.canonicalCondition(condition);
         for (SceneEntity other : sceneRepository.findByEndpointIdOrderByIdAsc(endpointId)) {
@@ -152,7 +154,7 @@ public class SceneService {
                 continue;
             }
             if (MatchUtils.canonicalCondition(other.getCondition()).equals(conditionCanonical)) {
-                throw new ServiceException(MockxErrorCodeEnum.SCENE_MATCH_CONFLICT);
+                Asserts.isTrue(false, MockxErrorCodeEnum.SCENE_MATCH_CONFLICT);
             }
         }
     }
@@ -167,46 +169,66 @@ public class SceneService {
         switch (protocol) {
             case HTTP:
             case WEBSOCKET:
-                validateFields(safeMap(requestCondition.get("query_params")), fields(requestSchema.get("queryParams")));
-                validateFields(safeMap(requestCondition.get("headers")), fields(requestSchema.get("headers")));
-                validateFields(safeMap(requestCondition.get("body")), fields(safeMap(requestSchema.get("body")).get("properties")));
-                validateFields(safeMap(safeMap(responsePayload).get("body")),
-                        fields(safeMap(responseSchema.get("body")).get("properties")));
+                validateHttpFields(requestCondition, requestSchema, responsePayload, responseSchema);
                 break;
             case SNMP:
-                validateFields(safeMap(requestCondition.get("value")),
-                        fields(requestSchema.get("values")));
-                validateFields(responsePayload,
-                        fields(responseSchema.get("properties")));
+                validateSnmpFields(requestCondition, requestSchema, responsePayload, responseSchema);
                 break;
             case DIAMETER:
-                validateFields(safeMap(requestCondition.get("avps")),
-                        fields(safeMap(requestSchema.get("avps")).get("properties")));
-                validateFields(safeMap(responsePayload.get("avps")),
-                        fields(safeMap(responseSchema.get("avps")).get("properties")));
+                validateAvpFields(requestCondition, requestSchema, responsePayload, responseSchema);
                 break;
             case COAP:
-                validateFields(safeMap(requestCondition.get("body")),
-                        fields(safeMap(requestSchema.get("body")).get("properties")));
-                validateFields(safeMap(responsePayload.get("body")),
-                        fields(safeMap(responseSchema.get("body")).get("properties")));
+                validateBodyFields(requestCondition, requestSchema, responsePayload, responseSchema);
                 break;
             case SMPP:
-                validateFields(requestCondition, fields(requestSchema.get("properties")));
-                validateFields(safeMap(responsePayload), fields(responseSchema.get("properties")));
-                break;
             case LDAP:
-                validateFields(requestCondition, fields(requestSchema.get("properties")));
-                validateFields(safeMap(responsePayload), fields(responseSchema.get("properties")));
+                validateFlatFields(requestCondition, requestSchema, responsePayload, responseSchema);
                 break;
             case RADIUS:
-                validateFields(safeMap(requestCondition.get("attributes")),
-                        fields(requestSchema.get("attributes")));
-                validateFields(safeMap(responsePayload), fields(responseSchema.get("properties")));
+                validateRadiusFields(requestCondition, requestSchema, responsePayload, responseSchema);
                 break;
             default:
                 break;
         }
+    }
+
+    private void validateHttpFields(Map<String, Object> requestCondition, Map<String, Object> requestSchema,
+                                     Map<String, Object> responsePayload, Map<String, Object> responseSchema) {
+        validateFields(safeMap(requestCondition.get("query_params")), fields(requestSchema.get("queryParams")));
+        validateFields(safeMap(requestCondition.get("headers")), fields(requestSchema.get("headers")));
+        validateFields(safeMap(requestCondition.get("body")), fields(safeMap(requestSchema.get("body")).get("properties")));
+        validateFields(safeMap(safeMap(responsePayload).get("body")),
+                fields(safeMap(responseSchema.get("body")).get("properties")));
+    }
+
+    private void validateSnmpFields(Map<String, Object> requestCondition, Map<String, Object> requestSchema,
+                                     Map<String, Object> responsePayload, Map<String, Object> responseSchema) {
+        validateFields(safeMap(requestCondition.get("value")), fields(requestSchema.get("values")));
+        validateFields(responsePayload, fields(responseSchema.get("properties")));
+    }
+
+    private void validateAvpFields(Map<String, Object> requestCondition, Map<String, Object> requestSchema,
+                                    Map<String, Object> responsePayload, Map<String, Object> responseSchema) {
+        validateFields(safeMap(requestCondition.get("avps")), fields(safeMap(requestSchema.get("avps")).get("properties")));
+        validateFields(safeMap(responsePayload.get("avps")), fields(safeMap(responseSchema.get("avps")).get("properties")));
+    }
+
+    private void validateBodyFields(Map<String, Object> requestCondition, Map<String, Object> requestSchema,
+                                     Map<String, Object> responsePayload, Map<String, Object> responseSchema) {
+        validateFields(safeMap(requestCondition.get("body")), fields(safeMap(requestSchema.get("body")).get("properties")));
+        validateFields(safeMap(responsePayload.get("body")), fields(safeMap(responseSchema.get("body")).get("properties")));
+    }
+
+    private void validateFlatFields(Map<String, Object> requestCondition, Map<String, Object> requestSchema,
+                                     Map<String, Object> responsePayload, Map<String, Object> responseSchema) {
+        validateFields(requestCondition, fields(requestSchema.get("properties")));
+        validateFields(safeMap(responsePayload), fields(responseSchema.get("properties")));
+    }
+
+    private void validateRadiusFields(Map<String, Object> requestCondition, Map<String, Object> requestSchema,
+                                      Map<String, Object> responsePayload, Map<String, Object> responseSchema) {
+        validateFields(safeMap(requestCondition.get("attributes")), fields(requestSchema.get("attributes")));
+        validateFields(safeMap(responsePayload), fields(responseSchema.get("properties")));
     }
 
     private void validateFields(Map<String, Object> values, Map<String, Map<String, Object>> fields) {
@@ -215,9 +237,7 @@ public class SceneService {
         }
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             Map<String, Object> field = fields.get(entry.getKey());
-            if (field == null) {
-                throw new ServiceException(MockxErrorCodeEnum.SCHEMA_VIOLATION, entry.getKey());
-            }
+            Asserts.notNull(field, MockxErrorCodeEnum.SCHEMA_VIOLATION, entry.getKey());
             if ("object".equals(field.get("type")) && entry.getValue() instanceof Map) {
                 validateFields(safeMap(entry.getValue()), fields(field.get("properties")));
             }
@@ -240,8 +260,8 @@ public class SceneService {
         return value instanceof Map ? (Map<String, Object>) value : Collections.emptyMap();
     }
 
-    public SceneView toView(SceneEntity scene) {
-        return new SceneView(scene.getId(), scene.getEndpointId(), scene.getName(),
+    public ListSceneRow toResponse(SceneEntity scene) {
+        return new ListSceneRow(scene.getId(), scene.getEndpointId(), scene.getName(),
                 scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 

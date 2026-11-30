@@ -8,7 +8,11 @@ import java.util.Optional;
 
 public interface ApiKeyRepository extends JpaRepository<ApiKeyEntity, Long> {
 
+    int MAX_API_KEY_ROWS = 100;
+
     Optional<ApiKeyEntity> findByKeyHash(String keyHash);
 
     List<ApiKeyEntity> findByUserId(Long userId);
+
+    List<ApiKeyEntity> findTop100ByUserId(Long userId);
 }

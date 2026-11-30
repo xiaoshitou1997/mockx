@@ -17,23 +17,18 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * HTTP fault injection / error branch end-to-end acceptance: a real Netty server + HttpClient trigger
- * scene hit, scene miss, endpoint miss, request validation failure, path variables, custom headers/content-type, and fault injection.
- */
 class HttpFaultLoopTest {
 
     @Test
     void sceneMissReturns404() throws Exception {
         int port = freePort();
         HttpProtocolServer server = new HttpProtocolServer(serverEntity(1L, port));
-        // Endpoint exists but has no Scene -> "No matching scene"
         apply(server, endpoint("GET", "/api/hello"), null);
         server.start();
         try {
-            assertEquals(404, httpGet("http://127.0.0.1:" + port + "/api/hello"));
+            assertThat(httpGet("http://127.0.0.1:" + port + "/api/hello")).isEqualTo(404);
         } finally {
             server.stop();
         }
@@ -46,7 +41,7 @@ class HttpFaultLoopTest {
         apply(server, endpoint("GET", "/api/hello"), null);
         server.start();
         try {
-            assertEquals(404, httpGet("http://127.0.0.1:" + port + "/api/nothing"));
+            assertThat(httpGet("http://127.0.0.1:" + port + "/api/nothing")).isEqualTo(404);
         } finally {
             server.stop();
         }
@@ -61,10 +56,8 @@ class HttpFaultLoopTest {
         apply(server, e, null);
         server.start();
         try {
-            // Missing required query parameter -> 400
-            assertEquals(400, httpRequest("POST", "http://127.0.0.1:" + port + "/api/require", null));
-            // Provided passes validation (no scene -> 404 No matching scene)
-            assertEquals(404, httpRequest("POST", "http://127.0.0.1:" + port + "/api/require?key=x", null));
+            assertThat(httpRequest("POST", "http://127.0.0.1:" + port + "/api/require", null)).isEqualTo(400);
+            assertThat(httpRequest("POST", "http://127.0.0.1:" + port + "/api/require?key=x", null)).isEqualTo(404);
         } finally {
             server.stop();
         }
@@ -84,7 +77,7 @@ class HttpFaultLoopTest {
         server.start();
         try {
             String body = httpRequestBody("GET", "http://127.0.0.1:" + port + "/api/users/42", null);
-            assertEquals("{\"uid\":\"42\"}", body);
+            assertThat(body).isEqualTo("{\"uid\":\"42\"}");
         } finally {
             server.stop();
         }
@@ -106,11 +99,11 @@ class HttpFaultLoopTest {
         server.start();
         try {
             HttpURLConnection conn = open("GET", "http://127.0.0.1:" + port + "/api/plain", null);
-            assertEquals(201, conn.getResponseCode());
-            assertEquals("application/xml", conn.getHeaderField("Content-Type"));
-            assertEquals("abc", conn.getHeaderField("X-Custom"));
+            assertThat(conn.getResponseCode()).isEqualTo(201);
+            assertThat(conn.getHeaderField("Content-Type")).isEqualTo("application/xml");
+            assertThat(conn.getHeaderField("X-Custom")).isEqualTo("abc");
             BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-            assertEquals("<ok/>", br.readLine());
+            assertThat(br.readLine()).isEqualTo("<ok/>");
             br.close();
             conn.disconnect();
         } finally {
@@ -131,7 +124,7 @@ class HttpFaultLoopTest {
         apply(server, endpoint("GET", "/api/tea"), scene);
         server.start();
         try {
-            assertEquals(418, httpGet("http://127.0.0.1:" + port + "/api/tea"));
+            assertThat(httpGet("http://127.0.0.1:" + port + "/api/tea")).isEqualTo(418);
         } finally {
             server.stop();
         }
@@ -151,7 +144,7 @@ class HttpFaultLoopTest {
         server.start();
         try {
             HttpURLConnection conn = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/api/empty").openConnection();
-            assertEquals(200, conn.getResponseCode());
+            assertThat(conn.getResponseCode()).isEqualTo(200);
             conn.getInputStream().close();
             conn.disconnect();
         } finally {
@@ -174,9 +167,7 @@ class HttpFaultLoopTest {
         try {
             try {
                 int code = httpGet("http://127.0.0.1:" + port + "/api/reset");
-                // Some environments may return 200 due to connection reuse; we do not strongly assert the error code here
             } catch (Exception e) {
-                // Expected: connection reset
             }
         } finally {
             server.stop();

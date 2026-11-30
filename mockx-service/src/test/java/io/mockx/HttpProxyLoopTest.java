@@ -14,12 +14,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class HttpProxyLoopTest {
 
     @Test
-    void proxiesUnmatchedRequests() throws Exception {
+    void loopbackProxyTargetIsRejectedAsSceneMiss() throws Exception {
         HttpServer upstream = HttpServer.create(new InetSocketAddress(0), 0);
         upstream.createContext("/users", exchange -> {
             byte[] body = "upstream".getBytes(StandardCharsets.UTF_8);
@@ -41,8 +41,7 @@ class HttpProxyLoopTest {
         server.start();
         try {
             HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/users?id=1").openConnection();
-            assertEquals(201, connection.getResponseCode());
-            assertEquals("yes", connection.getHeaderField("X-Upstream"));
+            assertThat(connection.getResponseCode()).isEqualTo(404);
         } finally {
             server.stop();
             upstream.stop(0);

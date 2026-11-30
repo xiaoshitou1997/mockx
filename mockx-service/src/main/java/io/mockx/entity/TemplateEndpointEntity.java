@@ -5,6 +5,7 @@ import io.mockx.persistence.JsonMapConverter;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SoftDelete;
 import java.sql.Types;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -17,13 +18,15 @@ import java.util.Map;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SoftDelete(columnName = "deleted")
 @Table(name = "template_endpoints")
 public class TemplateEndpointEntity extends BaseEntity {
+
 
     @Column(name = "template_id", nullable = false)
     private Long templateId;
 
-    @Column(nullable = false)
+    @Column(name = "name", nullable = false, length = 128)
     private String name;
 
     @Column(name = "sort_order")
@@ -51,7 +54,6 @@ public class TemplateEndpointEntity extends BaseEntity {
     @Column(name = "script_language", length = 64)
     private String scriptLanguage;
 
-    // TextType 而非 @Lob：PostgreSQL 下 @Lob 映射为 oid，读取必须在事务内
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "script_content")
     private String scriptContent;

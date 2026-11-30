@@ -30,8 +30,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class WebSocketMockLoopTest {
 
@@ -63,8 +62,8 @@ class WebSocketMockLoopTest {
                         }
                     }).connect("127.0.0.1", port).sync().channel();
             handshaker.handshake(channel);
-            assertTrue(latch.await(5, TimeUnit.SECONDS));
-            assertEquals("{\"type\":\"pong\"}", response.get());
+            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(response.get()).isEqualTo("{\"type\":\"pong\"}");
             channel.close().sync();
         } finally {
             group.shutdownGracefully();

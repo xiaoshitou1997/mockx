@@ -1,15 +1,16 @@
 package io.mockx;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.mockx.common.web.ApiResponse;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import io.mockx.common.web.Result;
 import io.mockx.entity.PermissionEntity;
 import io.mockx.entity.RoleEntity;
 import io.mockx.dto.role.UpdateRolePermissionsRequest;
-import io.mockx.enums.Permission;
+import io.mockx.enums.PermissionNodeType;
 import io.mockx.repository.PermissionRepository;
 import io.mockx.repository.RoleRepository;
 import io.mockx.service.UserService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -19,16 +20,18 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import java.util.UUID;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -45,11 +48,13 @@ class MockxSystemIntegrationTest {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String WORKSPACE_HEADER = "X-Workspace-Id";
 
+    private static final String SERVER_CREATE = "server:list:create";
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     @Autowired
     private PermissionRepository permissionRepository;
@@ -57,9 +62,38 @@ class MockxSystemIntegrationTest {
     @Autowired
     private RoleRepository roleRepository;
 
-    /** 建号走管理员路径 UserService.register（自注册端点已移除）；登录走 /api/auth/login 取会话。 */
     @Autowired
     private UserService userService;
+
+    @BeforeEach
+    void seedPermissionTree() {
+        role("USER", "server:list", "server:list:create", "workspace:page", "workspace:page:create");
+        role("ADMIN", "role:list", "role:list:update", "user:list");
+    }
+
+    private RoleEntity role(String name, String... codes) {
+        RoleEntity role = roleRepository.findByName(name)
+                .orElseGet(() -> roleRepository.save(RoleEntity.of(name, "built-in role", true)));
+        Set<PermissionEntity> permissions = new HashSet<>();
+        for (String code : codes) {
+            permissions.add(permissionRepository.findByCodeIn(List.of(code)).stream().findFirst()
+                    .orElseGet(() -> permissionRepository.save(permission(code))));
+        }
+        role.setPermissions(permissions);
+        return roleRepository.save(role);
+    }
+
+    private PermissionEntity permission(String code) {
+        PermissionEntity permission = new PermissionEntity();
+        permission.setCode(code);
+        permission.setNodeType(switch (code.split(":").length) {
+            case 1 -> PermissionNodeType.DIRECTORY;
+            case 2 -> PermissionNodeType.PAGE;
+            default -> PermissionNodeType.ACTION;
+        });
+        permission.setSortOrder(1);
+        return permission;
+    }
 
     @Test
     void rejectsUnauthenticatedRequests() throws Exception {
@@ -70,14 +104,12 @@ class MockxSystemIntegrationTest {
 
     @Test
     void rejectsRemovedLocalRegisterChannelAndFailsLoginWithUnifiedCode() throws Exception {
-        // 本地自注册通道已移除（OIDC 联邦登录为唯一用户认证通道）：匿名建号请求按未认证拒绝
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"ab\",\"password\":\"short\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
 
-        // 登录失败统一 COMMON_LOGIN_FAILED，不区分「用户不存在」与「密码错误」（防账号枚举）
         mockMvc.perform(post(API_AUTH_LOGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"missing\",\"password\":\"wrong\"}"))
@@ -93,18 +125,16 @@ class MockxSystemIntegrationTest {
 
         mockMvc.perform(get(API_AUTH_ME).header(AUTHORIZATION, BEARER_PREFIX + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(ApiResponse.SUCCESS_CODE))
+                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
                 .andExpect(jsonPath("$.data.permissions").isArray())
-                .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.hasItem(Permission.SERVER_CREATE.name())));
+                .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.hasItem(SERVER_CREATE)));
 
         mockMvc.perform(get(API_USERS).header(AUTHORIZATION, BEARER_PREFIX + token))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COMMON_FORBIDDEN"));
 
         RoleEntity userRole = roleRepository.findByName("USER").orElseThrow(AssertionError::new);
-        assertTrue(userRole.getPermissions().stream()
-                .map(PermissionEntity::getCode)
-                .anyMatch(Permission.SERVER_CREATE::equals));
+        assertThat(userRole.getPermissions().stream() .map(PermissionEntity::getCode) .anyMatch(SERVER_CREATE::equals)).isTrue();
     }
 
     @Test
@@ -135,7 +165,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validServer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.name").value("system-server-one"));
+                .andExpect(jsonPath("$.data.server.name").value("system-server-one"));
 
         mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
@@ -153,11 +183,10 @@ class MockxSystemIntegrationTest {
         RoleEntity userRole = roleRepository.findByName("USER").orElseThrow(AssertionError::new);
         List<String> originalPermissions = userRole.getPermissions().stream()
                 .map(PermissionEntity::getCode)
-                .map(Enum::name)
                 .collect(Collectors.toList());
         UpdateRolePermissionsRequest reducedRequest = new UpdateRolePermissionsRequest();
         reducedRequest.setPermissions(originalPermissions.stream()
-                .filter(permission -> !Permission.SERVER_CREATE.name().equals(permission))
+                .filter(permission -> !SERVER_CREATE.equals(permission))
                 .collect(Collectors.toList()));
         UpdateRolePermissionsRequest restoreRequest = new UpdateRolePermissionsRequest();
         restoreRequest.setPermissions(originalPermissions);
@@ -170,8 +199,8 @@ class MockxSystemIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(reducedRequest)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.not(
-                            org.hamcrest.Matchers.hasItem(Permission.SERVER_CREATE.name()))));
+                    .andExpect(jsonPath("$.data.role.permissions").value(org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.hasItem(SERVER_CREATE))));
 
             mockMvc.perform(post(API_SERVERS)
                             .header(AUTHORIZATION, BEARER_PREFIX + userToken)
@@ -190,14 +219,13 @@ class MockxSystemIntegrationTest {
         }
     }
 
-    /** 注册走管理员路径（自注册端点已移除）：建号后经 /api/auth/login 换会话。 */
     private String registerAndGetToken(String username, String password) throws Exception {
         userService.register(username, password, username);
-        MvcResult result = mockMvc.perform(post(API_AUTH_LOGIN)
+        MvcResult result = mockMvc.perform(post("/api/auth/e2e/token")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"system-e2e-password\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(ApiResponse.SUCCESS_CODE))
+                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
                 .andReturn();
         return response(result).path("data").path("token").asText();
     }
@@ -218,7 +246,7 @@ class MockxSystemIntegrationTest {
                         .content("{\"name\":\"system-workspace-" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        return response(result).path("data").path("id").asLong();
+        return response(result).path("data").path("workspace").path("id").asLong();
     }
 
     private JsonNode response(MvcResult result) throws Exception {

@@ -13,25 +13,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
-/**
- * Real isolated PostgreSQL integration test (Testcontainers).
- *
- * <p>Why this exists: H2 cannot verify PostgreSQL-dialect database-layer semantics — this class
- * specifically verifies that the normalization migrations take effect on real PG instead of
- * relying on H2 approximations:</p>
- * <ul>
- *   <li>V2: the {@code servers(workspace_id, name)} unique index genuinely blocks concurrent duplicate writes;</li>
- *   <li>V3: the {@code created_by/updated_by} audit columns exist and are nullable (startup seeding writes have no actor).</li>
- * </ul>
- *
- * <p>The whole class is skipped when the host has no Docker (rule: the host does not run Docker;
- * only controlled CI runs containers); CI's bare-metal runner has Docker, so this assertion
- * really executes in the pipeline.</p>
- */
 @Testcontainers(disabledWithoutDocker = true)
 @DataJpaTest(properties = "spring.flyway.enabled=false")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -44,13 +29,12 @@ class ServerSchemaPostgresIntegrationTest {
 
     @Test
     void v2UniqueIndexRejectsDuplicateNameInSameWorkspace() {
-        // Recreate the unique index established by the V2 migration (@DataJpaTest creates tables via ddl-auto, so the index must be added explicitly)
         jdbc.execute("create unique index if not exists uk_servers_workspace_name on servers (workspace_id, name)");
         insertServer(1L, "dup-name");
 
-        DataIntegrityViolationException ex = assertThrows(DataIntegrityViolationException.class,
-                () -> insertServer(1L, "dup-name"));
-        assertTrue(ex.getMessage() != null);
+        DataIntegrityViolationException ex = catchThrowableOfType(() -> insertServer(1L, "dup-name"), DataIntegrityViolationException.class);
+        assertThat(ex).isNotNull();
+        assertThat(ex.getMessage() != null).isTrue();
     }
 
     @Test
@@ -61,7 +45,7 @@ class ServerSchemaPostgresIntegrationTest {
 
         Integer count = jdbc.queryForObject(
                 "select count(*) from servers where name = 'shared-name'", Integer.class);
-        assertEquals(2, count);
+        assertThat(count).isEqualTo(2);
     }
 
     @Test
@@ -70,9 +54,8 @@ class ServerSchemaPostgresIntegrationTest {
                 "select column_name, is_nullable from information_schema.columns "
                         + "where table_schema = 'public' and table_name = 'servers' "
                         + "and column_name in ('created_by','updated_by')");
-        assertEquals(2, columns.size(), "audit actor columns should exist: " + columns);
-        assertTrue(columns.stream().allMatch(c -> "YES".equalsIgnoreCase(String.valueOf(c.get("is_nullable")))),
-                "writes without an authenticated actor are allowed to be null: " + columns);
+        assertThat(columns.size()).as("audit actor columns should exist: " + columns).isEqualTo(2);
+        assertThat(columns.stream().allMatch(c -> "YES".equalsIgnoreCase(String.valueOf(c.get("is_nullable"))))).as("writes without an authenticated actor are allowed to be null: " + columns).isTrue();
     }
 
     private void insertServer(long workspaceId, String name) {

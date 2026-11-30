@@ -1,42 +1,56 @@
 package io.mockx.service;
+import org.junit.jupiter.api.BeforeAll;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
 
-import io.mockx.dto.endpoint.EndpointView;
+import io.mockx.dto.endpoint.ListEndpointRow;
 import io.mockx.dto.llm.ToolExecutionResult;
 import io.mockx.entity.EndpointEntity;
-import io.mockx.dto.scene.SceneView;
+import io.mockx.dto.scene.ListSceneRow;
 import io.mockx.enums.ResponseMode;
+import io.mockx.dto.llm.OpenAiToolDefinition;
 import io.mockx.enums.AgentMode;
 import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MockxAgentToolsTest {
+    @BeforeAll
+    static void initMappers() {
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
     @Test
     void createEndpointReturnsExistingRouteWithoutCreatingDuplicate() {
         EndpointService endpointService = mock(EndpointService.class);
         Map<String, Object> route = new LinkedHashMap<>();
         route.put("method", "GET");
         route.put("path", "/payments");
-        EndpointView existing = new EndpointView(1L, 2L, "payments", route, null, null,
+        ListEndpointRow existing = new ListEndpointRow(1L, 2L, "payments", route, null, null,
                 ResponseMode.SCENE, null, null, null);
         when(endpointService.listByServer(2L)).thenReturn(Collections.singletonList(existing));
-        MockxAgentTools tools = new MockxAgentTools(mock(ServerService.class), endpointService, mock(SceneService.class));
+        MockxAgentTools tools = new MockxAgentTools(null, mock(ServerService.class), endpointService, mock(SceneService.class));
 
-        ToolExecutionResult result = JsonUtils.read(tools.execute("create_endpoint", endpointArgs(), 2L, null), ToolExecutionResult.class);
+        ToolExecutionResult result = JsonUtils.read(tools.execute(new AgentToolExecution("create_endpoint", endpointArgs(), 2L, null)), ToolExecutionResult.class);
 
-        assertTrue(result.isSuccess());
+        assertThat(result.isSuccess()).isTrue();
         verify(endpointService, never()).create(eq(2L), any());
     }
 
@@ -44,7 +58,7 @@ class MockxAgentToolsTest {
     void createSceneReturnsExistingSceneWithoutCreatingDuplicate() {
         SceneService sceneService = mock(SceneService.class);
         Map<String, Object> condition = Collections.singletonMap("status", "SUCCESS");
-        SceneView existing = new SceneView(3L, 4L, "success", 0, condition,
+        ListSceneRow existing = new ListSceneRow(3L, 4L, "success", 0, condition,
                 Collections.singletonMap("code", "SUCCESS"), null);
         when(sceneService.listByEndpoint(4L)).thenReturn(Collections.singletonList(existing));
         EndpointService endpointService = mock(EndpointService.class);
@@ -52,20 +66,28 @@ class MockxAgentToolsTest {
         endpoint.setId(4L);
         endpoint.setServerId(4L);
         when(endpointService.getOrThrow(4L)).thenReturn(endpoint);
-        MockxAgentTools tools = new MockxAgentTools(mock(ServerService.class), endpointService, sceneService);
+        MockxAgentTools tools = new MockxAgentTools(null, mock(ServerService.class), endpointService, sceneService);
 
-        ToolExecutionResult result = JsonUtils.read(tools.execute("create_scene", sceneArgs(condition), 4L, null), ToolExecutionResult.class);
+        ToolExecutionResult result = JsonUtils.read(tools.execute(new AgentToolExecution("create_scene", sceneArgs(condition), 4L, null)), ToolExecutionResult.class);
 
-        assertTrue(result.isSuccess());
+        assertThat(result.isSuccess()).isTrue();
         verify(sceneService, never()).create(eq(4L), any());
     }
 
     @Test
     void toolDefinitionsExposeOnlyPlanToolsInPlanMode() {
-        MockxAgentTools tools = new MockxAgentTools(mock(ServerService.class), mock(EndpointService.class), mock(SceneService.class));
+        MockxAgentTools tools = new MockxAgentTools(null, mock(ServerService.class), mock(EndpointService.class), mock(SceneService.class));
 
-        assertEquals(2, tools.toolDefinitions(AgentMode.PLAN, false).size());
-        assertEquals(7, tools.toolDefinitions(AgentMode.BUILD, false).size());
+        assertThat(toolNames(tools.toolDefinitions(AgentMode.PLAN, false)))
+                .containsExactly("get_server_info", "submit_mock_plan");
+        assertThat(toolNames(tools.toolDefinitions(AgentMode.BUILD, false)))
+                .containsExactly("get_server_info", "create_endpoint", "update_endpoint", "delete_endpoint");
+        assertThat(toolNames(tools.toolDefinitions(AgentMode.BUILD, true)))
+                .containsExactly("get_server_info", "create_scene", "update_scene", "delete_scene");
+    }
+
+    private List<String> toolNames(List<OpenAiToolDefinition> definitions) {
+        return definitions.stream().map(definition -> definition.getFunction().getName()).toList();
     }
 
     private static Map<String, Object> endpointArgs() {

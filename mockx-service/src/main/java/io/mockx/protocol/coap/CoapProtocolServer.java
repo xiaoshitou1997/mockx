@@ -1,5 +1,6 @@
 package io.mockx.protocol.coap;
 
+import io.mockx.common.web.RequestContext;
 import io.mockx.enums.Protocol;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
@@ -17,6 +18,8 @@ import org.eclipse.californium.core.config.CoapConfig;
 import org.eclipse.californium.core.server.resources.CoapExchange;
 import org.eclipse.californium.elements.config.Configuration;
 import org.eclipse.californium.elements.config.UdpConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -27,10 +30,9 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-/**
- * CoAP UDP server. Routes use method (GET/POST/PUT/DELETE) and path (/sensors/1).
- */
 public class CoapProtocolServer extends AbstractProtocolServer {
+
+    private static final Logger log = LoggerFactory.getLogger(CoapProtocolServer.class);
 
     static {
         CoapConfig.register();
@@ -38,8 +40,6 @@ public class CoapProtocolServer extends AbstractProtocolServer {
     }
 
     private CoapServer coapServer;
-    // Explicitly built single-thread scheduler (core=1, max=1, unbounded delayed queue is
-    // safe here: only per-endpoint observe notifications with bounded work are scheduled).
     private final ScheduledExecutorService observeScheduler = new ScheduledThreadPoolExecutor(1, r -> {
         Thread t = new Thread(r, "coap-observe-" + server.getId());
         t.setDaemon(true);
@@ -56,7 +56,9 @@ public class CoapProtocolServer extends AbstractProtocolServer {
         Map<String, CoapResource> resources = new LinkedHashMap<>();
         for (EndpointEntity endpoint : endpointRegistry.endpoints()) {
             Object routePath = endpoint.getRoute() == null ? null : endpoint.getRoute().get("path");
-            if (routePath == null) continue;
+            if (routePath == null) {
+                continue;
+            }
             addRoute(resources, String.valueOf(routePath));
         }
         coapServer.start();
@@ -78,15 +80,22 @@ public class CoapProtocolServer extends AbstractProtocolServer {
         CoapResource parent = null;
         StringBuilder key = new StringBuilder();
         for (String segment : segments) {
-            if (segment.isEmpty()) continue;
-            if (key.length() > 0) key.append('/');
+            if (segment.isEmpty()) {
+                continue;
+            }
+            if (key.length() > 0) {
+                key.append('/');
+            }
             key.append(segment);
             CoapResource resource = resources.get(key.toString());
             if (resource == null) {
                 resource = new RouteResource(segment, "/" + key);
                 resources.put(key.toString(), resource);
-                if (parent == null) coapServer.add(resource);
-                else parent.add(resource);
+                if (parent == null) {
+                    coapServer.add(resource);
+                } else {
+                    parent.add(resource);
+                }
             }
             parent = resource;
         }
@@ -124,17 +133,34 @@ public class CoapProtocolServer extends AbstractProtocolServer {
         }
 
         private void handle(CoapExchange exchange, String method) {
+        String runId = UUID.randomUUID().toString();
+        RequestContext.beginTrace(runId);
+        try {
+            tracedHandle(exchange, method);
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    private void tracedHandle(CoapExchange exchange, String method) {
             long startedNanos = System.nanoTime();
             String traceId = UUID.randomUUID().toString();
             Map<String, Object> request = new LinkedHashMap<>();
             request.put("method", method);
             request.put("path", path);
             request.put("query_params", exchange.getRequestOptions().getUriQuery());
-            request.put("body", parseBody(exchange.getRequestPayload()));
             request.put("route", route(method, path));
             EndpointEntity endpoint = resolve(method);
             Long endpointId = endpoint == null ? null : endpoint.getId();
             Long sceneId = null;
+            try {
+                request.put("body", parseBody(exchange.getRequestPayload()));
+            } catch (IllegalArgumentException e) {
+                exchange.respond(CoAP.ResponseCode.BAD_REQUEST);
+                record(traceId, endpointId, null, request, response(400, null),
+                        RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                return;
+            }
             try {
                 if (endpoint == null) {
                     exchange.respond(CoAP.ResponseCode.NOT_FOUND);
@@ -152,7 +178,9 @@ public class CoapProtocolServer extends AbstractProtocolServer {
                 Map<String, Object> payload = resolution.getResponsePayload();
                 long delay = FaultInjection.consumeDelay(payload);
                 String fault = FaultInjection.consumeFault(payload);
-                if (delay > 0) Thread.sleep(delay);
+                if (delay > 0) {
+                    Thread.sleep(delay);
+                }
                 if (fault != null) {
                     exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR);
                     record(traceId, endpointId, sceneId, request, payload, RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
@@ -162,6 +190,7 @@ public class CoapProtocolServer extends AbstractProtocolServer {
                 scheduleObserveNotifications(payload);
                 record(traceId, endpointId, sceneId, request, payload, RequestLogStatus.MATCHED, null, startedNanos);
             } catch (Exception e) {
+                log.error("CoAP mock request failed: path={}, traceId={}", path, traceId, e);
                 exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR);
                 record(traceId, endpointId, sceneId, request, response(500, null), RequestLogStatus.ERROR, e.getMessage(), startedNanos);
             }
@@ -169,11 +198,15 @@ public class CoapProtocolServer extends AbstractProtocolServer {
 
         private void scheduleObserveNotifications(Map<String, Object> payload) {
             Object observe = payload.get("observe");
-            if (!Boolean.TRUE.equals(observe)) return;
+            if (!Boolean.TRUE.equals(observe)) {
+                return;
+            }
             Object intervalObj = payload.get("observe_interval");
             long interval = intervalObj instanceof Number ? ((Number) intervalObj).longValue() : 5000L;
-            if (observeTask != null) observeTask.cancel(false);
-            observeTask = observeScheduler.scheduleAtFixedRate(this::changed, interval, interval, TimeUnit.MILLISECONDS);
+            if (observeTask != null) {
+                observeTask.cancel(false);
+            }
+            observeTask = observeScheduler.scheduleAtFixedRate(RequestContext.wrap(this::changed), interval, interval, TimeUnit.MILLISECONDS);
         }
 
         private EndpointEntity resolve(String method) {
@@ -194,12 +227,16 @@ public class CoapProtocolServer extends AbstractProtocolServer {
     }
 
     private Object parseBody(byte[] bytes) {
-        if (bytes == null || bytes.length == 0) return null;
+        if (bytes == null || bytes.length == 0) {
+            return null;
+        }
         String text = new String(bytes, StandardCharsets.UTF_8);
         try {
             return JsonUtils.read(text, Object.class);
-        } catch (Exception ignored) {
-            return text;
+        } catch (Exception e) {
+            log.warn("CoAP request body could not be parsed as JSON: path={}, cause={}",
+                    text.length() > 0 ? text : "(empty)", e.getClass().getSimpleName());
+            throw new IllegalArgumentException("CoAP request body is not valid JSON");
         }
     }
 
@@ -218,10 +255,18 @@ public class CoapProtocolServer extends AbstractProtocolServer {
     private CoAP.ResponseCode responseCode(Map<String, Object> payload) {
         int status = payload != null && payload.get("status_code") instanceof Number
                 ? ((Number) payload.get("status_code")).intValue() : 205;
-        if (status >= 500) return CoAP.ResponseCode.INTERNAL_SERVER_ERROR;
-        if (status == 404) return CoAP.ResponseCode.NOT_FOUND;
-        if (status == 400) return CoAP.ResponseCode.BAD_REQUEST;
-        if (status == 201) return CoAP.ResponseCode.CREATED;
+        if (status >= 500) {
+            return CoAP.ResponseCode.INTERNAL_SERVER_ERROR;
+        }
+        if (status == 404) {
+            return CoAP.ResponseCode.NOT_FOUND;
+        }
+        if (status == 400) {
+            return CoAP.ResponseCode.BAD_REQUEST;
+        }
+        if (status == 201) {
+            return CoAP.ResponseCode.CREATED;
+        }
         return CoAP.ResponseCode.CONTENT;
     }
 

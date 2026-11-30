@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.Permission;
+import io.mockx.enums.PermissionNodeType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -16,7 +16,25 @@ import jakarta.persistence.Table;
 @Table(name = "permissions")
 public class PermissionEntity extends BaseEntity {
 
+    @Column(name = "code", nullable = false, unique = true, length = 64)
+    private String code;
+
+    @Column(name = "parent_code", length = 64)
+    private String parentCode;
+
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, unique = true, length = 64)
-    private Permission code;
+    @Column(name = "node_type", nullable = false, length = 16)
+    private PermissionNodeType nodeType;
+
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
+
+    @Column(name = "route_path", length = 128)
+    private String routePath;
+
+    @Column(name = "label_key", length = 128)
+    private String labelKey;
+
+    @Column(name = "icon_key", length = 64)
+    private String iconKey;
 }

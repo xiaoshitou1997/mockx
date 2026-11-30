@@ -9,10 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 单个运行中 ProtocolServer 的 Endpoint/Scene 注册表。
- * replace 时整体替换内部状态，保证请求侧看到同一批 endpoints/scenes。
- */
 public final class EndpointRegistry {
 
     private volatile Snapshot snapshot = new Snapshot(Collections.emptyList(), Collections.emptyMap());

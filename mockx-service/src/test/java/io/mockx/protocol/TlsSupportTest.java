@@ -8,11 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Base64;
 import java.nio.charset.StandardCharsets;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class TlsSupportTest {
 
@@ -23,14 +19,14 @@ class TlsSupportTest {
     void sslContextReturnsNullWhenTlsDisabled() throws Exception {
         ServerEntity server = new ServerEntity();
         server.setTlsEnabled(false);
-        assertNull(TlsSupport.sslContext(server));
+        assertThat(TlsSupport.sslContext(server)).isNull();
     }
 
     @Test
     void sslContextReturnsNullWhenTlsNull() throws Exception {
         ServerEntity server = new ServerEntity();
         server.setTlsEnabled(null);
-        assertNull(TlsSupport.sslContext(server));
+        assertThat(TlsSupport.sslContext(server)).isNull();
     }
 
     @Test
@@ -51,19 +47,19 @@ class TlsSupportTest {
         server.setKeyPem(keyPem);
 
         SslContext ctx = TlsSupport.sslContext(server);
-        assertNotNull(ctx);
-        assertTrue(ctx.isServer());
+        assertThat(ctx).isNotNull();
+        assertThat(ctx.isServer()).isTrue();
     }
 
     @Test
     void decodePemReturnsEmptyForNull() {
-        assertEquals(0, TlsSupport.decodePem(null).length);
+        assertThat(TlsSupport.decodePem(null).length).isEqualTo(0);
     }
 
     @Test
     void decodePemPassesThroughBeginPem() {
         byte[] result = TlsSupport.decodePem(PEM_CERT);
-        assertArrayEquals(PEM_CERT.getBytes(StandardCharsets.UTF_8), result);
+        assertThat(result).containsExactly(PEM_CERT.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
@@ -72,6 +68,6 @@ class TlsSupportTest {
                 PEM_CERT.indexOf("\n-----END CERTIFICATE-----"));
         String base64 = Base64.getEncoder().encodeToString(pem.getBytes(StandardCharsets.UTF_8));
         byte[] result = TlsSupport.decodePem(base64);
-        assertArrayEquals(pem.getBytes(StandardCharsets.UTF_8), result);
+        assertThat(result).containsExactly(pem.getBytes(StandardCharsets.UTF_8));
     }
 }

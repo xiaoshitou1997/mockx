@@ -1,6 +1,5 @@
 package io.mockx.service;
 
-import io.mockx.common.error.CommonErrorCodeEnum;
 
 import io.mockx.enums.Protocol;
 import io.mockx.util.PageUtils;
@@ -14,17 +13,18 @@ import io.mockx.enums.ServerEnvironment;
 import io.mockx.enums.ServerLimitation;
 import io.mockx.enums.ServerStatus;
 import io.mockx.common.error.ServiceException;
+import io.mockx.common.error.Asserts;
 import io.mockx.exception.MockxErrorCodeEnum;
-import io.mockx.dto.server.ServerExportView;
-import io.mockx.dto.server.ServerConfig;
-import io.mockx.dto.server.ServerDiagnosticView;
-import io.mockx.dto.server.ServerHealthView;
-import io.mockx.dto.server.EndpointExportView;
-import io.mockx.dto.server.SceneExportView;
+import io.mockx.dto.server.ExportServerResponse;
+import io.mockx.dto.server.ExportedServerConfig;
+import io.mockx.dto.server.ServerDiagnosticResponse;
+import io.mockx.dto.server.GetServerHealthResponse;
+import io.mockx.dto.server.EndpointExportResponse;
+import io.mockx.dto.server.SceneExportResponse;
 import io.mockx.common.web.Page;
-import io.mockx.dto.server.ConnectionInfo;
+import io.mockx.dto.server.GetServerConnectionResponse;
 import io.mockx.dto.server.CreateServerRequest;
-import io.mockx.dto.server.ServerView;
+import io.mockx.dto.server.ListServerRow;
 import io.mockx.dto.server.UpdateServerRequest;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
@@ -42,7 +42,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -56,10 +55,22 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class ServerService {
+
+    private static final Set<String> SORTABLE_COLUMNS = Set.of("name", "protocol", "status");
+
+    private static final String DEFAULT_SORT_COLUMN = "created_at";
+
+    private static final int DEFAULT_PORT = 8080;
+
+    private static final int PREFERRED_PORT_SCAN_RANGE = 100;
+
+    private static final int FALLBACK_PORT_SCAN_START = 9000;
+    private static final int FALLBACK_PORT_SCAN_END = 10000;
 
     private final ServerRepository serverRepository;
     private final EndpointRepository endpointRepository;
@@ -71,26 +82,6 @@ public class ServerService {
     private final AttachmentRepository attachmentRepository;
     private final AiDataCleanupService aiDataCleanupService;
 
-    public ServerService(ServerRepository serverRepository,
-                         EndpointRepository endpointRepository,
-                         SceneRepository sceneRepository,
-                         UserRepository userRepository,
-                         ServerManager serverManager) {
-        this(serverRepository, endpointRepository, sceneRepository, userRepository, serverManager,
-                null, null, null, null);
-    }
-
-    public ServerService(ServerRepository serverRepository,
-                         EndpointRepository endpointRepository,
-                         SceneRepository sceneRepository,
-                         UserRepository userRepository,
-                         ServerManager serverManager,
-                         WorkspaceService workspaceService) {
-        this(serverRepository, endpointRepository, sceneRepository, userRepository, serverManager,
-                workspaceService, null, null, null);
-    }
-
-    @Autowired
     public ServerService(ServerRepository serverRepository,
                          EndpointRepository endpointRepository,
                          SceneRepository sceneRepository,
@@ -113,26 +104,26 @@ public class ServerService {
 
     @Transactional(readOnly = true)
     public ServerEntity getOrThrow(Long id) {
-        ServerEntity server = serverRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SERVER_NOT_FOUND));
+        ServerEntity server = Asserts.notNull(serverRepository.findById(id).orElse(null),
+                MockxErrorCodeEnum.SERVER_NOT_FOUND);
         if (workspaceService != null && server.getWorkspaceId() != null) {
             workspaceService.requireRead(server.getWorkspaceId());
-        } else if (!SecurityUtils.isAdmin() && !SecurityUtils.currentUserId().equals(server.getUserId())) {
-            throw new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN);
+        } else {
+            Asserts.isTrue(SecurityUtils.isAdmin() || SecurityUtils.currentUserId().equals(server.getUserId()),
+                    MockxErrorCodeEnum.SERVER_FORBIDDEN);
         }
         return server;
     }
 
+    @Transactional(readOnly = true)
     public ServerEntity getWritableOrThrow(Long id) {
         ServerEntity server = getOrThrow(id);
-        // 写授权由 requireWrite 决定（2026-09-20 裁决：admin 纯管理角色，requireWrite 一律拒绝 admin）
         if (workspaceService != null && server.getWorkspaceId() != null) {
             workspaceService.requireWrite(server.getWorkspaceId());
         }
         return server;
     }
 
-    /** 批量取 Server 名称（id → name），供列表页一次性映射，避免逐行单查（规范条款 22）。 */
     @Transactional(readOnly = true)
     public Map<Long, String> namesByIds(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
@@ -146,17 +137,15 @@ public class ServerService {
     }
 
     @Transactional
-    public ServerView create(Long workspaceId, CreateServerRequest request) {
-        if (workspaceId == null) {
-            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
-        }
+    public ListServerRow create(Long workspaceId, CreateServerRequest request) {
+        Asserts.isTrue(workspaceId != null, MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
         long userId = SecurityUtils.currentUserId();
         ensureNameAvailable(workspaceId, request.getName(), null);
         ensurePortAvailable(request.getPort(), null);
-        if (request.isTlsEnabled() && (StringUtils.isBlank(request.getCertPem()) || StringUtils.isBlank(request.getKeyPem()))) {
-            throw new ServiceException(MockxErrorCodeEnum.TLS_REQUIRES_CERT);
-        }
+        Asserts.isTrue(!request.isTlsEnabled() || (StringUtils.isNotBlank(request.getCertPem())
+                        && StringUtils.isNotBlank(request.getKeyPem())),
+                MockxErrorCodeEnum.TLS_REQUIRES_CERT);
         ServerEntity server = new ServerEntity();
         server.setName(request.getName());
         server.setDescription(StringUtils.trimToNull(request.getDescription()));
@@ -173,11 +162,11 @@ public class ServerService {
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
         audit(server, AuditAction.CREATE);
-        return toView(server);
+        return toResponse(server);
     }
 
     @Transactional
-    public ServerView update(Long id, UpdateServerRequest request) {
+    public ListServerRow update(Long id, UpdateServerRequest request) {
         ServerEntity server = getWritableOrThrow(id);
         boolean running = server.getStatus() == ServerStatus.RUNNING;
         boolean restartRequired = false;
@@ -201,6 +190,20 @@ public class ServerService {
         server.setDescription(StringUtils.trimToNull(request.getDescription()));
         server.setEnvironment(request.getEnvironment());
         server.setTags(normalizeTags(request.getTags()));
+        restartRequired |= applyTlsChanges(server, request, running);
+        Asserts.isTrue(!Boolean.TRUE.equals(server.getTlsEnabled())
+                        || (StringUtils.isNotBlank(server.getCertPem()) && StringUtils.isNotBlank(server.getKeyPem())),
+                MockxErrorCodeEnum.TLS_REQUIRES_CERT);
+        serverRepository.save(server);
+        audit(server, AuditAction.UPDATE);
+        if (restartRequired) {
+            afterCommit(() -> serverManager.restart(server));
+        }
+        return toResponse(server);
+    }
+
+    private boolean applyTlsChanges(ServerEntity server, UpdateServerRequest request, boolean running) {
+        boolean restartRequired = false;
         if (request.getTlsEnabled() != null) {
             restartRequired |= running && !Objects.equals(request.getTlsEnabled(), server.getTlsEnabled());
             server.setTlsEnabled(request.getTlsEnabled());
@@ -213,15 +216,7 @@ public class ServerService {
             restartRequired |= running && !Objects.equals(request.getKeyPem(), server.getKeyPem());
             server.setKeyPem(request.getKeyPem());
         }
-        if (Boolean.TRUE.equals(server.getTlsEnabled()) && (StringUtils.isBlank(server.getCertPem()) || StringUtils.isBlank(server.getKeyPem()))) {
-            throw new ServiceException(MockxErrorCodeEnum.TLS_REQUIRES_CERT);
-        }
-        serverRepository.save(server);
-        audit(server, AuditAction.UPDATE);
-        if (restartRequired) {
-            afterCommit(() -> serverManager.restart(server));
-        }
-        return toView(server);
+        return restartRequired;
     }
 
     @Transactional
@@ -230,77 +225,78 @@ public class ServerService {
         if (server.getStatus() == ServerStatus.RUNNING && serverManager.isRunning(id)) {
             return;
         }
-        serverManager.start(server);
         serverRepository.updateRestartRequired(id, false);
         audit(server, AuditAction.START);
+        afterCommit(() -> serverManager.start(server));
     }
 
     @Transactional
     public void stop(Long id) {
         ServerEntity server = getWritableOrThrow(id);
-        serverManager.stop(server);
         serverRepository.updateRestartRequired(id, false);
         audit(server, AuditAction.STOP);
+        afterCommit(() -> serverManager.stop(server));
     }
 
     @Transactional
     public void restart(Long id) {
         ServerEntity server = getWritableOrThrow(id);
-        serverManager.restart(server);
         serverRepository.updateRestartRequired(id, false);
         audit(server, AuditAction.RESTART);
+        afterCommit(() -> serverManager.restart(server));
     }
 
     @Transactional
     public void delete(Long id) {
         ServerEntity server = getWritableOrThrow(id);
-        if (server.getStatus() == ServerStatus.RUNNING) {
-            serverManager.stop(server);
-        }
+        boolean wasRunning = server.getStatus() == ServerStatus.RUNNING;
         audit(server, AuditAction.DELETE);
-        List<EndpointEntity> endpoints = endpointRepository.findByServerIdOrderByIdDesc(id);
-        for (EndpointEntity endpoint : endpoints) {
-            sceneRepository.deleteByEndpointId(endpoint.getId());
+        List<Long> endpointIds = endpointRepository.findByServerIdOrderByIdDesc(id).stream()
+                .map(EndpointEntity::getId).toList();
+        if (!endpointIds.isEmpty()) {
+            sceneRepository.deleteByEndpointIdIn(endpointIds);
         }
         endpointRepository.deleteByServerId(id);
-        // 附件随 server 级联删除，避免孤儿附件使用户附件列表整体 404
         if (attachmentRepository != null) {
             attachmentRepository.deleteByServerId(id);
         }
-        // AI 会话/消息/计划/执行记录随 server 级联删除，避免会话分页统计到无法渲染的孤儿
         if (aiDataCleanupService != null) {
             aiDataCleanupService.deleteByServerId(id);
         }
         serverRepository.deleteById(id);
-        serverManager.destroyCache(id);
+        afterCommit(() -> {
+            if (wasRunning) {
+                serverManager.stop(server);
+            }
+            serverManager.destroyCache(id);
+        });
     }
 
-    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
-    public ServerView get(Long id) {
+    public ListServerRow get(Long id) {
         ServerEntity server = getOrThrow(id);
-        return toView(server);
+        return toResponse(server);
     }
 
     @Transactional(readOnly = true)
-    public ConnectionInfo connectionInfo(Long id) {
+    public GetServerConnectionResponse connectionInfo(Long id) {
         ServerEntity server = getOrThrow(id);
         String host = publicHost(server.getHost());
         Protocol protocol = server.getProtocol();
         boolean tls = Boolean.TRUE.equals(server.getTlsEnabled());
         String example = buildExample(protocol, host, server.getPort(), tls);
-        return new ConnectionInfo(server.getProtocol().name(), host, server.getPort(), tls, example);
+        return new GetServerConnectionResponse(server.getProtocol().name(), host, server.getPort(), tls, example);
     }
 
     @Transactional(readOnly = true)
-    public ServerHealthView health(Long id) {
+    public GetServerHealthResponse health(Long id) {
         ServerEntity server = getOrThrow(id);
         boolean runtimeRunning = serverManager.isRunning(id);
         RuntimeServerStatus runtimeStatus = runtimeRunning ? RuntimeServerStatus.RUNNING : RuntimeServerStatus.STOPPED;
         long endpointCount = endpointRepository.countByServerId(id);
         long sceneCount = sceneRepository.countByServerId(id);
         List<ServerLimitation> limitations = new ArrayList<>();
-        List<ServerDiagnosticView> diagnostics = new ArrayList<>();
+        List<ServerDiagnosticResponse> diagnostics = new ArrayList<>();
         if (server.getProtocol() == Protocol.COAP) {
             limitations.add(ServerLimitation.COAP_ENDPOINT_CHANGES_REQUIRE_RESTART);
         }
@@ -329,38 +325,34 @@ public class ServerService {
         }
         boolean consistent = (server.getStatus() == ServerStatus.RUNNING) == runtimeRunning
                 && server.getStatus() != ServerStatus.STARTING;
-        return new ServerHealthView(server.getStatus(), runtimeStatus, consistent, endpointCount, sceneCount,
+        return new GetServerHealthResponse(server.getStatus(), runtimeStatus, consistent, endpointCount, sceneCount,
                 restartRequired, limitations, diagnostics);
     }
 
     @Transactional(readOnly = true)
-    public Page<ServerView> page(Long workspaceId, long page, long size, String protocol, String status,
-                                       String environment, String tag, String keyword, String sort, String direction) {
+    public Page<ListServerRow> page(ServerPageQuery query) {
+        Long workspaceId = query.workspaceId();
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
-        } else if (!SecurityUtils.isAdmin()) {
-            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        } else {
+            Asserts.isTrue(SecurityUtils.isAdmin(), MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         }
-        // native 查询排序经 JpaSort.unsafe 原样注入（带引号小写列名 + s. 别名）：
-        // 普通 Sort 属性会被 QueryUtils 拒绝引号片段，H2/PG 双方言下须精确列名匹配（见 ServerRepository.findPage）
-        String sortColumn = "name".equals(sort) || "protocol".equals(sort) || "status".equals(sort)
-                ? sort : "created_at";
-        Sort.Direction sortDirection = "asc".equalsIgnoreCase(direction) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        Pageable pageable = PageUtils.of(page, size,
+        String sortColumn = SORTABLE_COLUMNS.contains(query.sort()) ? query.sort() : DEFAULT_SORT_COLUMN;
+        Sort.Direction sortDirection = "asc".equalsIgnoreCase(query.direction()) ? Sort.Direction.ASC : Sort.Direction.DESC;
+        Pageable pageable = PageUtils.of(query.page(), query.size(),
                 JpaSort.unsafe(sortDirection, "s.\"" + sortColumn + "\"")
                         .and(JpaSort.unsafe(Sort.Direction.ASC, "s.\"id\"")));
-        ServerStatus serverStatus = StringUtils.isBlank(status) ? null : ServerStatus.valueOf(status);
-        Protocol serverProtocol = parseProtocol(protocol);
-        ServerEnvironment serverEnvironment = StringUtils.isBlank(environment) ? null : ServerEnvironment.valueOf(environment);
-        // native 查询枚举参数按 ordinal 绑定（native 不看 @Enumerated）：以 name() 字符串进 SQL
+        ServerStatus serverStatus = query.status();
+        Protocol serverProtocol = query.protocol();
+        ServerEnvironment serverEnvironment = query.environment();
         var result = serverRepository.findPage(serverProtocol == null ? null : serverProtocol.name(),
                 serverStatus == null ? null : serverStatus.name(),
                 serverEnvironment == null ? null : serverEnvironment.name(),
-                StringUtils.trimToNull(tag), SecurityUtils.isAdmin() ? null : workspaceId,
-                StringUtils.trimToNull(keyword), pageable);
+                StringUtils.trimToNull(query.tag()), SecurityUtils.isAdmin() ? null : workspaceId,
+                StringUtils.trimToNull(query.keyword()), pageable);
         Map<Long, String> userNames = resolveUserNames(result.getContent());
-        List<ServerView> views = result.getContent().stream()
-                .map(s -> toView(s, userNames.get(s.getUserId())))
+        List<ListServerRow> views = result.getContent().stream()
+                .map(s -> toResponse(s, userNames.get(s.getUserId())))
                 .collect(Collectors.toList());
         return new Page<>(views, result.getTotalElements());
     }
@@ -376,15 +368,13 @@ public class ServerService {
     }
 
     private void ensureNameAvailable(long workspaceId, String name, Long excludeId) {
-        if (serverRepository.countByUserIdAndName(workspaceId, name, excludeId) > 0) {
-            throw new ServiceException(MockxErrorCodeEnum.SERVER_NAME_EXISTS);
-        }
+        Asserts.isTrue(serverRepository.countByUserIdAndName(workspaceId, name, excludeId) == 0,
+                MockxErrorCodeEnum.SERVER_NAME_EXISTS);
     }
 
     private void ensurePortAvailable(Integer port, Long excludeId) {
-        if (serverRepository.countByPort(port, excludeId) > 0) {
-            throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE, String.valueOf(port));
-        }
+        Asserts.isTrue(serverRepository.countByPort(port, excludeId) == 0,
+                MockxErrorCodeEnum.PORT_IN_USE, String.valueOf(port));
     }
 
     private Protocol parseProtocol(String protocol) {
@@ -448,12 +438,12 @@ public class ServerService {
         });
     }
 
-    public ServerView toView(ServerEntity server) {
-        return toView(server, null);
+    public ListServerRow toResponse(ServerEntity server) {
+        return toResponse(server, null);
     }
 
-    private ServerView toView(ServerEntity server, String userName) {
-        return new ServerView(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
+    private ListServerRow toResponse(ServerEntity server, String userName) {
+        return new ListServerRow(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
                 server.getTags(), server.getProtocol(), server.getHost(), server.getPort(),
                 Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()),
                 server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()),
@@ -461,7 +451,7 @@ public class ServerService {
     }
 
     @Transactional
-    public ServerView clone(Long sourceId, String newName) {
+    public ListServerRow clone(Long sourceId, String newName) {
         ServerEntity source = getOrThrow(sourceId);
         Long workspaceId = source.getWorkspaceId();
         if (workspaceId != null) {
@@ -487,67 +477,90 @@ public class ServerService {
         clone.setPanelsJson(source.getPanelsJson());
         serverRepository.save(clone);
         audit(clone, AuditAction.CREATE);
+        cloneEndpoints(clone, endpointRepository.findByServerIdOrderByIdDesc(sourceId));
+        return toResponse(clone);
+    }
 
-        for (EndpointEntity endpoint : endpointRepository.findByServerIdOrderByIdDesc(sourceId)) {
-            EndpointEntity epClone = new EndpointEntity();
-            epClone.setServerId(clone.getId());
-            epClone.setName(endpoint.getName());
-            epClone.setRoute(endpoint.getRoute());
-            epClone.setRequestSchema(endpoint.getRequestSchema());
-            epClone.setResponseSchema(endpoint.getResponseSchema());
-            epClone.setResponseMode(endpoint.getResponseMode());
-            epClone.setScriptLanguage(endpoint.getScriptLanguage());
-            epClone.setScriptContent(endpoint.getScriptContent());
-            endpointRepository.save(epClone);
-            for (SceneEntity scene : sceneRepository.findByEndpointIdOrderByIdAsc(endpoint.getId())) {
-                SceneEntity sceneClone = new SceneEntity();
-                sceneClone.setEndpointId(epClone.getId());
-                sceneClone.setName(scene.getName());
-                sceneClone.setPriority(scene.getPriority());
-                sceneClone.setCondition(scene.getCondition());
-                sceneClone.setResponsePayload(scene.getResponsePayload());
-                sceneRepository.save(sceneClone);
+    private void cloneEndpoints(ServerEntity clone, List<EndpointEntity> sourceEndpoints) {
+        if (sourceEndpoints.isEmpty()) {
+            return;
+        }
+        List<Long> endpointIds = sourceEndpoints.stream().map(EndpointEntity::getId).collect(Collectors.toList());
+        Map<Long, List<SceneEntity>> scenesByEndpoint = new HashMap<>();
+        for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
+            scenesByEndpoint.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(scene);
+        }
+        for (EndpointEntity endpoint : sourceEndpoints) {
+            EndpointEntity epClone = cloneEndpoint(clone, endpoint);
+            for (SceneEntity scene : scenesByEndpoint.getOrDefault(endpoint.getId(), Collections.emptyList())) {
+                sceneRepository.save(cloneScene(epClone, scene));
             }
         }
-        return toView(clone);
+    }
+
+    private EndpointEntity cloneEndpoint(ServerEntity clone, EndpointEntity endpoint) {
+        EndpointEntity epClone = new EndpointEntity();
+        epClone.setServerId(clone.getId());
+        epClone.setName(endpoint.getName());
+        epClone.setRoute(endpoint.getRoute());
+        epClone.setRequestSchema(endpoint.getRequestSchema());
+        epClone.setResponseSchema(endpoint.getResponseSchema());
+        epClone.setResponseMode(endpoint.getResponseMode());
+        epClone.setScriptLanguage(endpoint.getScriptLanguage());
+        epClone.setScriptContent(endpoint.getScriptContent());
+        return endpointRepository.save(epClone);
+    }
+
+    private SceneEntity cloneScene(EndpointEntity endpoint, SceneEntity scene) {
+        SceneEntity sceneClone = new SceneEntity();
+        sceneClone.setEndpointId(endpoint.getId());
+        sceneClone.setName(scene.getName());
+        sceneClone.setPriority(scene.getPriority());
+        sceneClone.setCondition(scene.getCondition());
+        sceneClone.setResponsePayload(scene.getResponsePayload());
+        return sceneRepository.save(sceneClone);
     }
 
     @Transactional(readOnly = true)
-    public ServerExportView exportConfig(Long serverId) {
+    public ExportServerResponse exportConfig(Long serverId) {
         ServerEntity server = getOrThrow(serverId);
-        ServerConfig serverConfig = new ServerConfig(
+        ExportedServerConfig serverConfig = new ExportedServerConfig(
                 server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(),
                 server.getProtocol().name(), server.getHost(),
                 server.getPort(), server.getTlsEnabled(), server.getPanelsJson());
 
-        List<EndpointExportView> endpoints = new ArrayList<>();
-        for (EndpointEntity ep : endpointRepository.findByServerIdOrderByIdDesc(serverId)) {
-            List<SceneExportView> scenes = new ArrayList<>();
-            for (SceneEntity sc : sceneRepository.findByEndpointIdOrderByIdAsc(ep.getId())) {
-                scenes.add(new SceneExportView(sc.getName(), sc.getPriority(),
-                        sc.getCondition(), sc.getResponsePayload()));
+        List<EndpointEntity> endpoints = endpointRepository.findByServerIdOrderByIdDesc(serverId);
+        Map<Long, List<SceneEntity>> scenesByEndpoint = new HashMap<>();
+        if (!endpoints.isEmpty()) {
+            List<Long> endpointIds = endpoints.stream().map(EndpointEntity::getId).collect(Collectors.toList());
+            for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
+                scenesByEndpoint.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(scene);
             }
-            endpoints.add(new EndpointExportView(
-                    ep.getName(), ep.getRoute(), ep.getRequestSchema(), ep.getResponseSchema(),
-                    ep.getResponseMode() != null ? ep.getResponseMode().name() : ResponseMode.SCENE.name(),
-                    ep.getScriptLanguage(), ep.getScriptContent(), scenes));
         }
-        return new ServerExportView(serverConfig, endpoints);
+        List<EndpointExportResponse> exported = new ArrayList<>();
+        for (EndpointEntity ep : endpoints) {
+            exported.add(exportEndpoint(ep, scenesByEndpoint.getOrDefault(ep.getId(), Collections.emptyList())));
+        }
+        return new ExportServerResponse(serverConfig, exported);
+    }
+
+    private EndpointExportResponse exportEndpoint(EndpointEntity ep, List<SceneEntity> scenes) {
+        List<SceneExportResponse> exportedScenes = new ArrayList<>();
+        for (SceneEntity sc : scenes) {
+            exportedScenes.add(new SceneExportResponse(sc.getName(), sc.getPriority(),
+                    sc.getCondition(), sc.getResponsePayload()));
+        }
+        return new EndpointExportResponse(
+                ep.getName(), ep.getRoute(), ep.getRequestSchema(), ep.getResponseSchema(),
+                ep.getResponseMode() != null ? ep.getResponseMode().name() : ResponseMode.SCENE.name(),
+                ep.getScriptLanguage(), ep.getScriptContent(), exportedScenes);
     }
 
     @Transactional
-    public ServerView importConfig(Long workspaceId, ServerExportView config) {
-        if (workspaceId == null) {
-            throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
-        }
+    public ListServerRow importConfig(Long workspaceId, ExportServerResponse config) {
+        Asserts.isTrue(workspaceId != null, MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
-        // 前置校验：畸形导入（缺 server 段/名称/协议）返回 400 而非 500
-        if (config == null || config.getServer() == null
-                || StringUtils.isBlank(config.getServer().getName())
-                || config.getServer().getProtocol() == null) {
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
-        }
-        ServerConfig serverConfig = config.getServer();
+        ExportedServerConfig serverConfig = config.getServer();
         String name = serverConfig.getName();
         ensureNameAvailable(workspaceId, name, null);
         int port = findFreePort(serverConfig.getPort());
@@ -557,14 +570,7 @@ public class ServerService {
         server.setDescription(StringUtils.trimToNull(serverConfig.getDescription()));
         server.setEnvironment(serverConfig.getEnvironment() == null ? ServerEnvironment.DEVELOPMENT : serverConfig.getEnvironment());
         server.setTags(normalizeTags(serverConfig.getTags()));
-        Protocol protocol;
-        try {
-            protocol = Protocol.valueOf(serverConfig.getProtocol());
-        } catch (IllegalArgumentException e) {
-            // 协议白名单外（含已移除的 MQTT）显式 400，不落 BAD_REQUEST 笼统错误
-            throw new ServiceException(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
-        }
-        server.setProtocol(protocol);
+        server.setProtocol(parseProtocol(serverConfig.getProtocol()));
         server.setHost(normalizeHost(serverConfig.getHost()));
         server.setPort(port);
         server.setTlsEnabled(Boolean.TRUE.equals(serverConfig.getTlsEnabled()));
@@ -575,44 +581,68 @@ public class ServerService {
         serverRepository.save(server);
         audit(server, AuditAction.CREATE);
 
-        List<EndpointExportView> endpoints = config.getEndpoints();
-        if (endpoints != null) {
-            for (EndpointExportView epConfig : endpoints) {
-                EndpointEntity ep = new EndpointEntity();
-                ep.setServerId(server.getId());
-                ep.setName(epConfig.getName());
-                ep.setRoute(epConfig.getRoute());
-                ep.setRequestSchema(epConfig.getRequestSchema());
-                ep.setResponseSchema(epConfig.getResponseSchema());
-                ep.setResponseMode(epConfig.getResponseMode() != null ?
-                        ResponseMode.valueOf(epConfig.getResponseMode()) : ResponseMode.SCENE);
-                ep.setScriptLanguage(epConfig.getScriptLanguage());
-                ep.setScriptContent(epConfig.getScriptContent());
-                endpointRepository.save(ep);
-                List<SceneExportView> scenes = epConfig.getScenes();
-                if (scenes != null) {
-                    for (SceneExportView scConfig : scenes) {
-                        SceneEntity sc = new SceneEntity();
-                        sc.setEndpointId(ep.getId());
-                        sc.setName(scConfig.getName());
-                        sc.setPriority(scConfig.getPriority() != null ? scConfig.getPriority() : 0);
-                        sc.setCondition(scConfig.getCondition());
-                        sc.setResponsePayload(scConfig.getResponsePayload());
-                        sceneRepository.save(sc);
-                    }
-                }
-            }
+        importEndpoints(server, config.getEndpoints());
+        return toResponse(server);
+    }
+
+    private void importEndpoints(ServerEntity server, List<EndpointExportResponse> endpoints) {
+        if (endpoints == null) {
+            return;
         }
-        return toView(server);
+        for (EndpointExportResponse epConfig : endpoints) {
+            EndpointEntity ep = new EndpointEntity();
+            ep.setServerId(server.getId());
+            ep.setName(epConfig.getName());
+            ep.setRoute(epConfig.getRoute());
+            ep.setRequestSchema(epConfig.getRequestSchema());
+            ep.setResponseSchema(epConfig.getResponseSchema());
+            ep.setResponseMode(parseResponseMode(epConfig.getResponseMode()));
+            ep.setScriptLanguage(epConfig.getScriptLanguage());
+            ep.setScriptContent(epConfig.getScriptContent());
+            endpointRepository.save(ep);
+            importScenes(ep, epConfig.getScenes());
+        }
+    }
+
+    private void importScenes(EndpointEntity endpoint, List<SceneExportResponse> scenes) {
+        if (scenes == null) {
+            return;
+        }
+        for (SceneExportResponse scConfig : scenes) {
+            SceneEntity sc = new SceneEntity();
+            sc.setEndpointId(endpoint.getId());
+            sc.setName(scConfig.getName());
+            sc.setPriority(scConfig.getPriority() != null ? scConfig.getPriority() : 0);
+            sc.setCondition(scConfig.getCondition());
+            sc.setResponsePayload(scConfig.getResponsePayload());
+            sceneRepository.save(sc);
+        }
+    }
+
+    private ResponseMode parseResponseMode(String responseMode) {
+        if (responseMode == null || responseMode.isBlank()) {
+            return ResponseMode.SCENE;
+        }
+        try {
+            return ResponseMode.valueOf(responseMode);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(MockxErrorCodeEnum.RESPONSE_MODE_INVALID);
+        }
     }
 
     private int findFreePort(Integer preferred) {
-        int start = preferred != null ? preferred : 8080;
-        for (int p = start; p < start + 100; p++) {
-            if (serverRepository.countByPort(p, null) == 0) return p;
+        int start = preferred != null ? preferred : DEFAULT_PORT;
+        java.util.Set<Integer> occupied = serverRepository.findOccupiedPortsInRange(start, start + PREFERRED_PORT_SCAN_RANGE);
+        for (int p = start; p < start + PREFERRED_PORT_SCAN_RANGE; p++) {
+            if (!occupied.contains(p)) {
+                return p;
+            }
         }
-        for (int p = 9000; p < 10000; p++) {
-            if (serverRepository.countByPort(p, null) == 0) return p;
+        occupied = serverRepository.findOccupiedPortsInRange(FALLBACK_PORT_SCAN_START, FALLBACK_PORT_SCAN_END);
+        for (int p = FALLBACK_PORT_SCAN_START; p < FALLBACK_PORT_SCAN_END; p++) {
+            if (!occupied.contains(p)) {
+                return p;
+            }
         }
         throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE);
     }
@@ -635,9 +665,9 @@ public class ServerService {
         return new ArrayList<>(normalized);
     }
 
-    private ServerDiagnosticView diagnostic(ServerDiagnosticCode code, DiagnosticSeverity severity,
+    private ServerDiagnosticResponse diagnostic(ServerDiagnosticCode code, DiagnosticSeverity severity,
                                                 DiagnosticAction action) {
-        return new ServerDiagnosticView(code, severity, action);
+        return new ServerDiagnosticResponse(code, severity, action);
     }
 
     private void audit(ServerEntity server, AuditAction action) {

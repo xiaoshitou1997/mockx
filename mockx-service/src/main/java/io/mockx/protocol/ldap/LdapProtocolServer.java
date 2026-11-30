@@ -2,7 +2,6 @@ package io.mockx.protocol.ldap;
 
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.AbstractProtocolServer;
-import io.mockx.protocol.ProtocolConstants;
 import io.mockx.protocol.TlsSupport;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -17,6 +16,9 @@ import java.util.List;
 import java.util.Map;
 
 public class LdapProtocolServer extends AbstractProtocolServer {
+
+    private static final String DEFAULT_HOST = "0.0.0.0";
+
 
     private final LdapSessionManager sessionManager = new LdapSessionManager();
     private Channel channel;
@@ -45,7 +47,7 @@ public class LdapProtocolServer extends AbstractProtocolServer {
                     .childHandler(new LdapChannelInitializer(endpointRegistry, server.getId(), requestLogSink,
                             responseResolver, sslContext, sessionManager));
             String bindHost = StringUtils.isBlank(server.getHost())
-                    ? ProtocolConstants.DEFAULT_HOST : server.getHost().trim();
+                    ? DEFAULT_HOST : server.getHost().trim();
             channel = bootstrap.bind(bindHost, server.getPort()).sync().channel();
         } catch (Exception e) {
             shutdownGroups();

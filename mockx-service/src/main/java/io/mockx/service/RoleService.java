@@ -1,21 +1,20 @@
 package io.mockx.service;
 
-import io.mockx.common.error.CommonErrorCodeEnum;
-
-import io.mockx.dto.role.RoleView;
+import io.mockx.dto.role.ListRoleRow;
 import io.mockx.dto.role.UpdateRolePermissionsRequest;
 import io.mockx.entity.PermissionEntity;
+import io.mockx.enums.PermissionNodeType;
 import io.mockx.entity.RoleEntity;
-import io.mockx.enums.Permission;
-import io.mockx.common.error.ServiceException;
+import io.mockx.common.error.Asserts;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.PermissionRepository;
 import io.mockx.repository.RoleRepository;
 import io.mockx.repository.UserRepository;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -35,108 +34,88 @@ public class RoleService {
         this.userRepository = userRepository;
     }
 
-    /** 创建自定义角色：权限集从内置 Permission 枚举中选取，重名拒绝。 */
     @Transactional
-    public RoleView create(String name, String description, List<String> permissionCodes) {
-        String trimmed = name == null ? "" : name.trim();
-        if (trimmed.isEmpty()) throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
-        if (roleRepository.findByName(trimmed).isPresent()) throw new ServiceException(MockxErrorCodeEnum.ROLE_NAME_EXISTS);
-        Set<Permission> codes = parseCodes(permissionCodes);
+    public ListRoleRow create(String name, String description, List<String> permissionCodes) {
+        String trimmed = StringUtils.trimToEmpty(name);
+        Asserts.isTrue(roleRepository.findByName(trimmed).isEmpty(), MockxErrorCodeEnum.ROLE_NAME_EXISTS);
+        Set<String> codes = parseCodes(permissionCodes);
         RoleEntity role = new RoleEntity();
         role.setName(trimmed);
         role.setDescription(description);
         role.setSystem(false);
         role.setPermissions(new HashSet<>(permissionRepository.findByCodeIn(codes)));
-        if (role.getPermissions().size() != codes.size()) throw new ServiceException(MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
-        return toView(roleRepository.save(role));
+        Asserts.isTrue(role.getPermissions().size() == codes.size(), MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+        return toResponse(roleRepository.save(role));
     }
 
-    /** 重命名/改描述：系统内置角色（ADMIN/USER）不可重命名；被用户引用的旧名不可改（用户悬空）。 */
     @Transactional
-    public RoleView rename(Long id, String name, String description) {
-        RoleEntity role = roleRepository.findById(id).orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ROLE_NOT_FOUND));
-        if (Boolean.TRUE.equals(role.getSystem())) throw new ServiceException(MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
-        String trimmed = name == null ? "" : name.trim();
-        if (trimmed.isEmpty()) throw new ServiceException(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
+    public ListRoleRow rename(Long id, String name, String description) {
+        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), MockxErrorCodeEnum.ROLE_NOT_FOUND);
+        Asserts.isTrue(!Boolean.TRUE.equals(role.getSystem()), MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
+        String trimmed = StringUtils.trimToEmpty(name);
         if (!trimmed.equals(role.getName())) {
-            // rename 与 delete 同一引用保护口径：旧名仍被用户引用时禁止，防止存量用户 role 悬空失权
-            if (userRepository.countByRole(role.getName()) > 0) {
-                throw new ServiceException(MockxErrorCodeEnum.ROLE_IN_USE);
-            }
-            if (roleRepository.findByName(trimmed).isPresent()) {
-                throw new ServiceException(MockxErrorCodeEnum.ROLE_NAME_EXISTS);
-            }
+            Asserts.isTrue(userRepository.countByRole(role.getName()) == 0, MockxErrorCodeEnum.ROLE_IN_USE);
+            Asserts.isTrue(roleRepository.findByName(trimmed).isEmpty(), MockxErrorCodeEnum.ROLE_NAME_EXISTS);
         }
         role.setName(trimmed);
-        if (description != null) role.setDescription(description);
-        return toView(roleRepository.save(role));
+        if (description != null) {
+            role.setDescription(description);
+        }
+        return toResponse(roleRepository.save(role));
     }
 
-    /** 删除自定义角色：被用户引用时拒绝；系统内置角色不可删。 */
     @Transactional
     public void delete(Long id) {
-        RoleEntity role = roleRepository.findById(id).orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ROLE_NOT_FOUND));
-        if (Boolean.TRUE.equals(role.getSystem())) throw new ServiceException(MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
-        if (userRepository.countByRole(role.getName()) > 0) {
-            throw new ServiceException(MockxErrorCodeEnum.ROLE_IN_USE);
-        }
+        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), MockxErrorCodeEnum.ROLE_NOT_FOUND);
+        Asserts.isTrue(!Boolean.TRUE.equals(role.getSystem()), MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
+        Asserts.isTrue(userRepository.countByRole(role.getName()) == 0, MockxErrorCodeEnum.ROLE_IN_USE);
         roleRepository.delete(role);
     }
 
-    private Set<Permission> parseCodes(List<String> permissionCodes) {
-        Set<Permission> codes = new HashSet<>();
+    private Set<String> parseCodes(List<String> permissionCodes) {
+        Set<String> codes = new HashSet<>();
         if (permissionCodes != null) {
             for (String code : permissionCodes) {
-                try {
-                    codes.add(Permission.valueOf(code));
-                } catch (IllegalArgumentException ex) {
-                    throw new ServiceException(MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
-                }
+                Asserts.isTrue(code != null && !code.isBlank(), MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+                codes.add(code.trim());
             }
         }
         return codes;
     }
 
-    public List<RoleView> list() {
-        return roleRepository.findAll().stream().map(this::toView).collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public List<ListRoleRow> list() {
+        return roleRepository.findByOrderByIdAsc(PageRequest.of(0, RoleRepository.MAX_ROLE_COUNT))
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public List<String> permissions() {
-        List<String> codes = new ArrayList<>();
-        for (Permission permission : Permission.values()) {
-            codes.add(permission.name());
-        }
-        return codes;
+        return permissionRepository.findAllByOrderBySortOrderAscIdAsc(PageRequest.of(0, PermissionRepository.MAX_PERMISSION_COUNT)).stream()
+                .filter(point -> point.getNodeType() != PermissionNodeType.DIRECTORY)
+                .map(PermissionEntity::getCode)
+                .filter(code -> code != null)
+                .sorted()
+                .toList();
     }
 
     @Transactional
-    public RoleView updatePermissions(Long id, UpdateRolePermissionsRequest request) {
-        RoleEntity role = roleRepository.findById(id).orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.ROLE_NOT_FOUND));
-        // ADMIN 为系统内置超管角色，权限集不可变更（2026-09-15 裁决）
-        if (Boolean.TRUE.equals(role.getSystem()) && "ADMIN".equals(role.getName())) {
-            throw new ServiceException(MockxErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
-        }
-        Set<Permission> codes = new HashSet<>();
-        for (String code : request.getPermissions()) {
-            try {
-                codes.add(Permission.valueOf(code));
-            } catch (IllegalArgumentException ex) {
-                throw new ServiceException(MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
-            }
-        }
+    public ListRoleRow updatePermissions(Long id, UpdateRolePermissionsRequest request) {
+        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), MockxErrorCodeEnum.ROLE_NOT_FOUND);
+        Asserts.isTrue(!(Boolean.TRUE.equals(role.getSystem()) && "ADMIN".equals(role.getName())),
+                MockxErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
+        Set<String> codes = parseCodes(request.getPermissions());
         List<PermissionEntity> entities = permissionRepository.findByCodeIn(codes);
-        if (entities.size() != codes.size()) {
-            throw new ServiceException(MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
-        }
+        Asserts.isTrue(entities.size() == codes.size(), MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
         role.setPermissions(new HashSet<>(entities));
-        return toView(roleRepository.save(role));
+        return toResponse(roleRepository.save(role));
     }
 
-    private RoleView toView(RoleEntity role) {
+    private ListRoleRow toResponse(RoleEntity role) {
         List<String> permissions = role.getPermissions().stream()
-                .map(permission -> permission.getCode().name())
+                .map(permission -> permission.getCode())
                 .sorted()
                 .collect(Collectors.toList());
-        return new RoleView(role.getId(), role.getName(), role.getDescription(), role.getSystem(), permissions);
+        return new ListRoleRow(role.getId(), role.getName(), role.getDescription(), role.getSystem(), permissions);
     }
 }

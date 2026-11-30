@@ -1,8 +1,6 @@
 package io.mockx.repository;
 
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerEnvironment;
 import io.mockx.enums.ServerStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,7 +15,8 @@ import java.util.List;
 
 public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
 
-    /** 仪表盘名称映射投影：只取 id/name，不拉全字段实体（全表规模随业务增长）。 */
+    int MAX_SERVER_ROWS = 1000;
+
     interface ServerNameView {
         Long getId();
 
@@ -27,7 +26,9 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
     @Query("select s.id as id, s.name as name from ServerEntity s")
     List<ServerNameView> findAllNames();
 
-    /** 批量取名称投影：供列表页一次性映射，避免逐行单查（规范条款 22）。 */
+    @Query("select s.id as id, s.name as name from ServerEntity s")
+    List<ServerNameView> findAllNames(Pageable pageable);
+
     @Query("select s.id as id, s.name as name from ServerEntity s where s.id in :ids")
     List<ServerNameView> findNamesByIds(@Param("ids") Collection<Long> ids);
 
@@ -37,9 +38,23 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
     List<ServerEntity> findByUserAndStatus(@Param("workspaceId") Long workspaceId, @Param("status") ServerStatus status);
 
     @Query("select s from ServerEntity s "
+            + "where (:workspaceId is null or s.workspaceId = :workspaceId) "
+            + "and (:status is null or s.status = :status)")
+    Page<ServerEntity> findByUserAndStatus(@Param("workspaceId") Long workspaceId,
+                                           @Param("status") ServerStatus status,
+                                           Pageable pageable);
+
+    @Query("select s from ServerEntity s "
             + "where s.userId = :userId "
             + "and (:status is null or s.status = :status)")
     List<ServerEntity> findByOwnerUserIdAndStatus(@Param("userId") Long userId, @Param("status") ServerStatus status);
+
+    @Query("select s from ServerEntity s "
+            + "where s.userId = :userId "
+            + "and (:status is null or s.status = :status)")
+    Page<ServerEntity> findByOwnerUserIdAndStatus(@Param("userId") Long userId,
+                                                   @Param("status") ServerStatus status,
+                                                   Pageable pageable);
 
     @Query("select count(s) from ServerEntity s "
             + "where s.workspaceId = :workspaceId and s.name = :name "
@@ -52,11 +67,14 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
             + "where s.port = :port and (:excludeId is null or s.id <> :excludeId)")
     long countByPort(@Param("port") Integer port, @Param("excludeId") Long excludeId);
 
-    // native + 每参数显式 cast + 标识符显式小写引号：converter 属性（tags）在 Hibernate 7 JPQL 下被推断为
-    // bytea 绑定（lower(bytea) 不存在）；PG 对 (null 参数 is null) 无法推断占位符类型；H2 测试库（DATABASE_TO_LOWER）
-    // 表存小写而未加引号标识符折叠大写会 miss——引号小写在 PG/H2 双方言都精确命中。排序交由 Pageable 注入
-    // （Sort 属性用带引号列名，见 ServerService.page）
-    @Query(value = "select s.* from \"servers\" s "
+    @Query("select s.port from ServerEntity s where s.port >= :from and s.port < :to")
+    java.util.Set<Integer> findOccupiedPortsInRange(@Param("from") int from, @Param("to") int to);
+
+    @Query(value = "select s.\"id\", s.\"name\", s.\"description\", s.\"environment\", s.\"tags\", s.\"protocol\", "
+            + "s.\"host\", s.\"port\", s.\"tls_enabled\", s.\"cert_pem\", s.\"key_pem\", s.\"status\", "
+            + "s.\"restart_required\", s.\"user_id\", s.\"workspace_id\", s.\"source_template_id\", s.\"panels_json\", "
+            + "s.\"created_at\", s.\"updated_at\", s.\"created_by\", s.\"updated_by\" "
+            + "from \"servers\" s "
             + "where (cast(:protocol as text) is null or s.\"protocol\" = cast(:protocol as text)) "
             + "and (cast(:status as text) is null or s.\"status\" = cast(:status as text)) "
             + "and (cast(:environment as text) is null or s.\"environment\" = cast(:environment as text)) "

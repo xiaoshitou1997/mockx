@@ -1,5 +1,6 @@
 package io.mockx.protocol.diameter;
 
+import io.mockx.common.web.RequestContext;
 import io.mockx.protocol.fault.FaultActions;
 import io.mockx.enums.Protocol;
 import io.mockx.entity.EndpointEntity;
@@ -10,7 +11,6 @@ import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
 import io.mockx.protocol.log.RequestLogStatus;
-import io.mockx.protocol.diameter.codec.DiameterConstants;
 import io.mockx.protocol.diameter.codec.DiameterMessage;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelFutureListener;
@@ -21,10 +21,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/**
- * DIAMETER Peer 处理器：内置 CER/DWR/DPR 状态机，业务命令走 Endpoint 路由与 Scene 匹配。
- */
 public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMessage> {
+    public static final int CMD_CER = 257;
+    public static final int CMD_DWR = 280;
+    public static final int CMD_DPR = 282;
+    public static final int RESULT_SUCCESS = 2001;
+    public static final int RESULT_COMMAND_UNSUPPORTED = 3001;
+    public static final int RESULT_UNABLE_TO_DELIVER = 3002;
+
 
     private final EndpointRegistry endpointRegistry;
     private final long serverId;
@@ -68,12 +72,22 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, DiameterMessage message) {
+        String runId = UUID.randomUUID().toString();
+        RequestContext.beginTrace(runId);
+        try {
+            tracedChannelRead0(ctx, message);
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    protected void tracedChannelRead0(ChannelHandlerContext ctx, DiameterMessage message) {
         if (!message.isRequest()) {
             recordAnswer(message);
             return;
         }
         switch (message.getCommandCode()) {
-            case DiameterConstants.CMD_CER:
+            case DiameterPeerHandler.CMD_CER:
                 if (sessionManager != null) {
                     sessionManager.capabilities(ctx.channel(),
                             String.valueOf(message.avp("Origin-Host")),
@@ -81,10 +95,10 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
                 }
                 ctx.writeAndFlush(buildCapabilitiesAnswer(message));
                 break;
-            case DiameterConstants.CMD_DWR:
+            case DiameterPeerHandler.CMD_DWR:
                 ctx.writeAndFlush(buildWatchdogAnswer(message));
                 break;
-            case DiameterConstants.CMD_DPR:
+            case DiameterPeerHandler.CMD_DPR:
                 ctx.writeAndFlush(buildDisconnectAnswer(message))
                         .addListener(ChannelFutureListener.CLOSE);
                 break;
@@ -112,8 +126,8 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
         try {
             EndpointEntity endpoint = resolveEndpoint(message);
             if (endpoint == null) {
-                Map<String, Object> responsePayload = resultCodePayload(DiameterConstants.RESULT_COMMAND_UNSUPPORTED);
-                ctx.writeAndFlush(baseAnswer(message, DiameterConstants.RESULT_COMMAND_UNSUPPORTED));
+                Map<String, Object> responsePayload = resultCodePayload(DiameterPeerHandler.RESULT_COMMAND_UNSUPPORTED);
+                ctx.writeAndFlush(baseAnswer(message, DiameterPeerHandler.RESULT_COMMAND_UNSUPPORTED));
                 record(traceId, null, null, requestPayload, responsePayload,
                         RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
                 return;
@@ -122,8 +136,8 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
             ResponseResolution resolution = responseResolver.resolve(Protocol.DIAMETER, endpoint,
                     endpointRegistry.scenesOf(endpoint.getId()), requestPayload);
             if (!resolution.hasResponse()) {
-                Map<String, Object> responsePayload = resultCodePayload(DiameterConstants.RESULT_UNABLE_TO_DELIVER);
-                ctx.writeAndFlush(baseAnswer(message, DiameterConstants.RESULT_UNABLE_TO_DELIVER));
+                Map<String, Object> responsePayload = resultCodePayload(DiameterPeerHandler.RESULT_UNABLE_TO_DELIVER);
+                ctx.writeAndFlush(baseAnswer(message, DiameterPeerHandler.RESULT_UNABLE_TO_DELIVER));
                 record(traceId, endpointId, null, requestPayload, responsePayload,
                         RequestLogStatus.SCENE_MISS, null, startedNanos);
                 return;
@@ -182,7 +196,7 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
 
     @SuppressWarnings("unchecked")
     private DiameterMessage buildBusinessAnswer(DiameterMessage message, Map<String, Object> responsePayload) {
-        DiameterMessage responseMessage = baseAnswer(message, DiameterConstants.RESULT_SUCCESS);
+        DiameterMessage responseMessage = baseAnswer(message, DiameterPeerHandler.RESULT_SUCCESS);
         if (responsePayload == null) {
             return responseMessage;
         }
@@ -208,7 +222,7 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
     private DiameterMessage baseAnswer(DiameterMessage message, int resultCode) {
         DiameterMessage responseMessage = new DiameterMessage();
         responseMessage.setVersion(1);
-        responseMessage.setFlags(message.getFlags() & ~DiameterConstants.FLAG_REQUEST);
+        responseMessage.setFlags(message.getFlags() & ~DiameterMessage.FLAG_REQUEST);
         responseMessage.setCommandCode(message.getCommandCode());
         responseMessage.setApplicationId(message.getApplicationId());
         responseMessage.setHopByHopId(message.getHopByHopId());
@@ -223,7 +237,7 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
     }
 
     private DiameterMessage buildCapabilitiesAnswer(DiameterMessage message) {
-        DiameterMessage responseMessage = baseAnswer(message, DiameterConstants.RESULT_SUCCESS);
+        DiameterMessage responseMessage = baseAnswer(message, DiameterPeerHandler.RESULT_SUCCESS);
         responseMessage.putAvp("Host-IP-Address", "127.0.0.1");
         responseMessage.putAvp("Vendor-Id", 0L);
         responseMessage.putAvp("Product-Name", "MockX");
@@ -235,13 +249,13 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
     }
 
     private DiameterMessage buildWatchdogAnswer(DiameterMessage message) {
-        DiameterMessage responseMessage = baseAnswer(message, DiameterConstants.RESULT_SUCCESS);
+        DiameterMessage responseMessage = baseAnswer(message, DiameterPeerHandler.RESULT_SUCCESS);
         responseMessage.putAvp("Origin-State-Id", (long) (System.currentTimeMillis() / 1000));
         return responseMessage;
     }
 
     private DiameterMessage buildDisconnectAnswer(DiameterMessage message) {
-        return baseAnswer(message, DiameterConstants.RESULT_SUCCESS);
+        return baseAnswer(message, DiameterPeerHandler.RESULT_SUCCESS);
     }
 
     private EndpointEntity resolveEndpoint(DiameterMessage message) {

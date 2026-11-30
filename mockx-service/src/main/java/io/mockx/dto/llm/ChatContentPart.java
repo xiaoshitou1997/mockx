@@ -6,13 +6,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * OpenAI 兼容的多模态 content part：
- * text 形如 {"type":"text","text":"..."}；
- * image 形如 {"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}。
- * 注意：image_url 必须是对象（内含 url），且字段名须为 snake_case image_url——
- * 否则上游/litellm 解析 content["image_url"]["url"] 会失败（2026-09 功能测试发现）。
- */
 @Data
 @NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)

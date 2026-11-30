@@ -1,8 +1,8 @@
 package io.mockx;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.mockx.common.web.ApiResponse;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import io.mockx.common.web.Result;
 import io.mockx.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,9 +32,8 @@ class AgentIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
-    /** 建号走管理员路径 UserService.register（自注册端点已移除）；登录走 /api/auth/login 取会话。 */
     @Autowired
     private UserService userService;
 
@@ -51,7 +50,7 @@ class AgentIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"Use create_endpoint to create exactly one HTTP endpoint named Live Agent Test with method GET and path " + path + ". Do not create any other resources.\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(ApiResponse.SUCCESS_CODE));
+                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE));
 
         mockMvc.perform(get("/api/conversations/{id}/agent-runs/latest", conversationId)
                         .header(AUTHORIZATION, BEARER_PREFIX + token))

@@ -1,5 +1,6 @@
 package io.mockx.config;
 
+import org.springframework.data.domain.PageRequest;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.ServerStatus;
 import io.mockx.repository.ServerRepository;
@@ -12,9 +13,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Restores mock servers that were in the RUNNING state before the application restart.
- */
 @Component
 public class ServerStartupInitializer implements ApplicationRunner {
 
@@ -30,7 +28,8 @@ public class ServerStartupInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        List<ServerEntity> servers = serverRepository.findByUserAndStatus(null, ServerStatus.RUNNING);
+        List<ServerEntity> servers = serverRepository.findByUserAndStatus(null, ServerStatus.RUNNING,
+                PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS)).getContent();
         int success = 0;
         int failed = 0;
         for (ServerEntity server : servers) {

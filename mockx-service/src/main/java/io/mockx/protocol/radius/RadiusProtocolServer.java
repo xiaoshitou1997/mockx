@@ -12,9 +12,6 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * RADIUS UDP server: send/receive via DatagramSocket, secret read from the server's extended config (default testing123).
- */
 public class RadiusProtocolServer extends AbstractProtocolServer {
 
     private static final Logger log = LoggerFactory.getLogger(RadiusProtocolServer.class);
@@ -63,7 +60,7 @@ public class RadiusProtocolServer extends AbstractProtocolServer {
     }
 
     private void serve(RadiusRequestHandler handler) {
-        byte[] buffer = new byte[RadiusConstants.MAX_PACKET_LENGTH];
+        byte[] buffer = new byte[RadiusProtocol.MAX_PACKET_LENGTH];
         while (running.get()) {
             try {
                 DatagramPacket packet = new DatagramPacket(buffer, buffer.length);

@@ -1,5 +1,6 @@
 package io.mockx.protocol.http;
 
+import io.mockx.common.web.RequestContext;
 import io.mockx.enums.Protocol;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.util.JsonUtils;
@@ -12,9 +13,9 @@ import io.mockx.protocol.log.RequestLogSink;
 import io.mockx.protocol.log.RequestLogStatus;
 import io.netty.buffer.Unpooled;
 import org.apache.commons.lang3.StringUtils;
-import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
@@ -24,13 +25,13 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.codec.http.QueryStringDecoder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.InetSocketAddress;
-import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.io.InputStream;
-import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,9 +39,19 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.http.HttpMethod;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.AntPathMatcher;
+import org.springframework.util.StreamUtils;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
+
+    private static final Logger log = LoggerFactory.getLogger(HttpEndpointHandler.class);
+
+    private static final long PROXY_CONNECT_TIMEOUT_MILLIS = 5_000L;
+    private static final long PROXY_READ_TIMEOUT_MILLIS = 15_000L;
 
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
@@ -48,6 +59,20 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
     private final long serverId;
     private final RequestLogSink requestLogSink;
     private final EndpointResponseResolver responseResolver;
+    private final RestClient proxyClient = buildProxyClient();
+
+    private static RestClient buildProxyClient() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory() {
+            @Override
+            protected void prepareConnection(java.net.HttpURLConnection connection, String httpMethod) throws IOException {
+                super.prepareConnection(connection, httpMethod);
+                connection.setInstanceFollowRedirects(false);
+            }
+        };
+        factory.setConnectTimeout(java.time.Duration.ofMillis(PROXY_CONNECT_TIMEOUT_MILLIS));
+        factory.setReadTimeout(java.time.Duration.ofMillis(PROXY_READ_TIMEOUT_MILLIS));
+        return RestClient.builder().requestFactory(factory).build();
+    }
 
     public HttpEndpointHandler(EndpointRegistry endpointRegistry, long serverId, RequestLogSink requestLogSink) {
         this(endpointRegistry, serverId, requestLogSink, EndpointResponseResolver.SCENE_ONLY);
@@ -63,80 +88,107 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest message) {
+        String runId = UUID.randomUUID().toString();
+        RequestContext.beginTrace(runId);
+        try {
+            tracedChannelRead0(ctx, message);
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    protected void tracedChannelRead0(ChannelHandlerContext ctx, FullHttpRequest message) {
         QueryStringDecoder decoder = new QueryStringDecoder(message.uri());
         String method = message.method().name();
         String path = decoder.path();
-        String clientIp = clientIp(ctx);
         long startedNanos = System.nanoTime();
         String traceId = traceId(message);
-        Long endpointId = null;
-        Long sceneId = null;
 
-        Map<String, Object> requestPayload = buildRequestPayload(message, decoder, clientIp);
+        Map<String, Object> requestPayload;
+        try {
+            requestPayload = buildRequestPayload(message, decoder, clientIp(ctx));
+        } catch (IllegalArgumentException e) {
+            writeSimple(ctx, message, HttpResponseStatus.BAD_REQUEST, "Malformed JSON request body");
+            record(traceId, null, null, new LinkedHashMap<>(),
+                    simpleResponsePayload(400, "Malformed JSON request body"), RequestLogStatus.ERROR,
+                    e.getMessage(), startedNanos);
+            return;
+        }
         requestPayload.put("raw_path", path);
         requestPayload.put("method", method);
         requestPayload.put("path", path);
+        requestPayload.put("route", route(method, path));
+        try {
+            handleRequest(ctx, message, method, path, requestPayload, traceId, startedNanos);
+        } catch (Exception e) {
+            log.error("HTTP mock request failed: path={}, traceId={}", path, traceId, e);
+            writeSimple(ctx, message, HttpResponseStatus.INTERNAL_SERVER_ERROR, "Mock error");
+            record(traceId, null, null, requestPayload,
+                    simpleResponsePayload(500, "Mock error"), RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+        }
+    }
+
+    private void handleRequest(ChannelHandlerContext ctx, FullHttpRequest message, String method, String path,
+                               Map<String, Object> requestPayload, String traceId, long startedNanos) throws Exception {
+        ResolvedEndpoint re = resolveEndpoint(method, path);
+        if (re == null) {
+            writeSimple(ctx, message, HttpResponseStatus.NOT_FOUND, "No matching endpoint");
+            record(traceId, null, null, requestPayload,
+                    simpleResponsePayload(404, "No matching endpoint"), RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
+            return;
+        }
+        EndpointEntity endpoint = re.getEndpoint();
+        if (re.getPathVariables() != null && !re.getPathVariables().isEmpty()) {
+            requestPayload.put("path_variables", re.getPathVariables());
+        }
+        String validationError = HttpRequestSchemaValidator.validate(endpoint.getRequestSchema(), requestPayload);
+        if (validationError != null) {
+            writeSimple(ctx, message, HttpResponseStatus.BAD_REQUEST, validationError);
+            record(traceId, endpoint.getId(), null, requestPayload,
+                    simpleResponsePayload(400, validationError), RequestLogStatus.ERROR, validationError, startedNanos);
+            return;
+        }
+        writeResolved(ctx, message, endpoint, requestPayload, traceId, startedNanos);
+    }
+
+    private void writeResolved(ChannelHandlerContext ctx, FullHttpRequest message, EndpointEntity endpoint,
+                               Map<String, Object> requestPayload, String traceId, long startedNanos) throws Exception {
+        ResponseResolution resolution = responseResolver.resolve(Protocol.HTTP, endpoint,
+                endpointRegistry.scenesOf(endpoint.getId()), requestPayload);
+        if (!resolution.hasResponse()) {
+            Map<String, Object> proxied = proxy(endpoint, message);
+            if (proxied != null) {
+                writeSceneResponse(ctx, message, proxied);
+                record(traceId, endpoint.getId(), null, requestPayload, proxied,
+                        RequestLogStatus.MATCHED, "proxied", startedNanos);
+                return;
+            }
+            writeSimple(ctx, message, HttpResponseStatus.NOT_FOUND, "No matching scene");
+            record(traceId, endpoint.getId(), null, requestPayload,
+                    simpleResponsePayload(404, "No matching scene"), RequestLogStatus.SCENE_MISS, null, startedNanos);
+            return;
+        }
+        Long sceneId = resolution.getSceneId();
+        Map<String, Object> responsePayload = resolution.getResponsePayload();
+        long delayMs = FaultInjection.consumeDelay(responsePayload);
+        String fault = FaultInjection.consumeFault(responsePayload);
+        applyDelay(delayMs);
+        if (fault != null) {
+            applyFault(ctx, message, fault);
+            record(traceId, endpoint.getId(), sceneId, requestPayload, responsePayload,
+                    RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
+            return;
+        }
+        writeSceneResponse(ctx, message, responsePayload);
+        record(traceId, endpoint.getId(), sceneId, requestPayload, responsePayload,
+                RequestLogStatus.MATCHED, null, startedNanos);
+    }
+
+    private Map<String, Object> route(String method, String path) {
         Map<String, Object> route = new LinkedHashMap<>();
         route.put("method", method);
         route.put("path", path);
-        requestPayload.put("route", route);
-        try {
-            ResolvedEndpoint re = resolveEndpoint(method, path);
-            if (re == null) {
-                writeSimple(ctx, message, HttpResponseStatus.NOT_FOUND, "No matching endpoint");
-                record(traceId, null, null, requestPayload,
-                        simpleResponsePayload(404, "No matching endpoint"), RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
-                return;
-            }
-            EndpointEntity endpoint = re.getEndpoint();
-            endpointId = endpoint.getId();
-
-            if (re.getPathVariables() != null && !re.getPathVariables().isEmpty()) {
-                requestPayload.put("path_variables", re.getPathVariables());
-            }
-
-            String validationError = HttpRequestSchemaValidator.validate(endpoint.getRequestSchema(), requestPayload);
-            if (validationError != null) {
-                writeSimple(ctx, message, HttpResponseStatus.BAD_REQUEST, validationError);
-                record(traceId, endpointId, null, requestPayload,
-                        simpleResponsePayload(400, validationError), RequestLogStatus.ERROR, validationError, startedNanos);
-                return;
-            }
-
-            ResponseResolution resolution = responseResolver.resolve(Protocol.HTTP, endpoint,
-                    endpointRegistry.scenesOf(endpoint.getId()), requestPayload);
-            if (!resolution.hasResponse()) {
-                Map<String, Object> proxied = proxy(endpoint, message);
-                if (proxied != null) {
-                    writeSceneResponse(ctx, message, proxied);
-                    record(traceId, endpointId, null, requestPayload, proxied,
-                            RequestLogStatus.MATCHED, "proxied", startedNanos);
-                    return;
-                }
-                writeSimple(ctx, message, HttpResponseStatus.NOT_FOUND, "No matching scene");
-                record(traceId, endpointId, null, requestPayload,
-                        simpleResponsePayload(404, "No matching scene"), RequestLogStatus.SCENE_MISS, null, startedNanos);
-                return;
-            }
-            sceneId = resolution.getSceneId();
-            Map<String, Object> responsePayload = resolution.getResponsePayload();
-            long delayMs = FaultInjection.consumeDelay(responsePayload);
-            String fault = FaultInjection.consumeFault(responsePayload);
-            applyDelay(delayMs);
-            if (fault != null) {
-                applyFault(ctx, message, fault);
-                record(traceId, endpointId, sceneId, requestPayload, responsePayload,
-                        RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
-                return;
-            }
-            writeSceneResponse(ctx, message, responsePayload);
-            record(traceId, endpointId, sceneId, requestPayload, responsePayload,
-                    RequestLogStatus.MATCHED, null, startedNanos);
-        } catch (Exception e) {
-            writeSimple(ctx, message, HttpResponseStatus.INTERNAL_SERVER_ERROR, "Mock error");
-            record(traceId, endpointId, sceneId, requestPayload,
-                    simpleResponsePayload(500, "Mock error"), RequestLogStatus.ERROR, e.getMessage(), startedNanos);
-        }
+        return route;
     }
 
     private void record(String traceId, Long endpointId, Long sceneId,
@@ -186,14 +238,16 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
             return null;
         }
         String contentType = message.headers().get(HttpHeaderNames.CONTENT_TYPE, "");
-        if (contentType.contains("json")) {
-            try {
-                return JsonUtils.read(bodyText, Object.class);
-            } catch (Exception ignored) {
-                return bodyText;
-            }
+        if (!contentType.contains("json")) {
+            return bodyText;
         }
-        return bodyText;
+        try {
+            return JsonUtils.read(bodyText, Object.class);
+        } catch (Exception e) {
+            log.warn("HTTP request body declared as JSON could not be parsed: path={}, cause={}",
+                    message.uri(), e.getClass().getSimpleName());
+            throw new IllegalArgumentException("Request body is not valid JSON");
+        }
     }
 
     private ResolvedEndpoint resolveEndpoint(String method, String path) {
@@ -253,48 +307,63 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
             return null;
         }
         String target = String.valueOf(baseUrl).replaceAll("/+$", "") + request.uri();
-        HttpURLConnection connection = (HttpURLConnection) new URL(target).openConnection();
-        connection.setRequestMethod(request.method().name());
-        connection.setConnectTimeout(5000);
-        connection.setReadTimeout(15000);
+        URL targetUrl = new URL(target);
+        if (!isPublicHttpTarget(targetUrl)) {
+            log.warn("Proxy target rejected (non-public address): endpoint={}, host={}", endpoint.getId(), targetUrl.getHost());
+            return null;
+        }
+        RestClient.RequestBodySpec spec = proxyClient.method(HttpMethod.valueOf(request.method().name()))
+                .uri(targetUrl.toURI());
         for (Map.Entry<String, String> header : request.headers()) {
             String name = header.getKey();
             if (!HttpHeaderNames.HOST.contentEqualsIgnoreCase(name)
                     && !HttpHeaderNames.CONNECTION.contentEqualsIgnoreCase(name)
                     && !HttpHeaderNames.CONTENT_LENGTH.contentEqualsIgnoreCase(name)) {
-                connection.setRequestProperty(name, header.getValue());
+                spec.header(name, header.getValue());
             }
         }
         if (request.content().isReadable()) {
-            connection.setDoOutput(true);
-            connection.getOutputStream().write(io.netty.buffer.ByteBufUtil.getBytes(request.content()));
+            spec.body(ByteBufUtil.getBytes(request.content()));
         }
-
-        int status = connection.getResponseCode();
-        InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-        byte[] bytes = stream == null ? new byte[0] : readAll(stream);
-        Map<String, Object> headers = new LinkedHashMap<>();
-        for (Map.Entry<String, List<String>> header : connection.getHeaderFields().entrySet()) {
-            if (header.getKey() != null && header.getValue() != null && !header.getValue().isEmpty()) {
-                headers.put(header.getKey(), header.getValue().get(0));
-            }
+        try {
+            return spec.exchange((req, resp) -> {
+                byte[] bytes = StreamUtils.copyToByteArray(resp.getBody());
+                Map<String, Object> headers = new LinkedHashMap<>();
+                resp.getHeaders().forEach((name, values) -> {
+                    if (!values.isEmpty()) {
+                        headers.put(name, values.get(0));
+                    }
+                });
+                Map<String, Object> response = new LinkedHashMap<>();
+                response.put("status_code", resp.getStatusCode().value());
+                response.put("headers", headers);
+                response.put("body", new String(bytes, StandardCharsets.UTF_8));
+                return response;
+            });
+        } catch (RestClientResponseException e) {
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("status_code", e.getStatusCode().value());
+            response.put("headers", new LinkedHashMap<>());
+            response.put("body", e.getResponseBodyAsString());
+            return response;
         }
-        connection.disconnect();
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("status_code", status);
-        response.put("headers", headers);
-        response.put("body", new String(bytes, StandardCharsets.UTF_8));
-        return response;
     }
 
-    private byte[] readAll(InputStream stream) throws Exception {
-        try (InputStream input = stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                output.write(buffer, 0, read);
+    private static boolean isPublicHttpTarget(URL url) {
+        String protocol = url.getProtocol();
+        if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+            return false;
+        }
+        try {
+            for (java.net.InetAddress address : java.net.InetAddress.getAllByName(url.getHost())) {
+                if (address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress()
+                        || address.isAnyLocalAddress() || address.isMulticastAddress()) {
+                    return false;
+                }
             }
-            return output.toByteArray();
+            return true;
+        } catch (java.net.UnknownHostException e) {
+            return false;
         }
     }
 
@@ -333,12 +402,14 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
             ctx.writeAndFlush(responseMessage);
         } else {
             responseMessage.headers().set(HttpHeaderNames.CONNECTION, "close");
-            ctx.writeAndFlush(responseMessage).addListener(io.netty.channel.ChannelFutureListener.CLOSE);
+            ctx.writeAndFlush(responseMessage).addListener(ChannelFutureListener.CLOSE);
         }
     }
 
     private void applyDelay(long delayMs) {
-        if (delayMs <= 0) return;
+        if (delayMs <= 0) {
+            return;
+        }
         try {
             Thread.sleep(delayMs);
         } catch (InterruptedException e) {

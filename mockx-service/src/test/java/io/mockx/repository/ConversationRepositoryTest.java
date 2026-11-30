@@ -1,5 +1,7 @@
 package io.mockx.repository;
 
+import io.mockx.config.JpaAuditingConfig;
+
 import io.mockx.entity.ConversationEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.ConversationStatus;
@@ -8,14 +10,13 @@ import io.mockx.enums.ServerStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest(properties = {
-        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
-        "spring.jpa.properties.hibernate.globally_quoted_identifiers=true"
-})
+@DataJpaTest(properties = "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect")
+@Import(JpaAuditingConfig.class)
 class ConversationRepositoryTest {
 
     private static final long USER_ID = 2L;
@@ -29,15 +30,14 @@ class ConversationRepositoryTest {
     void searchExcludesConversationsWhoseServerWasDeleted() {
         Long liveServerId = saveServer("Live");
         saveConversation("Live conversation", liveServerId);
-        // Server 已删除（级联清理上线前遗留的孤儿会话）
         saveConversation("Orphan conversation", 999_999L);
 
         var result = conversationRepository.searchByUserId(
                 USER_ID, "", null, PageRequest.of(0, 10));
 
-        assertEquals(1, result.getTotalElements());
-        assertEquals(1, result.getContent().size());
-        assertEquals("Live conversation", result.getContent().get(0).getTitle());
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getContent().size()).isEqualTo(1);
+        assertThat(result.getContent().get(0).getTitle()).isEqualTo("Live conversation");
     }
 
     private Long saveServer(String name) {

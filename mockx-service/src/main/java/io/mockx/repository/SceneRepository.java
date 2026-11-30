@@ -7,19 +7,22 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
-import java.util.Collection;
 public interface SceneRepository extends JpaRepository<SceneEntity, Long> {
+
+    int MAX_SCENE_ROWS = 200;
 
     List<SceneEntity> findByEndpointIdOrderByIdAsc(Long endpointId);
 
-    /** Batch-fetch scenes by endpoint (eliminates per-endpoint single queries), ordered by id asc to keep ordering within each group stable. */
+    List<SceneEntity> findTop200ByEndpointIdOrderByIdAsc(Long endpointId);
+
     List<SceneEntity> findByEndpointIdInOrderByIdAsc(Collection<Long> endpointIds);
 
     Page<SceneEntity> findByEndpointId(Long endpointId, Pageable pageable);
 
-    void deleteByEndpointId(Long endpointId);
+    void deleteByEndpointIdIn(Collection<Long> endpointIds);
 
     long countByEndpointId(Long endpointId);
 

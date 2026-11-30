@@ -1,12 +1,12 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
 import io.mockx.common.web.Page;
 import io.mockx.dto.endpoint.CreateEndpointRequest;
-import io.mockx.dto.endpoint.EndpointView;
+import io.mockx.dto.endpoint.CreateEndpointResponse;
+import io.mockx.dto.endpoint.GetEndpointResponse;
+import io.mockx.dto.endpoint.ListEndpointRow;
 import io.mockx.dto.endpoint.UpdateEndpointRequest;
+import io.mockx.dto.endpoint.UpdateEndpointResponse;
 import io.mockx.service.EndpointService;
 
 import jakarta.validation.Valid;
@@ -18,11 +18,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 
-import java.util.List;
+import io.mockx.dto.endpoint.ListEndpointsRequest;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import io.swagger.v3.oas.annotations.Operation;
 
 @RestController
+@Validated
 public class EndpointController {
 
     private final EndpointService endpointService;
@@ -31,46 +35,49 @@ public class EndpointController {
         this.endpointService = endpointService;
     }
 
+    @Operation(summary = "在 Server 下创建 Endpoint")
     @PostMapping("/api/servers/{serverId}/endpoints")
-    @RequirePermission(Permission.ENDPOINT_MANAGE)
-    public ApiResponse<EndpointView> create(@PathVariable Long serverId,
-                                            @Valid @RequestBody CreateEndpointRequest request) {
-        return ApiResponse.ok(endpointService.create(serverId, request));
+    @PreAuthorize("hasAuthority('endpoint:page:create')")
+    public CreateEndpointResponse create(@PathVariable Long serverId,
+                                         @Valid @RequestBody CreateEndpointRequest request) {
+        return new CreateEndpointResponse(endpointService.create(serverId, request));
     }
 
+    @Operation(summary = "查询 Server 下的全部 Endpoint")
     @GetMapping("/api/servers/{serverId}/endpoints")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<Page<EndpointView>> list(@PathVariable Long serverId) {
-        // 子资源全量列表包固定分页结构（rows 全量、total=rows.size()，规模受业务约束，分页豁免见 HLD）
+    @PreAuthorize("hasAuthority('endpoint:page')")
+    public Page<ListEndpointRow> list(@PathVariable Long serverId) {
         var rows = endpointService.listByServer(serverId);
-        return ApiResponse.ok(new Page<>(rows, rows.size()));
+        return new Page<>(rows, rows.size());
     }
 
+    @Operation(summary = "分页查询 Server 下的 Endpoint")
     @GetMapping("/api/servers/{serverId}/endpoints/page")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<Page<EndpointView>> page(@PathVariable Long serverId,
-                                                      @RequestParam(defaultValue = "1") long page,
-                                                      @RequestParam(defaultValue = "10") long size) {
-        return ApiResponse.ok(endpointService.pageByServer(serverId, page, size));
+    @PreAuthorize("hasAuthority('endpoint:page')")
+    public Page<ListEndpointRow> page(@PathVariable Long serverId,
+                                                      @Valid @ModelAttribute ListEndpointsRequest request) {
+        return endpointService.pageByServer(serverId, request.page(), request.size());
     }
 
+    @Operation(summary = "查询 Endpoint 详情")
     @GetMapping("/api/endpoints/{id}")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<EndpointView> get(@PathVariable Long id) {
-        return ApiResponse.ok(endpointService.get(id));
+    @PreAuthorize("hasAuthority('endpoint:page')")
+    public GetEndpointResponse get(@PathVariable Long id) {
+        return new GetEndpointResponse(endpointService.get(id));
     }
 
+    @Operation(summary = "更新 Endpoint")
     @PutMapping("/api/endpoints/{id}")
-    @RequirePermission(Permission.ENDPOINT_MANAGE)
-    public ApiResponse<EndpointView> update(@PathVariable Long id,
-                                            @Valid @RequestBody UpdateEndpointRequest request) {
-        return ApiResponse.ok(endpointService.update(id, request));
+    @PreAuthorize("hasAuthority('endpoint:page:update')")
+    public UpdateEndpointResponse update(@PathVariable Long id,
+                                         @Valid @RequestBody UpdateEndpointRequest request) {
+        return new UpdateEndpointResponse(endpointService.update(id, request));
     }
 
+    @Operation(summary = "删除 Endpoint")
     @DeleteMapping("/api/endpoints/{id}")
-    @RequirePermission(Permission.ENDPOINT_MANAGE)
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    @PreAuthorize("hasAuthority('endpoint:page:delete')")
+    public void delete(@PathVariable Long id) {
         endpointService.delete(id);
-        return ApiResponse.ok();
     }
 }

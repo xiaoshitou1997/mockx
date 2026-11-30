@@ -1,5 +1,6 @@
 package io.mockx.service;
 
+import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.entity.ServerEntity;
 import io.mockx.enums.ServerStatus;
 import io.mockx.protocol.log.RequestLogSink;
@@ -7,50 +8,49 @@ import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
-import io.mockx.service.cache.ServerCacheManager;
-import io.mockx.service.store.ServerStoreManager;
+import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.store.ServerStoreRegistry;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 class ServerManagerTest {
 
     @Test
     void stopToleratesCacheCleanupFailure() {
         ServerStatusStore serverStatusStore = mock(ServerStatusStore.class);
-        ServerCacheManager cacheManager = mock(ServerCacheManager.class);
+        ServerCacheRegistry cacheManager = mock(ServerCacheRegistry.class);
         doThrow(new RuntimeException("redis down")).when(cacheManager).clear(anyLong());
         ServerManager manager = manager(mock(ServerRepository.class), serverStatusStore, cacheManager,
-                mock(ServerStoreManager.class));
+                mock(ServerStoreRegistry.class));
 
-        assertDoesNotThrow(() -> manager.stop(server(7L)));
+        assertThatCode(() -> manager.stop(server(7L))).doesNotThrowAnyException();
 
-        // 状态写入经 ServerStatusStore 独立小事务（REQUIRES_NEW），不再直连 repository
         verify(serverStatusStore).update(7L, ServerStatus.STOPPED);
     }
 
     @Test
     void destroyCacheToleratesRedisFailure() {
-        ServerCacheManager cacheManager = mock(ServerCacheManager.class);
-        ServerStoreManager storeManager = mock(ServerStoreManager.class);
+        ServerCacheRegistry cacheManager = mock(ServerCacheRegistry.class);
+        ServerStoreRegistry storeManager = mock(ServerStoreRegistry.class);
         doThrow(new RuntimeException("redis down")).when(cacheManager).evict(anyLong());
         ServerManager manager = manager(mock(ServerRepository.class), mock(ServerStatusStore.class), cacheManager,
                 storeManager);
 
-        assertDoesNotThrow(() -> manager.destroyCache(7L));
+        assertThatCode(() -> manager.destroyCache(7L)).doesNotThrowAnyException();
     }
 
     private static ServerManager manager(ServerRepository serverRepository,
                                          ServerStatusStore serverStatusStore,
-                                         ServerCacheManager cacheManager,
-                                         ServerStoreManager storeManager) {
+                                         ServerCacheRegistry cacheManager,
+                                         ServerStoreRegistry storeManager) {
         return new ServerManager(mock(EndpointRepository.class), mock(SceneRepository.class), serverRepository,
                 serverStatusStore, mock(RequestLogSink.class), mock(EndpointResponseResolver.class),
-                cacheManager, storeManager);
+                cacheManager, storeManager, TestAvpDefinitions.dictionary());
     }
 
     private static ServerEntity server(long id) {

@@ -1,20 +1,14 @@
 package io.mockx.enums;
 
-import io.mockx.protocol.ProtocolServer;
-import io.mockx.protocol.diameter.DiameterProtocolServer;
-import io.mockx.protocol.http.HttpProtocolServer;
-import io.mockx.protocol.snmp.SnmpProtocolServer;
-import io.mockx.protocol.coap.CoapProtocolServer;
-import io.mockx.protocol.websocket.WebSocketProtocolServer;
-import io.mockx.protocol.smpp.SmppProtocolServer;
-import io.mockx.protocol.ldap.LdapProtocolServer;
-import io.mockx.protocol.radius.RadiusProtocolServer;
+import io.mockx.common.i18n.I18nEnum;
 
+
+import java.util.Locale;
 import java.util.Map;
 
-public enum Protocol {
+public enum Protocol implements I18nEnum {
 
-    HTTP(HttpProtocolServer.class) {
+    HTTP {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             if (!sameText(routeA.get("method"), routeB.get("method"))) {
@@ -25,7 +19,7 @@ public enum Protocol {
             return pathA.equals(pathB);
         }
     },
-    SNMP(SnmpProtocolServer.class) {
+    SNMP {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             if (!sameText(routeA.get("pdu_type"), routeB.get("pdu_type"))) {
@@ -36,53 +30,48 @@ public enum Protocol {
             return oidA.equals(oidB) || oidA.startsWith(oidB + ".") || oidB.startsWith(oidA + ".");
         }
     },
-    DIAMETER(DiameterProtocolServer.class) {
+    DIAMETER {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             return toLong(routeA.get("command_code")) == toLong(routeB.get("command_code"))
                     && toLong(routeA.get("application_id")) == toLong(routeB.get("application_id"));
         }
     },
-    COAP(CoapProtocolServer.class) {
+    COAP {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             return sameText(routeA.get("method"), routeB.get("method"))
                     && sameText(routeA.get("path"), routeB.get("path"));
         }
     },
-    WEBSOCKET(WebSocketProtocolServer.class) {
+    WEBSOCKET {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             return sameText(routeA.get("path"), routeB.get("path"));
         }
     },
-    SMPP(SmppProtocolServer.class) {
+    SMPP {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             return sameText(routeA.get("command_id"), routeB.get("command_id"));
         }
     },
-    LDAP(LdapProtocolServer.class) {
+    LDAP {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             return sameText(routeA.get("operation"), routeB.get("operation"));
         }
     },
-    RADIUS(RadiusProtocolServer.class) {
+    RADIUS {
         @Override
         protected boolean routesOverlapInternal(Map<String, Object> routeA, Map<String, Object> routeB) {
             return sameText(routeA.get("code"), routeB.get("code"));
         }
     };
 
-    private final Class<? extends ProtocolServer> psClass;
-
-    Protocol(Class<? extends ProtocolServer> psClass) {
-        this.psClass = psClass;
-    }
-
-    public Class<? extends ProtocolServer> getPsClass() {
-        return psClass;
+    @Override
+    public String messageKey() {
+        return "status.protocol." + name().toLowerCase(Locale.ROOT);
     }
 
     public boolean routesOverlap(Map<String, Object> routeA, Map<String, Object> routeB) {

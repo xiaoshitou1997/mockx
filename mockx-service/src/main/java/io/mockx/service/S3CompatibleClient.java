@@ -1,91 +1,160 @@
 package io.mockx.service;
 
-import io.minio.MinioClient;
-import io.minio.BucketExistsArgs;
-import io.minio.GetObjectArgs;
-import io.minio.MakeBucketArgs;
-import io.minio.RemoveObjectArgs;
-import io.minio.PutObjectArgs;
 import io.mockx.config.OssProperties;
 import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-
-import org.springframework.util.StreamUtils;
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class S3CompatibleClient {
+
     private static final Logger log = LoggerFactory.getLogger(S3CompatibleClient.class);
 
-    private final OssProperties properties;
-    private final MinioClient minioClient;
+    private static final long CONNECT_TIMEOUT_MILLIS = 5_000L;
+    private static final long READ_TIMEOUT_MILLIS = 30_000L;
 
-    @Autowired
+    private final OssProperties properties;
+    private final RestClient restClient;
+    private final S3SigV4Signer signer;
+    private final AtomicBoolean bucketEnsured = new AtomicBoolean(false);
+
+    @org.springframework.beans.factory.annotation.Autowired
     public S3CompatibleClient(OssProperties properties) {
-        this(properties, null);
+        this(buildRestClient(), properties);
     }
 
-    S3CompatibleClient(OssProperties properties, MinioClient minioClient) {
+    S3CompatibleClient(RestClient restClient, OssProperties properties) {
         this.properties = properties;
-        this.minioClient = minioClient;
+        this.restClient = restClient;
+        this.signer = StringUtils.isAnyBlank(properties.getAccessKey(), properties.getSecretKey())
+                ? null
+                : new S3SigV4Signer(properties.getRegion(), properties.getAccessKey(), properties.getSecretKey());
+    }
+
+    private static RestClient buildRestClient() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofMillis(CONNECT_TIMEOUT_MILLIS));
+        factory.setReadTimeout(Duration.ofMillis(READ_TIMEOUT_MILLIS));
+        return RestClient.builder().requestFactory(factory).build();
     }
 
     public void put(String key, String contentType, byte[] bytes) {
+        requireConfigured();
         try {
-            MinioClient client = client();
-            ensureBucket(client);
-            client.putObject(PutObjectArgs.builder()
-                    .bucket(properties.getBucket())
-                    .object(key)
-                    .stream(new ByteArrayInputStream(bytes), bytes.length, -1)
-                    .contentType(contentType)
-                    .build());
+            ensureBucket();
+            exchange(HttpMethod.PUT, objectUri(key), bytes, contentType);
+            byte[] stored = exchange(HttpMethod.GET, objectUri(key), null, null);
+            if (stored == null || stored.length != bytes.length) {
+                throw new ServiceException(MockxErrorCodeEnum.OSS_WRITE_FAILED, key);
+            }
+        } catch (ServiceException e) {
+            throw e;
         } catch (Exception e) {
-            throw new ServiceException(MockxErrorCodeEnum.OSS_WRITE_FAILED, e.getMessage());
-        }
-    }
-
-    private void ensureBucket(MinioClient client) throws Exception {
-        if (!client.bucketExists(BucketExistsArgs.builder().bucket(properties.getBucket()).build())) {
-            client.makeBucket(MakeBucketArgs.builder().bucket(properties.getBucket()).build());
+            log.error("Object storage write failed: key={}", key, e);
+            throw new ServiceException(MockxErrorCodeEnum.OSS_WRITE_FAILED, key);
         }
     }
 
     public void remove(String key) {
         try {
-            client().removeObject(RemoveObjectArgs.builder()
-                    .bucket(properties.getBucket())
-                    .object(key)
-                    .build());
+            requireConfigured();
+            exchange(HttpMethod.DELETE, objectUri(key), null, null);
         } catch (Exception e) {
-            // 保留原始上传/解析错误给调用方，但清理失败必须记录（规范条款13：不吞异常）
             log.warn("S3 cleanup failed for object {}: {}", key, e.getMessage());
         }
     }
 
     public byte[] get(String key) {
-        try (InputStream input = client().getObject(GetObjectArgs.builder()
-                .bucket(properties.getBucket())
-                .object(key)
-                .build())) {
-            return StreamUtils.copyToByteArray(input);
+        requireConfigured();
+        try {
+            return exchange(HttpMethod.GET, objectUri(key), null, null);
+        } catch (ServiceException e) {
+            throw e;
         } catch (Exception e) {
-            throw new ServiceException(MockxErrorCodeEnum.OSS_READ_FAILED, e.getMessage());
+            log.error("Object storage read failed: key={}", key, e);
+            throw new ServiceException(MockxErrorCodeEnum.OSS_READ_FAILED, key);
         }
     }
 
-    private MinioClient client() {
-        String access = properties.getAccessKey();
-        String secret = properties.getSecretKey();
-        if (StringUtils.isBlank(properties.getBucket()) || StringUtils.isBlank(properties.getEndpoint()) || StringUtils.isBlank(access) || StringUtils.isBlank(secret))
+    private void ensureBucket() {
+        if (bucketEnsured.get()) {
+            return;
+        }
+        synchronized (bucketEnsured) {
+            if (bucketEnsured.get()) {
+                return;
+            }
+            URI bucketUri = bucketUri();
+            try {
+                exchange(HttpMethod.HEAD, bucketUri, null, null);
+            } catch (RestClientResponseException e) {
+                if (e.getStatusCode().value() == 404) {
+                    exchange(HttpMethod.PUT, bucketUri, null, null);
+                } else {
+                    throw e;
+                }
+            }
+            bucketEnsured.set(true);
+        }
+    }
+
+    private byte[] exchange(HttpMethod method, URI uri, byte[] payload, String contentType) {
+        Map<String, String> headers = signer.signedHeaders(method.name(), uri, payload, contentType, Instant.now());
+        RestClient.RequestBodySpec request = restClient.method(method).uri(uri);
+        for (Map.Entry<String, String> header : headers.entrySet()) {
+            if (!"host".equalsIgnoreCase(header.getKey())) {
+                request.header(header.getKey(), header.getValue());
+            }
+        }
+        if (payload != null) {
+            request.contentType(StringUtils.isBlank(contentType)
+                    ? MediaType.APPLICATION_OCTET_STREAM : MediaType.parseMediaType(contentType));
+            request.body(payload);
+        }
+        return request.retrieve().body(byte[].class);
+    }
+
+    private URI objectUri(String key) {
+        return URI.create(endpointBase() + "/" + properties.getBucket() + "/" + encodeKey(key));
+    }
+
+    private URI bucketUri() {
+        return URI.create(endpointBase() + "/" + properties.getBucket());
+    }
+
+    private String endpointBase() {
+        return properties.getEndpoint().replaceAll("/+$", "");
+    }
+
+    private static String encodeKey(String key) {
+        StringBuilder encoded = new StringBuilder();
+        for (String segment : key.split("/", -1)) {
+            if (encoded.length() > 0) {
+                encoded.append('/');
+            }
+            encoded.append(java.net.URLEncoder.encode(segment, java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("+", "%20"));
+        }
+        return encoded.toString();
+    }
+
+    private void requireConfigured() {
+        if (signer == null || StringUtils.isAnyBlank(properties.getBucket(), properties.getEndpoint())) {
             throw new ServiceException(MockxErrorCodeEnum.OSS_NOT_CONFIGURED);
-        return minioClient != null ? minioClient : MinioClient.builder().endpoint(properties.getEndpoint()).credentials(access, secret).build();
+        }
     }
 }

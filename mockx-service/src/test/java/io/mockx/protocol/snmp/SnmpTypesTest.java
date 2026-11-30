@@ -13,92 +13,98 @@ import org.snmp4j.smi.Opaque;
 import org.snmp4j.smi.TimeTicks;
 import org.snmp4j.smi.Variable;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SnmpTypesTest {
 
     @Test
     void errorStatusKnownNames() {
-        assertEquals(org.snmp4j.PDU.noError, SnmpTypes.errorStatus("noError"));
-        assertEquals(org.snmp4j.PDU.noSuchName, SnmpTypes.errorStatus("noSuchName"));
-        assertEquals(org.snmp4j.PDU.tooBig, SnmpTypes.errorStatus("tooBig"));
-        assertEquals(org.snmp4j.PDU.genErr, SnmpTypes.errorStatus("genErr"));
+        assertThat(SnmpTypes.errorStatus("noError")).isEqualTo(org.snmp4j.PDU.noError);
+        assertThat(SnmpTypes.errorStatus("noSuchName")).isEqualTo(org.snmp4j.PDU.noSuchName);
+        assertThat(SnmpTypes.errorStatus("tooBig")).isEqualTo(org.snmp4j.PDU.tooBig);
+        assertThat(SnmpTypes.errorStatus("genErr")).isEqualTo(org.snmp4j.PDU.genErr);
     }
 
     @Test
     void errorStatusNullReturnsNoError() {
-        assertEquals(org.snmp4j.PDU.noError, SnmpTypes.errorStatus(null));
+        assertThat(SnmpTypes.errorStatus(null)).isEqualTo(org.snmp4j.PDU.noError);
     }
 
     @Test
     void errorStatusUnknownReturnsGenErr() {
-        assertEquals(org.snmp4j.PDU.genErr, SnmpTypes.errorStatus("bogusError"));
+        assertThat(SnmpTypes.errorStatus("bogusError")).isEqualTo(org.snmp4j.PDU.genErr);
     }
 
     @Test
     void nullTypeDefaultsToOctetString() {
         Variable v = SnmpTypes.toVariable(null, "abc");
-        assertTrue(v instanceof OctetString);
-        assertEquals("abc", v.toString());
+        assertThat(v instanceof OctetString).isTrue();
+        assertThat(v.toString()).isEqualTo("abc");
     }
 
     @Test
     void nullValueDefaultsToEmpty() {
         OctetString v = (OctetString) SnmpTypes.toVariable("string", null);
-        assertEquals("", v.toString());
+        assertThat(v.toString()).isEqualTo("");
     }
 
     @Test
     void integerType() {
-        assertTrue(SnmpTypes.toVariable("INTEGER", "42") instanceof Integer32);
-        assertEquals(42, ((Integer32) SnmpTypes.toVariable("INTEGER", "42")).getValue());
-        assertEquals(0, ((Integer32) SnmpTypes.toVariable("INTEGER", "abc")).getValue());
+        assertThat(SnmpTypes.toVariable("INTEGER", "42") instanceof Integer32).isTrue();
+        assertThat(((Integer32) SnmpTypes.toVariable("INTEGER", "42")).getValue()).isEqualTo(42);
+    }
+
+    @Test
+    void integerTypeRejectsNonNumericValue() {
+        assertThatThrownBy(() -> SnmpTypes.toVariable("INTEGER", "abc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SNMP integer value is not a number");
     }
 
     @Test
     void objectIdentifierType() {
-        assertTrue(SnmpTypes.toVariable("OBJECT-IDENTIFIER", "1.3.6.1.2.1.1.1") instanceof OID);
+        assertThat(SnmpTypes.toVariable("OBJECT-IDENTIFIER", "1.3.6.1.2.1.1.1") instanceof OID).isTrue();
     }
 
     @Test
     void ipAddressType() {
-        assertTrue(SnmpTypes.toVariable("IPADDRESS", "127.0.0.1") instanceof IpAddress);
+        assertThat(SnmpTypes.toVariable("IPADDRESS", "127.0.0.1") instanceof IpAddress).isTrue();
     }
 
     @Test
     void timeticksType() {
-        assertTrue(SnmpTypes.toVariable("TIMETICKS", "1000") instanceof TimeTicks);
-        assertEquals(1000, ((TimeTicks) SnmpTypes.toVariable("TIMETICKS", "1000")).getValue());
+        assertThat(SnmpTypes.toVariable("TIMETICKS", "1000") instanceof TimeTicks).isTrue();
+        assertThat(((TimeTicks) SnmpTypes.toVariable("TIMETICKS", "1000")).getValue()).isEqualTo(1000);
     }
 
     @Test
     void counterGaugeCounter64Types() {
-        assertTrue(SnmpTypes.toVariable("COUNTER", "5") instanceof Counter32);
-        assertTrue(SnmpTypes.toVariable("GAUGE", "5") instanceof Gauge32);
-        assertTrue(SnmpTypes.toVariable("COUNTER64", "5") instanceof Counter64);
+        assertThat(SnmpTypes.toVariable("COUNTER", "5") instanceof Counter32).isTrue();
+        assertThat(SnmpTypes.toVariable("GAUGE", "5") instanceof Gauge32).isTrue();
+        assertThat(SnmpTypes.toVariable("COUNTER64", "5") instanceof Counter64).isTrue();
     }
 
     @Test
     void opaqueType() {
         Variable v = SnmpTypes.toVariable("OPAQUE", "hi");
-        assertTrue(v instanceof Opaque);
-        assertEquals("hi", new String((byte[]) ((Opaque) v).getValue()));
+        assertThat(v instanceof Opaque).isTrue();
+        assertThat(new String((byte[]) ((Opaque) v).getValue())).isEqualTo("hi");
     }
 
     @Test
     void bitsType() {
         OctetString v = (OctetString) SnmpTypes.toVariable("BITS", "0f");
-        assertEquals(1, v.length());
+        assertThat(v.length()).isEqualTo(1);
     }
 
     @Test
     void nullType() {
-        assertTrue(SnmpTypes.toVariable("NULL", "x") instanceof Null);
+        assertThat(SnmpTypes.toVariable("NULL", "x") instanceof Null).isTrue();
     }
 
     @Test
     void unknownTypeDefaultsToOctetString() {
-        assertTrue(SnmpTypes.toVariable("WEIRD", "v") instanceof OctetString);
+        assertThat(SnmpTypes.toVariable("WEIRD", "v") instanceof OctetString).isTrue();
     }
 }

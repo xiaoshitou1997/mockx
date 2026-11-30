@@ -1,7 +1,7 @@
 package io.mockx.service;
 
 import io.mockx.enums.Protocol;
-import io.mockx.dto.requestlog.RecordedStub;
+import io.mockx.dto.requestlog.RecordRequestResponse;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.entity.SceneEntity;
@@ -20,13 +20,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 @ExtendWith(MockitoExtension.class)
 class RequestRecordingServiceTest {
@@ -69,9 +68,9 @@ class RequestRecordingServiceTest {
         when(sceneRepository.save(any(SceneEntity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(serverService.getOrThrow(1L)).thenReturn(null);
 
-        RecordedStub stub = service().record(1L, 11L);
+        RecordRequestResponse stub = service().record(1L, 11L);
 
-        assertEquals(3L, stub.getEndpointId());
+        assertThat(stub.getEndpointId()).isEqualTo(3L);
         verify(serverManager).apply(null);
     }
 
@@ -87,12 +86,12 @@ class RequestRecordingServiceTest {
         when(sceneRepository.save(any(SceneEntity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(serverService.getOrThrow(1L)).thenReturn(null);
 
-        RecordedStub stub = service().record(1L, 11L);
+        RecordRequestResponse stub = service().record(1L, 11L);
 
-        assertEquals(8L, stub.getEndpointId());
+        assertThat(stub.getEndpointId()).isEqualTo(8L);
         org.mockito.ArgumentCaptor<EndpointEntity> captor = org.mockito.ArgumentCaptor.forClass(EndpointEntity.class);
         verify(endpointRepository).save(captor.capture());
-        assertEquals("POST /api/x", captor.getValue().getName());
+        assertThat(captor.getValue().getName()).isEqualTo("POST /api/x");
     }
 
     @Test
@@ -100,8 +99,9 @@ class RequestRecordingServiceTest {
         RequestLogEntity log = log(payloadWithRoute(), Protocol.HTTP, 2L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
-        ServiceException e = assertThrows(ServiceException.class, () -> service().record(1L, 11L));
-        assertEquals(MockxErrorCodeEnum.ONLY_RECORD_OWN_SERVER, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().record(1L, 11L), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ONLY_RECORD_OWN_SERVER);
     }
 
     @Test
@@ -117,9 +117,9 @@ class RequestRecordingServiceTest {
         when(sceneRepository.save(any(SceneEntity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(serverService.getOrThrow(1L)).thenReturn(null);
 
-        RecordedStub stub = service().record(1L, 11L);
+        RecordRequestResponse stub = service().record(1L, 11L);
 
-        assertEquals(6L, stub.getEndpointId());
+        assertThat(stub.getEndpointId()).isEqualTo(6L);
         verify(serverManager).apply(null);
     }
 
@@ -128,16 +128,18 @@ class RequestRecordingServiceTest {
         RequestLogEntity log = log(mapOf("body", "x"), Protocol.HTTP, 1L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
-        ServiceException e = assertThrows(ServiceException.class, () -> service().record(1L, 11L));
-        assertEquals(MockxErrorCodeEnum.NO_RECORDABLE_ROUTE, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().record(1L, 11L), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.NO_RECORDABLE_ROUTE);
     }
 
     @Test
     void recordThrowsWhenLogNotFound() {
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(99L)).thenReturn(Optional.empty());
-        ServiceException e = assertThrows(ServiceException.class, () -> service().record(1L, 99L));
-        assertEquals(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().record(1L, 99L), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
     @Test
@@ -155,11 +157,11 @@ class RequestRecordingServiceTest {
         org.mockito.ArgumentCaptor<SceneEntity> captor = org.mockito.ArgumentCaptor.forClass(SceneEntity.class);
         verify(sceneRepository).save(captor.capture());
         SceneEntity saved = captor.getValue();
-        assertEquals("recorded-11", saved.getName());
+        assertThat(saved.getName()).isEqualTo("recorded-11");
         Map<String, Object> condition = saved.getCondition();
-        assertNotNull(condition.get("route"));
-        assertTrue(condition.containsKey("query_params"));
-        assertTrue(condition.containsKey("body"));
+        assertThat(condition.get("route")).isNotNull();
+        assertThat(condition.containsKey("query_params")).isTrue();
+        assertThat(condition.containsKey("body")).isTrue();
     }
 
     private static Map<String, Object> mapOf(Object... entries) {

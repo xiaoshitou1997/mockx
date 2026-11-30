@@ -29,12 +29,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
 class SnmpCommandResponderTest {
@@ -77,11 +75,11 @@ class SnmpCommandResponderTest {
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 
         PDU resp = captor.getValue();
-        assertEquals(PDU.RESPONSE, resp.getType());
-        assertEquals("MockX", resp.get(0).getVariable().toString());
-        assertNotNull(logs);
-        assertEquals(RequestLogStatus.MATCHED, logs.get(logs.size() - 1).getStatus());
-        assertEquals(Protocol.SNMP, logs.get(logs.size() - 1).getProtocol());
+        assertThat(resp.getType()).isEqualTo(PDU.RESPONSE);
+        assertThat(resp.get(0).getVariable().toString()).isEqualTo("MockX");
+        assertThat(logs).isNotNull();
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
+        assertThat(logs.get(logs.size() - 1).getProtocol()).isEqualTo(Protocol.SNMP);
     }
 
     @Test
@@ -94,7 +92,7 @@ class SnmpCommandResponderTest {
 
         responder.processPdu(event(pdu, SnmpConstants.version2c));
 
-        assertEquals(RequestLogStatus.ENDPOINT_MISS, logs.get(logs.size() - 1).getStatus());
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.ENDPOINT_MISS);
     }
 
     @Test
@@ -107,7 +105,7 @@ class SnmpCommandResponderTest {
 
         responder.processPdu(event(pdu, SnmpConstants.version2c));
 
-        assertEquals(RequestLogStatus.SCENE_MISS, logs.get(logs.size() - 1).getStatus());
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.SCENE_MISS);
     }
 
     @Test
@@ -126,8 +124,8 @@ class SnmpCommandResponderTest {
                 captor.capture(), org.mockito.ArgumentMatchers.anyInt(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         PDU resp = captor.getValue();
-        assertEquals(org.snmp4j.PDU.noSuchName, resp.getErrorStatus());
-        assertEquals("1", logs.get(logs.size() - 1).getRequestPayload().get("version"));
+        assertThat(resp.getErrorStatus()).isEqualTo(org.snmp4j.PDU.noSuchName);
+        assertThat(logs.get(logs.size() - 1).getRequestPayload().get("version")).isEqualTo("1");
     }
 
     @Test
@@ -140,19 +138,19 @@ class SnmpCommandResponderTest {
 
         responder.processPdu(event(pdu, SnmpConstants.version2c));
 
-        assertEquals(RequestLogStatus.MATCHED, logs.get(logs.size() - 1).getStatus());
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
     }
 
     @Test
     void nullPduIsIgnored() throws Exception {
         responder.processPdu(event(null, SnmpConstants.version2c));
-        assertTrue(logs.isEmpty());
+        assertThat(logs.isEmpty()).isTrue();
     }
 
     @Test
     void emptyPduIsIgnored() throws Exception {
         responder.processPdu(event(new PDU(), SnmpConstants.version2c));
-        assertTrue(logs.isEmpty());
+        assertThat(logs.isEmpty()).isTrue();
     }
 
     private void applyEndpoint(String oid, String name, String pduType) {

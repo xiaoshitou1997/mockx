@@ -1,6 +1,5 @@
 package io.mockx.security;
 
-import io.mockx.enums.Permission;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,7 +17,7 @@ public class UserPrincipal {
     private Long userId;
     private String username;
     private String role;
-    private Set<Permission> permissions = new HashSet<>();
+    private Set<String> permissions = new HashSet<>();
 
     public UserPrincipal(Long userId, String username, String role) {
         this.userId = userId;
@@ -30,7 +29,7 @@ public class UserPrincipal {
         return "ADMIN".equals(role);
     }
 
-    public boolean hasPermission(Permission permission) {
+    public boolean hasPermission(String permission) {
         return permissions != null && permissions.contains(permission);
     }
 }

@@ -1,6 +1,8 @@
 package io.mockx.protocol.snmp;
 
 import java.nio.charset.StandardCharsets;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.snmp4j.PDU;
 import org.snmp4j.smi.Counter32;
 import org.snmp4j.smi.Counter64;
@@ -18,10 +20,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * SNMP SMI 类型与错误状态映射工具。
- */
 public final class SnmpTypes {
+
+    private static final Logger log = LoggerFactory.getLogger(SnmpTypes.class);
 
     private static final Map<String, Integer> ERROR_STATUS;
 
@@ -59,9 +60,6 @@ public final class SnmpTypes {
         return ERROR_STATUS.getOrDefault(name, PDU.genErr);
     }
 
-    /**
-     * 按类型名与值构造 SNMP4J Variable。
-     */
     public static Variable toVariable(String type, Object value) {
         String v = value == null ? "" : String.valueOf(value);
         if (type == null) {
@@ -97,7 +95,8 @@ public final class SnmpTypes {
         try {
             return Integer.parseInt(v.trim());
         } catch (NumberFormatException e) {
-            return 0;
+            log.warn("SNMP integer value is not a number: value={}", v);
+            throw new IllegalArgumentException("SNMP integer value is not a number: " + v, e);
         }
     }
 
@@ -105,7 +104,8 @@ public final class SnmpTypes {
         try {
             return Long.parseLong(v.trim());
         } catch (NumberFormatException e) {
-            return 0L;
+            log.warn("SNMP long value is not a number: value={}", v);
+            throw new IllegalArgumentException("SNMP long value is not a number: " + v, e);
         }
     }
 }

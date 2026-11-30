@@ -3,7 +3,15 @@ server:
 
 spring:
   application:
-    name: mockx
+    name: mockx-service
+  jackson:
+    # Jackson 3 全局定制统一走自动配置（业务代码不自建 mapper）：
+    # ISO-8601 字符串日期时间；未知字段宽容（Jackson 3 默认即 false，显式钉死契约）
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
   data:
     redis:
       host: ${MOCKX_REDIS_HOST:127.0.0.1}
@@ -27,7 +35,8 @@ spring:
     open-in-view: false
   flyway:
     # schema 全量版本化：V1__baseline.sql 为基线；存量库首启自动建立基线（baseline-on-migrate）
-    baseline-on-migrate: true
+    # 连字符 key：宽松绑定会丢失词界（BASELINEONMIGRATE），环境变量须在此显式声明
+    baseline-on-migrate: ${SPRING_FLYWAY_BASELINE_ON_MIGRATE:true}
     locations: classpath:db/migration
   security:
     oauth2:
@@ -52,8 +61,9 @@ spring:
           model: ${MOCKX_LLM_MODEL_ID:agnes-3.0-flash}
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      # 连字符 key：宽松绑定会丢失词界（MAXFILESIZE），环境变量须在此显式声明
+      max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE:20MB}
+      max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:20MB}
 
 mockx:
   app:
@@ -61,6 +71,16 @@ mockx:
   request-log:
     # 日志保留时长（小时）；环境变量覆盖走占位符显式声明
     retention-hours: ${MOCKX_REQUEST_LOG_RETENTION_HOURS:168}
+    # 过期日志定时清理周期（毫秒）；清理任务读本项，不在代码里写死周期
+    cleanup-interval-ms: ${MOCKX_REQUEST_LOG_CLEANUP_INTERVAL_MS:3600000}
+    executor:
+      # 请求日志落库线程池参数（连字符 key：环境变量须显式声明）
+      core-pool-size: ${MOCKX_REQUEST_LOG_EXECUTOR_CORE_POOL_SIZE:1}
+      max-pool-size: ${MOCKX_REQUEST_LOG_EXECUTOR_MAX_POOL_SIZE:4}
+      queue-capacity: ${MOCKX_REQUEST_LOG_EXECUTOR_QUEUE_CAPACITY:1000}
+  server-runtime:
+    cache-ttl-seconds: ${MOCKX_SERVER_CACHE_TTL_SECONDS:3600}
+    store-ttl-hours: ${MOCKX_SERVER_STORE_TTL_HOURS:24}
   cors:
     # 跨域来源白名单，仅显式配置时放行；默认空=不注册 CORS 映射（同源部署经 nginx/dev proxy）。禁止 * 与凭据并用
     allowed-origins: ${MOCKX_CORS_ALLOWED_ORIGINS:}
@@ -83,6 +103,9 @@ mockx:
     # 此处默认留空：presence 检查以空判定「未配置」（spring.ai 侧默认 unset 仅为占位）
     api-key: ${MOCKX_LLM_API_KEY:}
     read-timeout-ms: ${MOCKX_LLM_READ_TIMEOUT_MS:300000}
+    # 瞬时故障重试（429/503/传输失败）：指数退避 + 抖动 + 次数上限；参数错误/鉴权失败不重试
+    retry-max-attempts: ${MOCKX_LLM_RETRY_MAX_ATTEMPTS:3}
+    retry-backoff-ms: ${MOCKX_LLM_RETRY_BACKOFF_MS:500}
     context-summary-message-limit: ${MOCKX_LLM_CONTEXT_SUMMARY_MESSAGE_LIMIT:20}
     context-summary-recent-messages: ${MOCKX_LLM_CONTEXT_SUMMARY_RECENT_MESSAGES:8}
     model:
@@ -96,11 +119,13 @@ mockx:
     access-key: ${MOCKX_OSS_ACCESS_KEY:}
     secret-key: ${MOCKX_OSS_SECRET_KEY:}
     bucket: ${MOCKX_OSS_BUCKET:mockx}
+    region: ${MOCKX_OSS_REGION:us-east-1}
 
 springdoc:
   api-docs:
     # Machine-readable contract at /v3/api-docs; the UI is not exposed (no consumer)
-    enabled: true
+    # 连字符 key：宽松绑定会丢失词界（APIDOCS），环境变量须在此显式声明
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
 
 logging:
   level:
@@ -116,10 +141,19 @@ management:
       exposure:
         # 最小化放开：health（探针/交付门禁探活消费方：k8s/Compose healthcheck 与 FF_HEALTH_URL）
         # 与 api-docs（springdoc 机器可读契约，前端类型同步消费方：mockx-web 契约生成）；
+        # prometheus（Micrometer 指标消费方：运维监控台 Prometheus 抓取；需引入 micrometer-registry-prometheus 依赖）；
         # 每多开一个端点须写明消费方，默认不开（info 未接入监控台，不暴露）
-        include: health,api-docs
+        include: health,api-docs,prometheus
   endpoint:
     health:
       # 显式启用 readiness/liveness 探针（Compose/k8s 部署门禁用）
       probes:
         enabled: true
+      group:
+        # liveness 只反映进程内状态，不聚合任何外部依赖：基础设施抖动不得放大成容器重启风暴
+        liveness:
+          include: livenessState
+        # readiness 聚合关键依赖（数据库连接池等）：失败即摘除流量，恢复后自动回归，不重启进程
+        # readiness 同时是交付门禁探活地址（FF_HEALTH_URL / Compose healthcheck）
+        readiness:
+          include: readinessState,db

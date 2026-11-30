@@ -1,4 +1,9 @@
 package io.mockx.service;
+import org.junit.jupiter.api.BeforeAll;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
+import io.mockx.util.JsonUtils;
+import io.mockx.util.MatchUtils;
 
 import org.springframework.data.domain.Sort;
 import java.util.Optional;
@@ -6,7 +11,7 @@ import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.dto.scene.CreateSceneRequest;
-import io.mockx.dto.scene.SceneView;
+import io.mockx.dto.scene.ListSceneRow;
 import io.mockx.common.web.Page;
 import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
@@ -28,16 +33,25 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 @ExtendWith(MockitoExtension.class)
 class SceneServiceTest {
+    @BeforeAll
+    static void initMappers() {
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
 
     @Mock SceneRepository sceneRepository;
     @Mock EndpointService endpointService;
@@ -81,10 +95,10 @@ class SceneServiceTest {
 
         CreateSceneRequest request = new CreateSceneRequest();
         request.setName("sc"); request.setCondition(mapOf("env", "dev")); request.setResponsePayload(mapOf("payload", "x"));
-        SceneView view = service().create(1L, request);
+        ListSceneRow view = service().create(1L, request);
 
-        assertEquals(5L, view.getId());
-        assertEquals("sc", view.getName());
+        assertThat(view.getId()).isEqualTo(5L);
+        assertThat(view.getName()).isEqualTo("sc");
         verify(serverManager).apply(server);
         verify(auditLogService).record(5L, AuditAction.CREATE, AuditResourceType.SCENE, 5L, "sc");
     }
@@ -102,8 +116,9 @@ class SceneServiceTest {
 
         CreateSceneRequest request = new CreateSceneRequest();
         request.setName("sc"); request.setCondition(mapOf("env", "prod")); request.setResponsePayload(mapOf("p", 1));
-        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, request));
-        assertEquals(MockxErrorCodeEnum.SCENE_MATCH_CONFLICT, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().create(1L, request), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCENE_MATCH_CONFLICT);
     }
 
     @Test
@@ -117,8 +132,9 @@ class SceneServiceTest {
 
         CreateSceneRequest req = new CreateSceneRequest();
         req.setName("bad"); req.setCondition(mapOf("body", mapOf("unknown_field", 1))); req.setResponsePayload(mapOf("body", mapOf()));
-        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, req));
-        assertEquals(MockxErrorCodeEnum.SCHEMA_VIOLATION, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().create(1L, req), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCHEMA_VIOLATION);
     }
 
     @Test
@@ -134,8 +150,8 @@ class SceneServiceTest {
 
         CreateSceneRequest req = new CreateSceneRequest();
         req.setName("ok"); req.setCondition(mapOf("body", mapOf("name", "alice"))); req.setResponsePayload(mapOf("payload", 1));
-        SceneView view = service().create(1L, req);
-        assertEquals("ok", view.getName());
+        ListSceneRow view = service().create(1L, req);
+        assertThat(view.getName()).isEqualTo("ok");
         verify(serverManager).apply(server);
     }
 
@@ -151,15 +167,17 @@ class SceneServiceTest {
 
         CreateSceneRequest req = new CreateSceneRequest();
         req.setName("bad"); req.setCondition(mapOf("query_params", mapOf("bogus", 1))); req.setResponsePayload(mapOf("payload", 1));
-        ServiceException e = assertThrows(ServiceException.class, () -> service().create(1L, req));
-        assertEquals(MockxErrorCodeEnum.SCHEMA_VIOLATION, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().create(1L, req), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCHEMA_VIOLATION);
     }
 
     @Test
     void getThrowsWhenSceneMissing() {
         when(sceneRepository.findById(7L)).thenReturn(Optional.empty());
-        ServiceException e = assertThrows(ServiceException.class, () -> service().get(7L));
-        assertEquals(MockxErrorCodeEnum.SCENE_NOT_FOUND, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().get(7L), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCENE_NOT_FOUND);
     }
 
     @Test
@@ -192,9 +210,9 @@ class SceneServiceTest {
         when(sceneRepository.findByEndpointId(1L, pageable))
                 .thenReturn(new PageImpl<>(Collections.singletonList(scene), pageable, 1));
 
-        Page<SceneView> result = service().pageByEndpoint(1L, 1, 10);
+        Page<ListSceneRow> result = service().pageByEndpoint(1L, 1, 10);
 
-        assertEquals(50, result.getRows().get(0).getPriority());
+        assertThat(result.getRows().get(0).getPriority()).isEqualTo(50);
         verify(sceneRepository).findByEndpointId(1L, pageable);
     }
 

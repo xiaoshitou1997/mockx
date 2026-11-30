@@ -15,12 +15,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
 class ScriptResponseResolverTest {
@@ -40,8 +38,8 @@ class ScriptResponseResolverTest {
         ScriptResponseResolver resolver = new ScriptResponseResolver(scriptEngineService);
         ResponseResolution result = resolver.resolve(Protocol.HTTP, endpoint, scenes, request);
 
-        assertEquals(9L, result.getSceneId());
-        assertEquals("from-scene", result.getResponsePayload().get("body"));
+        assertThat(result.getSceneId()).isEqualTo(9L);
+        assertThat(result.getResponsePayload().get("body")).isEqualTo("from-scene");
         verify(scriptEngineService, never()).execute(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
@@ -62,9 +60,9 @@ Map<String, Object> scriptResult = mapOf("status_code", 200, "body", "ran");
         ScriptResponseResolver resolver = new ScriptResponseResolver(scriptEngineService);
         ResponseResolution result = resolver.resolve(Protocol.HTTP, endpoint, Collections.emptyList(), new LinkedHashMap<>());
 
-        assertNull(result.getSceneId());
-        assertEquals(scriptResult, result.getResponsePayload());
-        assertTrue(result.hasResponse());
+        assertThat(result.getSceneId()).isNull();
+        assertThat(result.getResponsePayload()).isEqualTo(scriptResult);
+        assertThat(result.hasResponse()).isTrue();
     }
 
     private static Map<String, Object> mapOf(Object... kvs) {

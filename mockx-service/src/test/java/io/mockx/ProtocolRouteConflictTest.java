@@ -6,49 +6,38 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ProtocolRouteConflictTest {
 
     @Test
     void httpRequiresSameMethodAndNormalizedPath() {
-        assertTrue(Protocol.HTTP.routesOverlap(route("method", "GET", "path", "/users/{id}"),
-                route("method", "get", "path", "/users/{name}")));
-        assertFalse(Protocol.HTTP.routesOverlap(route("method", "GET", "path", "/users"),
-                route("method", "POST", "path", "/users")));
+        assertThat(Protocol.HTTP.routesOverlap(route("method", "GET", "path", "/users/{id}"), route("method", "get", "path", "/users/{name}"))).isTrue();
+        assertThat(Protocol.HTTP.routesOverlap(route("method", "GET", "path", "/users"), route("method", "POST", "path", "/users"))).isFalse();
     }
 
     @Test
     void snmpDetectsOverlappingOidTrees() {
-        assertTrue(Protocol.SNMP.routesOverlap(route("pdu_type", "GET", "oid", "1.3.6"),
-                route("pdu_type", "get", "oid", "1.3.6.1")));
-        assertFalse(Protocol.SNMP.routesOverlap(route("pdu_type", "GET", "oid", "1.3.6"),
-                route("pdu_type", "SET", "oid", "1.3.6")));
+        assertThat(Protocol.SNMP.routesOverlap(route("pdu_type", "GET", "oid", "1.3.6"), route("pdu_type", "get", "oid", "1.3.6.1"))).isTrue();
+        assertThat(Protocol.SNMP.routesOverlap(route("pdu_type", "GET", "oid", "1.3.6"), route("pdu_type", "SET", "oid", "1.3.6"))).isFalse();
     }
 
     @Test
     void diameterRequiresSameCommandAndApplication() {
-        assertTrue(Protocol.DIAMETER.routesOverlap(route("command_code", 257, "application_id", "0"),
-                route("command_code", "257", "application_id", 0)));
-        assertFalse(Protocol.DIAMETER.routesOverlap(route("command_code", 257, "application_id", 0),
-                route("command_code", 258, "application_id", 0)));
+        assertThat(Protocol.DIAMETER.routesOverlap(route("command_code", 257, "application_id", "0"), route("command_code", "257", "application_id", 0))).isTrue();
+        assertThat(Protocol.DIAMETER.routesOverlap(route("command_code", 257, "application_id", 0), route("command_code", 258, "application_id", 0))).isFalse();
     }
 
     @Test
     void coapRequiresMethodAndPathRouteKeys() {
-        assertTrue(Protocol.COAP.routesOverlap(route("method", "GET", "path", "/sensors/1"),
-                route("method", "get", "path", "/sensors/1")));
-        assertFalse(Protocol.COAP.routesOverlap(route("method", "GET", "path", "/sensors/1"),
-                route("method", "POST", "path", "/sensors/1")));
+        assertThat(Protocol.COAP.routesOverlap(route("method", "GET", "path", "/sensors/1"), route("method", "get", "path", "/sensors/1"))).isTrue();
+        assertThat(Protocol.COAP.routesOverlap(route("method", "GET", "path", "/sensors/1"), route("method", "POST", "path", "/sensors/1"))).isFalse();
     }
 
     @Test
     void smppRequiresSameCommandId() {
-        assertTrue(Protocol.SMPP.routesOverlap(route("command_id", "submit_sm"),
-                route("command_id", "SUBMIT_SM")));
-        assertFalse(Protocol.SMPP.routesOverlap(route("command_id", "submit_sm"),
-                route("command_id", "query_sm")));
+        assertThat(Protocol.SMPP.routesOverlap(route("command_id", "submit_sm"), route("command_id", "SUBMIT_SM"))).isTrue();
+        assertThat(Protocol.SMPP.routesOverlap(route("command_id", "submit_sm"), route("command_id", "query_sm"))).isFalse();
     }
 
     private Map<String, Object> route(Object... entries) {

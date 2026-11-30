@@ -10,13 +10,13 @@ import org.mockito.ArgumentCaptor;
 
 import java.nio.charset.StandardCharsets;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class FaultActionsTest {
 
@@ -54,7 +54,7 @@ class FaultActionsTest {
 
         ArgumentCaptor<ByteBuf> captor = ArgumentCaptor.forClass(ByteBuf.class);
         verify(ctx).writeAndFlush(captor.capture());
-        assertEquals(64, captor.getValue().readableBytes());
+        assertThat(captor.getValue().readableBytes()).isEqualTo(64);
     }
 
     @Test
@@ -67,6 +67,6 @@ class FaultActionsTest {
 
         ArgumentCaptor<ByteBuf> captor = ArgumentCaptor.forClass(ByteBuf.class);
         verify(ctx).writeAndFlush(captor.capture());
-        assertEquals(64, captor.getValue().readableBytes());
+        assertThat(captor.getValue().readableBytes()).isEqualTo(64);
     }
 }

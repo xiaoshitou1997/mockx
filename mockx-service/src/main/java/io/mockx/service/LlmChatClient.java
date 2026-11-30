@@ -13,6 +13,8 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.util.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -27,26 +29,25 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Service;
-import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.io.InterruptedIOException;
+
 import org.springframework.util.MimeType;
-/**
- * Unified exit point for LLM calls (Spring AI OpenAiChatModel, pointing at the LiteLLM gateway or any OpenAI-compatible endpoint).
- * Tool calls use "framework internal execution disabled + our own explicit tool loop": per-tool interception for AgentRun
- * (recording / cancellation / BLOCKED state) is carried by MockxAgentTools; Spring AI's automatic tool execution does not fit (deviation recorded in the delivery notes).
- * Externally, the product ChatCompletion* DTOs remain the currency; the ConversationService tool loop needs no awareness of the transport layer.
- */
+
 @Service
 public class LlmChatClient {
+
+    private static final Logger log = LoggerFactory.getLogger(LlmChatClient.class);
 
     private final OpenAiChatModel chatModel;
     private final LlmProperties properties;
@@ -78,14 +79,95 @@ public class LlmChatClient {
             throw new ServiceException(MockxErrorCodeEnum.LLM_API_KEY_MISSING);
         }
         Prompt prompt = toPrompt(history, tools);
-        ChatResponse response;
-        try {
-            response = chatModel.call(prompt);
-        } catch (RestClientResponseException | ResourceAccessException e) {
-            // Upstream rate limiting (429) / gateway errors (5xx) / read timeouts / disconnects are uniformly converted to business errors, avoiding an unhandled-exception 500
-            throw new ServiceException(MockxErrorCodeEnum.LLM_UPSTREAM_ERROR);
+        int maxAttempts = Math.max(1, properties.getRetryMaxAttempts());
+        ServiceException lastFailure = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                return toProductResponse(chatModel.call(prompt));
+            } catch (RuntimeException e) {
+                ServiceException mapped = mapUpstreamFailure(e);
+                if (!isTransientUpstream(e) || attempt == maxAttempts) {
+                    throw mapped;
+                }
+                lastFailure = mapped;
+                sleepBeforeRetry(attempt);
+            }
         }
-        return toProductResponse(response);
+        throw lastFailure;
+    }
+
+    private boolean isTransientUpstream(RuntimeException error) {
+        RestClientResponseException http = findCause(error, RestClientResponseException.class);
+        if (http != null) {
+            int status = http.getStatusCode().value();
+            return status == 429 || status >= 500;
+        }
+        return findCause(error, ResourceAccessException.class) != null;
+    }
+
+    private void sleepBeforeRetry(int attempt) {
+        long base = Math.max(0L, properties.getRetryBackoffMs()) * (1L << (attempt - 1));
+        long jitter = java.util.concurrent.ThreadLocalRandom.current().nextLong(Math.max(1L, base / 2));
+        try {
+            Thread.sleep(base + jitter);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServiceException(MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
+        }
+    }
+
+    private ServiceException mapUpstreamFailure(RuntimeException error) {
+        RestClientResponseException http = findCause(error, RestClientResponseException.class);
+        if (http != null) {
+            int status = http.getStatusCode().value();
+            MockxErrorCodeEnum code = httpErrorCode(status);
+            log.error("LLM upstream request failed: status={}, code={}", status, code.code());
+            return new ServiceException(code);
+        }
+        ResourceAccessException transport = findCause(error, ResourceAccessException.class);
+        if (transport != null) {
+            MockxErrorCodeEnum code = isTimeout(transport) ? MockxErrorCodeEnum.LLM_UPSTREAM_TIMEOUT
+                    : MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE;
+            log.error("LLM upstream transport failure: code={}, cause={}", code.code(), rootCauseName(transport));
+            return new ServiceException(code);
+        }
+        log.error("LLM upstream call failed unexpectedly: cause={}", rootCauseName(error));
+        return new ServiceException(MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
+    }
+
+    private MockxErrorCodeEnum httpErrorCode(int status) {
+        if (status == 429) {
+            return MockxErrorCodeEnum.LLM_UPSTREAM_RATE_LIMITED;
+        }
+        if (status == 401 || status == 403) {
+            return MockxErrorCodeEnum.LLM_UPSTREAM_AUTH_FAILED;
+        }
+        return MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE;
+    }
+
+    private <T extends Throwable> T findCause(Throwable error, Class<T> type) {
+        Throwable current = error;
+        while (current != null) {
+            if (type.isInstance(current)) {
+                return type.cast(current);
+            }
+            current = current.getCause() == current ? null : current.getCause();
+        }
+        return null;
+    }
+
+    private boolean isTimeout(Throwable error) {
+        return findCause(error, SocketTimeoutException.class) != null
+                || findCause(error, HttpTimeoutException.class) != null
+                || findCause(error, InterruptedIOException.class) != null;
+    }
+
+    private String rootCauseName(Throwable error) {
+        Throwable current = error;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current.getClass().getSimpleName();
     }
 
     private String extractContent(ChatCompletionResponse response) {
@@ -95,8 +177,6 @@ public class LlmChatClient {
         ChatCompletionMessage message = response.getChoices().get(0).getMessage();
         return message == null ? null : message.getContent();
     }
-
-    // ── Request side: product messages → Spring AI messages ──
 
     private Prompt toPrompt(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
         Map<String, String> toolNamesById = toolNamesById(history);
@@ -121,7 +201,6 @@ public class LlmChatClient {
         }
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
         if (tools != null && !tools.isEmpty()) {
-            // Declare tool schemas only: 2.1 calls the ChatModel directly without executing tools, returning raw tool_calls for the MockX Agent loop to orchestrate
             options.toolCallbacks(toSchemaOnlyCallbacks(tools));
         }
         return new Prompt(messages, options.build());
@@ -161,16 +240,21 @@ public class LlmChatClient {
         }
     }
 
-    /** A data URL looks like data:image/png;base64,xxx; non-base64 data URLs are treated as a business failure. */
     private Media toMedia(String dataUrl) {
         int comma = dataUrl.indexOf(',');
         String header = comma > 0 ? dataUrl.substring(0, comma) : "";
         String payload = comma > 0 ? dataUrl.substring(comma + 1) : "";
         if (!header.contains(";base64") || payload.isEmpty()) {
-            throw new ServiceException(MockxErrorCodeEnum.LLM_NO_VISION);
+            throw new ServiceException(MockxErrorCodeEnum.LLM_IMAGE_PAYLOAD_INVALID);
         }
         String mimeType = header.substring(5, header.indexOf(';'));
-        byte[] bytes = Base64.getDecoder().decode(payload);
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(payload);
+        } catch (IllegalArgumentException e) {
+            log.warn("LLM vision payload is not valid base64");
+            throw new ServiceException(MockxErrorCodeEnum.LLM_IMAGE_PAYLOAD_INVALID);
+        }
         return new Media(MimeType.valueOf(mimeType), new ByteArrayResource(bytes));
     }
 
@@ -189,8 +273,6 @@ public class LlmChatClient {
         }
         return result;
     }
-
-    // ── Tool schemas: declaration only, no execution (internalToolExecutionEnabled=false) ──
 
     private List<ToolCallback> toSchemaOnlyCallbacks(List<OpenAiToolDefinition> tools) {
         List<ToolCallback> callbacks = new ArrayList<>();
@@ -216,37 +298,48 @@ public class LlmChatClient {
         return callbacks;
     }
 
-    // ── Response side: Spring AI → product ChatCompletionResponse ──
-
     private ChatCompletionResponse toProductResponse(ChatResponse response) {
         if (response == null || response.getResult() == null) {
-            return new ChatCompletionResponse(List.of());
+            log.error("LLM upstream returned an empty response structure");
+            throw new ServiceException(MockxErrorCodeEnum.LLM_INVALID_RESPONSE);
         }
         AssistantMessage output = response.getResult().getOutput();
-        String content = output == null ? null : output.getText();
-        List<ChatToolCall> toolCalls = new ArrayList<>();
-        if (output != null && output.getToolCalls() != null) {
-            int index = 0;
-            for (AssistantMessage.ToolCall toolCall : output.getToolCalls()) {
-                String id = StringUtils.isNotBlank(toolCall.id()) ? toolCall.id() : "call_" + (++index);
-                toolCalls.add(new ChatToolCall(id, "function",
-                        new ChatToolCallFunction(toolCall.name(), toolCall.arguments())));
-            }
+        if (output == null) {
+            log.error("LLM upstream returned a response without an output message");
+            throw new ServiceException(MockxErrorCodeEnum.LLM_INVALID_RESPONSE);
         }
+        String content = output.getText();
+        List<ChatToolCall> toolCalls = toProductToolCalls(output);
         return new ChatCompletionResponse(List.of(new ChatCompletionChoice(
                 new ChatCompletionMessage("assistant", content, toolCalls.isEmpty() ? null : toolCalls))));
     }
 
+    private List<ChatToolCall> toProductToolCalls(AssistantMessage output) {
+        List<ChatToolCall> toolCalls = new ArrayList<>();
+        if (output.getToolCalls() == null) {
+            return toolCalls;
+        }
+        int index = 0;
+        for (AssistantMessage.ToolCall toolCall : output.getToolCalls()) {
+            String id = StringUtils.isNotBlank(toolCall.id()) ? toolCall.id() : "call_" + (++index);
+            toolCalls.add(new ChatToolCall(id, "function",
+                    new ChatToolCallFunction(toolCall.name(), toolCall.arguments())));
+        }
+        return toolCalls;
+    }
+
     private Map<String, String> toolNamesById(List<ChatMessage> history) {
         Map<String, String> names = new HashMap<>();
-        if (history != null) {
-            for (ChatMessage item : history) {
-                if ("assistant".equals(safeRole(item)) && item.getToolCalls() != null) {
-                    for (ChatToolCall toolCall : item.getToolCalls()) {
-                        if (toolCall.getFunction() != null && toolCall.getId() != null) {
-                            names.put(toolCall.getId(), toolCall.getFunction().getName());
-                        }
-                    }
+        if (history == null) {
+            return names;
+        }
+        for (ChatMessage item : history) {
+            if (!"assistant".equals(safeRole(item)) || item.getToolCalls() == null) {
+                continue;
+            }
+            for (ChatToolCall toolCall : item.getToolCalls()) {
+                if (toolCall.getFunction() != null && toolCall.getId() != null) {
+                    names.put(toolCall.getId(), toolCall.getFunction().getName());
                 }
             }
         }
@@ -268,10 +361,14 @@ public class LlmChatClient {
             StringBuilder text = new StringBuilder();
             for (Object part : parts) {
                 if (part instanceof ChatContentPart typed && typed.getText() != null) {
-                    if (text.length() > 0) text.append('\n');
+                    if (text.length() > 0) {
+                        text.append('\n');
+                    }
                     text.append(typed.getText());
                 } else if (part instanceof Map<?, ?> raw && raw.get("text") != null) {
-                    if (text.length() > 0) text.append('\n');
+                    if (text.length() > 0) {
+                        text.append('\n');
+                    }
                     text.append(raw.get("text"));
                 }
             }

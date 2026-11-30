@@ -1,5 +1,6 @@
 package io.mockx.protocol.snmp;
 
+import io.mockx.common.web.RequestContext;
 import io.mockx.enums.Protocol;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.protocol.fault.FaultInjection;
@@ -54,6 +55,16 @@ public class SnmpCommandResponder implements CommandResponder {
 
     @Override
     public void processPdu(CommandResponderEvent event) {
+        String runId = UUID.randomUUID().toString();
+        RequestContext.beginTrace(runId);
+        try {
+            tracedProcessPdu(event);
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    public void tracedProcessPdu(CommandResponderEvent event) {
         PDU message = event.getPDU();
         if (message == null) {
             return;
@@ -70,11 +81,9 @@ public class SnmpCommandResponder implements CommandResponder {
         boolean v1Trap = message instanceof PDUv1;
         OID requestOid;
         if (v1Trap) {
-            // v1 Trap: the primary identifier is the enterprise OID, along with generic/specific trap numbers
             PDUv1 v1Pdu = (PDUv1) message;
             requestOid = v1Pdu.getEnterprise();
         } else if (isTrap || isInform) {
-            // v2c: primary OID comes from the snmpTrapOID varbind (the first varbind is sysUpTime and cannot be used as the match key)
             requestOid = snmpTrapOidOf(message);
         } else {
             requestOid = message.get(0).getOid();
@@ -115,7 +124,6 @@ public class SnmpCommandResponder implements CommandResponder {
             requestPayload.put("value", String.valueOf(message.get(0).getVariable()));
         }
 
-        // Traps get no reply (RFC 1157/3416): MockX acts as a Trap Sink and only logs; match/miss status aids troubleshooting visibility
         if (isTrap) {
             EndpointEntity endpoint = resolveEndpoint(pduType, requestOid);
             if (endpoint == null) {
@@ -135,14 +143,20 @@ public class SnmpCommandResponder implements CommandResponder {
             int maxReps = Math.min(Math.max(message.getMaxRepetitions(), 1), 10);
             List<EndpointEntity> candidates = new ArrayList<>();
             for (EndpointEntity ep : endpointRegistry.endpoints()) {
-                if (ep.getRoute() == null) continue;
+                if (ep.getRoute() == null) {
+                    continue;
+                }
                 OID epOid = new OID(String.valueOf(ep.getRoute().get("oid")));
-                if (epOid.compareTo(requestOid) > 0) candidates.add(ep);
+                if (epOid.compareTo(requestOid) > 0) {
+                    candidates.add(ep);
+                }
             }
             candidates.sort(Comparator.comparing(ep -> new OID(String.valueOf(ep.getRoute().get("oid")))));
             int count = 0;
             for (EndpointEntity ep : candidates) {
-                if (count >= maxReps) break;
+                if (count >= maxReps) {
+                    break;
+                }
                 ResponseResolution resolution = responseResolver.resolve(Protocol.SNMP, ep,
                         endpointRegistry.scenesOf(ep.getId()), requestPayload);
                 OID respOid = new OID(String.valueOf(ep.getRoute().get("oid")));
@@ -201,14 +215,12 @@ public class SnmpCommandResponder implements CommandResponder {
                 }
             }
             if (fault != null) {
-                // Inform fault injection = no reply (the manager retries per RFC 3416); the Trap branch already returned above
                 record(traceId, endpointId, sceneId, requestPayload, responsePayload,
                         RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
                 return;
             }
             buildSceneResponse(responseMessage, responsePayload, endpoint, requestOid, pduType);
             if (isInform) {
-                // RFC 3416 Inform response: echo the request varbinds (values of matched entries are overridden by the scene)
                 echoVarbinds(responseMessage, message, requestOid);
             }
             sendResponse(event, responseMessage);
@@ -346,7 +358,6 @@ public class SnmpCommandResponder implements CommandResponder {
         }
     }
 
-    /** Primary OID for v2c Trap/Inform: takes the snmpTrapOID(1.3.6.1.6.3.1.1.6.1) varbind value; falls back to the first varbind if missing. */
     private static OID snmpTrapOidOf(PDU message) {
         for (VariableBinding vb : message.toArray()) {
             if (SnmpConstants.snmpTrapOID.equals(vb.getOid()) && vb.getVariable() instanceof OID) {
@@ -356,7 +367,6 @@ public class SnmpCommandResponder implements CommandResponder {
         return message.size() > 0 ? message.get(0).getOid() : null;
     }
 
-    /** Inform reply echo: appends request varbinds other than the primary OID/snmpTrapOID (RFC 3416 semantics; matched entries are already carried by the scene VB). */
     private static void echoVarbinds(PDU responseMessage, PDU request, OID primaryOid) {
         for (VariableBinding vb : request.toArray()) {
             if (SnmpConstants.snmpTrapOID.equals(vb.getOid())) {

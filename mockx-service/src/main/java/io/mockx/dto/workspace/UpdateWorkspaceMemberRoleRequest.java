@@ -1,16 +1,19 @@
 package io.mockx.dto.workspace;
 
-import jakarta.validation.constraints.NotBlank;
+import io.mockx.enums.WorkspaceMemberRole;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** 修改工作区成员角色请求：role 取值域（EDITOR/VIEWER）在 Service 校验（40004）。 */
+@Schema(description = "修改工作区成员角色请求")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class UpdateWorkspaceMemberRoleRequest {
 
-    @NotBlank(message = "{validation.workspaceMemberRole.role.notBlank}")
-    private String role;
+    @Schema(description = "成员的新工作区角色，必填，取值 EDITOR/VIEWER")
+    @NotNull(message = "{validation.workspaceMemberRole.role.notNull}")
+    private WorkspaceMemberRole role;
 }

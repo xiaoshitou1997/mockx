@@ -14,11 +14,19 @@ import java.util.Optional;
 
 public interface TemplateRepository extends JpaRepository<TemplateEntity, Long> {
 
+    int MAX_TEMPLATE_ROWS = 200;
+
     List<TemplateEntity> findByScope(TemplateScope scope);
+
+    List<TemplateEntity> findTop200ByScope(TemplateScope scope);
 
     List<TemplateEntity> findByScopeAndWorkspaceId(TemplateScope scope, Long workspaceId);
 
+    List<TemplateEntity> findTop200ByScopeAndWorkspaceId(TemplateScope scope, Long workspaceId);
+
     List<TemplateEntity> findByScopeAndUserId(TemplateScope scope, Long userId);
+
+    List<TemplateEntity> findTop200ByScopeAndUserId(TemplateScope scope, Long userId);
 
     Optional<TemplateEntity> findByNameAndScope(String name, TemplateScope scope);
 

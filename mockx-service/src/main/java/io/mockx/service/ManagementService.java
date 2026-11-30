@@ -1,20 +1,21 @@
 package io.mockx.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.mockx.dto.server.ManagementOverviewView;
-import io.mockx.dto.server.ServerSummaryView;
-import io.mockx.dto.requestlog.RequestLogView;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import io.mockx.dto.server.GetServerManagementResponse;
+import io.mockx.dto.server.ServerSummaryResponse;
+import io.mockx.dto.requestlog.ListRequestLogRow;
 import io.mockx.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
 import io.mockx.repository.ServerRepository;
-import io.mockx.service.cache.ServerCacheManager;
-import io.mockx.service.store.ServerStoreManager;
+import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.store.ServerStoreRegistry;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -22,77 +23,61 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.context.MessageSource;
 @Service
 public class ManagementService {
 
-    private final org.springframework.context.MessageSource messageSource;
+    private static final Logger log = LoggerFactory.getLogger(ManagementService.class);
 
+    private final MessageSource messageSource;
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
+    private final JsonMapper mapper;
     private final ServerRepository serverRepository;
-    private final ServerCacheManager serverCacheManager;
-    private final ServerStoreManager serverStoreManager;
+    private final ServerCacheRegistry serverCacheRegistry;
+    private final ServerStoreRegistry serverStoreRegistry;
     private final RequestLogService requestLogService;
     private final ServerService serverService;
     private final ServerManager serverManager;
 
-    /** Compat ctor: delegates with a null MessageSource (used by tests/manual wiring). */
     public ManagementService(ServerRepository serverRepository,
-                             ServerCacheManager serverCacheManager,
-                             ServerStoreManager serverStoreManager,
-                             RequestLogService requestLogService,
-                             ServerService serverService,
-                             ServerManager serverManager) {
-        this(serverRepository, serverCacheManager, serverStoreManager, requestLogService, serverService, serverManager, null);
-    }
-
-    public ManagementService(ServerRepository serverRepository,
-                             ServerCacheManager serverCacheManager,
-                             ServerStoreManager serverStoreManager,
-                             RequestLogService requestLogService) {
-        this(serverRepository, serverCacheManager, serverStoreManager, requestLogService, null, null, null);
-    }
-
-    @Autowired
-    public ManagementService(ServerRepository serverRepository,
-                             ServerCacheManager serverCacheManager,
-                             ServerStoreManager serverStoreManager,
+                             ServerCacheRegistry serverCacheRegistry,
+                             ServerStoreRegistry serverStoreRegistry,
                              RequestLogService requestLogService,
                              ServerService serverService,
                              ServerManager serverManager,
-                             org.springframework.context.MessageSource messageSource) {
+                             MessageSource messageSource,
+                             JsonMapper jsonMapper) {
         this.serverRepository = serverRepository;
-        this.serverCacheManager = serverCacheManager;
-        this.serverStoreManager = serverStoreManager;
+        this.serverCacheRegistry = serverCacheRegistry;
+        this.serverStoreRegistry = serverStoreRegistry;
         this.requestLogService = requestLogService;
         this.serverService = serverService;
         this.serverManager = serverManager;
         this.messageSource = messageSource;
+        this.mapper = jsonMapper;
     }
 
-    public ManagementOverviewView overview(long serverId, int logLimit) {
+    public GetServerManagementResponse overview(long serverId, int logLimit) {
         ServerEntity server = serverService == null
                 ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SERVER_NOT_FOUND))
                 : serverService.getOrThrow(serverId);
 
-        ServerSummaryView serverView = new ServerSummaryView(
+        ServerSummaryResponse serverView = new ServerSummaryResponse(
                 server.getId(), server.getName(), server.getProtocol().name(),
                 server.getHost(), server.getPort(), server.getStatus().name(),
                 server.getSourceTemplateId());
 
-        List<RequestLogView> recent = requestLogService.recent(serverId, logLimit);
+        List<ListRequestLogRow> recent = requestLogService.recent(serverId, logLimit);
         List<Map<String, Object>> sessions = sessionsSnapshot(serverId);
         List<Map<String, Object>> panels = parsePanels(server.getPanelsJson());
         if (panels.isEmpty() && !sessions.isEmpty()) {
             panels = Collections.singletonList(defaultSessionsPanel());
         }
 
-        return new ManagementOverviewView(
+        return new GetServerManagementResponse(
                 serverView,
-                serverCacheManager.snapshot(serverId),
-                serverStoreManager.snapshotAll(serverId, 100),
+                serverCacheRegistry.snapshot(serverId),
+                serverStoreRegistry.snapshotAll(serverId, 100),
                 panels,
                 recent,
                 sessions);
@@ -109,8 +94,7 @@ public class ManagementService {
     private Map<String, Object> defaultSessionsPanel() {
         Map<String, Object> panel = new LinkedHashMap<>();
         panel.put("title", messageSource == null ? "ui.panel.runtime.sessions"
-                : messageSource.getMessage("ui.panel.runtime.sessions", null,
-                        org.springframework.context.i18n.LocaleContextHolder.getLocale()));
+                : messageSource.getMessage("ui.panel.runtime.sessions", null, LocaleContextHolder.getLocale()));
         panel.put("type", "table");
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("type", "sessions");
@@ -119,12 +103,15 @@ public class ManagementService {
     }
 
     private List<Map<String, Object>> parsePanels(String json) {
-        if (StringUtils.isBlank(json)) return Collections.emptyList();
+        if (StringUtils.isBlank(json)) {
+            return Collections.emptyList();
+        }
         try {
-            return MAPPER.readValue(json, new TypeReference<List<Map<String, Object>>>() {
+            return mapper.readValue(json, new TypeReference<List<Map<String, Object>>>() {
             });
         } catch (Exception e) {
-            return Collections.emptyList();
+            log.error("Server panel configuration could not be parsed", e);
+            throw new ServiceException(MockxErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
         }
     }
 }

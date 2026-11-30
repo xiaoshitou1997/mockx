@@ -13,16 +13,17 @@ import java.util.concurrent.TimeUnit;
 public class RedisServerCache implements ServerCache {
 
     private static final String PREFIX = "mockx:cache:";
-    private static final int DEFAULT_TTL_SECONDS = 3600;
-    /** SCAN 单批扫描量：增量遍历，避免 KEYS 阻塞生产 Redis。 */
+
     private static final long SCAN_BATCH_SIZE = 500;
 
     private final StringRedisTemplate redis;
     private final long serverId;
+    private final int defaultTtlSeconds;
 
-    RedisServerCache(StringRedisTemplate redis, long serverId) {
+    RedisServerCache(StringRedisTemplate redis, long serverId, int defaultTtlSeconds) {
         this.redis = redis;
         this.serverId = serverId;
+        this.defaultTtlSeconds = defaultTtlSeconds;
     }
 
     static String key(long serverId, String key) {
@@ -32,13 +33,15 @@ public class RedisServerCache implements ServerCache {
     @Override
     public Object get(String key) {
         String json = redis.opsForValue().get(key(serverId, key));
-        if (json == null) return null;
+        if (json == null) {
+            return null;
+        }
         return JsonUtils.readMap(json);
     }
 
     @Override
     public void put(String key, Object value) {
-        put(key, value, DEFAULT_TTL_SECONDS);
+        put(key, value, defaultTtlSeconds);
     }
 
     @Override
@@ -65,7 +68,9 @@ public class RedisServerCache implements ServerCache {
     @Override
     public void clear() {
         Set<String> keys = scanKeys(key(serverId, "*"));
-        if (!CollectionUtils.isEmpty(keys)) redis.delete(keys);
+        if (!CollectionUtils.isEmpty(keys)) {
+            redis.delete(keys);
+        }
     }
 
     private Set<String> scanKeys(String pattern) {

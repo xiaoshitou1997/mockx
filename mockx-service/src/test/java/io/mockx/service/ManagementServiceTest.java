@@ -1,14 +1,15 @@
 package io.mockx.service;
 
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.data.domain.Sort;
 import java.util.Optional;
 import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.dto.cache.CacheSnapshotItem;
-import io.mockx.service.store.ServerStoreManager;
-import io.mockx.service.cache.ServerCacheManager;
+import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.cache.ServerCacheRegistry;
 import io.mockx.entity.EndpointEntity;
-import io.mockx.dto.server.ManagementOverviewView;
+import io.mockx.dto.server.GetServerManagementResponse;
 import io.mockx.enums.ServerStatus;
 import io.mockx.enums.Protocol;
 import io.mockx.entity.ServerEntity;
@@ -26,19 +27,27 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 @ExtendWith(MockitoExtension.class)
 class ManagementServiceTest {
 
     @Mock ServerRepository serverRepository;
-    @Mock ServerCacheManager serverCacheManager;
-    @Mock ServerStoreManager serverStoreManager;
+    @Mock ServerCacheRegistry serverCacheRegistry;
+    @Mock ServerStoreRegistry serverStoreRegistry;
     @Mock RequestLogService requestLogService;
     @Mock ServerManager serverManager;
     @Mock ProtocolServer protocolServer;
+
+    private final JsonMapper objectMapper = JsonMapper.builder().build();
+
+    private ManagementService service() {
+        return new ManagementService(serverRepository, serverCacheRegistry, serverStoreRegistry,
+                requestLogService, null, serverManager, null, objectMapper);
+    }
 
     private ServerEntity server(String panelsJson) {
         ServerEntity s = new ServerEntity();
@@ -50,79 +59,76 @@ class ManagementServiceTest {
     @Test
     void overviewThrowsWhenServerMissing() {
         when(serverRepository.findById(9L)).thenReturn(Optional.empty());
-        ServiceException e = assertThrows(ServiceException.class,
-                () -> new ManagementService(serverRepository, serverCacheManager, serverStoreManager, requestLogService).overview(9L, 10));
-        assertEquals(MockxErrorCodeEnum.SERVER_NOT_FOUND, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(() -> service().overview(9L, 10), ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_NOT_FOUND);
     }
 
     @Test
     void overviewAggregatesCacheStoreAndPanels() {
         ServerEntity s = server("[{\"title\":\"inbox\"}]");
         when(serverRepository.findById(5L)).thenReturn(Optional.of(s));
-        when(serverCacheManager.snapshot(5L)).thenReturn(Collections.singletonList(new CacheSnapshotItem("k", "v", 100L)));
-        when(serverStoreManager.snapshotAll(5L, 100)).thenReturn(Collections.singletonMap("logs", Collections.emptyList()));
+        when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.singletonList(new CacheSnapshotItem("k", "v", 100L)));
+        when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.singletonMap("logs", Collections.emptyList()));
 
-        ManagementOverviewView result = new ManagementService(serverRepository, serverCacheManager, serverStoreManager, requestLogService).overview(5L, 10);
+        GetServerManagementResponse result = service().overview(5L, 10);
 
-        assertEquals("svc", result.getServer().getName());
-        assertEquals(1, ((List<?>) result.getPanels()).size());
+        assertThat(result.getServer().getName()).isEqualTo("svc");
+        assertThat(((List<?>) result.getPanels()).size()).isEqualTo(1);
     }
 
     @Test
     void overviewWithNullPanelsJsonYieldsEmptyPanels() {
         when(serverRepository.findById(5L)).thenReturn(Optional.of(server(null)));
-        when(serverCacheManager.snapshot(5L)).thenReturn(Collections.emptyList());
-        when(serverStoreManager.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
+        when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.emptyList());
+        when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
 
-        ManagementOverviewView result = new ManagementService(serverRepository, serverCacheManager, serverStoreManager, requestLogService).overview(5L, 10);
+        GetServerManagementResponse result = service().overview(5L, 10);
 
-        assertEquals(Collections.emptyList(), result.getPanels());
+        assertThat(result.getPanels()).isEqualTo(Collections.emptyList());
     }
 
     @Test
-    void overviewWithInvalidPanelsJsonYieldsEmptyPanels() {
+    void overviewWithInvalidPanelsJsonIsRejected() {
         when(serverRepository.findById(5L)).thenReturn(Optional.of(server("not-json{")));
-        when(serverCacheManager.snapshot(5L)).thenReturn(Collections.emptyList());
-        when(serverStoreManager.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
 
-        ManagementOverviewView result = new ManagementService(serverRepository, serverCacheManager, serverStoreManager, requestLogService).overview(5L, 10);
+        io.mockx.common.error.ServiceException exception =
+                org.assertj.core.api.Assertions.catchThrowableOfType(() -> service().overview(5L, 10),
+                        io.mockx.common.error.ServiceException.class);
 
-        assertEquals(Collections.emptyList(), result.getPanels());
+        assertThat(exception).isNotNull();
+        assertThat(exception.getErrorCode()).isEqualTo(io.mockx.exception.MockxErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
     }
 
     @Test
     void overviewInjectsDefaultSessionsPanelWhenNoPanelsButSessionsExist() {
         when(serverRepository.findById(5L)).thenReturn(Optional.of(server(null)));
-        when(serverCacheManager.snapshot(5L)).thenReturn(Collections.emptyList());
-        when(serverStoreManager.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
+        when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.emptyList());
+        when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
         when(serverManager.get(5L)).thenReturn(protocolServer);
         when(protocolServer.sessionsSnapshot()).thenReturn(Collections.singletonList(
                 new LinkedHashMap<String, Object>(Collections.singletonMap("client_id", "c1"))));
 
-        ManagementService service = new ManagementService(serverRepository, serverCacheManager,
-                serverStoreManager, requestLogService, null, serverManager);
-        ManagementOverviewView result = service.overview(5L, 10);
+        GetServerManagementResponse result = service().overview(5L, 10);
 
-        assertEquals(1, result.getSessions().size());
-        assertEquals(1, result.getPanels().size());
+        assertThat(result.getSessions().size()).isEqualTo(1);
+        assertThat(result.getPanels().size()).isEqualTo(1);
         Map<String, Object> panel = result.getPanels().get(0);
-        assertEquals("table", panel.get("type"));
-        assertEquals("sessions", ((Map<?, ?>) panel.get("source")).get("type"));
+        assertThat(panel.get("type")).isEqualTo("table");
+        assertThat(((Map<?, ?>) panel.get("source")).get("type")).isEqualTo("sessions");
     }
 
     @Test
     void overviewKeepsEmptyPanelsWhenNoSessions() {
         when(serverRepository.findById(5L)).thenReturn(Optional.of(server(null)));
-        when(serverCacheManager.snapshot(5L)).thenReturn(Collections.emptyList());
-        when(serverStoreManager.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
+        when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.emptyList());
+        when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
         when(serverManager.get(5L)).thenReturn(protocolServer);
         when(protocolServer.sessionsSnapshot()).thenReturn(Collections.emptyList());
 
-        ManagementService service = new ManagementService(serverRepository, serverCacheManager,
-                serverStoreManager, requestLogService, null, serverManager);
-        ManagementOverviewView result = service.overview(5L, 10);
+        GetServerManagementResponse result = service().overview(5L, 10);
 
-        assertEquals(Collections.emptyList(), result.getPanels());
-        assertEquals(Collections.emptyList(), result.getSessions());
+        assertThat(result.getPanels()).isEqualTo(Collections.emptyList());
+        assertThat(result.getSessions()).isEqualTo(Collections.emptyList());
     }
 }

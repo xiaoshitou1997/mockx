@@ -2,6 +2,7 @@ package io.mockx.protocol.diameter;
 
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.AbstractProtocolServer;
+import io.mockx.protocol.diameter.codec.DiameterCodec;
 import io.mockx.protocol.TlsSupport;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -14,25 +15,22 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-
 import java.util.List;
 import java.util.Map;
-/**
- * Real DIAMETER peer/server: in-house Netty codec carrying CER/CEA, DWR/DWA, DPR/DPA and the connection state machine;
- * business routing (Command-Code + Application-Id) and Scene matching determine the Answer's Result-Code and AVPs.
- * One instance = one running peer.
- */
+
 public class DiameterProtocolServer extends AbstractProtocolServer {
 
     private static final Logger log = LoggerFactory.getLogger(DiameterProtocolServer.class);
 
     private final DiameterSessionManager sessionManager = new DiameterSessionManager();
+    private final DiameterCodec codec;
     private Channel channel;
     private EventLoopGroup boss;
     private EventLoopGroup worker;
 
-    public DiameterProtocolServer(ServerEntity server) {
+    public DiameterProtocolServer(ServerEntity server, DiameterCodec codec) {
         super(server);
+        this.codec = codec;
     }
 
     @Override
@@ -50,7 +48,7 @@ public class DiameterProtocolServer extends AbstractProtocolServer {
             bootstrap.group(boss, worker)
                     .channel(NioServerSocketChannel.class)
                     .option(ChannelOption.SO_REUSEADDR, true)
-                    .childHandler(new DiameterChannelInitializer(endpointRegistry, server.getId(), requestLogSink, responseResolver, sslContext, sessionManager));
+                    .childHandler(new DiameterChannelInitializer(endpointRegistry, server.getId(), requestLogSink, responseResolver, sslContext, sessionManager, codec));
             String host = server.getHost();
             String bindHost = StringUtils.isBlank(host) ? "0.0.0.0" : host.trim();
             channel = bootstrap.bind(bindHost, server.getPort()).sync().channel();

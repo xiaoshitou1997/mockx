@@ -20,13 +20,8 @@ import java.util.Map;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 不依赖数据库的 HTTP 真实 Mock 闭环验收：启动 Netty HTTP Server，装配 Endpoint/Scene 快照，
- * 用真实 HttpClient 发起请求并校验按 Scene 返回响应，对应 PRD 10.3 HTTP 验收项。
- */
 class HttpMockLoopTest {
 
     @Test
@@ -39,16 +34,16 @@ class HttpMockLoopTest {
         server.start();
         try {
             int matched = httpGet("http://127.0.0.1:" + port + "/api/hello?name=mockx");
-            assertEquals(200, matched);
+            assertThat(matched).isEqualTo(200);
 
             int fallback = httpGet("http://127.0.0.1:" + port + "/api/hello");
-            assertEquals(200, fallback);
+            assertThat(fallback).isEqualTo(200);
 
             int notFound = httpGet("http://127.0.0.1:" + port + "/nope");
-            assertEquals(404, notFound);
-            assertEquals(3, requestLogs.size());
-            assertTrue(requestLogs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED));
-            assertTrue(requestLogs.stream().allMatch(log -> log.getRequestPayload().containsKey("route")));
+            assertThat(notFound).isEqualTo(404);
+            assertThat(requestLogs.size()).isEqualTo(3);
+            assertThat(requestLogs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED)).isTrue();
+            assertThat(requestLogs.stream().allMatch(log -> log.getRequestPayload().containsKey("route"))).isTrue();
         } finally {
             server.stop();
         }
@@ -63,7 +58,7 @@ class HttpMockLoopTest {
         server.stop();
         try {
             server.start();
-            assertEquals(200, httpGet("http://127.0.0.1:" + port + "/api/hello"));
+            assertThat(httpGet("http://127.0.0.1:" + port + "/api/hello")).isEqualTo(200);
         } finally {
             server.stop();
         }

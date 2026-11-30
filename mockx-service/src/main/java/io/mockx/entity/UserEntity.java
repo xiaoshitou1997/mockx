@@ -16,14 +16,19 @@ import jakarta.persistence.Table;
 @Table(name = "users")
 public class UserEntity extends BaseEntity {
 
-    @Column(nullable = false, unique = true)
+    @Column(name = "username", nullable = false, unique = true, length = 64)
     private String username;
-    @Column(nullable = false)
+
+    @Column(name = "password", nullable = false, length = 64)
     private String password;
+
+    @Column(name = "name", length = 64)
     private String name;
-    @Column(nullable = false)
+
+    @Column(name = "role", nullable = false, length = 64)
     private String role;
-    @Column(nullable = false)
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 16)
     private UserStatus status;
 }

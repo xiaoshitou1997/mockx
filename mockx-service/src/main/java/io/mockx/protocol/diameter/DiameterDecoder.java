@@ -8,8 +8,15 @@ import io.netty.handler.codec.MessageToMessageDecoder;
 import java.util.List;
 
 public class DiameterDecoder extends MessageToMessageDecoder<ByteBuf> {
+
+    private final DiameterCodec codec;
+
+    public DiameterDecoder(DiameterCodec codec) {
+        this.codec = codec;
+    }
+
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) {
-        out.add(DiameterCodec.decode(in.duplicate()));
+        out.add(codec.decode(in.duplicate()));
     }
 }

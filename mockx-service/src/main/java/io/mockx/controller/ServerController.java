@@ -1,29 +1,36 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
-import io.mockx.dto.server.ManagementOverviewView;
-import io.mockx.dto.server.RecordAllResultView;
-import io.mockx.dto.server.ServerExportView;
+import io.mockx.dto.server.GetServerManagementResponse;
+import io.mockx.dto.server.GetServerManagementRequest;
+import io.mockx.dto.server.CloneServerRequest;
+import io.mockx.dto.server.CloneServerResponse;
+import io.mockx.dto.server.CreateServerResponse;
+import io.mockx.dto.server.ImportServerRequest;
+import io.mockx.dto.server.ImportServerResponse;
+import io.mockx.dto.server.RecordAllRequestsRequest;
+import io.mockx.dto.server.RecordAllRequestsResponse;
+import io.mockx.dto.server.ExportServerResponse;
 import io.mockx.common.web.Page;
-import io.mockx.dto.server.ConnectionInfo;
+import io.mockx.dto.server.GetServerConnectionResponse;
 import io.mockx.dto.server.CreateServerRequest;
-import io.mockx.dto.server.ServerView;
-import io.mockx.dto.server.ServerHealthView;
+import io.mockx.dto.server.GetServerResponse;
+import io.mockx.dto.server.ListServerRow;
+import io.mockx.dto.server.GetServerHealthResponse;
 import io.mockx.dto.server.UpdateServerRequest;
-import io.mockx.dto.requestlog.VerificationResult;
-import io.mockx.dto.requestlog.VerifyRequest;
-import io.mockx.dto.requestlog.RecordedStub;
-import io.mockx.dto.requestlog.RequestLogView;
+import io.mockx.dto.server.UpdateServerResponse;
+import io.mockx.dto.requestlog.VerifyServerRequestsResponse;
+import io.mockx.dto.requestlog.VerifyServerRequestsRequest;
+import io.mockx.dto.requestlog.GetRequestLogResponse;
+import io.mockx.dto.requestlog.RecordRequestResponse;
+import io.mockx.dto.requestlog.ListServerRequestLogsRequest;
+import io.mockx.dto.requestlog.ListRequestLogRow;
 import io.mockx.service.ManagementService;
+import io.mockx.service.RequestLogPageQuery;
 import io.mockx.service.RequestLogService;
 import io.mockx.service.RequestRecordingService;
 import io.mockx.service.RequestVerificationService;
 import io.mockx.service.ServerService;
 
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,9 +41,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.mockx.dto.server.ListServersRequest;
+import io.mockx.service.ServerPageQuery;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import io.swagger.v3.oas.annotations.Operation;
 
 @Validated
 @RestController
@@ -60,146 +71,152 @@ public class ServerController {
         this.requestLogService = requestLogService;
     }
 
+    @Operation(summary = "创建 Server")
     @PostMapping
-    @RequirePermission(Permission.SERVER_CREATE)
-    public ApiResponse<ServerView> create(@RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId, @Valid @RequestBody CreateServerRequest request) {
-        return ApiResponse.ok(serverService.create(workspaceId, request));
+    @PreAuthorize("hasAuthority('server:list:create')")
+    public CreateServerResponse create(@RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId, @Valid @RequestBody CreateServerRequest request) {
+        return new CreateServerResponse(serverService.create(workspaceId, request));
     }
 
+    @Operation(summary = "更新 Server 配置")
     @PutMapping("/{id}")
-    @RequirePermission(Permission.SERVER_UPDATE)
-    public ApiResponse<ServerView> update(@PathVariable Long id, @Valid @RequestBody UpdateServerRequest request) {
-        return ApiResponse.ok(serverService.update(id, request));
+    @PreAuthorize("hasAuthority('server:detail:update')")
+    public UpdateServerResponse update(@PathVariable Long id, @Valid @RequestBody UpdateServerRequest request) {
+        return new UpdateServerResponse(serverService.update(id, request));
     }
 
+    @Operation(summary = "启动 Server")
     @PostMapping("/{id}/start")
-    @RequirePermission(Permission.SERVER_START_STOP)
-    public ApiResponse<Void> start(@PathVariable Long id) {
+    @PreAuthorize("hasAuthority('server:detail:start')")
+    public void start(@PathVariable Long id) {
         serverService.start(id);
-        return ApiResponse.ok();
     }
 
+    @Operation(summary = "停止 Server")
     @PostMapping("/{id}/stop")
-    @RequirePermission(Permission.SERVER_START_STOP)
-    public ApiResponse<Void> stop(@PathVariable Long id) {
+    @PreAuthorize("hasAuthority('server:detail:stop')")
+    public void stop(@PathVariable Long id) {
         serverService.stop(id);
-        return ApiResponse.ok();
     }
 
+    @Operation(summary = "重启 Server")
     @PostMapping("/{id}/restart")
-    @RequirePermission(Permission.SERVER_START_STOP)
-    public ApiResponse<Void> restart(@PathVariable Long id) {
+    @PreAuthorize("hasAuthority('server:detail:restart')")
+    public void restart(@PathVariable Long id) {
         serverService.restart(id);
-        return ApiResponse.ok();
     }
 
+    @Operation(summary = "删除 Server")
     @DeleteMapping("/{id}")
-    @RequirePermission(Permission.SERVER_DELETE)
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    @PreAuthorize("hasAuthority('server:detail:delete')")
+    public void delete(@PathVariable Long id) {
         serverService.delete(id);
-        return ApiResponse.ok();
     }
 
+    @Operation(summary = "查询 Server 详情")
     @GetMapping("/{id}")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<ServerView> get(@PathVariable Long id) {
-        return ApiResponse.ok(serverService.get(id));
+    @PreAuthorize("hasAuthority('server:detail')")
+    public GetServerResponse get(@PathVariable Long id) {
+        return new GetServerResponse(serverService.get(id));
     }
 
+    @Operation(summary = "查询 Server 连接信息与调用示例")
     @GetMapping("/{id}/connection")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<ConnectionInfo> connection(@PathVariable Long id) {
-        return ApiResponse.ok(serverService.connectionInfo(id));
+    @PreAuthorize("hasAuthority('server:detail')")
+    public GetServerConnectionResponse connection(@PathVariable Long id) {
+        return serverService.connectionInfo(id);
     }
 
+    @Operation(summary = "查询 Server 健康状态与诊断")
     @GetMapping("/{id}/health")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<ServerHealthView> health(@PathVariable Long id) {
-        return ApiResponse.ok(serverService.health(id));
+    @PreAuthorize("hasAuthority('server:detail')")
+    public GetServerHealthResponse health(@PathVariable Long id) {
+        return serverService.health(id);
     }
 
+    @Operation(summary = "查询 Server 运行管理总览")
     @GetMapping("/{id}/management")
-    @RequirePermission(Permission.SERVER_VIEW)
-    public ApiResponse<ManagementOverviewView> management(@PathVariable Long id,
-                                                                              @RequestParam(defaultValue = "20") int logLimit) {
-        return ApiResponse.ok(managementService.overview(id, logLimit));
+    @PreAuthorize("hasAuthority('server:detail')")
+    public GetServerManagementResponse management(@PathVariable Long id,
+                                                  @Valid @ModelAttribute GetServerManagementRequest request) {
+        return managementService.overview(id, request.getLogLimit());
     }
 
+    @Operation(summary = "按条件校验 Server 的历史请求记录")
     @PostMapping("/{id}/requests/verify")
-    @RequirePermission(Permission.REQUEST_LOG_VIEW)
-    public ApiResponse<VerificationResult> verifyRequests(@PathVariable Long id,
-                                                          @Valid @RequestBody VerifyRequest request) {
-        return ApiResponse.ok(requestVerificationService.verify(id, request));
+    @PreAuthorize("hasAuthority('request_log:list')")
+    public VerifyServerRequestsResponse verifyRequests(@PathVariable Long id,
+                                                          @Valid @RequestBody VerifyServerRequestsRequest request) {
+        return requestVerificationService.verify(id, request);
     }
 
+    @Operation(summary = "将单条请求记录录制为场景桩")
     @PostMapping("/{id}/requests/{logId}/record")
-    @RequirePermission(Permission.SCENE_MANAGE)
-    public ApiResponse<RecordedStub> recordRequest(@PathVariable Long id, @PathVariable Long logId) {
-        return ApiResponse.ok(requestRecordingService.record(id, logId));
+    @PreAuthorize("hasAuthority('scene:page:create')")
+    public RecordRequestResponse recordRequest(@PathVariable Long id, @PathVariable Long logId) {
+        return requestRecordingService.record(id, logId);
     }
 
+    @Operation(summary = "批量将请求记录录制为场景桩")
     @PostMapping("/{id}/requests/record-all")
-    @RequirePermission(Permission.SCENE_MANAGE)
-    public ApiResponse<RecordAllResultView> recordAll(
+    @PreAuthorize("hasAuthority('scene:page:create')")
+    public RecordAllRequestsResponse recordAll(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "50") int maxScenes) {
-        int created = requestRecordingService.recordAll(id, maxScenes);
-        return ApiResponse.ok(new RecordAllResultView(created));
+            @Valid @ModelAttribute RecordAllRequestsRequest request) {
+        int created = requestRecordingService.recordAll(id, request.getMaxScenes());
+        return new RecordAllRequestsResponse(created);
     }
 
+    @Operation(summary = "分页查询 Server 列表")
     @GetMapping
-    @RequirePermission(Permission.SERVER_LIST)
-    public ApiResponse<Page<ServerView>> page(
+    @PreAuthorize("hasAuthority('server:list')")
+    public Page<ListServerRow> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @RequestParam(defaultValue = "1") @Min(value = 1, message = "{validation.page.page.min}") long page,
-            @RequestParam(defaultValue = "10") @Min(value = 1, message = "{validation.page.size.min}") @Max(value = 100, message = "{validation.page.size.max}") long size,
-            @RequestParam(required = false) String protocol,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String environment,
-            @RequestParam(required = false) String tag,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "createdAt") String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
-        return ApiResponse.ok(serverService.page(workspaceId, page, size, protocol, status,
-                environment, tag, keyword, sort, direction));
+            @Valid @ModelAttribute ListServersRequest request) {
+        return serverService.page(new ServerPageQuery(workspaceId, request.page(), request.size(),
+                request.getProtocol(), request.getStatus(), request.getEnvironment(), request.getTag(),
+                request.getKeyword(), request.getSort(), request.getDirection()));
     }
 
+    @Operation(summary = "分页查询 Server 的请求日志")
     @GetMapping("/{id}/requests")
-    @RequirePermission(Permission.REQUEST_LOG_VIEW)
-    public ApiResponse<Page<RequestLogView>> requestLogs(
+    @PreAuthorize("hasAuthority('request_log:list')")
+    public Page<ListRequestLogRow> requestLogs(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "1") @Min(value = 1, message = "{validation.page.page.min}") long page,
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "{validation.page.size.min}") @Max(value = 100, message = "{validation.page.size.max}") long size,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) Long endpointId) {
-        return ApiResponse.ok(requestLogService.pageByServer(id, page, size, status, endpointId));
+            @Valid @ModelAttribute ListServerRequestLogsRequest request) {
+        return requestLogService.pageByServer(new RequestLogPageQuery(
+                id, request.page(), request.size(), request.getStatus(), request.getEndpointId()));
     }
 
+    @Operation(summary = "查询 Server 的单个请求日志详情")
     @GetMapping("/{id}/requests/{logId}")
-    @RequirePermission(Permission.REQUEST_LOG_VIEW)
-    public ApiResponse<RequestLogView> requestLogDetail(@PathVariable Long id, @PathVariable Long logId) {
-        RequestLogView view = requestLogService.getForServer(id, logId);
-        return ApiResponse.ok(view);
+    @PreAuthorize("hasAuthority('request_log:list')")
+    public GetRequestLogResponse requestLogDetail(@PathVariable Long id, @PathVariable Long logId) {
+        return new GetRequestLogResponse(requestLogService.getForServer(id, logId));
     }
 
+    @Operation(summary = "克隆 Server 及其端点与场景")
     @PostMapping("/{id}/clone")
-    @RequirePermission(Permission.SERVER_CLONE)
-    public ApiResponse<ServerView> clone(@PathVariable Long id,
-                                         @RequestParam(required = false) String name) {
-        return ApiResponse.ok(serverService.clone(id, name));
+    @PreAuthorize("hasAuthority('server:detail:clone')")
+    public CloneServerResponse clone(@PathVariable Long id,
+                                     @Valid @ModelAttribute CloneServerRequest request) {
+        return new CloneServerResponse(serverService.clone(id, request.getName()));
     }
 
+    @Operation(summary = "导出 Server 配置")
     @GetMapping("/{id}/export")
-    @RequirePermission(Permission.SERVER_EXPORT)
-    public ApiResponse<ServerExportView> exportConfig(@PathVariable Long id) {
-        return ApiResponse.ok(serverService.exportConfig(id));
+    @PreAuthorize("hasAuthority('server:detail:export')")
+    public ExportServerResponse exportConfig(@PathVariable Long id) {
+        return serverService.exportConfig(id);
     }
 
+    @Operation(summary = "导入配置创建 Server")
     @PostMapping("/import")
-    @RequirePermission(Permission.SERVER_IMPORT)
-    public ApiResponse<ServerView> importConfig(
+    @PreAuthorize("hasAuthority('server:list:import')")
+    public ImportServerResponse importConfig(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @Valid @RequestBody ServerExportView config) {
-        return ApiResponse.ok(serverService.importConfig(workspaceId, config));
+            @Valid @RequestBody ImportServerRequest request) {
+        return new ImportServerResponse(serverService.importConfig(workspaceId,
+                new ExportServerResponse(request.getServer(), request.getEndpoints())));
     }
 }

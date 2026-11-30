@@ -5,7 +5,7 @@ import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogStatus;
-import io.mockx.protocol.radius.RadiusConstants;
+import io.mockx.protocol.radius.RadiusProtocol;
 import io.mockx.protocol.radius.RadiusPacket;
 import io.mockx.protocol.radius.RadiusPacketCodec;
 import io.mockx.protocol.radius.RadiusAttribute;
@@ -25,10 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class RadiusMockLoopTest {
 
@@ -46,9 +44,9 @@ class RadiusMockLoopTest {
         try (DatagramSocket client = new DatagramSocket()) {
             client.setSoTimeout(5000);
             byte[] requestAuthenticator = random16();
-            byte[] request = buildPacket(RadiusConstants.ACCESS_REQUEST, 42, requestAuthenticator,
-                    attr(RadiusConstants.ATTR_USER_NAME, "alice"),
-                    attr(RadiusConstants.ATTR_USER_PASSWORD, "encrypted".getBytes(StandardCharsets.ISO_8859_1)));
+            byte[] request = buildPacket(RadiusProtocol.ACCESS_REQUEST, 42, requestAuthenticator,
+                    attr(RadiusProtocol.ATTR_USER_NAME, "alice"),
+                    attr(RadiusProtocol.ATTR_USER_PASSWORD, "encrypted".getBytes(StandardCharsets.ISO_8859_1)));
             client.send(new DatagramPacket(request, request.length,
                     InetAddress.getByName("127.0.0.1"), port));
 
@@ -57,17 +55,13 @@ class RadiusMockLoopTest {
             client.receive(response);
 
             RadiusPacket parsed = RadiusPacketCodec.decode(Arrays.copyOf(response.getData(), response.getLength()));
-            assertEquals(RadiusConstants.ACCESS_ACCEPT, parsed.getCode());
-            assertEquals(42, parsed.getIdentifier());
-            // Response Authenticator 校验
+            assertThat(parsed.getCode()).isEqualTo(RadiusProtocol.ACCESS_ACCEPT);
+            assertThat(parsed.getIdentifier()).isEqualTo(42);
             byte[] body = Arrays.copyOfRange(response.getData(), 0, response.getLength());
-            assertTrue(verifyAuthenticator(body, requestAuthenticator));
-            // Reply-Message 回带
-            String reply = attrValue(parsed, RadiusConstants.ATTR_REPLY_MESSAGE);
-            assertEquals("Welcome alice", reply);
-            // 日志
-            assertTrue(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED
-                    && "Access-Request".equals(log.getRequestPayload().get("code"))));
+            assertThat(verifyAuthenticator(body, requestAuthenticator)).isTrue();
+            String reply = attrValue(parsed, RadiusProtocol.ATTR_REPLY_MESSAGE);
+            assertThat(reply).isEqualTo("Welcome alice");
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "Access-Request".equals(log.getRequestPayload().get("code")))).isTrue();
         } finally {
             server.stop();
         }
@@ -83,9 +77,9 @@ class RadiusMockLoopTest {
         try (DatagramSocket client = new DatagramSocket()) {
             client.setSoTimeout(5000);
             byte[] requestAuthenticator = random16();
-            byte[] request = buildPacket(RadiusConstants.ACCESS_REQUEST, 7, requestAuthenticator,
-                    attr(RadiusConstants.ATTR_USER_NAME, "bob"),
-                    attr(RadiusConstants.ATTR_USER_PASSWORD, "whatever".getBytes(StandardCharsets.ISO_8859_1)));
+            byte[] request = buildPacket(RadiusProtocol.ACCESS_REQUEST, 7, requestAuthenticator,
+                    attr(RadiusProtocol.ATTR_USER_NAME, "bob"),
+                    attr(RadiusProtocol.ATTR_USER_PASSWORD, "whatever".getBytes(StandardCharsets.ISO_8859_1)));
             client.send(new DatagramPacket(request, request.length,
                     InetAddress.getByName("127.0.0.1"), port));
 
@@ -94,8 +88,8 @@ class RadiusMockLoopTest {
             client.receive(response);
 
             RadiusPacket parsed = RadiusPacketCodec.decode(Arrays.copyOf(response.getData(), response.getLength()));
-            assertEquals(RadiusConstants.ACCESS_REJECT, parsed.getCode());
-            assertEquals(7, parsed.getIdentifier());
+            assertThat(parsed.getCode()).isEqualTo(RadiusProtocol.ACCESS_REJECT);
+            assertThat(parsed.getIdentifier()).isEqualTo(7);
         } finally {
             server.stop();
         }
@@ -111,9 +105,9 @@ class RadiusMockLoopTest {
         try (DatagramSocket client = new DatagramSocket()) {
             client.setSoTimeout(5000);
             byte[] requestAuthenticator = random16();
-            byte[] request = buildPacket(RadiusConstants.ACCOUNTING_REQUEST, 9, requestAuthenticator,
-                    attr(RadiusConstants.ATTR_ACCT_STATUS_TYPE, "1"),
-                    attr(RadiusConstants.ATTR_USER_NAME, "alice"));
+            byte[] request = buildPacket(RadiusProtocol.ACCOUNTING_REQUEST, 9, requestAuthenticator,
+                    attr(RadiusProtocol.ATTR_ACCT_STATUS_TYPE, "1"),
+                    attr(RadiusProtocol.ATTR_USER_NAME, "alice"));
             client.send(new DatagramPacket(request, request.length,
                     InetAddress.getByName("127.0.0.1"), port));
 
@@ -122,8 +116,8 @@ class RadiusMockLoopTest {
             client.receive(response);
 
             RadiusPacket parsed = RadiusPacketCodec.decode(Arrays.copyOf(response.getData(), response.getLength()));
-            assertEquals(RadiusConstants.ACCOUNTING_RESPONSE, parsed.getCode());
-            assertEquals(9, parsed.getIdentifier());
+            assertThat(parsed.getCode()).isEqualTo(RadiusProtocol.ACCOUNTING_RESPONSE);
+            assertThat(parsed.getIdentifier()).isEqualTo(9);
         } finally {
             server.stop();
         }
@@ -139,12 +133,12 @@ class RadiusMockLoopTest {
         try (DatagramSocket client = new DatagramSocket()) {
             client.setSoTimeout(1500);
             byte[] requestAuthenticator = random16();
-            byte[] request = buildPacket(RadiusConstants.STATUS_SERVER, 3, requestAuthenticator);
+            byte[] request = buildPacket(RadiusProtocol.STATUS_SERVER, 3, requestAuthenticator);
             client.send(new DatagramPacket(request, request.length,
                     InetAddress.getByName("127.0.0.1"), port));
             byte[] buffer = new byte[4096];
             DatagramPacket response = new DatagramPacket(buffer, buffer.length);
-            assertNull(receiveQuietly(client, response));
+            assertThat(receiveQuietly(client, response)).isNull();
         } finally {
             server.stop();
         }

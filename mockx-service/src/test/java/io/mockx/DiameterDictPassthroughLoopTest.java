@@ -3,9 +3,10 @@ package io.mockx;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
+import io.mockx.protocol.diameter.DiameterPeerHandler;
 import io.mockx.protocol.diameter.DiameterProtocolServer;
 import io.mockx.protocol.diameter.codec.DiameterCodec;
-import io.mockx.protocol.diameter.codec.DiameterConstants;
+import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.protocol.diameter.codec.DiameterMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -21,15 +22,11 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * DICT-03：字典外 AVP 的 wire 级双向透传。
- * 请求侧：客户端携带字典外 AVP(code=999999) → 解码保留为 AVP-999999（hex），不出现在已知 AVP 名下；
- * 响应侧：场景以显式声明 {code,type,value} 透传同一 AVP → 客户端在 CCA wire 字节里原样收回到该 code。
- */
 class DiameterDictPassthroughLoopTest {
+
+    private static final DiameterCodec CODEC = TestAvpDefinitions.codec();
 
     private static final long UNKNOWN_AVP_CODE = 999999L;
     private static final String UNKNOWN_AVP_KEY = "AVP-999999";
@@ -41,14 +38,13 @@ class DiameterDictPassthroughLoopTest {
     @BeforeEach
     void setUp() throws Exception {
         port = freePort();
-        server = new DiameterProtocolServer(serverEntity(4L, "diameter-dict-passthrough", port));
+        server = new DiameterProtocolServer(serverEntity(4L, "diameter-dict-passthrough", port), CODEC);
 
         SceneEntity scene = new SceneEntity();
         scene.setId(1L);
         scene.setEndpointId(1L);
         scene.setName("echo-unknown-avp");
         Map<String, Object> avps = new HashMap<>();
-        // 场景侧透传：显式声明字典外 AVP（code+type+value）
         avps.put("Custom-Extension", mapOf(
                 "code", UNKNOWN_AVP_CODE, "type", "OCTETSTRING", "value", UNKNOWN_AVP_VALUE));
         scene.setResponsePayload(mapOf("Result-Code", 2001L, "avps", avps));
@@ -77,7 +73,7 @@ class DiameterDictPassthroughLoopTest {
 
             DiameterMessage cer = new DiameterMessage();
             cer.setRequest(true);
-            cer.setCommandCode(DiameterConstants.CMD_CER);
+            cer.setCommandCode(DiameterPeerHandler.CMD_CER);
             cer.setApplicationId(0);
             cer.setHopByHopId(21);
             cer.setEndToEndId(21);
@@ -88,9 +84,8 @@ class DiameterDictPassthroughLoopTest {
             cer.putAvp("Product-Name", "MockX-Dict");
             write(out, cer);
             DiameterMessage cea = read(in);
-            assertEquals(2001L, ((Number) cea.avp("Result-Code")).longValue());
+            assertThat(((Number) cea.avp("Result-Code")).longValue()).isEqualTo(2001L);
 
-            // CCR 携带字典外 AVP（客户端侧同样用显式声明发出）
             DiameterMessage ccr = new DiameterMessage();
             ccr.setRequest(true);
             ccr.setCommandCode(272);
@@ -107,18 +102,14 @@ class DiameterDictPassthroughLoopTest {
             write(out, ccr);
             DiameterMessage cca = read(in);
 
-            // 响应侧 wire 级断言：CCA 收回 code=999999 的 AVP；解码侧未知 AVP 以 hex 呈现，
-            // hex 还原后必须与原始字节一致（字节级透传不丢不改）
-            assertEquals(272, cca.getCommandCode());
-            assertEquals(2001L, ((Number) cca.avp("Result-Code")).longValue());
+            assertThat(cca.getCommandCode()).isEqualTo(272);
+            assertThat(((Number) cca.avp("Result-Code")).longValue()).isEqualTo(2001L);
             Object echoed = cca.avp(UNKNOWN_AVP_KEY);
-            assertNotNull(echoed, "CCA 应包含字典外 AVP(code=999999) 的透传结果");
+            assertThat(echoed).as("CCA 应包含字典外 AVP(code=999999) 的透传结果").isNotNull();
             byte[] echoedBytes = hexToBytes(String.valueOf(echoed));
-            assertEquals(UNKNOWN_AVP_VALUE, new String(echoedBytes, java.nio.charset.StandardCharsets.UTF_8));
+            assertThat(new String(echoedBytes, java.nio.charset.StandardCharsets.UTF_8)).isEqualTo(UNKNOWN_AVP_VALUE);
         }
     }
-
-    // ---------- helpers ----------
 
     private static byte[] hexToBytes(String hex) {
         byte[] out = new byte[hex.length() / 2];
@@ -129,7 +120,7 @@ class DiameterDictPassthroughLoopTest {
     }
 
     private static void write(OutputStream out, DiameterMessage msg) throws Exception {
-        ByteBuf buf = DiameterCodec.encode(msg);
+        ByteBuf buf = CODEC.encode(msg);
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
         buf.release();
@@ -146,7 +137,7 @@ class DiameterDictPassthroughLoopTest {
         System.arraycopy(rest, 0, full, 4, rest.length);
         ByteBuf buf = Unpooled.wrappedBuffer(full);
         try {
-            return DiameterCodec.decode(buf);
+            return CODEC.decode(buf);
         } finally {
             buf.release();
         }

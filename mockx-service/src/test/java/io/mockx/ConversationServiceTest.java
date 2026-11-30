@@ -1,4 +1,8 @@
 package io.mockx;
+import org.junit.jupiter.api.BeforeAll;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
+import io.mockx.util.MatchUtils;
 
 import io.mockx.util.JsonUtils;
 import io.mockx.enums.Protocol;
@@ -8,13 +12,15 @@ import io.mockx.dto.llm.ChatCompletionMessage;
 import io.mockx.dto.llm.ChatCompletionResponse;
 import io.mockx.dto.llm.ChatToolCall;
 import io.mockx.dto.llm.ChatToolCallFunction;
-import io.mockx.dto.llm.MessageView;
+import io.mockx.dto.llm.ListMessageRow;
 import io.mockx.dto.llm.MockPlan;
-import io.mockx.dto.llm.MockPlanView;
+import io.mockx.dto.llm.GetMockPlanResponse;
 import io.mockx.dto.llm.UpdateConversationRequest;
+import io.mockx.config.LlmModel;
 import io.mockx.config.LlmProperties;
 import io.mockx.entity.ConversationEntity;
 import io.mockx.entity.ConversationMessageEntity;
+import io.mockx.enums.MessageRole;
 import io.mockx.entity.AttachmentEntity;
 import io.mockx.entity.AgentRunEntity;
 import io.mockx.enums.AgentRunStatus;
@@ -31,13 +37,14 @@ import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.AgentRunOperationRepository;
 import io.mockx.security.UserPrincipal;
+import io.mockx.service.AgentToolExecution;
 import io.mockx.service.ConversationService;
 import io.mockx.service.AttachmentService;
 import io.mockx.service.AgentRunService;
 import io.mockx.service.EndpointService;
 import io.mockx.service.MockxAgentTools;
 import io.mockx.service.LlmChatClient;
-import io.mockx.service.PromptManager;
+import io.mockx.service.PromptTemplate;
 import io.mockx.service.ServerService;
 import io.mockx.service.MockPlanService;
 import org.junit.jupiter.api.AfterEach;
@@ -53,17 +60,41 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 class ConversationServiceTest {
+
+    private static LlmProperties llmProperties() {
+        LlmProperties properties = new LlmProperties();
+        LlmModel model = new LlmModel();
+        model.setId("agnes-3.0-flash");
+        model.setInput(List.of("text", "image"));
+        model.setContext(128000);
+        properties.setModel(model);
+        properties.setContextSummaryMessageLimit(20);
+        properties.setContextSummaryRecentMessages(5);
+        return properties;
+    }
+
+    @BeforeAll
+    static void initMappers() {
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
+        JsonUtils.setMapperForTesting(mapper);
+        MatchUtils.setMapperForTesting(mapper);
+    }
+
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
@@ -88,15 +119,15 @@ class ConversationServiceTest {
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
                 mock(EndpointRepository.class), serverService, client);
 
-        MessageView result = service.chat(6L, chatRequest("Create an endpoint"));
+        ListMessageRow result = service.chat(6L, chatRequest("Create an endpoint"));
 
-        assertEquals("assistant", result.getRole());
-        assertEquals("Which HTTP method should be used?", result.getContent());
+        assertThat(result.getRole()).isEqualTo("assistant");
+        assertThat(result.getContent()).isEqualTo("Which HTTP method should be used?");
         ArgumentCaptor<ConversationMessageEntity> messages = ArgumentCaptor.forClass(ConversationMessageEntity.class);
         verify(messageRepository, org.mockito.Mockito.times(2)).save(messages.capture());
-        assertEquals("user", messages.getAllValues().get(0).getRole());
-        assertEquals("assistant", messages.getAllValues().get(1).getRole());
-        assertEquals("Which HTTP method should be used?", messages.getAllValues().get(1).getContent());
+        assertThat(messages.getAllValues().get(0).getRole()).isEqualTo(MessageRole.USER);
+        assertThat(messages.getAllValues().get(1).getRole()).isEqualTo(MessageRole.ASSISTANT);
+        assertThat(messages.getAllValues().get(1).getContent()).isEqualTo("Which HTTP method should be used?");
     }
 
     @Test
@@ -108,7 +139,7 @@ class ConversationServiceTest {
         ServerService serverService = mock(ServerService.class);
         ConversationMessageEntity message = new ConversationMessageEntity();
         message.setId(20L);
-        message.setRole("user");
+        message.setRole(MessageRole.USER);
         message.setContent("Use this reference");
         AttachmentEntity attachment = new AttachmentEntity();
         attachment.setUserId(3L);
@@ -118,7 +149,8 @@ class ConversationServiceTest {
         attachment.setParsedText("GET /health");
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.singletonList(message));
-        when(attachmentRepository.findByMessageIdOrderByIdAsc(20L)).thenReturn(Collections.singletonList(attachment));
+        when(attachmentRepository.findByMessageIdInOrderByIdAsc(Collections.singletonList(20L)))
+                .thenReturn(Collections.singletonList(attachment));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
         when(client.chatWithTools(any(), any())).thenReturn(
                 new io.mockx.dto.llm.ChatCompletionResponse(java.util.Collections.singletonList(
@@ -136,10 +168,9 @@ class ConversationServiceTest {
         io.mockx.dto.llm.ChatMessage userMessage = (io.mockx.dto.llm.ChatMessage) historyCaptor.getValue().get(1);
         java.util.List<?> parts = (java.util.List<?>) userMessage.getContent();
         io.mockx.dto.llm.ChatContentPart firstPart = (io.mockx.dto.llm.ChatContentPart) parts.get(0);
-        assertEquals("Use this reference", firstPart.getText());
+        assertThat(firstPart.getText()).isEqualTo("Use this reference");
         io.mockx.dto.llm.ChatContentPart secondPart = (io.mockx.dto.llm.ChatContentPart) parts.get(1);
-        assertEquals("[Attachment: contract.txt]\nGET /health\n[End attachment: contract.txt]",
-                secondPart.getText());
+        assertThat(secondPart.getText()).isEqualTo("[Attachment: contract.txt]\nGET /health\n[End attachment: contract.txt]");
     }
 
     @Test
@@ -150,13 +181,13 @@ class ConversationServiceTest {
         ServerService serverService = mock(ServerService.class);
         LlmChatClient client = mock(LlmChatClient.class);
         MockxAgentTools agentTools = mock(MockxAgentTools.class);
-        LlmProperties properties = new LlmProperties();
+        LlmProperties properties = llmProperties();
         AtomicInteger calls = new AtomicInteger();
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.emptyList());
         when(messageRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(agentTools.execute(any(), any(), any(), any())).thenReturn("{}");
+        when(agentTools.execute(any(AgentToolExecution.class))).thenReturn("{}");
         when(client.chatWithTools(any(), any())).thenAnswer(invocation -> {
             int call = calls.incrementAndGet();
             return call <= 9 ? toolResponse(call) : completionResponse("All endpoints have been created.");
@@ -165,11 +196,11 @@ class ConversationServiceTest {
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
                 mock(EndpointRepository.class), serverService, client, properties, agentTools);
 
-        MessageView result = service.chat(6L, chatRequest("Create all endpoints"));
+        ListMessageRow result = service.chat(6L, chatRequest("Create all endpoints"));
 
-        assertEquals("All endpoints have been created.", result.getContent());
+        assertThat(result.getContent()).isEqualTo("All endpoints have been created.");
         verify(client, times(10)).chatWithTools(any(), any());
-        verify(agentTools, never()).execute(eq("create_endpoint"), any(), any(), any());
+        verify(agentTools, never()).execute(argThat(execution -> "create_endpoint".equals(execution.functionName())));
     }
 
     @Test
@@ -186,21 +217,21 @@ class ConversationServiceTest {
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.emptyList());
         when(messageRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(agentRunRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(agentTools.execute(any(), any(), any(), any())).thenReturn("{\"success\":true}");
+        when(agentTools.execute(any(AgentToolExecution.class))).thenReturn("{\"success\":true}");
         when(client.chatWithTools(any(), any())).thenReturn(toolResponse(1), toolResponse(2), completionResponse("Build complete."));
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 attachmentRepository, mock(EndpointRepository.class), serverService, client,
-                mock(EndpointService.class), mock(AttachmentService.class), new LlmProperties(), agentTools,
-                agentRunRepository, agentRunService(agentRunRepository), mock(AgentRunOperationRepository.class), new PromptManager(), mock(MockPlanService.class));
+                mock(EndpointService.class), mock(AttachmentService.class), llmProperties(), agentTools,
+                agentRunRepository, agentRunService(agentRunRepository), mock(AgentRunOperationRepository.class), new PromptTemplate(), mock(MockPlanService.class));
 
         service.chat(6L, chatRequest("Create an endpoint", AgentMode.BUILD));
 
         ArgumentCaptor<AgentRunEntity> runCaptor = ArgumentCaptor.forClass(AgentRunEntity.class);
         verify(agentRunRepository, times(2)).save(runCaptor.capture());
-        assertEquals(AgentMode.BUILD, runCaptor.getValue().getMode());
-        assertEquals(AgentRunStatus.COMPLETED, runCaptor.getValue().getStatus());
-        verify(agentTools, times(2)).execute(eq("create_endpoint"), any(), any(), any());
+        assertThat(runCaptor.getValue().getMode()).isEqualTo(AgentMode.BUILD);
+        assertThat(runCaptor.getValue().getStatus()).isEqualTo(AgentRunStatus.COMPLETED);
+        verify(agentTools, times(2)).execute(argThat(execution -> "create_endpoint".equals(execution.functionName())));
     }
 
     @Test
@@ -212,7 +243,7 @@ class ConversationServiceTest {
         LlmChatClient client = mock(LlmChatClient.class);
         AgentRunRepository agentRunRepository = mock(AgentRunRepository.class);
         MockPlanService mockPlanService = mock(MockPlanService.class);
-        MockPlanView plan = new MockPlanView(8L, MockPlanView.STATUS_DRAFT, new MockPlan(), null, null, null);
+        GetMockPlanResponse plan = new GetMockPlanResponse(8L, GetMockPlanResponse.STATUS_DRAFT, new MockPlan(), null, null, null);
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.emptyList());
@@ -223,15 +254,15 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 attachmentRepository, mock(EndpointRepository.class), serverService, client,
-                mock(EndpointService.class), mock(AttachmentService.class), new LlmProperties(), mock(MockxAgentTools.class),
-                agentRunRepository, agentRunService(agentRunRepository), mock(AgentRunOperationRepository.class), new PromptManager(), mockPlanService);
+                mock(EndpointService.class), mock(AttachmentService.class), llmProperties(), mock(MockxAgentTools.class),
+                agentRunRepository, agentRunService(agentRunRepository), mock(AgentRunOperationRepository.class), new PromptTemplate(), mockPlanService);
 
         service.executeMockPlan(6L, 8L);
 
         ArgumentCaptor<AgentRunEntity> runCaptor = ArgumentCaptor.forClass(AgentRunEntity.class);
         verify(agentRunRepository, times(2)).save(runCaptor.capture());
-        assertEquals(AgentMode.BUILD, runCaptor.getValue().getMode());
-        assertEquals(8L, runCaptor.getValue().getMockPlanId());
+        assertThat(runCaptor.getValue().getMode()).isEqualTo(AgentMode.BUILD);
+        assertThat(runCaptor.getValue().getMockPlanId()).isEqualTo(8L);
     }
 
     @Test
@@ -248,12 +279,12 @@ class ConversationServiceTest {
         ConversationService service = new ConversationService(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
                 mock(LlmChatClient.class), mock(EndpointService.class), mock(AttachmentService.class),
-                new LlmProperties(), mock(MockxAgentTools.class), agentRunRepository, mock(AgentRunService.class),
-                mock(AgentRunOperationRepository.class), new PromptManager(), mock(MockPlanService.class));
+                llmProperties(), mock(MockxAgentTools.class), agentRunRepository, mock(AgentRunService.class),
+                mock(AgentRunOperationRepository.class), new PromptTemplate(), mock(MockPlanService.class));
 
         service.cancelAgentRun(6L, 9L);
 
-        assertEquals(AgentRunStatus.CANCELLED, run.getStatus());
+        assertThat(run.getStatus()).isEqualTo(AgentRunStatus.CANCELLED);
         verify(agentRunRepository).save(run);
     }
 
@@ -264,16 +295,17 @@ class ConversationServiceTest {
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
         ServerService serverService = mock(ServerService.class);
         LlmChatClient client = mock(LlmChatClient.class);
-        LlmProperties properties = new LlmProperties();
+        LlmProperties properties = llmProperties();
         properties.setContextSummaryMessageLimit(2);
         properties.setContextSummaryRecentMessages(1);
         ConversationEntity conversation = endpointConversation();
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(conversation));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
+        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "svc"));
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(java.util.Arrays.asList(
-                conversationMessage(1L, "user", "Create the payment endpoints"),
-                conversationMessage(2L, "assistant", "Creating endpoints"),
-                conversationMessage(3L, "assistant", "Created the first endpoint")));
+                conversationMessage(1L, MessageRole.USER, "Create the payment endpoints"),
+                conversationMessage(2L, MessageRole.ASSISTANT, "Creating endpoints"),
+                conversationMessage(3L, MessageRole.ASSISTANT, "Created the first endpoint")));
         when(messageRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(client.chat(any())).thenReturn("Payment endpoints: one endpoint has been created; more remain.");
         when(client.chatWithTools(any(), any())).thenReturn(completionResponse("Continuing the remaining work."));
@@ -283,8 +315,8 @@ class ConversationServiceTest {
 
         service.chat(6L, chatRequest("Continue"));
 
-        assertEquals(2L, conversation.getContextSummaryThroughMessageId());
-        assertEquals("Payment endpoints: one endpoint has been created; more remain.", conversation.getContextSummary());
+        assertThat(conversation.getContextSummaryThroughMessageId()).isEqualTo(2L);
+        assertThat(conversation.getContextSummary()).isEqualTo("Payment endpoints: one endpoint has been created; more remain.");
         verify(client).chat(any());
     }
 
@@ -297,25 +329,28 @@ class ConversationServiceTest {
         ServerService serverService = mock(ServerService.class);
         ConversationMessageEntity message = new ConversationMessageEntity();
         message.setId(20L);
-        message.setRole("user");
+        message.setRole(MessageRole.USER);
         message.setContent("Use this image");
         AttachmentEntity image = new AttachmentEntity();
         image.setUserId(3L);
+        image.setMessageId(20L);
         image.setName("diagram.png");
         image.setContentType("image/png");
         image.setParseStatus(AttachmentParseStatus.READY);
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.singletonList(message));
-        when(attachmentRepository.findByMessageIdOrderByIdAsc(20L)).thenReturn(Collections.singletonList(image));
+        when(attachmentRepository.findByMessageIdInOrderByIdAsc(Collections.singletonList(20L)))
+                .thenReturn(Collections.singletonList(image));
         when(client.supportsVision()).thenReturn(false);
         authenticate();
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
                 mock(EndpointRepository.class), serverService, client);
 
-        ServiceException exception = assertThrows(ServiceException.class, () -> service.chat(6L, chatRequest("Use this image")));
+        ServiceException exception = catchThrowableOfType(() -> service.chat(6L, chatRequest("Use this image")), ServiceException.class);
+        assertThat(exception).isNotNull();
 
-        assertEquals(MockxErrorCodeEnum.LLM_NO_VISION, exception.getErrorCode());
+        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.LLM_NO_VISION);
         verify(client, never()).chat(any());
     }
 
@@ -330,13 +365,12 @@ class ConversationServiceTest {
         when(conversationRepository.searchByUserId(eq(3L), eq("payments"), eq(ConversationStatus.ACTIVE), any()))
                 .thenReturn(new PageImpl<>(Collections.singletonList(conversation)));
         when(serverService.getOrThrow(4L)).thenReturn(server);
+        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
         authenticate();
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService, mock(LlmChatClient.class));
 
-        assertEquals("Paged conversation",
-                service.pageUserConversations(1, 10, " payments ", ConversationStatus.ACTIVE)
-                        .getRows().get(0).getTitle());
+        assertThat(service.pageUserConversations(1, 10, " payments ", ConversationStatus.ACTIVE) .getRows().get(0).getTitle()).isEqualTo("Paged conversation");
     }
 
     @Test
@@ -346,6 +380,7 @@ class ConversationServiceTest {
         ConversationEntity conversation = endpointConversation();
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(conversation));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
+        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "svc"));
         authenticate();
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
@@ -353,8 +388,8 @@ class ConversationServiceTest {
         UpdateConversationRequest request = new UpdateConversationRequest();
         request.setTitle("  Renamed conversation  ");
 
-        assertEquals("Renamed conversation", service.rename(6L, request).getTitle());
-        assertEquals("Renamed conversation", conversation.getTitle());
+        assertThat(service.rename(6L, request).getTitle()).isEqualTo("Renamed conversation");
+        assertThat(conversation.getTitle()).isEqualTo("Renamed conversation");
         verify(conversationRepository).save(conversation);
     }
 
@@ -365,13 +400,14 @@ class ConversationServiceTest {
         ConversationEntity conversation = endpointConversation();
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(conversation));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
+        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "svc"));
         authenticate();
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
                 mock(LlmChatClient.class));
 
-        assertEquals(ConversationStatus.ARCHIVED, service.archive(6L).getStatus());
-        assertEquals(ConversationStatus.ACTIVE, service.restore(6L).getStatus());
+        assertThat(service.archive(6L).getStatus()).isEqualTo(ConversationStatus.ARCHIVED);
+        assertThat(service.restore(6L).getStatus()).isEqualTo(ConversationStatus.ACTIVE);
         verify(conversationRepository, times(2)).save(conversation);
     }
 
@@ -384,15 +420,16 @@ class ConversationServiceTest {
         conversation.setStatus(ConversationStatus.ARCHIVED);
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(conversation));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
+        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "svc"));
         authenticate();
         ConversationService service = service(conversationRepository, messageRepository,
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
                 mock(LlmChatClient.class));
 
-        ServiceException exception = assertThrows(ServiceException.class,
-                () -> service.chat(6L, chatRequest("Continue")));
+        ServiceException exception = catchThrowableOfType(() -> service.chat(6L, chatRequest("Continue")), ServiceException.class);
+        assertThat(exception).isNotNull();
 
-        assertEquals(MockxErrorCodeEnum.CONVERSATION_ARCHIVED, exception.getErrorCode());
+        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.CONVERSATION_ARCHIVED);
         verify(messageRepository, never()).save(any());
     }
 
@@ -410,13 +447,14 @@ class ConversationServiceTest {
         run.setId(9L);
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(conversation));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
+        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "svc"));
         when(agentRunRepository.findByConversationId(6L)).thenReturn(Collections.singletonList(run));
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
                 mock(LlmChatClient.class), mock(EndpointService.class), attachmentService,
-                new LlmProperties(), mock(MockxAgentTools.class), agentRunRepository, mock(AgentRunService.class), operationRepository,
-                new PromptManager(), mockPlanService);
+                llmProperties(), mock(MockxAgentTools.class), agentRunRepository, mock(AgentRunService.class), operationRepository,
+                new PromptTemplate(), mockPlanService);
 
         service.delete(6L);
 
@@ -436,7 +474,7 @@ class ConversationServiceTest {
                                                 LlmChatClient client) {
         return new ConversationService(conversationRepository, messageRepository, attachmentRepository,
                 endpointRepository, serverService, client, mock(EndpointService.class), mock(AttachmentService.class),
-                new LlmProperties(), mock(MockxAgentTools.class), mock(AgentRunRepository.class), agentRunService(), mock(AgentRunOperationRepository.class), new PromptManager(), mock(MockPlanService.class));
+                llmProperties(), mock(MockxAgentTools.class), mock(AgentRunRepository.class), agentRunService(), mock(AgentRunOperationRepository.class), new PromptTemplate(), mock(MockPlanService.class));
     }
 
     private static ConversationService service(ConversationRepository conversationRepository,
@@ -449,7 +487,7 @@ class ConversationServiceTest {
                                                 MockxAgentTools agentTools) {
         return new ConversationService(conversationRepository, messageRepository, attachmentRepository,
                 endpointRepository, serverService, client, mock(EndpointService.class), mock(AttachmentService.class),
-                properties, agentTools, mock(AgentRunRepository.class), agentRunService(), mock(AgentRunOperationRepository.class), new PromptManager(), mock(MockPlanService.class));
+                properties, agentTools, mock(AgentRunRepository.class), agentRunService(), mock(AgentRunOperationRepository.class), new PromptTemplate(), mock(MockPlanService.class));
     }
 
     private static ConversationEntity endpointConversation() {
@@ -509,7 +547,7 @@ class ConversationServiceTest {
         return request;
     }
 
-    private static ConversationMessageEntity conversationMessage(Long id, String role, String content) {
+    private static ConversationMessageEntity conversationMessage(Long id, MessageRole role, String content) {
         ConversationMessageEntity message = new ConversationMessageEntity();
         message.setId(id);
         message.setRole(role);

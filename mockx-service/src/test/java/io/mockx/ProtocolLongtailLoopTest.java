@@ -3,9 +3,10 @@ package io.mockx;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
+import io.mockx.protocol.diameter.DiameterPeerHandler;
 import io.mockx.protocol.diameter.DiameterProtocolServer;
 import io.mockx.protocol.diameter.codec.DiameterCodec;
-import io.mockx.protocol.diameter.codec.DiameterConstants;
+import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.protocol.diameter.codec.DiameterMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -22,21 +23,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 协议 wire 级长尾（TEST_CASES.md PROTO-04）：
- * DIAMETER 多连接并发：3 条连接同时完成 CER/CEA + CCR/CCA，会话互不串扰。
- * （V2.8 起原 MQTT QoS2/遗嘱长尾用例随协议移除而删除。）
- */
 class ProtocolLongtailLoopTest {
 
-    // ---------------- DIAMETER 多连接并发 ----------------
+    private static final DiameterCodec CODEC = TestAvpDefinitions.codec();
 
     @Test
     void diameterMultipleConcurrentConnections() throws Exception {
         int port = freePort();
-        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(3L, "diameter-multi", port));
+        DiameterProtocolServer server = new DiameterProtocolServer(serverEntity(3L, "diameter-multi", port), CODEC);
         applyDiameterSnapshot(server);
         server.start();
 
@@ -47,7 +43,7 @@ class ProtocolLongtailLoopTest {
                     new DiameterSessionTask(port, 12, "sess-b"),
                     new DiameterSessionTask(port, 13, "sess-c")));
             for (java.util.concurrent.Future<String> f : results) {
-                assertEquals("OK", f.get(10, TimeUnit.SECONDS));
+                assertThat(f.get(10, TimeUnit.SECONDS)).isEqualTo("OK");
             }
         } finally {
             pool.shutdownNow();
@@ -55,7 +51,6 @@ class ProtocolLongtailLoopTest {
         }
     }
 
-    /** 单条 Diameter 连接：CER→CEA + CCR→CCA，返回自身 Session-Id 是否被正确应答。 */
     private static class DiameterSessionTask implements java.util.concurrent.Callable<String> {
         private final int port;
         private final int id;
@@ -76,7 +71,7 @@ class ProtocolLongtailLoopTest {
 
                 DiameterMessage cer = new DiameterMessage();
                 cer.setRequest(true);
-                cer.setCommandCode(DiameterConstants.CMD_CER);
+                cer.setCommandCode(DiameterPeerHandler.CMD_CER);
                 cer.setApplicationId(0);
                 cer.setHopByHopId(id);
                 cer.setEndToEndId(id);
@@ -87,8 +82,8 @@ class ProtocolLongtailLoopTest {
                 cer.putAvp("Product-Name", "MockX-Multi-" + id);
                 write(out, cer);
                 DiameterMessage cea = read(in);
-                assertEquals(DiameterConstants.CMD_CER, cea.getCommandCode());
-                assertEquals(2001L, ((Number) cea.avp("Result-Code")).longValue());
+                assertThat(cea.getCommandCode()).isEqualTo(DiameterPeerHandler.CMD_CER);
+                assertThat(((Number) cea.avp("Result-Code")).longValue()).isEqualTo(2001L);
 
                 DiameterMessage ccr = new DiameterMessage();
                 ccr.setRequest(true);
@@ -102,15 +97,13 @@ class ProtocolLongtailLoopTest {
                 ccr.putAvp("CC-Request-Type", 1L);
                 write(out, ccr);
                 DiameterMessage cca = read(in);
-                assertEquals(272, cca.getCommandCode());
-                assertEquals(2001L, ((Number) cca.avp("Result-Code")).longValue());
-                assertEquals(session, cca.avp("Session-Id"));
+                assertThat(cca.getCommandCode()).isEqualTo(272);
+                assertThat(((Number) cca.avp("Result-Code")).longValue()).isEqualTo(2001L);
+                assertThat(cca.avp("Session-Id")).isEqualTo(session);
                 return "OK";
             }
         }
     }
-
-    // ---------------- 共享助手 ----------------
 
     private static Map<String, Object> mapOf(Object... kvs) {
         HashMap<String, Object> m = new HashMap<>();
@@ -158,7 +151,7 @@ class ProtocolLongtailLoopTest {
     }
 
     private static void write(OutputStream out, DiameterMessage msg) throws Exception {
-        ByteBuf buf = DiameterCodec.encode(msg);
+        ByteBuf buf = CODEC.encode(msg);
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
         buf.release();
@@ -175,7 +168,7 @@ class ProtocolLongtailLoopTest {
         System.arraycopy(rest, 0, full, 4, rest.length);
         ByteBuf buf = Unpooled.wrappedBuffer(full);
         try {
-            return DiameterCodec.decode(buf);
+            return CODEC.decode(buf);
         } finally {
             buf.release();
         }

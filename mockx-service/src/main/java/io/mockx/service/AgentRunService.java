@@ -4,7 +4,7 @@ import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
 import io.mockx.enums.AgentMode;
 import io.mockx.enums.AgentRunStatus;
-import io.mockx.common.error.ServiceException;
+import io.mockx.common.error.Asserts;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.ConversationRepository;
@@ -23,12 +23,10 @@ public class AgentRunService {
 
     @Transactional
     public AgentRunEntity create(ConversationEntity conversation, AgentMode mode, Long mockPlanId) {
-        conversationRepository.findByIdForUpdate(conversation.getId())
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.AGENT_RUN_NOT_FOUND));
-        if (agentRunRepository.existsByConversationIdAndStatus(conversation.getId(), AgentRunStatus.RUNNING)) {
-            // PLAN/BUILD 一律互斥：同会话并发多个 Agent 会交错写消息与操作记录（2026-09-15 走查裁决）
-            throw new ServiceException(MockxErrorCodeEnum.AGENT_RUN_ACTIVE);
-        }
+        Asserts.notNull(conversationRepository.findByIdForUpdate(conversation.getId()).orElse(null),
+                MockxErrorCodeEnum.AGENT_RUN_NOT_FOUND);
+        Asserts.isTrue(!agentRunRepository.existsByConversationIdAndStatus(conversation.getId(), AgentRunStatus.RUNNING),
+                MockxErrorCodeEnum.AGENT_RUN_ACTIVE);
         AgentRunEntity run = new AgentRunEntity();
         run.setConversationId(conversation.getId());
         run.setUserId(conversation.getUserId());

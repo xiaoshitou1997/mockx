@@ -1,5 +1,7 @@
 package io.mockx.common.i18n;
 
+import io.mockx.common.web.Result;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,11 +13,7 @@ import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 import java.util.List;
 
 import java.util.Locale;
-/**
- * Internationalization wiring: language resources use the {@code messages*.properties} carrier (the properties files are owned by the runnable service modules,
- * not carried by the library module); the request language is resolved from {@code Accept-Language}, falling back to zh-CN on failure;
- * Bean Validation constraint messages go through the same MessageSource, resolved per request locale.
- */
+
 @Configuration
 public class I18nConfig {
 
@@ -25,18 +23,44 @@ public class I18nConfig {
         source.setBasenames("messages");
         source.setDefaultEncoding("UTF-8");
         source.setDefaultLocale(Locale.SIMPLIFIED_CHINESE);
+        Result.bindMessageSource(source);
         return source;
     }
 
     @Bean
     public LocaleResolver localeResolver() {
-        AcceptHeaderLocaleResolver resolver = new AcceptHeaderLocaleResolver();
+        AcceptHeaderLocaleResolver resolver = new AcceptHeaderLocaleResolver() {
+            @Override
+            public Locale resolveLocale(HttpServletRequest request) {
+                Locale matched = matchSupportedLocale(request.getHeader("Accept-Language"));
+                return matched != null ? matched : super.resolveLocale(request);
+            }
+        };
         resolver.setSupportedLocales(List.of(Locale.SIMPLIFIED_CHINESE, Locale.US));
         resolver.setDefaultLocale(Locale.SIMPLIFIED_CHINESE);
         return resolver;
     }
 
-    /** Bean Validation goes through the Spring MessageSource: constraint messages are resolved per request locale from messages*.properties, never hardcoded in annotations. */
+    private static Locale matchSupportedLocale(String header) {
+        if (header == null || header.isBlank()) {
+            return null;
+        }
+        try {
+            for (Locale.LanguageRange range : Locale.LanguageRange.parse(header)) {
+                String language = range.getRange().split("-")[0].toLowerCase(Locale.ROOT);
+                if ("en".equals(language)) {
+                    return Locale.US;
+                }
+                if ("zh".equals(language)) {
+                    return Locale.SIMPLIFIED_CHINESE;
+                }
+            }
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+        return null;
+    }
+
     @Bean
     public LocalValidatorFactoryBean validator(MessageSource messageSource) {
         LocalValidatorFactoryBean bean = new LocalValidatorFactoryBean();

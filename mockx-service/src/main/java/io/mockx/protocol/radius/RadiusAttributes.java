@@ -5,18 +5,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 场景 responsePayload 与 RADIUS 属性的互转。
- * 支持 "User-Name" 命名与 "attr-1" 数字命名;User-Password 不允许回带(不编码)。
- */
 public final class RadiusAttributes {
 
     private RadiusAttributes() {
     }
 
-    /**
-     * 从场景 payload 组装响应属性。
-     */
     public static List<RadiusAttribute> fromPayload(Map<String, Object> payload) {
         List<RadiusAttribute> attributes = new ArrayList<>();
         if (payload == null) {
@@ -24,37 +17,37 @@ public final class RadiusAttributes {
         }
         Object replyMessage = payload.get("reply_message");
         if (replyMessage != null) {
-            attributes.add(new RadiusAttribute(RadiusConstants.ATTR_REPLY_MESSAGE,
+            attributes.add(new RadiusAttribute(RadiusProtocol.ATTR_REPLY_MESSAGE,
                     String.valueOf(replyMessage).getBytes(StandardCharsets.UTF_8)));
         }
         Object framedIp = payload.get("framed_ip_address");
         if (framedIp != null) {
-            attributes.add(new RadiusAttribute(RadiusConstants.ATTR_FRAMED_IP,
+            attributes.add(new RadiusAttribute(RadiusProtocol.ATTR_FRAMED_IP,
                     ipBytes(String.valueOf(framedIp))));
         }
         Object sessionTimeout = payload.get("session_timeout");
         if (sessionTimeout instanceof Number) {
-            attributes.add(new RadiusAttribute(RadiusConstants.ATTR_SESSION_TIMEOUT,
+            attributes.add(new RadiusAttribute(RadiusProtocol.ATTR_SESSION_TIMEOUT,
                     intBytes(((Number) sessionTimeout).intValue())));
         }
         Object idleTimeout = payload.get("idle_timeout");
         if (idleTimeout instanceof Number) {
-            attributes.add(new RadiusAttribute(RadiusConstants.ATTR_IDLE_TIMEOUT,
+            attributes.add(new RadiusAttribute(RadiusProtocol.ATTR_IDLE_TIMEOUT,
                     intBytes(((Number) idleTimeout).intValue())));
         }
         Object serviceType = payload.get("service_type");
         if (serviceType instanceof Number) {
-            attributes.add(new RadiusAttribute(RadiusConstants.ATTR_SERVICE_TYPE,
+            attributes.add(new RadiusAttribute(RadiusProtocol.ATTR_SERVICE_TYPE,
                     intBytes(((Number) serviceType).intValue())));
         }
         Object className = payload.get("class");
         if (className != null) {
-            attributes.add(new RadiusAttribute(RadiusConstants.ATTR_CLASS,
+            attributes.add(new RadiusAttribute(RadiusProtocol.ATTR_CLASS,
                     String.valueOf(className).getBytes(StandardCharsets.UTF_8)));
         }
         Object state = payload.get("state");
         if (state != null) {
-            attributes.add(new RadiusAttribute(RadiusConstants.ATTR_STATE,
+            attributes.add(new RadiusAttribute(RadiusProtocol.ATTR_STATE,
                     String.valueOf(state).getBytes(StandardCharsets.UTF_8)));
         }
         @SuppressWarnings("unchecked")
@@ -75,7 +68,7 @@ public final class RadiusAttributes {
         if (key == null) {
             return -1;
         }
-        int named = RadiusConstants.attrType(key);
+        int named = RadiusProtocol.attrType(key);
         if (named > 0) {
             return named;
         }

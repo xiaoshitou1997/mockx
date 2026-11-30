@@ -18,16 +18,16 @@ import java.util.Set;
 @Table(name = "roles")
 public class RoleEntity extends BaseEntity {
 
-    @Column(nullable = false, unique = true, length = 64)
+    @Column(name = "name", nullable = false, unique = true, length = 64)
     private String name;
 
-    @Column(length = 255)
+    @Column(name = "description", length = 255)
     private String description;
 
     @Column(name = "is_system", nullable = false)
     private Boolean system = false;
 
-    @ManyToMany(fetch = FetchType.EAGER)
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "role_permissions",
             joinColumns = @JoinColumn(name = "role_id"),
             inverseJoinColumns = @JoinColumn(name = "permission_id"))

@@ -1,9 +1,7 @@
 package io.mockx.util;
 import org.junit.jupiter.api.BeforeAll;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 
@@ -13,21 +11,17 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MatchUtilsJsonPathTest {
     @BeforeAll
     static void initMappers() {
-        ObjectMapper mapper = new ObjectMapper()
-                .registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        JsonMapper mapper = JsonMapper.builder()
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .build();
         JsonUtils.setMapperForTesting(mapper);
         MatchUtils.setMapperForTesting(mapper);
     }
-
 
     @Test
     void matchesNestedJsonPathValue() {
@@ -35,9 +29,8 @@ class MatchUtilsJsonPathTest {
         body.put("user", mapOf("id", 42, "roles", Arrays.asList("reader", "admin")));
         Map<String, Object> condition = mapOf("body", mapOf("jsonPath", "$.user.id", "equalTo", 42));
 
-        assertTrue(MatchUtils.matches(condition, mapOf("body", body)));
-        assertFalse(MatchUtils.matches(mapOf("body", mapOf("jsonPath", "$.user.id", "equalTo", 43)),
-                mapOf("body", body)));
+        assertThat(MatchUtils.matches(condition, mapOf("body", body))).isTrue();
+        assertThat(MatchUtils.matches(mapOf("body", mapOf("jsonPath", "$.user.id", "equalTo", 43)), mapOf("body", body))).isFalse();
     }
 
     private static Map<String, Object> mapOf(Object... values) {

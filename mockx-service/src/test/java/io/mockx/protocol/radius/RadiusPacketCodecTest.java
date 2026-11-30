@@ -5,20 +5,19 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RadiusPacketCodecTest {
 
     @Test
     void decodeRejectsShortAndTruncated() {
-        assertThrows(IllegalArgumentException.class, () -> RadiusPacketCodec.decode(null));
-        assertThrows(IllegalArgumentException.class, () -> RadiusPacketCodec.decode(new byte[10]));
+        assertThatThrownBy(() -> RadiusPacketCodec.decode(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RadiusPacketCodec.decode(new byte[10])).isInstanceOf(IllegalArgumentException.class);
         byte[] badLength = new byte[20];
         badLength[2] = 0x0F;
         badLength[3] = 0x00;
-        assertThrows(IllegalArgumentException.class, () -> RadiusPacketCodec.decode(badLength));
+        assertThatThrownBy(() -> RadiusPacketCodec.decode(badLength)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -26,7 +25,7 @@ class RadiusPacketCodecTest {
         byte[] data = new byte[24];
         data[2] = 0x10;
         data[3] = 0x01;
-        assertThrows(IllegalArgumentException.class, () -> RadiusPacketCodec.decode(data));
+        assertThatThrownBy(() -> RadiusPacketCodec.decode(data)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -36,13 +35,13 @@ class RadiusPacketCodecTest {
         data[3] = 23;
         data[20] = 1;
         data[21] = 0;
-        assertThrows(IllegalArgumentException.class, () -> RadiusPacketCodec.decode(data));
+        assertThatThrownBy(() -> RadiusPacketCodec.decode(data)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void decodeParsesCodeIdentifierAuthenticatorAndAttributes() {
         RadiusPacket request = new RadiusPacket();
-        request.setCode(RadiusConstants.ACCESS_REQUEST);
+        request.setCode(RadiusProtocol.ACCESS_REQUEST);
         request.setIdentifier(88);
         byte[] authenticator = new byte[16];
         Arrays.fill(authenticator, (byte) 7);
@@ -53,21 +52,21 @@ class RadiusPacketCodecTest {
 
         byte[] encoded = encode(request);
         RadiusPacket decoded = RadiusPacketCodec.decode(encoded);
-        assertEquals(RadiusConstants.ACCESS_REQUEST, decoded.getCode());
-        assertEquals(88, decoded.getIdentifier());
-        assertArrayEquals(authenticator, decoded.getAuthenticator());
-        assertEquals(2, decoded.getAttributes().size());
-        assertEquals("alice", decoded.getAttributes().get(0).valueAsString());
-        assertEquals("Vendor-Specific", RadiusConstants.attrName(decoded.getAttributes().get(1).getType()));
+        assertThat(decoded.getCode()).isEqualTo(RadiusProtocol.ACCESS_REQUEST);
+        assertThat(decoded.getIdentifier()).isEqualTo(88);
+        assertThat(decoded.getAuthenticator()).containsExactly(authenticator);
+        assertThat(decoded.getAttributes().size()).isEqualTo(2);
+        assertThat(decoded.getAttributes().get(0).valueAsString()).isEqualTo("alice");
+        assertThat(RadiusProtocol.attrName(decoded.getAttributes().get(1).getType())).isEqualTo("Vendor-Specific");
     }
 
     @Test
     void encodeResponseComputesAuthenticator() throws Exception {
         RadiusPacket response = new RadiusPacket();
-        response.setCode(RadiusConstants.ACCESS_ACCEPT);
+        response.setCode(RadiusProtocol.ACCESS_ACCEPT);
         response.setIdentifier(5);
         response.setAttributes(java.util.Collections.singletonList(
-                new RadiusAttribute(RadiusConstants.ATTR_REPLY_MESSAGE, "ok".getBytes(StandardCharsets.UTF_8))));
+                new RadiusAttribute(RadiusProtocol.ATTR_REPLY_MESSAGE, "ok".getBytes(StandardCharsets.UTF_8))));
         byte[] requestAuth = new byte[16];
         Arrays.fill(requestAuth, (byte) 3);
         byte[] encoded = RadiusPacketCodec.encodeResponse(response, requestAuth, "secret");
@@ -78,17 +77,16 @@ class RadiusPacketCodecTest {
         md.update(verify);
         md.update("secret".getBytes(StandardCharsets.UTF_8));
         byte[] expected = md.digest();
-        assertArrayEquals(expected, Arrays.copyOfRange(encoded, 4, 20));
+        assertThat(Arrays.copyOfRange(encoded, 4, 20)).containsExactly(expected);
     }
 
     @Test
     void encodeResponseRejectsOversized() {
         RadiusPacket response = new RadiusPacket();
-        response.setCode(RadiusConstants.ACCESS_ACCEPT);
+        response.setCode(RadiusProtocol.ACCESS_ACCEPT);
         byte[] big = new byte[4200];
         response.setAttributes(java.util.Collections.singletonList(new RadiusAttribute(1, big)));
-        assertThrows(IllegalArgumentException.class,
-                () -> RadiusPacketCodec.encodeResponse(response, new byte[16], "secret"));
+        assertThatThrownBy(() -> RadiusPacketCodec.encodeResponse(response, new byte[16], "secret")).isInstanceOf(IllegalArgumentException.class);
     }
 
     private byte[] encode(RadiusPacket packet) {

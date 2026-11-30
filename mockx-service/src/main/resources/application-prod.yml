@@ -4,13 +4,14 @@ spring:
       # 生产禁止 Hibernate 自动改 schema：schema 的真相源是 Flyway 版本化脚本。
       # 与 java-guide「数据库与事务」基线一致（create-drop/update 仅限开发与测试环境）。
       # 默认 validate（生产禁止自动改 schema）；允许用 MOCKX_DDL_AUTO 显式覆盖，
-      # 但非 validate 的取值会被 ProductionSchemaGuard 在启动期拒绝（避免误配静默改库）。
+      # 但非 validate 的取值会被 ProductionSchemaPolicyListener 在启动期拒绝（避免误配静默改库）。
       ddl-auto: ${MOCKX_DDL_AUTO:validate}
   flyway:
     # 生产环境迁移由流水线显式执行（与应用启动解耦），不在应用启动时自动 migrate。
     # 如需由应用承担 migrate，显式设 SPRING_FLYWAY_ENABLED=true 覆盖。
     enabled: false
-    baseline-on-migrate: true
+    # 连字符 key：宽松绑定会丢失词界（BASELINEONMIGRATE），环境变量须在此显式声明（与基础配置同一契约）
+    baseline-on-migrate: ${SPRING_FLYWAY_BASELINE_ON_MIGRATE:true}
     locations: classpath:db/migration
 
 # 生产默认关闭 e2e 播种账号（凭据播种只允许显式开启）

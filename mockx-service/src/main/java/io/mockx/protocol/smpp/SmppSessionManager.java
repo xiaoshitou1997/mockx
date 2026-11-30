@@ -8,9 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * SMPP 会话注册表:连接生命周期与会话快照。
- */
 public class SmppSessionManager {
 
     private final Map<Channel, SmppSession> sessions = new ConcurrentHashMap<>();
@@ -54,9 +51,6 @@ public class SmppSessionManager {
         sessions.clear();
     }
 
-    /**
-     * 活会话快照(通用 List<Map> 形状,供管理面板渲染)。
-     */
     public List<Map<String, Object>> snapshot() {
         List<Map<String, Object>> result = new ArrayList<>();
         for (SmppSession session : sessions.values()) {

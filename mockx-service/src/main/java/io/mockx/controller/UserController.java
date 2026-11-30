@@ -1,17 +1,17 @@
 package io.mockx.controller;
 
-import io.mockx.common.web.ApiResponse;
-import io.mockx.enums.Permission;
-import io.mockx.security.RequirePermission;
 import io.mockx.common.web.Page;
 import io.mockx.dto.user.CreateUserRequest;
+import io.mockx.dto.user.CreateUserResponse;
+import io.mockx.dto.user.DisableUserResponse;
+import io.mockx.dto.user.EnableUserResponse;
 import io.mockx.dto.user.ResetPasswordRequest;
 import io.mockx.dto.user.UpdateUserRequest;
-import io.mockx.dto.user.UserView;
+import io.mockx.dto.user.UpdateUserResponse;
+import io.mockx.dto.user.ListUserRow;
 import io.mockx.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
 
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.Valid;
 
 import org.springframework.validation.annotation.Validated;
@@ -21,8 +21,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
+import io.mockx.dto.user.ListUsersRequest;
+import org.springframework.web.bind.annotation.ModelAttribute;
 
 @Validated
 @RestController
@@ -35,44 +37,45 @@ public class UserController {
         this.userService = userService;
     }
 
+    @Operation(summary = "创建用户并返回用户详情")
     @PostMapping
-    @RequirePermission(Permission.USER_CREATE)
-    public ApiResponse<UserView> create(@Valid @RequestBody CreateUserRequest request) {
-        return ApiResponse.ok(userService.create(request));
+    @PreAuthorize("hasAuthority('user:list:create')")
+    public CreateUserResponse create(@Valid @RequestBody CreateUserRequest request) {
+        return new CreateUserResponse(userService.create(request));
     }
 
+    @Operation(summary = "修改指定用户的姓名与角色")
     @PutMapping("/{id}")
-    @RequirePermission(Permission.USER_UPDATE)
-    public ApiResponse<UserView> update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
-        return ApiResponse.ok(userService.update(id, request));
+    @PreAuthorize("hasAuthority('user:list:update')")
+    public UpdateUserResponse update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
+        return new UpdateUserResponse(userService.update(id, request));
     }
 
+    @Operation(summary = "重置指定用户的登录密码")
     @PostMapping("/{id}/reset-password")
-    @RequirePermission(Permission.USER_RESET_PASSWORD)
-    public ApiResponse<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
+    @PreAuthorize("hasAuthority('user:list:reset_password')")
+    public void resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
         userService.resetPassword(id, request.getNewPassword());
-        return ApiResponse.ok();
     }
 
+    @Operation(summary = "启用指定用户账号")
     @PostMapping("/{id}/enable")
-    @RequirePermission(Permission.USER_DISABLE)
-    public ApiResponse<UserView> enable(@PathVariable Long id) {
-        return ApiResponse.ok(userService.setStatus(id, true));
+    @PreAuthorize("hasAuthority('user:list:enable')")
+    public EnableUserResponse enable(@PathVariable Long id) {
+        return new EnableUserResponse(userService.setStatus(id, true));
     }
 
+    @Operation(summary = "禁用指定用户账号")
     @PostMapping("/{id}/disable")
-    @RequirePermission(Permission.USER_DISABLE)
-    public ApiResponse<UserView> disable(@PathVariable Long id) {
-        return ApiResponse.ok(userService.setStatus(id, false));
+    @PreAuthorize("hasAuthority('user:list:disable')")
+    public DisableUserResponse disable(@PathVariable Long id) {
+        return new DisableUserResponse(userService.setStatus(id, false));
     }
 
+    @Operation(summary = "分页查询用户列表")
     @GetMapping
-    @RequirePermission(Permission.USER_VIEW)
-    public ApiResponse<Page<UserView>> page(
-            @RequestParam(defaultValue = "1") @Min(value = 1, message = "{validation.page.page.min}") long page,
-            @RequestParam(defaultValue = "10") @Min(value = 1, message = "{validation.page.size.min}") @Max(value = 100, message = "{validation.page.size.max}") long size,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String keyword) {
-        return ApiResponse.ok(userService.page(page, size, status, keyword));
+    @PreAuthorize("hasAuthority('user:list')")
+    public Page<ListUserRow> page(@Valid @ModelAttribute ListUsersRequest request) {
+        return userService.page(request.page(), request.size(), request.getStatus(), request.getKeyword());
     }
 }

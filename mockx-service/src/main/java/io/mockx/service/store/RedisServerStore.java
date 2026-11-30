@@ -15,18 +15,15 @@ import java.util.UUID;
 public class RedisServerStore implements ServerStore {
 
     private static final String PREFIX = "mockx:store:";
-    /**
-     * 运行态 store 的键 TTL：必须带过期（规范「缓存与 Redis」条款：任何 key 写入必带 TTL，
-     * 清理靠过期而非人工清理）；Server 运行态本就随进程重启重建，过期不影响业务真相。
-     */
-    private static final Duration TTL = Duration.ofHours(24);
 
     private final StringRedisTemplate redis;
     private final long serverId;
+    private final Duration ttl;
 
-    RedisServerStore(StringRedisTemplate redis, long serverId) {
+    RedisServerStore(StringRedisTemplate redis, long serverId, Duration ttl) {
         this.redis = redis;
         this.serverId = serverId;
+        this.ttl = ttl;
     }
 
     static String hashKey(long serverId, String collection) {
@@ -47,16 +44,17 @@ public class RedisServerStore implements ServerStore {
         return id;
     }
 
-    /** 写入后刷新同一 collection 与索引的 TTL，避免任一路径留下无过期键。 */
     private void touchTtl(String collection) {
-        redis.expire(hashKey(serverId, collection), TTL);
-        redis.expire(indexKey(serverId), TTL);
+        redis.expire(hashKey(serverId, collection), ttl);
+        redis.expire(indexKey(serverId), ttl);
     }
 
     @Override
     public Map<String, Object> findById(String collection, String id) {
         Object v = redis.opsForHash().get(hashKey(serverId, collection), id);
-        if (v == null) return null;
+        if (v == null) {
+            return null;
+        }
         return JsonUtils.readMap(String.valueOf(v));
     }
 
@@ -67,7 +65,9 @@ public class RedisServerStore implements ServerStore {
         for (Map<String, Object> doc : all) {
             if (query == null || query.isEmpty() || MatchUtils.matches(query, doc)) {
                 result.add(doc);
-                if (limit > 0 && result.size() >= limit) break;
+                if (limit > 0 && result.size() >= limit) {
+                    break;
+                }
             }
         }
         return result;
@@ -87,7 +87,9 @@ public class RedisServerStore implements ServerStore {
     @Override
     public boolean update(String collection, String id, Map<String, Object> patch) {
         Map<String, Object> doc = findById(collection, id);
-        if (doc == null) return false;
+        if (doc == null) {
+            return false;
+        }
         doc.putAll(patch);
         doc.put("id", id);
         redis.opsForHash().put(hashKey(serverId, collection), id, JsonUtils.write(doc));
@@ -97,7 +99,9 @@ public class RedisServerStore implements ServerStore {
 
     @Override
     public boolean remove(String collection, String id) {
-        return redis.opsForHash().delete(hashKey(serverId, collection), id) > 0;
+        boolean removed = redis.opsForHash().delete(hashKey(serverId, collection), id) > 0;
+        touchTtl(collection);
+        return removed;
     }
 
     @Override
@@ -106,8 +110,11 @@ public class RedisServerStore implements ServerStore {
         long n = 0;
         for (Map<String, Object> doc : matched) {
             Object id = doc.get("id");
-            if (id != null && redis.opsForHash().delete(hashKey(serverId, collection), String.valueOf(id)) > 0) n++;
+            if (id != null && redis.opsForHash().delete(hashKey(serverId, collection), String.valueOf(id)) > 0) {
+                n++;
+            }
         }
+        touchTtl(collection);
         return n;
     }
 

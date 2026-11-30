@@ -5,13 +5,14 @@ import io.mockx.config.RequestLogProperties;
 import io.mockx.protocol.log.RequestLogStatus;
 import io.mockx.util.PageUtils;
 import io.mockx.common.web.Page;
-import io.mockx.dto.requestlog.RequestLogQuery;
-import io.mockx.dto.requestlog.RequestLogSettingsView;
-import io.mockx.dto.requestlog.RequestLogView;
+import io.mockx.dto.requestlog.ListRequestLogsRequest;
+import io.mockx.dto.requestlog.GetRequestLogSettingsResponse;
+import io.mockx.dto.requestlog.ListRequestLogRow;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
+import io.mockx.common.error.Asserts;
 import io.mockx.common.error.ServiceException;
 import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.log.RequestLogEvent;
@@ -23,18 +24,15 @@ import io.mockx.repository.ServerRepository;
 import io.mockx.security.SecurityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.criteria.Predicate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -50,7 +48,10 @@ public class RequestLogService implements RequestLogSink {
 
     private static final Logger log = LoggerFactory.getLogger(RequestLogService.class);
     private static final String REDACTED = "***";
-    private static final int MAXIMUM_PAGE_SIZE = 100;
+
+    private static final int MAXIMUM_PAGE_SIZE = PageUtils.MAX_PAGE_SIZE;
+
+    private static final int MAXIMUM_RECENT_ROWS = 200;
 
     private final RequestLogRepository requestLogRepository;
     private final ThreadPoolTaskExecutor requestLogExecutor;
@@ -61,13 +62,6 @@ public class RequestLogService implements RequestLogSink {
     private final WorkspaceService workspaceService;
     private final RequestLogProperties requestLogProperties;
 
-    /** 测试便捷构造：保留期显式按历史默认 168h 设定（夹具语义，非生产默认值）。 */
-    public RequestLogService(RequestLogRepository requestLogRepository,
-                             ThreadPoolTaskExecutor requestLogExecutor) {
-        this(requestLogRepository, requestLogExecutor, null, null, null, null, null, retentionHoursOf(168));
-    }
-
-    @Autowired
     public RequestLogService(RequestLogRepository requestLogRepository,
                              ThreadPoolTaskExecutor requestLogExecutor,
                              ServerRepository serverRepository,
@@ -86,55 +80,47 @@ public class RequestLogService implements RequestLogSink {
         this.requestLogProperties = requestLogProperties;
     }
 
-    private static RequestLogProperties retentionHoursOf(int hours) {
-        RequestLogProperties properties = new RequestLogProperties();
-        properties.setRetentionHours(hours);
-        return properties;
-    }
-
-    @Scheduled(fixedRate = 3600000)
-    @Transactional
-    public void cleanupOldLogs() {
-        LocalDateTime before = LocalDateTime.now().minusHours(requestLogProperties.getRetentionHours());
-        int deleted = requestLogRepository.deleteOlderThan(before);
-        if (deleted > 0) {
-            log.info("清理过期请求日志: 删除 {} 条 (retention={}h)", deleted, requestLogProperties.getRetentionHours());
-        }
-    }
-
-    // readOnly 事务：纯读路径，声明只读语义（大文本列已走 LONGVARCHAR，无 oid 读取约束）
     @Transactional(readOnly = true)
-    public Page<RequestLogView> pageByServer(long serverId, long page, long size, String status, Long endpointId) {
+    public Page<ListRequestLogRow> pageByServer(RequestLogPageQuery query) {
         if (serverService != null) {
-            serverService.getOrThrow(serverId);
+            serverService.getOrThrow(query.serverId());
         }
-        PageRequest pageable = PageUtils.of(page, size,
-                Sort.by(Sort.Direction.DESC, "createdAt"));
-        // Spring Page 经 var 推断止步本方法内部（与本方 common.web.Page 同简名，不显式写出类型）
-        var result = endpointId != null
-                ? requestLogRepository.findByServerIdAndEndpointIdOrderByCreatedAtDesc(serverId, endpointId, pageable)
-                : StringUtils.isNotBlank(status)
-                        ? requestLogRepository.findByServerIdAndStatusOrderByCreatedAtDesc(serverId,
-                                RequestLogStatus.valueOf(status), pageable)
-                        : requestLogRepository.findByServerIdOrderByCreatedAtDesc(serverId, pageable);
-        List<RequestLogView> views = toViews(result.getContent());
-        return new Page<>(views, result.getTotalElements());
+        PageRequest pageable = PageUtils.of(query.page(), query.size(),
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
+        var result = query.endpointId() != null
+                ? requestLogRepository.findByServerIdAndEndpointIdOrderByCreatedAtDesc(query.serverId(), query.endpointId(), pageable)
+                : query.status() != null
+                        ? requestLogRepository.findByServerIdAndStatusOrderByCreatedAtDesc(query.serverId(),
+                                query.status(), pageable)
+                        : requestLogRepository.findByServerIdOrderByCreatedAtDesc(query.serverId(), pageable);
+        List<ListRequestLogRow> rows = toRows(result.getContent());
+        return new Page<>(rows, result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
-    public Page<RequestLogView> page(Long workspaceId, RequestLogQuery query) {
+    public Page<ListRequestLogRow> page(Long workspaceId, ListRequestLogsRequest query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         int safeSize = (int) Math.min(Math.max(query.getSize(), 1), MAXIMUM_PAGE_SIZE);
         long safePage = Math.max(query.getPage(), 1);
         PageRequest pageable = PageRequest.of((int) (safePage - 1), safeSize,
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         Specification<RequestLogEntity> specification = (root, criteriaQuery, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
-            if (scopedWorkspaceId != null) predicates.add(builder.equal(root.get("workspaceId"), scopedWorkspaceId));
-            if (query.getServerId() != null) predicates.add(builder.equal(root.get("serverId"), query.getServerId()));
-            if (query.getEndpointId() != null) predicates.add(builder.equal(root.get("endpointId"), query.getEndpointId()));
-            if (query.getProtocol() != null) predicates.add(builder.equal(root.get("protocol"), query.getProtocol()));
-            if (query.getStatus() != null) predicates.add(builder.equal(root.get("status"), query.getStatus()));
+            if (scopedWorkspaceId != null) {
+                predicates.add(builder.equal(root.get("workspaceId"), scopedWorkspaceId));
+            }
+            if (query.getServerId() != null) {
+                predicates.add(builder.equal(root.get("serverId"), query.getServerId()));
+            }
+            if (query.getEndpointId() != null) {
+                predicates.add(builder.equal(root.get("endpointId"), query.getEndpointId()));
+            }
+            if (query.getProtocol() != null) {
+                predicates.add(builder.equal(root.get("protocol"), query.getProtocol()));
+            }
+            if (query.getStatus() != null) {
+                predicates.add(builder.equal(root.get("status"), query.getStatus()));
+            }
             if (StringUtils.isNotBlank(query.getTraceId())) {
                 predicates.add(builder.like(builder.lower(root.get("traceId")), contains(query.getTraceId())));
             }
@@ -146,61 +132,62 @@ public class RequestLogService implements RequestLogSink {
                         builder.like(builder.lower(root.get("sceneName")), keyword),
                         builder.like(builder.lower(root.get("errorMessage")), keyword)));
             }
-            if (query.getFrom() != null) predicates.add(builder.greaterThanOrEqualTo(root.get("createdAt"), query.getFrom()));
-            if (query.getTo() != null) predicates.add(builder.lessThanOrEqualTo(root.get("createdAt"), query.getTo()));
+            if (query.getFrom() != null) {
+                predicates.add(builder.greaterThanOrEqualTo(root.get("createdAt"), query.getFrom()));
+            }
+            if (query.getTo() != null) {
+                predicates.add(builder.lessThanOrEqualTo(root.get("createdAt"), query.getTo()));
+            }
             return builder.and(predicates.toArray(new Predicate[0]));
         };
         var result = requestLogRepository.findAll(specification, pageable);
-        return new Page<>(toViews(result.getContent()), result.getTotalElements());
+        return new Page<>(toRows(result.getContent()), result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
-    public RequestLogView getInWorkspace(Long workspaceId, long id) {
+    public ListRequestLogRow getInWorkspace(Long workspaceId, long id) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         RequestLogEntity entity = getEntity(id);
-        if (scopedWorkspaceId != null && !Objects.equals(scopedWorkspaceId, entity.getWorkspaceId())) {
-            throw new ServiceException(MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
-        }
-        return toView(entity, serverAvailable(entity.getServerId()));
+        Asserts.isTrue(scopedWorkspaceId == null || Objects.equals(scopedWorkspaceId, entity.getWorkspaceId()),
+                MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
+        return toResponse(entity, serverAvailable(entity.getServerId()));
     }
 
     @Transactional(readOnly = true)
-    public RequestLogView getForServer(long serverId, long id) {
+    public ListRequestLogRow getForServer(long serverId, long id) {
         if (serverService != null) {
             serverService.getOrThrow(serverId);
         }
         RequestLogEntity entity = getEntity(id);
-        if (!Objects.equals(serverId, entity.getServerId())) {
-            throw new ServiceException(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
-        }
-        return toView(entity, true);
+        Asserts.isTrue(Objects.equals(serverId, entity.getServerId()), MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
+        return toResponse(entity, true);
     }
 
-    public RequestLogSettingsView settings() {
-        return new RequestLogSettingsView(requestLogProperties.getRetentionHours(), MAXIMUM_PAGE_SIZE);
+    public GetRequestLogSettingsResponse settings() {
+        return new GetRequestLogSettingsResponse(requestLogProperties.getRetentionHours(), MAXIMUM_PAGE_SIZE);
     }
 
     @Transactional(readOnly = true)
-    public RequestLogView get(long id) {
+    public ListRequestLogRow find(long id) {
         return requestLogRepository.findById(id)
-                .map(entity -> toView(entity, serverAvailable(entity.getServerId())))
+                .map(entity -> toResponse(entity, serverAvailable(entity.getServerId())))
                 .orElse(null);
     }
 
     @Transactional(readOnly = true)
-    public List<RequestLogView> recent(long serverId, int limit) {
+    public List<ListRequestLogRow> recent(long serverId, int limit) {
         if (serverService != null) {
             serverService.getOrThrow(serverId);
         }
-        int safeLimit = Math.min(Math.max(limit, 1), 200);
+        int safeLimit = Math.min(Math.max(limit, 1), MAXIMUM_RECENT_ROWS);
         return requestLogRepository
                 .findByServerIdOrderByCreatedAtDesc(serverId,
-                        PageRequest.of(0, safeLimit, Sort.by(Sort.Direction.DESC, "createdAt")))
-                .stream().map(entity -> toView(entity, true)).collect(Collectors.toList());
+                        PageRequest.of(0, safeLimit, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"))))
+                .stream().map(entity -> toResponse(entity, true)).collect(Collectors.toList());
     }
 
-    private RequestLogView toView(RequestLogEntity entity, boolean serverAvailable) {
-        return new RequestLogView(entity.getId(), entity.getTraceId(), entity.getServerId(),
+    private ListRequestLogRow toResponse(RequestLogEntity entity, boolean serverAvailable) {
+        return new ListRequestLogRow(entity.getId(), entity.getTraceId(), entity.getServerId(),
                 entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(),
                 entity.getSceneId(), entity.getSceneName(), serverAvailable, entity.getProtocol().name(),
                 entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(),
@@ -212,7 +199,7 @@ public class RequestLogService implements RequestLogSink {
         try {
             requestLogExecutor.execute(() -> persist(event));
         } catch (TaskRejectedException e) {
-            log.warn("RequestLog 队列已满，日志被丢弃: traceId={}", event.getTraceId());
+            log.warn("RequestLog queue full, log dropped: traceId={}", event.getTraceId());
         }
     }
 
@@ -232,12 +219,14 @@ public class RequestLogService implements RequestLogSink {
             entity.setDurationMs(event.getDurationMs());
             requestLogRepository.save(entity);
         } catch (Exception e) {
-            log.warn("RequestLog 写入失败: traceId={}", event.getTraceId(), e);
+            log.warn("RequestLog write failed: traceId={}", event.getTraceId(), e);
         }
     }
 
     private void enrichResourceSnapshot(RequestLogEntity entity, RequestLogEvent event) {
-        if (serverRepository == null) return;
+        if (serverRepository == null) {
+            return;
+        }
         ServerEntity server = serverRepository.findById(event.getServerId()).orElse(null);
         if (server != null) {
             entity.setWorkspaceId(server.getWorkspaceId());
@@ -245,34 +234,40 @@ public class RequestLogService implements RequestLogSink {
         }
         if (endpointRepository != null && event.getEndpointId() != null) {
             EndpointEntity endpoint = endpointRepository.findById(event.getEndpointId()).orElse(null);
-            if (endpoint != null) entity.setEndpointName(endpoint.getName());
+            if (endpoint != null) {
+                entity.setEndpointName(endpoint.getName());
+            }
         }
         if (sceneRepository != null && event.getSceneId() != null) {
             SceneEntity scene = sceneRepository.findById(event.getSceneId()).orElse(null);
-            if (scene != null) entity.setSceneName(scene.getName());
+            if (scene != null) {
+                entity.setSceneName(scene.getName());
+            }
         }
     }
 
     private Long requireWorkspace(Long workspaceId) {
-        if (SecurityUtils.isAdmin()) return workspaceId;
-        if (workspaceId == null) throw new ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        if (SecurityUtils.isAdmin()) {
+            return workspaceId;
+        }
+        Asserts.isTrue(workspaceId != null, MockxErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireRead(workspaceId);
         return workspaceId;
     }
 
     private RequestLogEntity getEntity(long id) {
-        return requestLogRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND));
+        return Asserts.notNull(requestLogRepository.findById(id).orElse(null),
+                MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
-    private List<RequestLogView> toViews(List<RequestLogEntity> entities) {
+    private List<ListRequestLogRow> toRows(List<RequestLogEntity> entities) {
         Set<Long> availableServerIds = new HashSet<>();
         if (serverRepository != null) {
             List<Long> serverIds = entities.stream().map(RequestLogEntity::getServerId)
                     .filter(Objects::nonNull).distinct().collect(Collectors.toList());
             serverRepository.findAllById(serverIds).forEach(server -> availableServerIds.add(server.getId()));
         }
-        return entities.stream().map(entity -> toView(entity,
+        return entities.stream().map(entity -> toResponse(entity,
                 serverRepository == null || availableServerIds.contains(entity.getServerId())))
                 .collect(Collectors.toList());
     }

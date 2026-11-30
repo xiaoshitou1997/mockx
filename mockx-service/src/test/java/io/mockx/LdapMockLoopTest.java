@@ -27,9 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class LdapMockLoopTest {
 
@@ -45,33 +44,30 @@ class LdapMockLoopTest {
         LDAPConnection connection = new LDAPConnection();
         try {
             connection.connect("127.0.0.1", port);
-            assertEquals(ResultCode.SUCCESS, connection.bind("cn=admin,dc=mockx,dc=io", "secret").getResultCode());
+            assertThat(connection.bind("cn=admin,dc=mockx,dc=io", "secret").getResultCode()).isEqualTo(ResultCode.SUCCESS);
 
             List<Map<String, Object>> sessions = server.sessionsSnapshot();
-            assertEquals(1, sessions.size());
-            assertEquals("cn=admin,dc=mockx,dc=io", sessions.get(0).get("bind_dn"));
-            assertEquals("bound", sessions.get(0).get("state"));
+            assertThat(sessions.size()).isEqualTo(1);
+            assertThat(sessions.get(0).get("bind_dn")).isEqualTo("cn=admin,dc=mockx,dc=io");
+            assertThat(sessions.get(0).get("state")).isEqualTo("bound");
 
             SearchResult result = connection.search("dc=mockx,dc=io", SearchScope.SUB,
                     "(uid=alice)");
-            assertEquals(1, result.getEntryCount());
+            assertThat(result.getEntryCount()).isEqualTo(1);
             SearchResultEntry entry = result.getSearchEntries().get(0);
-            assertEquals("uid=alice,ou=people,dc=mockx,dc=io", entry.getDN());
-            assertEquals("Alice", entry.getAttributeValue("cn"));
-            assertEquals("alice@mockx.io", entry.getAttributeValue("mail"));
+            assertThat(entry.getDN()).isEqualTo("uid=alice,ou=people,dc=mockx,dc=io");
+            assertThat(entry.getAttributeValue("cn")).isEqualTo("Alice");
+            assertThat(entry.getAttributeValue("mail")).isEqualTo("alice@mockx.io");
 
-            // 错误密码 -> invalidCredentials (49),UnboundID 对 bind 失败抛 LDAPBindException
             try {
                 connection.bind("cn=admin,dc=mockx,dc=io", "wrong");
                 throw new AssertionError("bind with wrong password should fail");
             } catch (LDAPBindException e) {
-                assertEquals(ResultCode.INVALID_CREDENTIALS, e.getResultCode());
+                assertThat(e.getResultCode()).isEqualTo(ResultCode.INVALID_CREDENTIALS);
             }
 
-            assertTrue(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED
-                    && "bind".equals(log.getRequestPayload().get("operation"))));
-            assertTrue(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED
-                    && "search".equals(log.getRequestPayload().get("operation"))));
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "bind".equals(log.getRequestPayload().get("operation")))).isTrue();
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "search".equals(log.getRequestPayload().get("operation")))).isTrue();
         } finally {
             connection.close();
             server.stop();
@@ -93,8 +89,7 @@ class LdapMockLoopTest {
         SSLUtil sslUtil = new SSLUtil(null, new TrustAllTrustManager());
         try (LDAPConnection connection = new LDAPConnection(sslUtil.createSSLSocketFactory(),
                 "127.0.0.1", port)) {
-            assertEquals(ResultCode.SUCCESS,
-                    connection.bind("cn=admin,dc=mockx,dc=io", "secret").getResultCode());
+            assertThat(connection.bind("cn=admin,dc=mockx,dc=io", "secret").getResultCode()).isEqualTo(ResultCode.SUCCESS);
         } finally {
             server.stop();
             certificate.delete();
@@ -115,7 +110,7 @@ class LdapMockLoopTest {
                 connection.search("dc=mockx,dc=io", SearchScope.SUB, "(objectClass=*)");
                 throw new AssertionError("search before bind should fail");
             } catch (LDAPException e) {
-                assertEquals(50, e.getResultCode().intValue());
+                assertThat(e.getResultCode().intValue()).isEqualTo(50);
             }
         } finally {
             connection.close();

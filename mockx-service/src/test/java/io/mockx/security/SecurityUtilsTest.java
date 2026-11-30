@@ -11,10 +11,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Collections;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 class SecurityUtilsTest {
 
@@ -27,45 +26,46 @@ class SecurityUtilsTest {
     void currentReturnsPrincipal() {
         authenticate(new UserPrincipal(3L, "carol", "USER"));
         UserPrincipal p = SecurityUtils.current();
-        assertEquals(3L, p.getUserId());
-        assertEquals("carol", p.getUsername());
+        assertThat(p.getUserId()).isEqualTo(3L);
+        assertThat(p.getUsername()).isEqualTo("carol");
     }
 
     @Test
     void noAuthenticationThrowsUnauthorized() {
-        ServiceException e = assertThrows(ServiceException.class, SecurityUtils::current);
-        assertEquals(CommonErrorCodeEnum.COMMON_UNAUTHORIZED, e.getErrorCode());
+        ServiceException e = catchThrowableOfType(SecurityUtils::current, ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(CommonErrorCodeEnum.COMMON_UNAUTHORIZED);
     }
 
     @Test
     void anonymousPrincipalThrowsUnauthorized() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("anonymous", null, Collections.emptyList()));
-        assertThrows(ServiceException.class, SecurityUtils::current);
+        assertThatThrownBy(SecurityUtils::current).isInstanceOf(ServiceException.class);
     }
 
     @Test
     void currentUserIdReturnsPrincipalId() {
         authenticate(new UserPrincipal(5L, "dave", "USER"));
-        assertEquals(5L, SecurityUtils.currentUserId());
+        assertThat(SecurityUtils.currentUserId()).isEqualTo(5L);
     }
 
     @Test
     void isAdminTrueForAdminRole() {
         authenticate(new UserPrincipal(1L, "root", "ADMIN"));
-        assertTrue(SecurityUtils.isAdmin());
+        assertThat(SecurityUtils.isAdmin()).isTrue();
     }
 
     @Test
     void isAdminFalseForUserRole() {
         authenticate(new UserPrincipal(2L, "eve", "USER"));
-        assertFalse(SecurityUtils.isAdmin());
+        assertThat(SecurityUtils.isAdmin()).isFalse();
     }
 
     @Test
     void userPrincipalIsAdmin() {
-        assertTrue(new UserPrincipal(1L, "root", "ADMIN").isAdmin());
-        assertFalse(new UserPrincipal(2L, "eve", "USER").isAdmin());
+        assertThat(new UserPrincipal(1L, "root", "ADMIN").isAdmin()).isTrue();
+        assertThat(new UserPrincipal(2L, "eve", "USER").isAdmin()).isFalse();
     }
 
     private static void authenticate(UserPrincipal principal) {

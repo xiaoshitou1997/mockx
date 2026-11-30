@@ -9,5 +9,6 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "mockx.jwt")
 public class JwtProperties {
     private String secret;
-    private long expireMinutes = 720;
+
+    private long expireMinutes;
 }
