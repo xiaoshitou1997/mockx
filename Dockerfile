@@ -11,6 +11,6 @@ RUN mvn -q -B clean package -DskipTests
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /app/mockx-service/target/mockx.jar app.jar
+COPY --from=build /app/mockx-service/target/mockx-service.jar app.jar
 EXPOSE 9878
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

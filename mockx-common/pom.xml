@@ -15,10 +15,26 @@
     <description>统一包络、错误码契约与国际化装配等横切骨架</description>
 
     <dependencies>
-        <!-- 包络与全局异常处理依赖 Web 栈（HttpStatus / RestControllerAdvice / Bean Validation） -->
+        <!-- 库模块不携带可运行 Web 容器：只取 MVC/HTTP 契约所需的 spring-web + spring-webmvc，
+             Servlet API 以 provided 方式由 tomcat-embed-core 提供（运行容器由 -service 决定） -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tomcat.embed</groupId>
+            <artifactId>tomcat-embed-core</artifactId>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.tomcat</groupId>
+                    <artifactId>tomcat-annotations-api</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -28,6 +44,12 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-core</artifactId>
+        </dependency>
+        <!-- 包络契约（Result/Page/ParamErrorDetail）携带 OpenAPI 注解 -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations-jakarta</artifactId>
+            <version>2.2.38</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>

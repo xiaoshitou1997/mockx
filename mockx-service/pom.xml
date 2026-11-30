@@ -86,6 +86,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Micrometer metrics for the Prometheus scrape endpoint (/actuator/prometheus) -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
 
         <!-- Netty: HTTP / WebSocket / DIAMETER / SMPP / LDAP / RADIUS -->
         <dependency>
@@ -156,28 +161,16 @@
             <artifactId>spring-ai-starter-model-openai</artifactId>
         </dependency>
 
-        <!-- Commons + Jackson + Lombok + SLF4J -->
+        <!-- Commons + Lombok + SLF4J；JSON 统一 Jackson 3（spring-boot-starter-jackson 自动配置），
+             Jackson 2 databind 仅作为 jjwt-jackson / spring-ai 的传递依赖存在，业务代码不直接使用 -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-        </dependency>
-        <dependency>
             <groupId>com.jayway.jsonpath</groupId>
             <artifactId>json-path</artifactId>
             <version>2.9.0</version>
-        </dependency>
-        <dependency>
-            <groupId>io.minio</groupId>
-            <artifactId>minio</artifactId>
-            <version>8.5.12</version>
         </dependency>
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
@@ -213,6 +206,19 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- AssertJ: chainable assertions in the unit tests (coding standard "测试" clause) -->
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- WireMock: HTTP stub for the external HTTP dependencies (the project's own client wrappers are never mocked) -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>3.13.1</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -272,7 +278,7 @@
     </dependencies>
 
     <build>
-        <finalName>mockx</finalName>
+        <finalName>mockx-service</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -340,32 +346,29 @@
                                 </rule>
                                 <rule>
                                     <element>PACKAGE</element>
-                                    <!-- 业务 Service 与安全层纳入覆盖率门禁（2026-11-28 规范整改）：
-                                         门槛按当前实测基线（service 行 66.9%/分支 48.3%、security 50.9%/25.9%）下探留余量；
-                                         controller 切片测试补齐后按同一规则上调。 -->
-                                    <rule>
-                                        <element>PACKAGE</element>
-                                        <includes>
-                                            io.mockx.service
-                                        </includes>
-                                        <limits>
-                                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.65</minimum></limit>
-                                            <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.45</minimum></limit>
-                                        </limits>
-                                    </rule>
-                                    <rule>
-                                        <element>PACKAGE</element>
-                                        <includes>
-                                            io.mockx.security
-                                        </includes>
-                                        <limits>
-                                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.50</minimum></limit>
-                                            <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.25</minimum></limit>
-                                        </limits>
-                                    </rule>
                                     <includes>
-                                        io.mockx.protocol.websocket
-                                        ,io.mockx.protocol.smpp
+                                        io.mockx.service
+                                    </includes>
+                                    <limits>
+                                        <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.65</minimum></limit>
+                                        <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.45</minimum></limit>
+                                    </limits>
+                                </rule>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        io.mockx.security
+                                    </includes>
+                                    <limits>
+                                        <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.50</minimum></limit>
+                                        <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.25</minimum></limit>
+                                    </limits>
+                                </rule>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        io.mockx.protocol.websocket,
+                                        io.mockx.protocol.smpp
                                     </includes>
                                     <limits>
                                         <limit>

@@ -1,7 +1,7 @@
 # MockX 后端交付镜像：只复制宿主出包产物，不做编译（编译归宿主）
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY mockx-service/target/mockx.jar app.jar
+COPY mockx-service/target/mockx-service.jar app.jar
 EXPOSE 9878
 # alpine busybox wget 探活 /api/health（证明服务在履职）
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \

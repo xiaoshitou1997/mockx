@@ -76,6 +76,7 @@ services:
       context: ./build
       dockerfile: mockx-service/Dockerfile.delivery
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mockx
       SPRING_DATASOURCE_USERNAME: mockx
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -97,6 +98,13 @@ services:
     ports:
       - "9878:9878"   # API 直连（Mock Server 动态端口后续按需追加）
     networks: [default]
+    # readiness 端点同时是交付门禁探活地址：聚合数据库等关键依赖，失败即摘除流量（容器自身端口 9878）
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9878/actuator/health/readiness >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
     depends_on:
       postgres:
         condition: service_healthy

@@ -4,6 +4,9 @@ node_modules/
 mockx-web/dist/
 mockx-service/src/main/resources/static/
 .env
+# 生产配置（.env.prod 等）不提交 Git；示例文件仍入库
+.env.*
+!.env.example
 *.log
 .DS_Store
 hs_err_pid*
@@ -55,3 +58,5 @@ e2e/mockx_full_suite/e2e_key.pem
 deploy/mockx/build/mockx-service/target/
 deploy/mockx/build/mockx-web/dist/
 mockx-web-dist.tar.gz
+*.bundle
+.tmp-*/
