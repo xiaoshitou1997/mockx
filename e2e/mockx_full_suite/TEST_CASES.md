@@ -105,7 +105,7 @@
 | SCN-04 | 响应 status_code/body/自定义 headers | SCENE 模式 | P0 | ✅ |
 | SCN-05 | 模板插值 {{path_variables.id}} 等 | PayloadInterpolator | P1 | ✅ |
 | SCN-06 | 故障注入：空响应/连接重置 | protocol/fault | P1 | ✅（Java HttpFaultLoopTest 回归通过） |
-| SCN-07 | HTTP 代理转发未匹配请求 | HttpProxy | P1 | ✅（Java HttpProxyLoopTest 回归通过） |
+| SCN-07 | HTTP 代理转发未匹配请求（仅公网目标；内网/回环目标被 SSRF 护栏拒绝并回落 404） | HttpProxy | P1 | ✅（Java HttpProxyLoopTest 回归通过） |
 | SCN-08 | verify / record 单条 / record-all 批量（录制语义=当时响应） | ServerController | P1 | ✅ |
 | SCN-09 | UI「验证流量」「录制请求」按钮 | mockx-web | P2 | ✅ 录制为 Mock 点击后场景数 1→2 实测生效；验证流量为抽屉内置 Tab |
 | SCN-10 | UI 按协议分版响应编辑器 | mockx-web | P2 | ✅ 同 EP-08 文件：8 协议匹配区+响应区标签逐项断言（发现 LDAP 场景匹配区与 SNMP/COAP 共用英文标签 Request fields，i18n 专用词条未接线，记录为观察项） |
@@ -167,8 +167,8 @@
 
 | ID | 场景 | 来源 | 优先级 | 状态 |
 |----|------|------|--------|------|
-| TPL-01 | 内置模板列表（11 个）/详情/导出 | GET | P1 | ✅ |
-| TPL-02 | 实例化生成可启动服务器；端口占用自动改；缺 workspaceId 400 | /instantiate | P0 | ✅ |
+| TPL-01 | 内置模板列表（11 个，V15 迁移种子）/详情/导出 | GET | P1 | ✅ |
+| TPL-02 | 实例化生成可启动服务器；端口占用自动改；缺 workspaceId 400/COMMON_PARAM_INVALID（入口必填校验） | /instantiate | P0 | ✅ |
 | TPL-03 | import / from-server / DELETE | TemplateController | P1 | ✅ |
 | TPL-04 | UI 模板筛选/分页/删除 | mockx-web Templates | P2 | ✅ scope 筛选收口（API SYSTEM/USER 过滤+互斥+非法值 400；UI 范围下拉系统/个人），`api/test_closure_partial.py` + `ui/test_templates_scope_ui.py` |
 
@@ -180,10 +180,10 @@
 | AI-02 | 发消息（BUILD/PLAN）真实 LLM 回复；多轮上下文 | POST /messages | P0 | ✅ |
 | AI-03 | 空状态返回 null | GET latest | P2 | ✅ |
 | AI-04 | multipart 混合发送（消息+附件）；continue 续跑 | multipart /messages, /continue | P1 | ✅（continue 由存量套件覆盖） |
-| AI-05 | 附件上传 MinIO/列表/下载/解析 READY/exe ATTACHMENT_UNSUPPORTED/20MB/**PNG vision/PDF 上传解析** | AttachmentController | P1 | ✅ |
+| AI-05 | 附件上传 MinIO/列表/下载/解析 READY/exe ATTACHMENT_TYPE_UNDETECTABLE/20MB/**PNG vision/PDF 上传解析** | AttachmentController | P1 | ✅ |
 | AI-06 | Agent 工具调用（get_server_info/submit_mock_plan）+ run 落库 | agent-runs | P1 | ✅ run cancel 收口：BUILD 运行中取消→run CANCELLED+计划 CANCELLED 级联、非 RUNNING 取消 404（`api/test_closure_partial.py`）；「上限暂停」（AgentResult.paused）无任何触发路径=未实现特性，非缺陷 |
 | AI-07 | Mock 计划全链路：提交→DRAFT→approve→APPLIED→端点生成→validate（后置校验） | mock-plans | P0 | ✅ |
-| AI-08 | LLM capabilities 结构；上游异常反馈 400/LLM_UPSTREAM_ERROR | GET /llm/capabilities | P2 | ✅ |
+| AI-08 | LLM capabilities 结构；上游异常反馈 400/LLM_UPSTREAM_UNAVAILABLE（429/504/401 分别对应 RATE_LIMITED/TIMEOUT/AUTH_FAILED） | GET /llm/capabilities | P2 | ✅ |
 | AI-09 | UI 发消息看回复/上传附件/对话列表搜索归档 | mockx-web Conversations | P1 | ✅（计划确认弹窗由 API 侧 AI-07 覆盖） |
 | AI-10 | **vision 请求形状**（image_url 嵌套对象）——🐛 #3 修复回归 | ChatContentPart | P1 | 🐛→✅ |
 
@@ -206,8 +206,8 @@
 
 | ID | 场景 | 来源 | 优先级 | 状态 |
 |----|------|------|--------|------|
-| DICT-01 | GET /dictionary | GET | P2 | ✅ |
-| DICT-02 | 注册自定义 AVP + 字典可见 + 畸形 400 | POST | P2 | ✅ |
+| DICT-01 | GET /dictionary（V16 数据库种子，RFC 基础集 56 条） | GET | P2 | ✅ |
+| DICT-02 | 字典只读：POST 一律 405（运行时注册入口随 V16 退役，新增定义走版本化迁移）；GET 种子可见且不因请求变化 | GET/POST | P2 | ✅（2026-11-30 契约变更：字典为版本化种子数据） |
 | DICT-03 | 字典外 AVP 响应透传 | 响应构建 | P2 | ✅（2026-09-17 wire 级验证：DiameterDictPassthroughLoopTest——请求侧未知 AVP 解码保留为 AVP-<code> hex；场景以 {code,type,value} 显式声明透传，CCA 字节级还原一致） |
 
 ## 16. 前端 Shell/导航/通用（UIX）— mockx-web
@@ -230,7 +230,7 @@
 | EDGE-03 | 超长名称/emoji/特殊字符 | 各创建端点 | P2 | ✅ |
 | EDGE-04 | 并发建服务器/并发启停/30 并发请求同一 mock | ServerManager | P1 | ✅ |
 | EDGE-05 | 注入类输入按字面存储与匹配，无 5xx 无副作用 | 各端点 | P1 | ✅ |
-| EDGE-06 | 附件类型边界（png/exe ATTACHMENT_UNSUPPORTED/20MB） | AttachmentParser | P2 | ✅ |
+| EDGE-06 | 附件类型边界（png/exe ATTACHMENT_TYPE_UNDETECTABLE/20MB） | AttachmentParser | P2 | ✅ |
 | EDGE-07 | **缺失 multipart part 返回 400**（原 500）——🐛 #4 修复回归 | GlobalExceptionHandler | P2 | 🐛→✅ |
 
 ---

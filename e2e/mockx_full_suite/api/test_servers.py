@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import MOCK_PROTOCOLS, alloc_port
+from conftest import MOCK_PROTOCOLS, alloc_port, data_of
 
 PREFIX = "E2E-"
 
@@ -117,10 +117,10 @@ class TestServerCrud:
                 "name": f"{PREFIX}badport", "protocol": "HTTP",
                 "host": "127.0.0.1", "port": bad
             })
-            if r.status_code != 200 or r.json().get("code") != "OK":
+            if r.status_code != 200 or r.json().get("code") != "0":
                 rejected = True
             else:
-                delete_server(e2e_api, r.json()["data"]["id"])
+                delete_server(e2e_api, data_of(r)["id"])
         assert rejected, "at least one invalid port must be rejected"
 
     def test_update_server(self, e2e_api, free_port):
@@ -140,13 +140,13 @@ class TestServerCrud:
 
     def test_get_missing_server(self, e2e_api):
         r = e2e_api.req("GET", "/api/servers/999999")
-        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != "OK")
+        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != "0")
 
     def test_delete_missing_server(self, e2e_api):
         r = e2e_api.req("DELETE", "/api/servers/999999")
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != "OK"
+            assert r.json()["code"] != "0"
 
 
 class TestServerLifecycle:
@@ -209,7 +209,7 @@ class TestServerClone:
 
     def test_clone_missing_server(self, e2e_api):
         r = e2e_api.req("POST", "/api/servers/999999/clone")
-        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != "OK")
+        assert r.status_code == 404 or (r.status_code == 200 and r.json()["code"] != "0")
 
 
 class TestServerExportImport:
@@ -227,20 +227,20 @@ class TestServerExportImport:
                          description="to import")
         payload = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/export"))
         r2 = e2e_api.req("POST", "/api/servers/import", json=payload)
-        if r2.status_code == 200 and r2.json().get("code") == "OK":
-            imported = r2.json()["data"]
+        if r2.status_code == 200 and r2.json().get("code") == "0":
+            imported = data_of(r2)
             iid = imported["id"] if isinstance(imported, dict) and "id" in imported else imported
             delete_server(e2e_api, iid)
         else:
             # 端口/名称冲突被拒绝也算合理行为，但必须是显式错误
-            assert r2.json().get("code") != "OK"
+            assert r2.json().get("code") != "0"
         delete_server(e2e_api, sv["id"])
 
     def test_import_malformed_rejected(self, e2e_api):
         # 实测：畸形导入返回 500/50000（后端未做前置校验，行为如实记录）
         r = e2e_api.req("POST", "/api/servers/import", json={"garbage": True})
         assert r.status_code in (400, 500)
-        assert r.json().get("code") != "OK"
+        assert r.json().get("code") != "0"
 
     def test_import_removed_protocol_mqtt_rejected(self, e2e_api, free_port):
         # V2.8 协议范围收敛：MQTT 导入须显式 400（PROTOCOL_NOT_SUPPORTED），不得静默重建
@@ -255,7 +255,7 @@ class TestServerExportImport:
     def test_import_empty_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/servers/import", json={})
         assert r.status_code in (400, 500)
-        assert r.json().get("code") != "OK"
+        assert r.json().get("code") != "0"
 
 
 class TestServerFilters:

@@ -519,7 +519,7 @@ class TestSnmpTrapInform:
         deadline = time.time() + timeout
         while time.time() < deadline:
             d = e2e_api.ok(e2e_api.req("GET", f"/api/request-logs?serverId={server_id}&size=20"))
-            for r in d.get("records", []):
+            for r in d.get("rows", []):
                 payload = r.get("requestPayload") or {}
                 if payload.get("pdu_type") == "TRAP" and payload.get("oid") == expect_oid \
                         and r.get("status") == expect_status:

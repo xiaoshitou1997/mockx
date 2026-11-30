@@ -9,15 +9,15 @@ import zlib
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import API_BASE, data_of
 
 PREFIX = "E2E-"
 
 
 def _login(e2e_api):
     s = rq.Session()
-    tok = s.post(f"{API_BASE}/api/auth/login",
-                 json={"username": "e2e", "password": "changeme123"}, timeout=30).json()["data"]["token"]
+    tok = data_of(s.post(f"{API_BASE}/api/auth/login",
+                 json={"username": "e2e", "password": "changeme123"}, timeout=30))["token"]
     h = {"Authorization": f"Bearer {tok}", "X-Workspace-Id": str(e2e_api.workspace_id)}
     return s, h
 
@@ -46,11 +46,11 @@ PDF_MIN = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
 class TestMultipartAndMultimodal:
     def _setup(self, e2e_api, free_port):
         s, h = _login(e2e_api)
-        sv = s.post(f"{API_BASE}/api/servers", headers=h, json={
+        sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
             "name": f"{PREFIX}ai-mm-{free_port}", "protocol": "HTTP", "host": "127.0.0.1",
-            "port": free_port, "tlsEnabled": False}, timeout=30).json()["data"]
-        conv = s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
-                      json={"title": f"{PREFIX}ai-mm-conv"}, timeout=30).json()["data"]
+            "port": free_port, "tlsEnabled": False}, timeout=30))
+        conv = data_of(s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
+                      json={"title": f"{PREFIX}ai-mm-conv"}, timeout=30))
         return s, h, sv, conv
 
     def _teardown(self, s, h, sv, conv):
@@ -67,10 +67,12 @@ class TestMultipartAndMultimodal:
                        files={"files": ("api-spec.md", "接口: GET /orders/list".encode("utf-8"),
                                         "text/markdown")},
                        timeout=180)
-            if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
+            if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
+                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
+                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
                 pytest.skip("LLM 上游异常")
             assert r.status_code == 200, f"multipart chat failed: {r.text[:200]}"
-            msg = r.json()["data"]
+            msg = data_of(r)
             assert msg["role"] == "assistant" and msg["content"], f"empty reply: {msg}"
         finally:
             self._teardown(s, h, sv, conv)
@@ -81,17 +83,19 @@ class TestMultipartAndMultimodal:
         （MOCKX_LLM_MODEL_ID=deepseek-v4-flash-vision-exp）。"""
         s, h, sv, conv = self._setup(e2e_api, free_port)
         try:
-            caps = s.get(f"{API_BASE}/api/llm/capabilities", headers=h, timeout=30).json()["data"]
+            caps = data_of(s.get(f"{API_BASE}/api/llm/capabilities", headers=h, timeout=30))
             if not caps.get("visionSupported"):
                 pytest.skip("当前模型不支持 vision")
             r = s.post(f"{API_BASE}/api/conversations/{conv['id']}/messages", headers=h,
                        data={"content": "图里是什么？简短回答。", "mode": "BUILD"},
                        files={"files": ("dot.png", _png_1px(), "image/png")},
                        timeout=180)
-            if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
+            if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
+                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
+                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
                 pytest.skip("LLM 上游不支持当前图片输入")
             assert r.status_code == 200, f"vision chat failed: {r.status_code} {r.text[:200]}"
-            msg = r.json()["data"]
+            msg = data_of(r)
             assert msg["role"] == "assistant" and isinstance(msg["content"], str)
         finally:
             self._teardown(s, h, sv, conv)
@@ -103,7 +107,7 @@ class TestMultipartAndMultimodal:
             r = s.post(f"{API_BASE}/api/servers/{sv['id']}/attachments/upload", headers=h,
                        files={"file": ("doc.pdf", PDF_MIN, "application/pdf")}, timeout=60)
             assert r.status_code == 200, f"pdf upload failed: {r.status_code} {r.text[:200]}"
-            att = r.json()["data"]
+            att = data_of(r)
             assert att["name"] == "doc.pdf" and att["objectKey"].startswith("mockx/")
             deadline = time.time() + 30
             status = None

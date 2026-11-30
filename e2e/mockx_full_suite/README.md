@@ -170,3 +170,9 @@ AI 工作区测试依赖 `application.yml` 中的真实 LLM（agnes-2.5-flash）
 按钮档位：30（表格行内）/ 34 / 36 / 40 / 44 / 48 / 56 / 72。
 
 改任何前端表单/按钮后跑一遍门禁，它会精确报出哪个控件哪个尺寸偏离。像素级回归另见 `ui/visual_regression.py`（基准核准与纪律见 docs/HLD.md §交互与设计规范）。
+
+## 多用户令牌通道（2026-11-30 规范收口）
+
+本地口令登录仅面向 env 播种账号（管理员/e2e）。多用户隔离用例先由管理员 `POST /api/users` 建号，
+再经 `conftest.e2e_token_for(username)`（`POST /api/auth/e2e/token`，以 `MOCKX_E2E_PASSWORD` 为通道口令）
+为该账号签发令牌——该通道仅 `MOCKX_E2E_ENABLED=true` 时提供，生产默认关闭。

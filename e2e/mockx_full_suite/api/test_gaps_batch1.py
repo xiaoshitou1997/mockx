@@ -12,7 +12,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -24,9 +24,9 @@ def rand(n=6):
 def mk_user(admin_api, username):
     admin_api.ok(admin_api.req("POST", "/api/users", json={
         "username": username, "password": "Passw0rd!", "name": username}), "create user")
-    r = admin_api.req("POST", "/api/auth/login",
-                      json={"username": username, "password": "Passw0rd!"})
-    return admin_api.ok(r, "login new user")["token"]
+    # 本地口令登录只面向播种账号；新建账号经 e2e 专用通道签发令牌
+    from conftest import e2e_token_for
+    return e2e_token_for(username)
 
 
 def disable_user(admin_api, uid):
@@ -37,7 +37,7 @@ def uid_of(admin_api, username):
     """轮询用户列表直到新用户可见（批量运行时创建有延迟）。"""
     import time as _t
     for _ in range(10):
-        d = admin_api.ok(admin_api.req("GET", "/api/users", params={"size": 200, "page": 1}))
+        d = admin_api.ok(admin_api.req("GET", "/api/users", params={"size": 100, "page": 1}))
         recs = d.get("rows") or []
         hit = next((u["id"] for u in recs if u["username"] == username), None)
         if hit:
@@ -47,7 +47,7 @@ def uid_of(admin_api, username):
             pages = (d["total"] + 199) // 200
             for pg in range(1, pages + 1):
                 dd = admin_api.ok(admin_api.req("GET", "/api/users",
-                                                params={"size": 200, "page": pg}))
+                                                params={"size": 100, "page": pg}))
                 hit = next((u["id"] for u in dd.get("rows") or []
                             if u["username"] == username), None)
                 if hit:
@@ -289,7 +289,7 @@ class TestRequestVerificationAndRecording:
         lst = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
                                      params={"page": 1, "size": 5}))
         assert "rows" in lst and lst["rows"]
-        det = e2e_api.ok(e2e_api.req("GET", f"/api/request-logs/{lst['records'][0]['id']}"))
+        det = e2e_api.ok(e2e_api.req("GET", f"/api/request-logs/{lst['rows'][0]['id']}"))
         assert det["traceId"]
 
 
@@ -383,7 +383,7 @@ class TestQuickWins:
         不得污染 session 级 e2e_api 的 token。"""
         login = rq.post(f"{API_BASE}/api/auth/login",
                         json={"username": "e2e", "password": "changeme123"}, timeout=10)
-        tok = login.json()["data"]["token"]
+        tok = data_of(login)["token"]
         h = {"Authorization": f"Bearer {tok}",
              "X-Workspace-Id": str(e2e_api.workspace_id)}
         r = rq.post(f"{API_BASE}/api/auth/logout", headers=h, timeout=10)
@@ -404,7 +404,7 @@ class TestQuickWins:
         h = {"X-API-Key": key, "X-Workspace-Id": str(e2e_api.workspace_id)}
         r = rq.get(f"{API_BASE}/api/servers", headers=h, timeout=10)
         assert r.status_code == 200
-        assert r.json()["code"] == "OK"
+        assert r.json()["code"] == "0"
         # Bearer 方式不带 JWT 不行（key 不是 JWT）
         r2 = rq.get(f"{API_BASE}/api/servers",
                     headers={"Authorization": f"Bearer {key}",
@@ -427,14 +427,14 @@ class TestQuickWins:
         e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
     def test_attachment_unsupported_type_rejected(self, e2e_api, free_port):
-        """40014：不支持的附件类型（如 octet-stream）被明确拒绝。"""
+        """40014：无法识别的二进制附件（octet-stream）被明确拒绝。"""
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}dlbad-{free_port}", "protocol": "HTTP",
             "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload",
                         files={"file": ("x.bin", b"\x00\x01", "application/octet-stream")})
         assert r.status_code == 400
-        assert r.json()["code"] == "ATTACHMENT_UNSUPPORTED"
+        assert r.json()["code"] == "ATTACHMENT_TYPE_UNDETECTABLE"
         e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
     def test_role_permission_update_takes_effect(self, admin_api, e2e_api):
@@ -442,7 +442,7 @@ class TestQuickWins:
         2026-09 裁决后 admin 兼具普通用户身份（含 SERVER_CREATE），被拒断言改用 e2e（USER）。"""
         # 找 USER 角色与 e2e 用户
         roles = admin_api.ok(admin_api.req("GET", "/api/roles"))
-        role_list = roles if isinstance(roles, list) else roles.get("records", [])
+        role_list = roles if isinstance(roles, list) else roles.get("rows", [])
         user_role = next(r for r in role_list if str(r.get("name", "")).upper() == "USER")
         perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"))
         all_ids = [p["id"] if isinstance(p, dict) else p for p in perms] \
@@ -453,7 +453,7 @@ class TestQuickWins:
             cur_ids = [p["id"] if isinstance(p, dict) else p for p in cur]
         except Exception:
             cur_ids = all_ids
-        without_create = [p for p in cur_ids if p != "SERVER_CREATE"] \
+        without_create = [p for p in cur_ids if p != "server:list:create"] \
             if all(isinstance(p, str) for p in cur_ids) else cur_ids
         try:
             r = admin_api.req("PUT", f"/api/roles/{user_role['id']}/permissions",

@@ -17,16 +17,16 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import API_BASE, data_of
 
 PREFIX = "E2E-"
 
 
 def _login_session(e2e_api):
     s = rq.Session()
-    tok = s.post(f"{API_BASE}/api/auth/login",
+    tok = data_of(s.post(f"{API_BASE}/api/auth/login",
                  json={"username": "e2e", "password": "changeme123"},
-                 timeout=60).json()["data"]["token"]
+                 timeout=60))["token"]
     h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
          "X-Workspace-Id": str(e2e_api.workspace_id)}
     return s, h
@@ -35,12 +35,12 @@ def _login_session(e2e_api):
 class TestAgentMockPlanFlow:
     def test_plan_submit_confirm_apply_end_to_end(self, e2e_api, free_port):
         s, h = _login_session(e2e_api)
-        sv = s.post(f"{API_BASE}/api/servers", headers=h, json={
+        sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
             "name": f"{PREFIX}plan-{free_port}", "protocol": "HTTP",
             "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
-            timeout=60).json()["data"]
-        conv = s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
-                      json={"title": "plan e2e"}, timeout=60).json()["data"]
+            timeout=60))
+        conv = data_of(s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
+                      json={"title": "plan e2e"}, timeout=60))
         try:
             # 1. 提需求（结构化指令降低模型发散）
             r = s.post(f"{API_BASE}/api/conversations/{conv['id']}/messages", headers=h,
@@ -48,17 +48,19 @@ class TestAgentMockPlanFlow:
                                          "场景 default：无条件，期望 200，响应 body 包含字段 ok。"
                                          "请提交方案。"},
                        timeout=300)
-            if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
+            if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
+                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
+                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
                 pytest.skip("LLM 不可用（未配置/上游限流），跳过")
             assert r.status_code == 200, f"chat failed: {r.text[:200]}"
 
             # 2. 计划展示态 DRAFT（派生：尚无 BUILD run）；submit_mock_plan 工具调用以 COMPLETED 记录在 agent-run operations
             #    （后端 AgentRunOperationStatus = RUNNING/COMPLETED/CANCELLED/FAILED）
-            mp = s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
-                       headers=h, timeout=60).json()["data"]
+            mp = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
+                       headers=h, timeout=60))
             assert mp and mp["status"] == "DRAFT", f"plan should be DRAFT, got {mp}"
-            ar = s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
-                       headers=h, timeout=60).json()["data"]
+            ar = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
+                       headers=h, timeout=60))
             ops = (ar or {}).get("operations") or []
             submitted = next((o for o in ops
                               if o.get("tool") == "submit_mock_plan"
@@ -69,8 +71,8 @@ class TestAgentMockPlanFlow:
             ap = s.post(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/"
                         f"{mp['id']}/execute", headers=h, timeout=300)
             assert ap.status_code == 200, f"execute failed: {ap.text[:200]}"
-            mp2 = s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
-                        headers=h, timeout=60).json()["data"]
+            mp2 = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
+                        headers=h, timeout=60))
             assert mp2["status"] == "APPLIED", f"plan should be APPLIED, got {mp2}"
 
             # 4. validate（L14）：随时可调，返回携带 validation 结果
@@ -81,9 +83,9 @@ class TestAgentMockPlanFlow:
             assert mv_data.get("validation") is not None, f"validation missing: {mv_data}"
 
             # 5. 端点真实生成（apply 创建资源的强验证；MockPlanView 无 applyResult 字段）
-            eps = s.get(f"{API_BASE}/api/servers/{sv['id']}/endpoints", headers=h,
-                        timeout=60).json()["data"]
-            recs = eps.get("records", eps) if isinstance(eps, dict) else eps
+            eps = data_of(s.get(f"{API_BASE}/api/servers/{sv['id']}/endpoints", headers=h,
+                        timeout=60))
+            recs = eps.get("rows", eps) if isinstance(eps, dict) else eps
             assert any(e["route"].get("path") == "/health" for e in (recs or [])), \
                 f"endpoint /health must exist, got {[(e['name'], e['route']) for e in (recs or [])]}"
         finally:

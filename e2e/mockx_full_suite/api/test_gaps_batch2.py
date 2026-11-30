@@ -83,17 +83,19 @@ class TestListEdges:
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"page": 1, "size": 1}))
         assert len(d["rows"]) <= 1
 
-    def test_pagination_page_0_treated_as_first(self, e2e_api):
-        # 实测：page=0 不报错，按默认页返回
+    def test_pagination_page_below_one_rejected(self, e2e_api):
+        # 列表载体以约束注解声明分页下界（page>=1）：越界入参在入口即被拒，
+        # 返回 400 COMMON_PARAM_INVALID + 字段级明细，不再静默钳制
         r = e2e_api.req("GET", "/api/servers", params={"page": 0, "size": 5})
-        assert r.status_code == 200
+        assert r.status_code == 400
+        assert r.json().get("code") == "COMMON_PARAM_INVALID"
 
-    def test_pagination_huge_size_capped(self, e2e_api):
-        # 规范对齐（2026-11-27）：size 上限 100（PageUtils 统一钳制），超大 size 截断到上限，
-        # 防止 size=999999 变相无界拖取
-        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 1000}))
-        # 分页结构不回显 size：钳制语义以行数上限断言（PageUtils ≤100 由单测覆盖）
-        assert len(d["rows"]) <= 100
+    def test_pagination_huge_size_rejected(self, e2e_api):
+        # 规范对齐：size 上限 100 由列表载体的约束注解声明，超限入参在入口被拒（400），
+        # 服务层 PageUtils 仍保留 ≤100 的钳制作为兜底，防止变相无界拖取
+        r = e2e_api.req("GET", "/api/servers", params={"size": 1000})
+        assert r.status_code == 400
+        assert r.json().get("code") == "COMMON_PARAM_INVALID"
 
     def test_non_numeric_page_rejected(self, e2e_api):
         r = e2e_api.req("GET", "/api/servers", params={"page": "abc"})
@@ -152,7 +154,7 @@ class TestTemplateManagement:
                                json={"name": "e", "route": {"method": "GET", "path": "/t"}}))
         d = e2e_api.ok(e2e_api.req("POST", f"/api/templates/from-server/{sv['id']}",
                                    json={"name": f"{PREFIX}模板-{free_port}"}))
-        tid = d["serverId"]
+        tid = d["templateId"]
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"size": 100}))
         items = lst.get("rows") if isinstance(lst, dict) else lst
         assert any(t["id"] == tid for t in items)
@@ -163,16 +165,19 @@ class TestTemplateManagement:
         drop_server(e2e_api, sv["id"])
 
     def test_import_builtin_template_round_trip(self, e2e_api):
-        exp = e2e_api.ok(e2e_api.req("GET", "/api/templates/1/export"))
-        d = e2e_api.ok(e2e_api.req("POST", "/api/templates/import", json=exp))
-        tid = d.get("id") or d.get("serverId")
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
+        items = lst.get("rows") if isinstance(lst, dict) else lst
+        builtin_id = items[0]["id"]
+        exp = e2e_api.ok(e2e_api.req("GET", f"/api/templates/{builtin_id}/export"))
+        d = e2e_api.ok(e2e_api.req("POST", "/api/templates/import", json={"template": exp}))
+        tid = d.get("templateId") or d.get("id") or d.get("serverId")
         assert tid
         e2e_api.ok(e2e_api.req("DELETE", f"/api/templates/{tid}"))
 
     def test_import_malformed_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/templates/import", json={"garbage": 1})
         assert r.status_code in (400, 500)
-        assert r.json().get("code") != "OK"
+        assert r.json().get("code") != "0"
 
 
 class TestMultiServerConcurrency:

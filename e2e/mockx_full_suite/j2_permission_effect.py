@@ -49,7 +49,7 @@ with sync_playwright() as p:
     user_row.locator("button[aria-label='编辑']").first.click(force=True)
     admin.wait_for_timeout(800)
     dlg = admin.locator("[role=dialog]").last
-    target = dlg.locator("label", has_text="CONVERSATION_CREATE").locator("input[type=checkbox]").first
+    target = dlg.locator("label", has_text="conversation:list:chat").locator("input[type=checkbox]").first
     if not target.count():
         step("角色对话框勾选 CONVERSATION_CREATE", False, "未找到勾选框")
     else:
@@ -63,7 +63,7 @@ with sync_playwright() as p:
         for _ in range(10):
             roles_now = requests.get(f"{API}/api/roles", headers=admin_headers(), timeout=10).json()["data"]["rows"]
             user_role = next(r2 for r2 in roles_now if r2["name"] == "USER")
-            if "CONVERSATION_CREATE" not in user_role["permissions"]:
+            if "conversation:list:chat" not in user_role["permissions"]:
                 removed = True
                 break
             time.sleep(0.5)
@@ -86,7 +86,7 @@ with sync_playwright() as p:
         dlg2.wait_for(timeout=8000)
         admin.wait_for_timeout(500)
         admin.screenshot(path="audit2/j2_restore_dialog.png")
-        dlg2.locator("label", has_text="CONVERSATION_CREATE").locator("input[type=checkbox]").first.check()
+        dlg2.locator("label", has_text="conversation:list:chat").locator("input[type=checkbox]").first.check()
         admin.wait_for_timeout(300)
         dlg2.get_by_role("button", name="保存").first.click()
         admin.wait_for_timeout(1000)

@@ -112,7 +112,6 @@ class TestMalformedInputSweep:
         ("POST", "/api/servers", None),
         ("POST", "/api/workspaces", None),
         ("POST", "/api/templates/import", None),
-        ("POST", "/api/diameter/dictionary", None),
         ("POST", "/api/auth/login", False),   # 免登录
         ("POST", "/api/auth/register", False),
     ]
@@ -238,23 +237,17 @@ class TestInjectionInputs:
 
 
 class TestDiameterDictionary:
-    """DICT-02：自定义 AVP 注册 + 使用；畸形请求 400（旧清单长期 ❌/🟡）。"""
+    """DICT-02：字典为版本化种子数据（V16），只读；运行时注册入口下线（POST → 405）。"""
 
-    def test_register_avp_and_use_in_scene(self, e2e_api, free_port):
-        name = f"E2E-AVP-{free_port}"
-        r = e2e_api.req("POST", "/api/diameter/dictionary",
-                        json={"name": name, "code": 91234, "type": "UTF8STRING", "vendorId": 0})
-        e2e_api.ok(r, "register avp")
-        # 字典中可见
+    def test_dictionary_seeded_and_read_only(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/diameter/dictionary"))
-        assert any(a["name"] == name for a in d), f"registered AVP must be listed"
-        # 畸形：type 非法 / 缺 code → 400
-        r2 = e2e_api.req("POST", "/api/diameter/dictionary", json={"name": "x", "code": 1, "type": "NOT_A_TYPE"})
-        assert r2.status_code == 400, f"invalid type -> {r2.status_code}"
-        r3 = e2e_api.req("POST", "/api/diameter/dictionary", json={"name": "y", "type": "UTF8STRING"})
-        assert r3.status_code == 400, f"missing code -> {r3.status_code}"
-
-    def test_avp_malformed_value_400(self, e2e_api):
-        # 已知修复：registerAvp 畸形请求 400 而非 500
-        r = e2e_api.req("POST", "/api/diameter/dictionary", json={"code": "not-a-number", "type": "UTF8STRING"})
-        assert r.status_code == 400, f"-> {r.status_code} {r.text[:120]}"
+        assert any(a["name"] == "Session-Id" and a["code"] == 263 for a in d), "种子 AVP 必须可见"
+        assert any(a["name"] == "CC-Request-Type" for a in d), "计费 AVP 种子必须可见"
+        # 注册入口已下线：任何 POST 一律 405（方法不存在），不产生写入
+        for body in ({"name": "x", "code": 1, "type": "NOT_A_TYPE"},
+                     {"name": "y", "type": "UTF8STRING"},
+                     {"code": "not-a-number", "type": "UTF8STRING"}):
+            r = e2e_api.req("POST", "/api/diameter/dictionary", json=body)
+            assert r.status_code == 405, f"-> {r.status_code} {r.text[:120]}"
+        d2 = e2e_api.ok(e2e_api.req("GET", "/api/diameter/dictionary"))
+        assert len(d2) == len(d), "只读字典不得因请求发生变化"

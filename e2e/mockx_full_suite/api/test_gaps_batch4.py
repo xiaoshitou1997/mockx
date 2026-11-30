@@ -8,7 +8,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -78,19 +78,19 @@ class TestWorkspaceDeletionCascade:
         uname = f"g6_{rand()}"
         admin_api.ok(admin_api.req("POST", "/api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "g6"}))
-        tok = admin_api.ok(admin_api.req("POST", "/api/auth/login",
-                                         json={"username": uname, "password": "Passw0rd!"}))["token"]
+        from conftest import e2e_token_for
+        tok = e2e_token_for(uname)
         ws = admin_api.ok(admin_api.req("POST", "/api/workspaces", token=tok,
                                         json={"name": "g6ws"}))
         h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
              "X-Workspace-Id": str(ws["id"])}
-        sv = rq.post(f"{API_BASE}/api/servers", headers=h, json={
+        sv = data_of(rq.post(f"{API_BASE}/api/servers", headers=h, json={
             "name": f"{PREFIX}g6", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}, timeout=60).json()["data"]
+            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}, timeout=60))
         rq.post(f"{API_BASE}/api/servers/{sv['id']}/start", headers=h, timeout=60)
         deadline = time.time() + 15
         while time.time() < deadline:
-            st = rq.get(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=30).json()["data"]["status"]
+            st = data_of(rq.get(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=30))["status"]
             if st == "RUNNING":
                 break
             time.sleep(0.5)
@@ -101,12 +101,12 @@ class TestWorkspaceDeletionCascade:
             time.sleep(1.5)
             from conftest import port_listening
             assert not port_listening(free_port), "workspace delete must release port"
-            w2 = rq.get(f"{API_BASE}/api/workspaces",
-                        headers={"Authorization": f"Bearer {tok}"}, timeout=30).json()["data"]
+            w2 = data_of(rq.get(f"{API_BASE}/api/workspaces",
+                        headers={"Authorization": f"Bearer {tok}"}, timeout=30))
             assert not any(x["id"] == ws["id"] for x in w2)
         finally:
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"size": 200}))["rows"]
+                admin_api.req("GET", "/api/users", params={"size": 100}))["rows"]
                 if u["username"] == uname)
             admin_api.req("POST", f"/api/users/{uid}/disable")
 
@@ -115,15 +115,20 @@ class TestTemplateInstantiateEdgeCases:
     """K7：缺 workspaceId → 400；端口被占 → 自动改用可用端口。"""
 
     def test_missing_workspace_id_rejected(self, e2e_api):
-        r = e2e_api.req("POST", "/api/templates/1/instantiate", json={"name": "x"})
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
+        items = lst.get("rows") if isinstance(lst, dict) else lst
+        r = e2e_api.req("POST", f"/api/templates/{items[0]['id']}/instantiate", json={"name": "x"})
         assert r.status_code == 400
-        assert r.json()["code"] == "WORKSPACE_REQUIRED"
+        # workspaceId 属入口必填字段：Bean Validation 统一映射 COMMON_PARAM_INVALID
+        assert r.json()["code"] == "COMMON_PARAM_INVALID"
 
     def test_occupied_port_falls_back_to_free(self, e2e_api, free_port):
         blocker = make_server(e2e_api, f"{PREFIX}k7blk-{free_port}", free_port)
         try:
+            lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
+            items = lst.get("rows") if isinstance(lst, dict) else lst
             d = e2e_api.ok(e2e_api.req(
-                "POST", "/api/templates/1/instantiate",
+                "POST", f"/api/templates/{items[0]['id']}/instantiate",
                 json={"workspaceId": e2e_api.workspace_id,
                       "serverName": f"{PREFIX}k7inst-{free_port}", "port": free_port}))
             sid = d["serverId"]
@@ -191,7 +196,7 @@ class TestAttachmentEdgeCases:
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload",
                         files={"file": ("x.exe", b"MZ\x90\x00", "application/x-msdownload")})
         assert r.status_code == 400
-        assert r.json()["code"] == "ATTACHMENT_UNSUPPORTED"
+        assert r.json()["code"] == "ATTACHMENT_TYPE_UNDETECTABLE"
 
     def test_png_image_accepted(self, e2e_api, free_port):
         # 1x1 PNG（最小合法头）

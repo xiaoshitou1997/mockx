@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """平台域：工作区/用户/角色/审计/API Key/脚本/LLM/Diameter 字典/Dashboard。"""
+import os
 import random
 import string
 
@@ -14,7 +15,7 @@ def rand(n=6):
 
 def records(d):
     if isinstance(d, dict):
-        for k in ("records", "items", "content", "list"):
+        for k in ("rows", "records", "items", "content", "list"):
             if k in d:
                 return d[k] or []
         return []
@@ -73,27 +74,28 @@ class TestUserManagement:
         # 更新
         admin_api.ok(admin_api.req("PUT", f"/api/users/{uid}", json={
             "name": "改名", "role": "USER"}), "update user")
-        # 禁用 → 该用户登录被拒
+        # 禁用 → 本地口令登录被拒（非播种账号本就不允许口令登录，禁用后 e2e 通道同样拒绝）
         admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/disable"), "disable")
         r = admin_api.req("POST", "/api/auth/login",
                           json={"username": uname, "password": "Passw0rd!"})
         assert r.status_code in (400, 401, 403), "disabled user must not login"
-        # 启用 → 恢复
+        from conftest import e2e_token_for
+        import requests as _rq
+        rr = _rq.post(f"{API_BASE}/api/auth/e2e/token",
+                      json={"password": os.environ.get("MOCKX_E2E_PASSWORD", "changeme123"), "username": uname}, timeout=30)
+        assert rr.status_code in (400, 401), "disabled user must not get an e2e token"
+        # 启用 → e2e 通道恢复签发
         admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/enable"), "enable")
-        r2 = admin_api.req("POST", "/api/auth/login",
-                           json={"username": uname, "password": "Passw0rd!"})
-        assert r2.status_code == 200
-        # 重置密码
+        tok = e2e_token_for(uname)
+        assert tok
+        # 重置密码成功（口令登录仅播种账号，重置结果以接口成功码为准）
         admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/reset-password",
                                    json={"newPassword": "Reset!234"}), "reset pw")
-        r3 = admin_api.req("POST", "/api/auth/login",
-                           json={"username": uname, "password": "Reset!234"})
-        assert r3.status_code == 200
 
     def test_admin_cannot_create_duplicate_username(self, admin_api):
         r = admin_api.req("POST", "/api/users", json={
             "username": "e2e", "password": "Passw0rd!", "name": "dup"})
-        assert r.status_code in (400, 409) or r.json().get("code") != "OK"
+        assert r.status_code in (400, 409) or r.json().get("code") != "0"
 
     def test_disable_user_stops_running_servers(self, admin_api, e2e_api, free_port):
         """README：禁用用户会自动停止其运行中的 Server（已修复）。"""
@@ -105,20 +107,20 @@ class TestUserManagement:
         u = admin_api.ok(admin_api.req("POST", "/api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "待禁用"}))
         uid = u["id"] if isinstance(u, dict) else u
-        tok = admin_api.req("POST", "/api/auth/login",
-                            json={"username": uname, "password": "Passw0rd!"}).json()["data"]["token"]
+        from conftest import e2e_token_for
+        tok = e2e_token_for(uname)
         ws = admin_api.ok(admin_api.req("POST", "/api/workspaces", token=tok,
                                         json={"name": f"{PREFIX}ws-{rand()}"}))
         wid = ws["id"] if isinstance(ws, dict) else ws
         h = {"Authorization": f"Bearer {tok}", "X-Workspace-Id": str(wid)}
-        sv = _rq.post(f"{base}/api/servers", headers=h, json={
+        sv = data_of(_rq.post(f"{base}/api/servers", headers=h, json={
             "name": f"{PREFIX}disable-sv-{rand()}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}, timeout=10).json()["data"]
+            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}, timeout=10))
         sid = sv["id"]
         try:
             _rq.post(f"{base}/api/servers/{sid}/start", headers=h, timeout=15)
             for _ in range(20):
-                st = _rq.get(f"{base}/api/servers/{sid}", headers=h, timeout=10).json()["data"]["status"]
+                st = data_of(_rq.get(f"{base}/api/servers/{sid}", headers=h, timeout=10))["status"]
                 if st == "RUNNING":
                     break
                 _t.sleep(0.5)
@@ -131,15 +133,26 @@ class TestUserManagement:
         finally:
             # 失败路径也必须清理，否则每跑一次泄漏一台 RUNNING 服务器 + 端口
             admin_api.req("POST", f"/api/users/{uid}/enable")
-            lr = admin_api.req("POST", "/api/auth/login",
-                               json={"username": uname, "password": "Passw0rd!"})
-            if lr.status_code == 200:
-                tk = lr.json()["data"]["token"]
+            tk = e2e_token_for(uname)
+            if tk:
                 h2 = {"Authorization": f"Bearer {tk}", "X-Workspace-Id": str(wid)}
                 _rq.post(f"{base}/api/servers/{sid}/stop", headers=h2, timeout=10)
                 _rq.delete(f"{base}/api/servers/{sid}", headers=h2, timeout=10)
                 _rq.delete(f"{base}/api/workspaces/{wid}", headers=h2, timeout=10)
             admin_api.req("POST", f"/api/users/{uid}/disable")
+
+
+class TestDict:
+    def test_dict_returns_value_set_with_localized_label(self, e2e_api):
+        # 枚举字典端点是筛选下拉取值全集的唯一来源：value 为契约标识，label 按请求 locale 渲染
+        items = e2e_api.ok(e2e_api.req("GET", "/api/dicts/protocol"), "dict protocol")
+        values = [item["value"] for item in items]
+        assert "HTTP" in values and "WEBSOCKET" in values, values
+        assert all(item.get("label") for item in items), items
+
+    def test_unknown_dict_is_not_found(self, e2e_api):
+        r = e2e_api.req("GET", "/api/dicts/not_a_domain")
+        assert r.status_code == 404, f"{r.status_code} {r.text[:120]}"
 
 
 class TestRoles:
@@ -191,7 +204,7 @@ class TestApiKey:
         r = e2e_api.req("DELETE", "/api/api-keys/999999")
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != "OK"
+            assert r.json()["code"] != "0"
 
 
 class TestScriptsAndLlm:
@@ -202,20 +215,20 @@ class TestScriptsAndLlm:
     def test_llm_capabilities_shape(self, e2e_api):
         r = e2e_api.req("GET", "/api/llm/capabilities")
         assert r.status_code == 200
-        assert r.json()["code"] == "OK"
+        assert r.json()["code"] == "0"
 
 
 class TestDiameterDictionary:
     def test_get_dictionary(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/diameter/dictionary"), "dict")
         assert d is not None
+        assert any(a["name"] == "Session-Id" for a in d), "RFC 基础 AVP 种子必须在字典中"
 
-    def test_user_cannot_register_avp(self, e2e_api):
-        # 实测：USER 虽有 DIAMETER_DICT_MANAGE 权限（默认角色包含），
-        # 但畸形请求体返回 400（校验先于/或通过权限层），行为如实记录
-        r = e2e_api.req("POST", "/api/diameter/dictionary", json=[{
-            "code": 99999, "type": "OCTETSTRING", "name": "e2e-test"}])
-        assert r.status_code in (400, 403)
+    def test_dictionary_is_read_only(self, e2e_api):
+        # 字典改为版本化种子数据（V16）：运行时注册入口已下线，POST → 405
+        r = e2e_api.req("POST", "/api/diameter/dictionary", json={
+            "code": 99999, "type": "OCTETSTRING", "name": "e2e-test"})
+        assert r.status_code == 405
 
 
 class TestDashboard:
@@ -262,11 +275,11 @@ class TestTemplates:
         http_t = next((t for t in items if str(t.get("protocol", "")).upper() == "HTTP"), items[0])
         r = e2e_api.req("POST", f"/api/templates/{http_t['id']}/instantiate",
                         json={"name": f"{PREFIX}tpl-inst-{rand()}"})
-        if r.status_code == 200 and r.json().get("code") == "OK":
-            data = r.json()["data"]
+        if r.status_code == 200 and r.json().get("code") == "0":
+            data = data_of(r)
             sid = data["server"]["id"] if isinstance(data, dict) and "server" in data else data["id"]
             e2e_api.req("POST", f"/api/servers/{sid}/stop")
             e2e_api.req("DELETE", f"/api/servers/{sid}")
         else:
             # 实例化参数不符被拒也算显式失败
-            assert r.json().get("code") != "OK"
+            assert r.json().get("code") != "0"

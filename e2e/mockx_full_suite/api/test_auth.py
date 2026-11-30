@@ -27,10 +27,10 @@ class TestLogin:
         d = admin_api.login(ADMIN_USER, ADMIN_PASS)
         assert d["role"] == "ADMIN"
         perms = d.get("permissions", [])
-        assert "USER_VIEW" in perms
-        assert "SERVER_VIEW_ALL" in perms
-        for business in ("SERVER_CREATE", "SERVER_START_STOP", "WORKSPACE_CREATE",
-                         "CONVERSATION_CREATE", "TEMPLATE_INSTANTIATE", "API_KEY_MANAGE"):
+        assert "user:list" in perms
+        assert "server:manage:view_all" in perms
+        for business in ("server:list:create", "server:detail:start", "workspace:page:create",
+                         "conversation:list:chat", "template:list:instantiate", "api_key:list"):
             assert business not in perms
 
     def test_login_wrong_password(self, e2e_api):
@@ -38,7 +38,7 @@ class TestLogin:
                         json={"username": "e2e", "password": "definitely-wrong"})
         assert r.status_code in (400, 401)
         # 登录失败统一 COMMON_LOGIN_FAILED，不区分「用户不存在」与「密码错误」
-        assert r.json()["code"] != "OK"
+        assert r.json()["code"] != "0"
 
     def test_login_unknown_user(self, e2e_api):
         r = e2e_api.req("POST", "/api/auth/login",
@@ -89,7 +89,7 @@ class TestRemovedPasswordChannels:
             "username": uname, "password": "Passw0rd!", "name": "注册测试"
         })
         assert r.status_code == 404, f"通道应已移除，实际 {r.status_code}"
-        assert r.json()["code"] != "OK"
+        assert r.json()["code"] != "0"
 
     def test_register_channel_removed_authenticated_still_gone(self, e2e_api):
         uname = f"e2ereg_{rand_suffix()}"
@@ -98,7 +98,7 @@ class TestRemovedPasswordChannels:
         })
         # 端点已下线：带有效会话访问也不存在（404），不会创建任何账号
         assert r.status_code == 404
-        assert r.json()["code"] != "OK"
+        assert r.json()["code"] != "0"
 
 
 class TestRemovedChangePasswordChannel:
@@ -109,7 +109,7 @@ class TestRemovedChangePasswordChannel:
             "oldPassword": "Passw0rd!", "newPassword": "NewPassw0rd!"
         })
         assert r.status_code == 404, f"通道应已移除，实际 {r.status_code}"
-        assert r.json()["code"] != "OK"
+        assert r.json()["code"] != "0"
 
     def test_change_password_channel_removed_authenticated_still_gone(self, e2e_api):
         r = e2e_api.req("POST", "/api/auth/change-password", token=e2e_api.token, json={

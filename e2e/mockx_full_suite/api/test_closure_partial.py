@@ -16,16 +16,16 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import API_BASE, data_of
 
 PREFIX = "E2E-"
 
 
 def _session_headers(e2e_api):
     s = rq.Session()
-    tok = s.post(f"{API_BASE}/api/auth/login",
+    tok = data_of(s.post(f"{API_BASE}/api/auth/login",
                  json={"username": "e2e", "password": "changeme123"},
-                 timeout=60).json()["data"]["token"]
+                 timeout=60))["token"]
     h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
          "X-Workspace-Id": str(e2e_api.workspace_id)}
     return s, h
@@ -39,29 +39,29 @@ class TestTemplateScopeFilter:
         tpl_id = None
         try:
             # SYSTEM：内置模板全部命中且 scope 一致
-            sys_list = s.get(f"{API_BASE}/api/templates", headers=h,
-                             params={"scope": "SYSTEM", "size": 100}, timeout=60).json()["data"]
+            sys_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
+                             params={"scope": "SYSTEM", "size": 100}, timeout=60))
             sys_recs = sys_list["rows"]
             assert len(sys_recs) >= 10, f"内置模板应 >=10, got {len(sys_recs)}"
             assert all(r["scope"] == "SYSTEM" for r in sys_recs)
 
             # 建一个 USER 模板（from-server 真实链路）
-            sv = s.post(f"{API_BASE}/api/servers", headers=h, json={
+            sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
                 "name": f"{PREFIX}tpl-scope-{free_port}", "protocol": "HTTP",
                 "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
-                timeout=60).json()["data"]
+                timeout=60))
             try:
                 s.post(f"{API_BASE}/api/servers/{sv['id']}/endpoints", headers=h,
                        json={"name": "e", "route": {"method": "GET", "path": "/e"}},
                        timeout=60)
-                tpl_id = s.post(f"{API_BASE}/api/templates/from-server/{sv['id']}", headers=h,
+                tpl_id = data_of(s.post(f"{API_BASE}/api/templates/from-server/{sv['id']}", headers=h,
                                 json={"name": f"{PREFIX}模板-范围-{free_port}",
                                       "description": "scope 筛选验证"},
-                                timeout=60).json()["data"]["serverId"]  # DTO 复用：from-server 时该字段承载模板 ID
+                                timeout=60))["templateId"]  # 创建模板响应以 templateId 字段承载
                 assert tpl_id
 
-                user_list = s.get(f"{API_BASE}/api/templates", headers=h,
-                                  params={"scope": "USER", "size": 100}, timeout=60).json()["data"]
+                user_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
+                                  params={"scope": "USER", "size": 100}, timeout=60))
                 assert all(r["scope"] == "USER" for r in user_list["rows"])
                 assert any(r["id"] == tpl_id for r in user_list["rows"]), \
                     "from-server 创建的 USER 模板应被 scope=USER 筛出"
@@ -156,21 +156,23 @@ class TestDashboardReconciliation:
 
 class TestAgentRunCancel:
     def _plan_draft(self, s, h, free_port):
-        sv = s.post(f"{API_BASE}/api/servers", headers=h, json={
+        sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
             "name": f"{PREFIX}cancel-{free_port}", "protocol": "HTTP",
             "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
-            timeout=60).json()["data"]
-        conv = s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
-                      json={"title": "cancel e2e"}, timeout=60).json()["data"]
+            timeout=60))
+        conv = data_of(s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
+                      json={"title": "cancel e2e"}, timeout=60))
         r = s.post(f"{API_BASE}/api/conversations/{conv['id']}/messages", headers=h,
                    json={"content": "请设计 Mock：端点 health，路由 GET /health。"
                                      "场景 default：无条件，期望 200，响应 body 含字段 ok。请提交方案。"},
                    timeout=300)
-        if r.status_code == 400 and r.json().get("code") in ("LLM_UPSTREAM_ERROR", "LLM_API_KEY_MISSING"):
+        if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
+                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
+                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
             pytest.skip("LLM 不可用（未配置/上游限流），跳过")
         assert r.status_code == 200, r.text[:200]
-        mp = s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
-                   headers=h, timeout=60).json()["data"]
+        mp = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
+                   headers=h, timeout=60))
         assert mp and mp["status"] == "DRAFT", mp
         return sv, conv, mp
 
@@ -179,8 +181,8 @@ class TestAgentRunCancel:
         s, h = _session_headers(e2e_api)
         sv, conv, mp = self._plan_draft(s, h, free_port)
         try:
-            ar = s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
-                       headers=h, timeout=60).json()["data"]
+            ar = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
+                       headers=h, timeout=60))
             assert ar["status"] == "COMPLETED", ar
             r = s.post(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/{ar['id']}/cancel",
                        headers=h, timeout=60)
@@ -212,8 +214,8 @@ class TestAgentRunCancel:
                 run = None
                 for _ in range(60):
                     time.sleep(0.5)
-                    ar = s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
-                               headers=h, timeout=60).json()["data"]
+                    ar = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
+                               headers=h, timeout=60))
                     if ar and ar["mode"] == "BUILD" and ar["status"] == "RUNNING":
                         run = ar
                         break
@@ -229,8 +231,8 @@ class TestAgentRunCancel:
             final = None
             for _ in range(120):
                 time.sleep(1)
-                ar = s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
-                           headers=h, timeout=60).json()["data"]
+                ar = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/latest",
+                           headers=h, timeout=60))
                 if ar and ar["status"] in ("CANCELLED", "COMPLETED"):
                     final = ar
                     break
@@ -238,8 +240,8 @@ class TestAgentRunCancel:
                 f"run 应 CANCELLED, got {final and final['status']}"
 
             # 计划无状态机：取消的 run 派生回待执行（可重新执行）
-            mp2 = s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
-                        headers=h, timeout=60).json()["data"]
+            mp2 = data_of(s.get(f"{API_BASE}/api/conversations/{conv['id']}/mock-plans/latest",
+                        headers=h, timeout=60))
             assert mp2["status"] == "DRAFT", mp2
 
             # 再次取消 → 404（已非 RUNNING）

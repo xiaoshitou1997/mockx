@@ -8,6 +8,7 @@
 """
 import json
 import os
+import re
 
 import pytest
 import requests
@@ -24,7 +25,74 @@ HEADLESS = os.environ.get("MOCKX_E2E_HEADLESS", "1") != "0"
 # 协议服务器端口池：测试内自行动态分配，避免互相冲突
 PORT_RANGE = (18100, 18599)
 
+
+def e2e_token_for(username):
+    """多用户隔离用例的令牌通道：本地口令登录只面向播种账号（规范对齐），
+    管理员建号后经 e2e 专用通道（MOCKX_E2E_PASSWORD 门禁）为该账号签发令牌。"""
+    r = requests.post(f"{API_BASE}/api/auth/e2e/token",
+                      json={"password": E2E_PASS, "username": username}, timeout=30)
+    assert r.status_code == 200 and r.json()["code"] == "0",         f"e2e token for {username} failed: {r.text[:200]}"
+    return r.json()["data"]["token"]
+
 MOCK_PROTOCOLS = ["HTTP", "WEBSOCKET", "COAP", "SNMP", "DIAMETER", "SMPP"]
+
+# 单对象响应载体解包表（规范：出参一律 ${Action}${Entity}Response 并以字段承载）：
+# (URL 正则, 请求方法, 承载字段)。命中时把包络 data 还原为内层实体视图，
+# 使存量用例断言无需逐处改写；未命中或字段缺失时原样返回。
+CARRIER_FIELDS = [
+    (r"/api/servers/?(\?.*)?$", "POST", "server"),
+    (r"/api/servers/\d+$", "GET", "server"),
+    (r"/api/servers/\d+$", "PUT", "server"),
+    (r"/api/servers/import$", "POST", "server"),
+    (r"/api/servers/\d+/clone$", "POST", "server"),
+    (r"/api/users/?(\?.*)?$", "POST", "user"),
+    (r"/api/users/\d+$", "PUT", "user"),
+    (r"/api/users/\d+/(enable|disable)$", "POST", "user"),
+    (r"/api/servers/\d+/endpoints$", "POST", "endpoint"),
+    (r"/api/endpoints/\d+$", "GET", "endpoint"),
+    (r"/api/endpoints/\d+$", "PUT", "endpoint"),
+    (r"/api/endpoints/\d+/scenes$", "POST", "scene"),
+    (r"/api/scenes/\d+$", "GET", "scene"),
+    (r"/api/scenes/\d+$", "PUT", "scene"),
+    (r"/api/(servers|endpoints)/\d+/conversations$", "POST", "conversation"),
+    (r"/api/conversations/\d+$", "GET", "conversation"),
+    (r"/api/conversations/\d+$", "PUT", "conversation"),
+    (r"/api/conversations/\d+/(archive|restore)$", "POST", "conversation"),
+    (r"/api/conversations/\d+/messages$", "POST", "message"),
+    (r"/api/conversations/\d+/continue$", "POST", "message"),
+    (r"/api/conversations/\d+/mock-plans/\d+/execute$", "POST", "message"),
+    (r"/api/servers/\d+/attachments$", "POST", "attachment"),
+    (r"/api/servers/\d+/attachments/upload$", "POST", "attachment"),
+    (r"/api/roles/?(\?.*)?$", "POST", "role"),
+    (r"/api/roles/\d+$", "PUT", "role"),
+    (r"/api/roles/\d+/permissions$", "PUT", "role"),
+    (r"/api/roles/permissions$", "GET", "permissions"),
+    (r"/api/workspaces/?(\?.*)?$", "POST", "workspace"),
+    (r"/api/workspaces/\d+$", "PUT", "workspace"),
+    (r"/api/request-logs/\d+$", "GET", "requestLog"),
+    (r"/api/servers/\d+/requests/\d+$", "GET", "requestLog"),
+    (r"/api/diameter/dictionary$", "GET", "definitions"),
+    (r"/api/scripts/languages$", "GET", "languages"),
+    (r"/api/permissions/navigation$", "GET", "entries"),
+    (r"/api/templates/\d+/export$", "GET", "template"),
+]
+
+
+def unwrap_carrier(response, data):
+    """按载体解包表还原内层实体视图。"""
+    if not isinstance(data, dict):
+        return data
+    method = getattr(getattr(response, "request", None), "method", None)
+    url = getattr(response, "url", "")
+    for pattern, m, field in CARRIER_FIELDS:
+        if method == m and re.search(pattern, url) and field in data:
+            return data[field]
+    return data
+
+
+def data_of(response):
+    """裸 requests 调用的包络取值：resp.json()["data"] + 载体解包。"""
+    return unwrap_carrier(response, response.json()["data"])
 
 
 class Api:
@@ -64,7 +132,7 @@ class Api:
     # ---- 认证 ----
     def login(self, username, password):
         r = self.req("POST", "/api/auth/login", json={"username": username, "password": password})
-        assert r.status_code == 200 and r.json()["code"] == "OK", f"login failed: {r.text[:200]}"
+        assert r.status_code == 200 and r.json()["code"] == "0", f"login failed: {r.text[:200]}"
         data = r.json()["data"]
         self.token = data["token"]
         # 自动解析默认工作区（多数接口要求 X-Workspace-Id）；
@@ -77,7 +145,7 @@ class Api:
                 self.workspace_id = wdata[0]["id"]
             else:
                 cr = self.req("POST", "/api/workspaces", json={"name": "E2E-默认"})
-                if cr.status_code == 200 and cr.json().get("code") == "OK":
+                if cr.status_code == 200 and cr.json().get("code") == "0":
                     created = cr.json()["data"]
                     self.workspace_id = created["id"] if isinstance(created, dict) else created
         except Exception:
@@ -85,15 +153,15 @@ class Api:
         return data
 
     # ---- 断言辅助 ----
-    # 统一包络成功码是字符串 "OK"（common/web/ApiResponse.java SUCCESS_CODE），
-    # 早期数字码（0）口径已随 V3.1 code int→String 迁移废弃。
-    SUCCESS_CODE = "OK"
+    # 统一包络成功码是字符串 "0"（common/web/Result.java SUCCESS_CODE，规范基线包络），
+    # 成功 message 固定 "OK"；失败 code 为错误码枚举常量名。
+    SUCCESS_CODE = "0"
 
     def ok(self, r, msg=""):
         body = r.json() if r.content else {}
         assert r.status_code == 200, f"{msg} http={r.status_code} body={r.text[:300]}"
         assert body.get("code") == self.SUCCESS_CODE, f"{msg} code={body.get('code')} msg={body.get('message')}"
-        return body.get("data")
+        return unwrap_carrier(r, body.get("data"))
 
     def expect(self, r, http=200, code=None, msg=""):
         body = r.json() if r.content else {}

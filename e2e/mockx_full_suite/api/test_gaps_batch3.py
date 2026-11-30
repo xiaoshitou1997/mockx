@@ -6,7 +6,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -39,7 +39,7 @@ class TestAdminCrossWorkspaceView:
                        headers={"Authorization": f"Bearer {admin_api.token}"},
                        params={"size": 100}, timeout=10)
             assert r.status_code == 200, "admin without ws header must see all servers"
-            recs = r.json()["data"]["rows"]
+            recs = data_of(r)["rows"]
             assert any(s["id"] == sv["id"] for s in recs), "must include e2e's server"
         finally:
             drop_server(e2e_api, sv["id"])
@@ -52,7 +52,7 @@ class TestAdminCrossWorkspaceView:
             # 控制器要求 SERVER_VIEW 权限；admin 只有 SERVER_VIEW_ALL → 403
             assert r.status_code in (200, 403)
             if r.status_code == 200:
-                assert r.json()["data"]["id"] == sv["id"]
+                assert data_of(r)["id"] == sv["id"]
         finally:
             drop_server(e2e_api, sv["id"])
 
@@ -102,8 +102,8 @@ class TestLogAdvancedFilters:
 
     def test_time_range_filter(self, e2e_api, free_port):
         """from/to 时间过滤：过去 24h 有记录；一个过去区间到 1 秒前应基本为空或极少。"""
-        from datetime import datetime, timedelta
-        now = datetime.now()
+        from datetime import datetime, timedelta, timezone
+        now = datetime.now(timezone.utc)
         d1 = e2e_api.ok(e2e_api.req(
             "GET", "/api/request-logs",
             params={"from": (now - timedelta(hours=24)).isoformat(),
@@ -155,15 +155,14 @@ class TestWorkspaceMemberRemoval:
         import string as _s
         rand = "".join(_r.choices(_s.ascii_lowercase + _s.digits, k=6))
         oname, mname = f"rmo_{rand}", f"rmm_{rand}"
-        otok = admin_api.ok(admin_api.req("POST", "/api/users", json={
-            "username": oname, "password": "Passw0rd!", "name": oname})) and None
-        # 登录拿 token（上面只是创建）
-        otok = admin_api.ok(admin_api.req("POST", "/api/auth/login",
-                                          json={"username": oname, "password": "Passw0rd!"}))["token"]
-        mtok = admin_api.ok(admin_api.req("POST", "/api/users", json={
-            "username": mname, "password": "Passw0rd!", "name": mname})) and None
-        mtok = admin_api.ok(admin_api.req("POST", "/api/auth/login",
-                                          json={"username": mname, "password": "Passw0rd!"}))["token"]
+        from conftest import e2e_token_for
+        admin_api.ok(admin_api.req("POST", "/api/users", json={
+            "username": oname, "password": "Passw0rd!", "name": oname}))
+        admin_api.ok(admin_api.req("POST", "/api/users", json={
+            "username": mname, "password": "Passw0rd!", "name": mname}))
+        # 本地口令登录只面向播种账号；新建账号经 e2e 专用通道签发令牌
+        otok = e2e_token_for(oname)
+        mtok = e2e_token_for(mname)
         ws = admin_api.ok(admin_api.req("POST", "/api/workspaces", token=otok,
                                         json={"name": "rm"}))
         wid = ws["id"]
@@ -174,7 +173,7 @@ class TestWorkspaceMemberRemoval:
             assert rq.get(f"{API_BASE}/api/servers", headers=mh, timeout=10).status_code == 200
             # owner 移除成员
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"size": 200}))["rows"]
+                admin_api.req("GET", "/api/users", params={"size": 100}))["rows"]
                 if u["username"] == mname)
             admin_api.ok(admin_api.req("DELETE", f"/api/workspaces/{wid}/members/{uid}",
                                        token=otok))
@@ -184,7 +183,7 @@ class TestWorkspaceMemberRemoval:
             for n in (oname, mname):
                 try:
                     u = next(u["id"] for u in admin_api.ok(
-                        admin_api.req("GET", "/api/users", params={"size": 200}))["rows"]
+                        admin_api.req("GET", "/api/users", params={"size": 100}))["rows"]
                         if u["username"] == n)
                     admin_api.req("POST", f"/api/users/{u}/disable")
                 except StopIteration:
