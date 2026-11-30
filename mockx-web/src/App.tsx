@@ -23,18 +23,18 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<AuthPage />} />
         <Route path="/oidc-callback" element={<OidcCallback />} />
-        <Route path="/dashboard" element={<Protected permission="SERVER_LIST"><Dashboard /></Protected>} />
-        <Route path="/servers" element={<Protected permission="SERVER_LIST"><Servers /></Protected>} />
-        <Route path="/servers/:id" element={<Protected permission="SERVER_VIEW"><ServerDetail /></Protected>} />
-        <Route path="/endpoints/:id" element={<Protected permission="SERVER_VIEW"><EndpointDetail /></Protected>} />
-        <Route path="/conversations" element={<Protected permission="CONVERSATION_VIEW"><Conversations /></Protected>} />
-        <Route path="/conversations/:id" element={<Protected permission="CONVERSATION_VIEW"><ConversationDetail /></Protected>} />
-        <Route path="/templates" element={<Protected permission="TEMPLATE_VIEW"><Templates /></Protected>} />
-        <Route path="/keys" element={<Protected permission="API_KEY_MANAGE"><ApiKeys /></Protected>} />
-        <Route path="/requests" element={<Protected permission="REQUEST_LOG_VIEW"><RequestLogs /></Protected>} />
-        <Route path="/audit" element={<Protected permission="AUDIT_VIEW"><AuditLogs /></Protected>} />
-        <Route path="/users" element={<Protected permission="USER_VIEW"><Users /></Protected>} />
-        <Route path="/roles" element={<Protected permission="ROLE_VIEW"><Roles /></Protected>} />
+        <Route path="/dashboard" element={<Protected permission="platform:dashboard"><Dashboard /></Protected>} />
+        <Route path="/servers" element={<Protected permission="server:list"><Servers /></Protected>} />
+        <Route path="/servers/:id" element={<Protected permission="server:detail"><ServerDetail /></Protected>} />
+        <Route path="/endpoints/:id" element={<Protected permission="server:detail"><EndpointDetail /></Protected>} />
+        <Route path="/conversations" element={<Protected permission="conversation:list"><Conversations /></Protected>} />
+        <Route path="/conversations/:id" element={<Protected permission="conversation:list"><ConversationDetail /></Protected>} />
+        <Route path="/templates" element={<Protected permission="template:list"><Templates /></Protected>} />
+        <Route path="/keys" element={<Protected permission="api_key:list"><ApiKeys /></Protected>} />
+        <Route path="/requests" element={<Protected permission="request_log:list"><RequestLogs /></Protected>} />
+        <Route path="/audit" element={<Protected permission="audit:list"><AuditLogs /></Protected>} />
+        <Route path="/users" element={<Protected permission="user:list"><Users /></Protected>} />
+        <Route path="/roles" element={<Protected permission="role:list"><Roles /></Protected>} />
         <Route path="/403" element={<Forbidden />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

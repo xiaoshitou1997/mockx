@@ -9,7 +9,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import Chart from "react-apexcharts";
 import { useNavigate } from "react-router-dom";
-import { DashboardView, dashboardApi, RequestLogStatus } from "../../api";
+import { DashboardResponse, dashboardApi, RequestLogStatus } from "../../api";
 import { useAuth } from "../../auth";
 import { useColorMode, varAlpha } from "../../theme";
 import { useI18n } from "../../i18n";
@@ -24,7 +24,7 @@ export function Dashboard() {
   usePageTitle(t("Dashboard"));
   const { isAdmin, user, workspace } = useAuth();
   const navigate = useNavigate();
-  const [data, setData] = useState<DashboardView>();
+  const [data, setData] = useState<DashboardResponse>();
   const [rangeHours, setRangeHours] = useState(168);
   const [statusFilter, setStatusFilter] = useState<RequestLogStatus | "ALL">("ALL");
   const [protocolFilter, setProtocolFilter] = useState("ALL");
@@ -230,7 +230,7 @@ function statusLabel(status: RequestLogStatus, t: (key: string) => string) {
 
 
 /** minimal apexcharts 柱状趋势图（虚线网格 + 圆角柱 + 轴标签），替代 CSS 手绘柱。 */
-function TrendChart({ trend, rangeHours, locale, ariaLabel }: { trend: DashboardView["requestTrend"]; rangeHours: number; locale: string; ariaLabel: string }) {
+function TrendChart({ trend, rangeHours, locale, ariaLabel }: { trend: DashboardResponse["requestTrend"]; rangeHours: number; locale: string; ariaLabel: string }) {
   const { mode } = useColorMode();
   const theme = useTheme();
   // 图表色取自主题令牌（primary.light=dark 模式主色、warning.main、text.secondary），不硬编码（规范条款9）

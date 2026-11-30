@@ -2,10 +2,11 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { DeleteOutline, DownloadOutlined, PlayArrowOutlined, SearchOutlined, UploadFileOutlined } from "@mui/icons-material";
-import { serverApi, templateApi, TemplateDetail, TemplateSummary, protocols } from "../../api";
+import { serverApi, templateApi, TemplateDetail, TemplateSummary } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { useGridPageSize } from "../../shared/useGridPageSize";
+import { useDictValues } from "../../shared/useDictValues";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { LoadError, notify, Page } from "../../shared/components/Page";
 import { CardGridSkeleton } from "../../shared/components/ListSkeleton";
@@ -23,17 +24,23 @@ const protocolColor: Record<string, "default" | "primary" | "secondary" | "succe
   RADIUS: "info",
 };
 
-const DEFAULT_TEMPLATE_QUERY = { page: 1, size: 10, keyword: "", protocol: "", category: "", scope: "" };
+const DEFAULT_TEMPLATE_QUERY = { page: 1, size: 20, keyword: "", protocol: "", category: "", scope: "" };
+/** 模板作用域取值：后端枚举（status.template_scope.*）在前端 i18n 中的文案键 */
+const TEMPLATE_SCOPE_LABEL_KEYS: Record<string, string> = {
+  SYSTEM: "System",
+  WORKSPACE: "Workspace",
+  USER: "Personal",
+};
 type TemplateQuery = typeof DEFAULT_TEMPLATE_QUERY;
 const templateQueryFromParams = (params: URLSearchParams): TemplateQuery => {
   const num = (key: string, fallback: number) => { const value = Number(params.get(key)); return Number.isInteger(value) && value > 0 ? value : fallback; };
-  return { page: num("page", 1), size: num("size", 10), keyword: params.get("keyword") || "",
+  return { page: num("page", 1), size: num("size", 20), keyword: params.get("keyword") || "",
     protocol: params.get("protocol") || "", category: params.get("category") || "", scope: params.get("scope") || "" };
 };
 const templateQueryToParams = (query: TemplateQuery): URLSearchParams => {
   const params = new URLSearchParams();
   if (query.page !== 1) params.set("page", String(query.page));
-  if (query.size !== 10) params.set("size", String(query.size));
+  if (query.size !== 20) params.set("size", String(query.size));
   if (query.keyword) params.set("keyword", query.keyword);
   if (query.protocol) params.set("protocol", query.protocol);
   if (query.category) params.set("category", query.category);
@@ -43,6 +50,9 @@ const templateQueryToParams = (query: TemplateQuery): URLSearchParams => {
 
 export function Templates() {
   const { t } = useI18n();
+  // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
+  const protocols = useDictValues("protocol");
+  const templateScopes = useDictValues("template_scope");
   usePageTitle(t("Templates"));
   const { workspace, can, canWrite } = useAuth();
   const nav = useNavigate();
@@ -177,7 +187,7 @@ export function Templates() {
   }
 
   return (
-    <Page title={t("Templates")} action={can("TEMPLATE_IMPORT") && canWrite && <>
+    <Page title={t("Templates")} action={can("template:list:import") && canWrite && <>
       <input ref={importInput} hidden type="file" accept="application/json,.json" onChange={doImport} />
       <Button variant="outlined" startIcon={<UploadFileOutlined />} disabled={importing}
         onClick={() => importInput.current?.click()}>{importing ? t("Importing...") : t("Import template")}</Button>
@@ -199,8 +209,7 @@ export function Templates() {
         <TextField select size="small" label={t("Scope")} value={query.scope}
           onChange={(e) => setQuery({ ...query, page: 1, scope: e.target.value })} sx={{ width: 150, flex: "0 0 auto" }}>
           <MenuItem value="">{t("All scopes")}</MenuItem>
-          <MenuItem value="SYSTEM">{t("System")}</MenuItem>
-          <MenuItem value="USER">{t("Personal")}</MenuItem>
+          {templateScopes.map((scope) => <MenuItem value={scope} key={scope}>{t(TEMPLATE_SCOPE_LABEL_KEYS[scope] ?? scope)}</MenuItem>)}
         </TextField>
       </Stack>
 
@@ -232,9 +241,9 @@ export function Templates() {
             <Stack direction="row" spacing={0} sx={{ px: 1, py: 0.5 }}>
               {/* 「打开详情 / 实例化」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
               <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
-              {can("TEMPLATE_INSTANTIATE") && canWrite && <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
+              {can("template:list:instantiate") && canWrite && <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
               <IconButton size="small" sx={{ width: 40, height: 40 }} onClick={() => doExport(r)} aria-label={t("Export template")}><DownloadOutlined fontSize="small" /></IconButton>
-              {r.scope !== "SYSTEM" && can("TEMPLATE_DELETE") && canWrite && <IconButton size="small" sx={{ width: 40, height: 40 }} color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><DeleteOutline fontSize="small" /></IconButton>}
+              {r.scope !== "SYSTEM" && can("template:list:delete") && canWrite && <IconButton size="small" sx={{ width: 40, height: 40 }} color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><DeleteOutline fontSize="small" /></IconButton>}
             </Stack>
           </Paper>
         ))}
@@ -273,7 +282,7 @@ export function Templates() {
           </>}
         </DialogContent>
         <DialogActions>
-          {can("TEMPLATE_INSTANTIATE") && <Button onClick={() => detail && openInstantiate(detail)} variant="contained" startIcon={<PlayArrowOutlined />}>{t("Instantiate")}</Button>}
+          {can("template:list:instantiate") && <Button onClick={() => detail && openInstantiate(detail)} variant="contained" startIcon={<PlayArrowOutlined />}>{t("Instantiate")}</Button>}
           <Button onClick={() => setDetail(undefined)}>{t("Close")}</Button>
         </DialogActions>
       </Dialog>

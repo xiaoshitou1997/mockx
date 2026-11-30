@@ -23,6 +23,19 @@ import { Logo, NotificationsPopover, Scrollbar } from "../components/Minimal";
 
 const LAYOUT_QUERY = "lg"; // min-width: 1200px 起显示桌面侧栏
 
+// 权限树页面节点的图标键 → 图标组件（文案由前端 i18n 按 labelKey 渲染，与后端下发的键一一对应）
+const NAV_ICONS: Record<string, React.ElementType> = {
+  dashboard: DashboardOutlined,
+  servers: StorageOutlined,
+  "request-logs": ReceiptLongOutlined,
+  "audit-logs": HistoryOutlined,
+  conversations: ForumOutlined,
+  templates: DynamicFeedOutlined,
+  "api-keys": KeyOutlined,
+  users: PeopleOutlined,
+  roles: AdminPanelSettingsOutlined,
+};
+
 function Shell({ children }: { children: ReactNode }) {
   const { locale, t } = useI18n();
   const { mode, toggleColorMode } = useColorMode();
@@ -34,17 +47,12 @@ function Shell({ children }: { children: ReactNode }) {
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
 
-  const items: [React.ElementType, string, string][] = [
-    [DashboardOutlined, t("Dashboard"), "/dashboard"],
-    [StorageOutlined, t("Servers"), "/servers"],
-    ...(can("REQUEST_LOG_VIEW") ? [[ReceiptLongOutlined, t("Request logs"), "/requests"] as [typeof ReceiptLongOutlined, string, string]] : []),
-    ...(can("AUDIT_VIEW") ? [[HistoryOutlined, t("Audit logs"), "/audit"] as [typeof HistoryOutlined, string, string]] : []),
-    ...(can("CONVERSATION_VIEW") ? [[ForumOutlined, t("Conversations"), "/conversations"] as [typeof ForumOutlined, string, string]] : []),
-    [DynamicFeedOutlined, t("Templates"), "/templates"],
-    ...(can("API_KEY_MANAGE") ? [[KeyOutlined, t("API keys"), "/keys"] as [typeof KeyOutlined, string, string]] : []),
-    ...(can("USER_VIEW") ? [[PeopleOutlined, t("Users"), "/users"] as [typeof PeopleOutlined, string, string]] : []),
-    ...(can("ROLE_VIEW") ? [[AdminPanelSettingsOutlined, t("Roles"), "/roles"] as [typeof AdminPanelSettingsOutlined, string, string]] : []),
-  ];
+  // 导航来自后端下发的权限树页面节点（GET /api/auth/me 的 navigation 字段）：菜单不再在前端另立一棵树
+  const items: [React.ElementType, string, string][] = (user?.navigation ?? []).map((entry) => [
+    NAV_ICONS[entry.iconKey] ?? StorageOutlined,
+    t(entry.labelKey),
+    entry.route,
+  ] as [React.ElementType, string, string]);
 
   // 路由变化关闭移动端抽屉（minimal NavMobile 行为）
   useEffect(() => { setOpen(false); }, [location.pathname]);
@@ -106,7 +114,7 @@ function Shell({ children }: { children: ReactNode }) {
       </Box>
 
       <Stack spacing={0.5} sx={{ pb: 1 }}>
-        {can("WORKSPACE_CREATE") && (
+        {can("workspace:page:create") && (
           <ButtonBase
             onClick={() => setWorkspaceDialogOpen(true)}
             title={t("+ Workspace")}
@@ -231,7 +239,7 @@ function Shell({ children }: { children: ReactNode }) {
 
         <Box component="main" id="main-content" className="main">
           {/* 2026-09-20 裁决：admin 为纯管理角色——无工作区时不显示建工作区引导，直接进入全平台只读浏览 */}
-        {!workspace && can("WORKSPACE_CREATE") ? (
+        {!workspace && can("workspace:page:create") ? (
             <Stack alignItems="center" justifyContent="center" sx={{ minHeight: "70vh", p: 3 }}>
               <Paper variant="outlined" sx={{ p: 5, maxWidth: 460, textAlign: "center" }}>
                 <WorkspacesOutlined sx={{ fontSize: 56, color: "text.secondary", mb: 1 }} />

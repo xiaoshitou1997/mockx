@@ -2,7 +2,7 @@ import { Add, SearchOutlined } from "@mui/icons-material";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { roleApi, userApi, UserView } from "../../api";
+import { roleApi, userApi, UserRow } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { EmptyRow, notify, Page, status } from "../../shared/components/Page";
@@ -32,7 +32,7 @@ export function Users() {
   const { t } = useI18n();
   usePageTitle(t("Users"));
   // undefined=首次加载中（骨架屏）；[] 仅表示加载完成后的真空态，避免空态闪现
-  const [rows, setRows] = useState<UserView[]>();
+  const [rows, setRows] = useState<UserRow[]>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState<AccountQuery>(() => accountQueryFromParams(searchParams));
   // 查询状态同步到 URL（replace，不堆历史），刷新/分享可复原

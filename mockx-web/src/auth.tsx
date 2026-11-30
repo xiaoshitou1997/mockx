@@ -1,8 +1,8 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
-import { authApi, LogoutResult, SessionProfile, UserRole, WorkspaceAccessRole, WorkspaceMemberRole, workspaceApi } from './api'
+import { authApi, LogoutResult, NavigationEntry, SessionProfile, UserRole, WorkspaceAccessRole, WorkspaceMemberRole, workspaceApi } from './api'
 
 export type Permission = string
-export interface AuthUser { userId: number; username: string; name?: string; role: UserRole; permissions: Permission[] }
+export interface AuthUser { userId: number; username: string; name?: string; role: UserRole; permissions: Permission[]; navigation: NavigationEntry[] }
 export interface Workspace { id: number; name: string; role: WorkspaceAccessRole }
 // 会话凭据是 HttpOnly Cookie（浏览器自动携带、JS 不可读），本地只缓存非敏感的用户资料用于首屏渲染
 interface AuthState {
@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [backendDown, setBackendDown] = useState(false)
   const setWorkspace = (next: Workspace) => { localStorage.setItem('mockx_workspace_id', String(next.id)); setWorkspaceState(next) }
   const loadWorkspaces = async () => { const items = (await workspaceApi.list()).rows; setWorkspaces(items); const saved = Number(localStorage.getItem('mockx_workspace_id')); setWorkspaceState(items.find((item) => item.id === saved) || items[0] || null); if (items.length && !items.some((item) => item.id === saved)) localStorage.setItem('mockx_workspace_id', String(items[0].id)); }
-  const apply = (data: SessionProfile) => { const next: AuthUser = { userId: data.userId ?? data.id ?? 0, username: data.username, name: data.name, role: (data.role as UserRole) ?? UserRole.USER, permissions: data.permissions || [] }; localStorage.setItem('mockx_user', JSON.stringify(next)); setUser(next) }
+  const apply = (data: SessionProfile) => { const next: AuthUser = { userId: data.userId ?? data.id ?? 0, username: data.username, name: data.name, role: (data.role as UserRole) ?? UserRole.USER, permissions: data.permissions || [], navigation: data.navigation || [] }; localStorage.setItem('mockx_user', JSON.stringify(next)); setUser(next) }
   const can = (permission: Permission) => Boolean(user?.permissions.includes(permission))
   // Cookie 会话无法在客户端探测：挂载即向 /auth/me 探测，由 401 判定未登录
   useEffect(() => { authApi.me().then((data: SessionProfile) => { apply(data); setBackendDown(false); return loadWorkspaces() }).catch((error: { status?: number }) => {

@@ -5,7 +5,7 @@ import {
 import { ContentCopyOutlined, FiberManualRecord, RefreshOutlined, SaveAltOutlined, SearchOutlined } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { protocols, RequestLog, requestLogApi, RequestLogStatus, serverApi } from "../../api";
+import { RequestLog, requestLogApi, RequestLogStatus, serverApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { useNotification } from "../../shared/components/Notification";
@@ -13,8 +13,7 @@ import { dateTime, LoadError, Page } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { usePageTitle } from "../../shared/usePageTitle";
-
-const STATUSES: RequestLogStatus[] = ["MATCHED", "ENDPOINT_MISS", "SCENE_MISS", "ERROR"];
+import { useDictValues } from "../../shared/useDictValues";
 
 const statusColor = (status: RequestLogStatus) => status === "MATCHED" ? "success" : status === "ERROR" ? "error" : "warning";
 
@@ -30,6 +29,9 @@ const requestLocator = (log: RequestLog): string => {
 
 export function RequestLogs() {
   const { locale, t } = useI18n();
+  // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
+  const protocols = useDictValues("protocol");
+  const requestLogStatuses = useDictValues("request_log_status");
   usePageTitle(t("Request logs"));
   const { workspace, can, canWrite } = useAuth();
   const { notifyError, notifySuccess } = useNotification();
@@ -70,7 +72,9 @@ export function RequestLogs() {
     const sequence = ++requestSequence.current;
     setLoading(true);
     setLoadFailed(false);
-    requestLogApi.page({ page, size, ...filters, serverId: filters.serverId || undefined })
+    // datetime-local 控件产出浏览器本地墙钟时间；后端 from/to 现为绝对时刻（Instant），发送前转成 UTC ISO 串
+    const toInstant = (value: string) => value ? new Date(value).toISOString() : undefined;
+    requestLogApi.page({ page, size, ...filters, serverId: filters.serverId || undefined, from: toInstant(filters.from), to: toInstant(filters.to) })
       .then((result) => {
         if (sequence !== requestSequence.current) return;
         setLogs(result.rows);
@@ -138,7 +142,7 @@ export function RequestLogs() {
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
         </Select></FormControl>
         <FormControl size="small" sx={{ width: 160 }}><InputLabel>{t("Status")}</InputLabel><Select label={t("Status")} value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
-          <MenuItem value="">{t("All statuses")}</MenuItem>{STATUSES.map((status) => <MenuItem value={status} key={status}>{t(status)}</MenuItem>)}
+          <MenuItem value="">{t("All statuses")}</MenuItem>{requestLogStatuses.map((status) => <MenuItem value={status} key={status}>{t(status)}</MenuItem>)}
         </Select></FormControl>
         <TextField size="small" type="datetime-local" label={t("From")} InputLabelProps={{ shrink: true }} value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
         <TextField size="small" type="datetime-local" label={t("To")} InputLabelProps={{ shrink: true }} value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
@@ -172,7 +176,7 @@ export function RequestLogs() {
         <Stack direction="row" spacing={1} className="log-inspector-actions">
           <Tooltip title={t("Copy trace ID")}><Button startIcon={<ContentCopyOutlined />} onClick={() => copy(selected.traceId)}>{selected.traceId}</Button></Tooltip>
           {selected.serverAvailable && <Button onClick={() => navigate(`/servers/${selected.serverId}`)}>{t("Open server")}</Button>}
-          {selected.serverAvailable && can("SCENE_MANAGE") && canWrite && <Button variant="contained" onClick={record}>{t("Record as mock")}</Button>}
+          {selected.serverAvailable && can("scene:page:create") && canWrite && <Button variant="contained" onClick={record}>{t("Record as mock")}</Button>}
         </Stack>
         <Divider />
         <Box className="log-inspector-meta"><span>{t("Protocol")}<strong>{selected.protocol}</strong></span><span>{t("Duration")}<strong>{selected.durationMs} ms</strong></span><span>{t("Created")}<strong>{dateTime(selected.createdAt, locale)}</strong></span></Box>

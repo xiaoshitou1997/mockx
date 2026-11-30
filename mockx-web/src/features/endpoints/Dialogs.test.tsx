@@ -9,6 +9,7 @@ import type { EndpointFormValue } from "../servers/protocolMapping";
 // 不发真实请求：脚本语言列表来自服务层，直接 mock
 vi.mock("../../api", () => ({
   scriptApi: { languages: vi.fn().mockResolvedValue(["javascript"]) },
+  dictApi: { values: vi.fn().mockResolvedValue([{ value: "SCENE", label: "Scene" }, { value: "SCRIPT", label: "Script" }]) },
 }));
 
 const renderDialog = (value: Partial<EndpointFormValue>) => {

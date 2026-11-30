@@ -130,9 +130,9 @@ export function Searchbar() {
     const pages = [
       { label: t("Dashboard"), to: "/dashboard", ok: true },
       { label: t("Servers"), to: "/servers", ok: true },
-      { label: t("Request logs"), to: "/requests", ok: can("REQUEST_LOG_VIEW") },
-      { label: t("Audit logs"), to: "/audit", ok: can("AUDIT_VIEW") },
-      { label: t("Conversations"), to: "/conversations", ok: can("CONVERSATION_VIEW") },
+      { label: t("Request logs"), to: "/requests", ok: can("request_log:list") },
+      { label: t("Audit logs"), to: "/audit", ok: can("audit:list") },
+      { label: t("Conversations"), to: "/conversations", ok: can("conversation:list") },
       { label: t("Templates"), to: "/templates", ok: true },
     ].filter((item) => item.ok && item.label.toLowerCase().includes(q));
     const ws = workspaces

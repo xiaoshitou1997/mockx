@@ -6,6 +6,7 @@ import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { notify } from "./Page";
 import { useNotification } from "./Notification";
+import { useDictValues } from "../useDictValues";
 
 export function WorkspaceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
@@ -115,11 +116,19 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
   );
 }
 
+/** 工作区成员角色取值：后端枚举（status.workspace_member_role.*）在前端 i18n 中的文案键 */
+const MEMBER_ROLE_LABEL_KEYS: Record<string, string> = {
+  EDITOR: "Editor",
+  VIEWER: "Viewer",
+};
+
 const roleLabel = (role: string, t: (k: string) => string) =>
-  role === "OWNER" ? t("Owner") : role === "EDITOR" ? t("Editor") : t("Viewer");
+  role === "OWNER" ? t("Owner") : t(MEMBER_ROLE_LABEL_KEYS[role] ?? role);
 
 export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
+  // 成员角色下拉的取值全集来自后端枚举字典（唯一来源）
+  const memberRoles = useDictValues("workspace_member_role");
   const { workspace, setWorkspace } = useAuth();
   const { notifyError, notifySuccess } = useNotification();
   const [name, setName] = useState("");
@@ -208,8 +217,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
                         {m.role === "OWNER" ? roleLabel(m.role, t) : (
                           <Select size="small" fullWidth value={m.role} disabled={saving} aria-label={t("Role")}
                             onChange={(e) => changeRole(m.userId, e.target.value as WorkspaceMemberRole)}>
-                            <MenuItem value="EDITOR">{t("Editor")}</MenuItem>
-                            <MenuItem value="VIEWER">{t("Viewer")}</MenuItem>
+                            {memberRoles.map((role) => <MenuItem value={role} key={role}>{t(MEMBER_ROLE_LABEL_KEYS[role] ?? role)}</MenuItem>)}
                           </Select>
                         )}
                       </TableCell>

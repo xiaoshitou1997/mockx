@@ -9,8 +9,8 @@ import { notify, Page } from "../../shared/components/Page";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
+import { useDictValues } from "../../shared/useDictValues";
 
-const actions = ["CREATE", "UPDATE", "START", "STOP", "RESTART", "DELETE"] as const;
 const DEFAULT_AUDIT_QUERY = { page: 1, size: 20, action: "", resourceType: "", keyword: "" };
 type AuditQuery = typeof DEFAULT_AUDIT_QUERY;
 
@@ -25,8 +25,8 @@ const auditQueryFromParams = (params: URLSearchParams): AuditQuery => {
   return {
     page: num("page", DEFAULT_AUDIT_QUERY.page),
     size: num("size", DEFAULT_AUDIT_QUERY.size),
-    action: (actions as readonly string[]).includes(action) ? action : "",
-    resourceType: (resourceTypes as readonly string[]).includes(resourceType) ? resourceType : "",
+    action,
+    resourceType,
     keyword: params.get("keyword") || "",
   };
 };
@@ -40,9 +40,11 @@ const auditQueryToParams = (query: AuditQuery): URLSearchParams => {
   if (query.keyword) params.set("keyword", query.keyword);
   return params;
 };
-const resourceTypes = ["SERVER", "ENDPOINT", "SCENE"] as const;
 
 export function AuditLogs() {
+  // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
+  const actions = useDictValues("audit_action");
+  const resourceTypes = useDictValues("audit_resource_type");
   const { locale, t } = useI18n();
   usePageTitle(t("Audit logs"));
   const { notifyError } = useNotification();

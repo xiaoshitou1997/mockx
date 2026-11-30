@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { scriptApi } from "../../api";
 import { KeyValueFields, SchemaFieldTable, StructuredField, StructuredValueField } from "../../shared/components/FormPrimitives";
 import { useI18n } from "../../i18n";
+import { useDictValues } from "../../shared/useDictValues";
 import { useNotification } from "../../shared/components/Notification";
 import { useFormDraft } from "../../shared/useFormDraft";
 import { asRecord, EndpointFormValue, SceneFormValue } from "../servers/protocolMapping";
@@ -37,6 +38,12 @@ function formatScript(code: string): string {
   return out.split(NL).map((line) => (line.trim() ? line : "")).join(NL).replace(new RegExp(NL + "{3,}", "g"), NL + NL).trim();
 }
 
+/** 响应模式取值：后端枚举（status.response_mode.*）在前端 i18n 中的文案键 */
+const RESPONSE_MODE_LABEL_KEYS: Record<string, string> = {
+  SCENE: "Scene",
+  SCRIPT: "Script",
+};
+
 export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save" }: {
   protocol: string;
   value: EndpointFormValue | undefined;
@@ -45,6 +52,8 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
   saveTitle?: string;
 }) {
   const { t } = useI18n();
+  // 响应模式下拉的取值全集来自后端枚举字典（唯一来源）
+  const responseModes = useDictValues("response_mode");
   const { notifyError } = useNotification();
   const [v, setV] = useState(value);
   const [languages, setLanguages] = useState<string[]>([]);
@@ -282,8 +291,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
               value={v.responseMode}
               onChange={(e) => setV({ ...v, responseMode: e.target.value })}
             >
-              <MenuItem value="SCENE">{t("Scene")}</MenuItem>
-              <MenuItem value="SCRIPT">{t("Script")}</MenuItem>
+              {responseModes.map((mode) => <MenuItem value={mode} key={mode}>{t(RESPONSE_MODE_LABEL_KEYS[mode] ?? mode)}</MenuItem>)}
             </Select>
           </FormControl>
           {v.responseMode === "SCRIPT" && (

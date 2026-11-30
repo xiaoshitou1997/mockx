@@ -12,7 +12,7 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useGridPageSize } from "../../shared/useGridPageSize";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { protocols, serverApi, Server } from "../../api";
+import { serverApi, Server } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
@@ -20,9 +20,17 @@ import { EmptyRow, LoadError, notify, Page, status } from "../../shared/componen
 import { CardGridSkeleton, ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
+import { useDictValues } from "../../shared/useDictValues";
 
 type ViewMode = "cards" | "table";
-const environments = ["DEVELOPMENT", "TEST", "STAGING", "PRODUCTION"] as const;
+
+/** 服务器状态取值：后端枚举（status.server_status.*）在前端 i18n 中的文案键 */
+const SERVER_STATUS_LABEL_KEYS: Record<string, string> = {
+  RUNNING: "Running",
+  STARTING: "Starting",
+  STOPPED: "Stopped",
+  ERROR: "Error",
+};
 
 /** 列表查询条件（筛选/页码/排序同步进 URL，刷新与回退不丢；只含非敏感筛选） */
 interface ServerQuery {
@@ -78,6 +86,10 @@ const queryToParams = (query: ServerQuery): URLSearchParams => {
 export function Servers() {
   const { t } = useI18n();
   usePageTitle(t("Servers"));
+  // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
+  const protocols = useDictValues("protocol");
+  const environments = useDictValues("server_environment");
+  const serverStatuses = useDictValues("server_status");
   const { isAdmin, can, canWrite } = useAuth();
   // 2026-09-20 裁决：admin 为纯管理角色，无业务写权限（后端 requireWrite 同步拒绝）
   const canOperate = (_server: Server) => canWrite;
@@ -196,28 +208,28 @@ export function Servers() {
   const [menuTarget, setMenuTarget] = useState<any>();
   const actions = (server: Server, compact = false) => {
     const menuItems = <>
-      {can("SERVER_UPDATE") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setForm({ ...server, tagsText: (server.tags || []).join(", "), certPem: "", keyPem: "" }); }}>
+      {can("server:detail:update") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setForm({ ...server, tagsText: (server.tags || []).join(", "), certPem: "", keyPem: "" }); }}>
         <EditOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Edit")}
       </MenuItem>}
-      {can("SERVER_CLONE") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); clone(server); }}>
+      {can("server:detail:clone") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); clone(server); }}>
         <ContentCopy sx={{ fontSize: 18, mr: 1.5 }} />{t("Clone")}
       </MenuItem>}
-      {can("SERVER_EXPORT") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); exportServer(server); }}>
+      {can("server:detail:export") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); exportServer(server); }}>
         <DownloadOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Export")}
       </MenuItem>}
-      {can("SERVER_DELETE") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setDeleteTarget(server); }} sx={{ color: "error.main" }}>
+      {can("server:detail:delete") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setDeleteTarget(server); }} sx={{ color: "error.main" }}>
         <DeleteOutline sx={{ fontSize: 18, mr: 1.5 }} />{t("Delete")}
       </MenuItem>}
     </>;
     return <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
       {/* 「打开详情」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
       <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
-      {can("SERVER_START_STOP") && canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
+      {can(server.status === "RUNNING" ? "server:detail:stop" : "server:detail:start") && canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
         <IconButton size="small" aria-label={server.status === "RUNNING" ? t("Stop") : t("Start")} color={server.status === "RUNNING" ? "default" : "success"} onClick={() => lifecycle(server)}>
           {server.status === "RUNNING" ? <PowerSettingsNew /> : <PlayArrow />}
         </IconButton>
       </Tooltip>}
-      {(can("SERVER_UPDATE") || can("SERVER_CLONE") || can("SERVER_EXPORT") || can("SERVER_DELETE")) && canOperate(server) && (
+      {(can("server:detail:update") || can("server:detail:clone") || can("server:detail:export") || can("server:detail:delete")) && canOperate(server) && (
         <IconButton size="small" aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMenuTarget({ server, anchor: event.currentTarget })}>
           <MoreVertOutlined />
         </IconButton>
@@ -251,7 +263,7 @@ export function Servers() {
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
         </TextField>
         <TextField select size="small" className="toolbar-select" label={t("Status")} value={query.status} onChange={(event) => setQuery({ ...query, status: event.target.value, page: 1 })}>
-          <MenuItem value="">{t("All states")}</MenuItem><MenuItem value="RUNNING">{t("Running")}</MenuItem><MenuItem value="STARTING">{t("Starting")}</MenuItem><MenuItem value="STOPPED">{t("Stopped")}</MenuItem><MenuItem value="ERROR">{t("Error")}</MenuItem>
+          <MenuItem value="">{t("All states")}</MenuItem>{serverStatuses.map((serverStatus) => <MenuItem value={serverStatus} key={serverStatus}>{t(SERVER_STATUS_LABEL_KEYS[serverStatus] ?? serverStatus)}</MenuItem>)}
         </TextField>
         <TextField select size="small" className="toolbar-select" label={t("Environment")} value={query.environment} onChange={(event) => setQuery({ ...query, environment: event.target.value, page: 1 })}>
           <MenuItem value="">{t("All environments")}</MenuItem>{environments.map((environment) => <MenuItem value={environment} key={environment}>{t(environment)}</MenuItem>)}
@@ -282,10 +294,10 @@ export function Servers() {
   );
 
   return <Page title={t("Servers")} action={<Stack direction="row" spacing={1}>
-    {can("SERVER_IMPORT") && canWrite && <Button component="label" variant="outlined" startIcon={<UploadFile />}>
+    {can("server:list:import") && canWrite && <Button component="label" variant="outlined" startIcon={<UploadFile />}>
       {t("Import")}<input hidden type="file" accept="application/json,.json" onChange={importServer} />
     </Button>}
-    {can("SERVER_CREATE") && canWrite && <Button variant="contained" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
+    {can("server:list:create") && canWrite && <Button variant="contained" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
   </Stack>}>
     {view !== "table" && toolbar}
 
@@ -297,7 +309,7 @@ export function Servers() {
       : !rows?.length ? <Paper variant="outlined" className="server-empty">
       <Typography variant="h6">{query.keyword || query.protocol || query.status || query.environment || query.tag ? t("No servers match these filters.") : t("Create your first mock server")}</Typography>
       <Typography color="text.secondary">{query.keyword || query.protocol || query.status || query.environment || query.tag ? t("Try clearing search or filters.") : t("Choose a protocol, define endpoints, and start sending traffic.")}</Typography>
-      {!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && can("SERVER_CREATE") && canWrite && <Button variant="contained" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
+      {!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && can("server:list:create") && canWrite && <Button variant="contained" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
     </Paper> : view === "cards" ? <Box className="server-grid" ref={gridRef}>
       {(rows || []).map((server) => <Paper variant="outlined" className="server-card" key={server.id}>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
@@ -341,6 +353,9 @@ type ServerDialogProps = {
 
 function ServerDialog({ form, setForm, onSave }: ServerDialogProps) {
   const { t } = useI18n();
+  // 枚举取值来自后端字典（唯一来源，缓存共享同一请求）
+  const protocols = useDictValues("protocol");
+  const environments = useDictValues("server_environment");
   const [saving, setSaving] = useState(false);
   // 必填红字：host 在字段被触碰后未填才标红；port 一旦非法立即标红（初值恒合法，标红必然源于用户输入）
   const [hostTouched, setHostTouched] = useState(false);

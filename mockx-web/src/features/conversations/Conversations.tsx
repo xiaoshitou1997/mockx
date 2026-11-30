@@ -10,6 +10,7 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { usePageTitle } from "../../shared/usePageTitle";
+import { useDictValues } from "../../shared/useDictValues";
 
 type StoredAttachment = { id: number; name: string; contentType?: string; sizeBytes?: number };
 type StoredMessage = {
@@ -144,6 +145,11 @@ function ConversationScope({ conversation: c }: { conversation: UserConversation
   );
 }
 type ConversationListQuery = { page: number; size: number; keyword: string; status: "" | "ACTIVE" | "ARCHIVED" };
+/** 对话状态取值：后端枚举（status.conversation_status.*）在前端 i18n 中的文案键 */
+const CONVERSATION_STATUS_LABEL_KEYS: Record<string, string> = {
+  ACTIVE: "Active",
+  ARCHIVED: "Archived",
+};
 const conversationQueryFromParams = (params: URLSearchParams): ConversationListQuery => {
   const num = (key: string, fallback: number) => {
     const value = Number(params.get(key));
@@ -152,7 +158,7 @@ const conversationQueryFromParams = (params: URLSearchParams): ConversationListQ
   const status = params.get("status");
   return {
     page: num("page", 1),
-    size: num("size", 10),
+    size: num("size", 20),
     keyword: params.get("keyword") || "",
     status: status === "ACTIVE" || status === "ARCHIVED" ? status : "",
   };
@@ -160,18 +166,20 @@ const conversationQueryFromParams = (params: URLSearchParams): ConversationListQ
 
 export function Conversations() {
   const { locale, t } = useI18n();
+  // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
+  const conversationStatuses = useDictValues("conversation_status");
   usePageTitle(t("Conversations"));
   const { can } = useAuth();
-  // RBAC：对话全部写操作后端都要求 CONVERSATION_CREATE，前端按钮同步禁用
+  // RBAC：对话写操作后端分别要求 conversation:list:chat / manage_plan 等权限点，前端按钮同步禁用
   // （2026-09-20 裁决：admin 为纯管理角色，不参与业务对话）
-  const canConverse = can("CONVERSATION_CREATE");
+  const canConverse = can("conversation:list:chat");
   const nav = useNavigate();
   const location = useLocation();
   const [rows, setRows] = useState<UserConversation[]>();
   const conversationQueryToParams = (q: ConversationListQuery): URLSearchParams => {
     const params = new URLSearchParams();
     if (q.page !== 1) params.set("page", String(q.page));
-    if (q.size !== 10) params.set("size", String(q.size));
+    if (q.size !== 20) params.set("size", String(q.size));
     if (q.keyword) params.set("keyword", q.keyword);
     if (q.status) params.set("status", q.status);
     return params;
@@ -280,8 +288,7 @@ export function Conversations() {
         <InputLabel>{t("Status")}</InputLabel>
         <Select label={t("Status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value as "" | "ACTIVE" | "ARCHIVED" }))}>
           <MenuItem value="">{t("All states")}</MenuItem>
-          <MenuItem value="ACTIVE">{t("Active")}</MenuItem>
-          <MenuItem value="ARCHIVED">{t("Archived")}</MenuItem>
+          {conversationStatuses.map((status) => <MenuItem value={status} key={status}>{t(CONVERSATION_STATUS_LABEL_KEYS[status] ?? status)}</MenuItem>)}
         </Select>
       </FormControl>
     </Stack>
@@ -349,9 +356,9 @@ const agentStatusText = (status: string, t: (key: string) => string) =>
 
 export function ConversationDetail() {
   const { t } = useI18n();
-  // RBAC：输入区/计划执行/附件等写操作与后端 CONVERSATION_CREATE 守卫对齐
+  // RBAC：输入区/计划执行/附件等写操作与后端 conversation:list:chat / manage_plan 守卫对齐
   const { can } = useAuth();
-  const canConverse = can("CONVERSATION_CREATE");
+  const canConverse = can("conversation:list:chat");
   const id = Number(useParams().id);
   const nav = useNavigate();
   const [conversation, setConversation] = useState<UserConversation>();

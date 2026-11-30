@@ -2,7 +2,7 @@ import { Add, BookmarkAddOutlined, ContentCopy, FactCheckOutlined, FiberManualRe
 import { Alert, Box, Button, Chip, CircularProgress, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, Tooltip, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ConnectionInfo, DashboardView, Endpoint, Scene, Server, ServerHealth, endpointApi, sceneApi, serverApi, templateApi } from "../../api";
+import { ConnectionInfo, DashboardResponse, Endpoint, Scene, Server, ServerHealth, endpointApi, sceneApi, serverApi, templateApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
@@ -21,7 +21,7 @@ export function ServerDetail() {
   const nav = useNavigate();
   const [server, setServer] = useState<Server>();
   usePageTitle(server?.name);
-  const [serverMetrics, setServerMetrics] = useState<DashboardView>();
+  const [serverMetrics, setServerMetrics] = useState<DashboardResponse>();
   const [connection, setConnection] = useState<ConnectionInfo>();
   const [health, setHealth] = useState<ServerHealth>();
   const [ends, setEnds] = useState<Endpoint[]>([]);
@@ -89,22 +89,22 @@ export function ServerDetail() {
       title={server.name}
       action={
         <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
-          {can("REQUEST_LOG_VIEW") && <Button onClick={() => nav(`/requests?serverId=${id}`)}>{t("Request logs")}</Button>}
-          {can("SERVER_START_STOP") && canWrite && <Button variant={server.status === "RUNNING" ? "outlined" : "contained"} onClick={() => notify(server.status === "RUNNING" ? serverApi.stop(id) : serverApi.start(id), load, notifyError)}>{server.status === "RUNNING" ? t("Stop") : t("Start")}</Button>}
-          {can("SERVER_START_STOP") && canWrite && server.status === "RUNNING" && <Tooltip title={t("Rebind the listener and reload all endpoints.")}><Button startIcon={<Refresh />} onClick={() => notify(serverApi.restart(id), load, notifyError)}>{t("Restart")}</Button></Tooltip>}
+          {can("request_log:list") && <Button onClick={() => nav(`/requests?serverId=${id}`)}>{t("Request logs")}</Button>}
+          {can(server.status === "RUNNING" ? "server:detail:stop" : "server:detail:start") && canWrite && <Button variant={server.status === "RUNNING" ? "outlined" : "contained"} onClick={() => notify(server.status === "RUNNING" ? serverApi.stop(id) : serverApi.start(id), load, notifyError)}>{server.status === "RUNNING" ? t("Stop") : t("Start")}</Button>}
+          {can("server:detail:restart") && canWrite && server.status === "RUNNING" && <Tooltip title={t("Rebind the listener and reload all endpoints.")}><Button startIcon={<Refresh />} onClick={() => notify(serverApi.restart(id), load, notifyError)}>{t("Restart")}</Button></Tooltip>}
           <IconButton aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMoreAnchor(event.currentTarget)}>
             <MoreVertOutlined />
           </IconButton>
           <Popover open={Boolean(moreAnchor)} anchorEl={moreAnchor} onClose={() => setMoreAnchor(null)}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
           <MenuList disablePadding sx={{ p: 0.75, gap: 0.5, display: "flex", flexDirection: "column", [`& .${menuItemClasses.root}`]: { px: 1.5, gap: 1.5, borderRadius: 0.75 } }}>
-            {can("REQUEST_LOG_VIEW") && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.verify(id, { minCount: 1, sinceMinutes: 5, condition: {} }), (result) => notifySuccess(result.matches ? t("Traffic received in the last 5 minutes.") : t("No traffic received in the last 5 minutes.")), notifyError); }}>
+            {can("request_log:list") && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.verify(id, { minCount: 1, sinceMinutes: 5, condition: {} }), (result) => notifySuccess(result.matches ? t("Traffic received in the last 5 minutes.") : t("No traffic received in the last 5 minutes.")), notifyError); }}>
               <FactCheckOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Verify traffic")}
             </MenuItem>}
-            {can("SCENE_MANAGE") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.recordAll(id, 20), (result) => { notifySuccess(t("Created {count} scenes from requests.", { count: result.created })); load(); }, notifyError); }}>
+            {can("scene:page:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.recordAll(id, 20), (result) => { notifySuccess(t("Created {count} scenes from requests.", { count: result.created })); load(); }, notifyError); }}>
               <FiberManualRecordOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Record requests")}
             </MenuItem>}
-            {can("TEMPLATE_IMPORT") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(templateApi.fromServer(id, { name: `${server.name} template`, description: server.description, category: server.environment, version: "1.0" }), () => notifySuccess(t("Server saved as template")), notifyError); }}>
+            {can("template:list:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(templateApi.fromServer(id, { name: `${server.name} template`, description: server.description, category: server.environment, version: "1.0" }), () => notifySuccess(t("Server saved as template")), notifyError); }}>
               <BookmarkAddOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Save as template")}
             </MenuItem>}
             {!isAdmin && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); nav(`/conversations?serverId=${id}&target=endpoint`); }}>
@@ -285,7 +285,7 @@ export function EndpointDetail() {
   const [endpoint, setEndpoint] = useState<EndpointFormValue>();
   usePageTitle(endpoint?.name);
   const [server, setServer] = useState<any>();
-  const [metrics, setMetrics] = useState<DashboardView>();
+  const [metrics, setMetrics] = useState<DashboardResponse>();
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [sceneQuery, setSceneQuery] = useState({ page: 1, size: 10 });
   const [sceneTotal, setSceneTotal] = useState(0);

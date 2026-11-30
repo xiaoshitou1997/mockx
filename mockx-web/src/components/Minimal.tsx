@@ -108,7 +108,7 @@ export function NotificationsPopover() {
   };
 
   // 通知数据来自审计日志且点击跳转审计页：无审计权限时不展示入口，避免空列表/无权限页
-  if (!can("AUDIT_VIEW")) return null;
+  if (!can("audit:list")) return null;
 
   return (
     <>
