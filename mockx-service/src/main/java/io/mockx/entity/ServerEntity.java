@@ -4,8 +4,8 @@ import io.mockx.enums.Protocol;
 import io.mockx.enums.ServerEnvironment;
 import io.mockx.enums.ServerStatus;
 import io.mockx.persistence.StringListConverter;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 
 import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -14,14 +14,15 @@ import java.sql.Types;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Version;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
 
-@Data
-@EqualsAndHashCode(callSuper = true)
+@Getter
+@Setter
 @Entity
 @Table(name = "servers")
 public class ServerEntity extends BaseEntity {
@@ -81,4 +82,6 @@ public class ServerEntity extends BaseEntity {
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "panels_json")
     private String panelsJson;
+    @Version
+    private Long version;
 }

@@ -1,8 +1,8 @@
 package io.mockx.entity;
 
 import io.mockx.enums.WorkspaceMemberRole;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,8 +11,8 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
-@Data
-@EqualsAndHashCode(callSuper = true)
+@Getter
+@Setter
 @Entity
 @SoftDelete(columnName = "deleted")
 @Table(name = "workspace_members")

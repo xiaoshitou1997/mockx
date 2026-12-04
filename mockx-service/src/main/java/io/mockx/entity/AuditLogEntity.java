@@ -2,8 +2,8 @@ package io.mockx.entity;
 
 import io.mockx.enums.AuditAction;
 import io.mockx.enums.AuditResourceType;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,8 +12,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-@Data
-@EqualsAndHashCode(callSuper = true)
+@Getter
+@Setter
 @Entity
 @Table(name = "audit_logs", indexes = {
         @Index(name = "idx_audit_logs_workspace_id_created_at", columnList = "workspace_id,created_at"),

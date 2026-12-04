@@ -3,8 +3,8 @@ package io.mockx.entity;
 import io.mockx.enums.Protocol;
 import io.mockx.persistence.JsonMapConverter;
 import io.mockx.protocol.log.RequestLogStatus;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import java.sql.Types;
 import jakarta.persistence.Column;
@@ -15,8 +15,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.util.Map;
 
-@Data
-@EqualsAndHashCode(callSuper = true)
+@Getter
+@Setter
 @Entity
 @Table(name = "request_logs")
 public class RequestLogEntity extends BaseEntity {

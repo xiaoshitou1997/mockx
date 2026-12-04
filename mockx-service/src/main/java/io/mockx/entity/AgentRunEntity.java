@@ -2,8 +2,8 @@ package io.mockx.entity;
 
 import io.mockx.enums.AgentMode;
 import io.mockx.enums.AgentRunStatus;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SoftDelete;
@@ -15,8 +15,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
-@Data
-@EqualsAndHashCode(callSuper = true)
+@Getter
+@Setter
 @Entity
 @SoftDelete(columnName = "deleted")
 @Table(name = "agent_runs")
