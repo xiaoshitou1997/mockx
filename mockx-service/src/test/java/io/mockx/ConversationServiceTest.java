@@ -71,7 +71,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.mockx.service.exception.ConversationErrorCodeEnum;
-import io.mockx.service.exception.LlmErrorCodeEnum;
 import io.mockx.service.integration.llm.ChatContentPart;
 import io.mockx.service.integration.llm.ChatMessage;
 import io.mockx.service.integration.llm.LlmClient;
@@ -81,8 +80,6 @@ class ConversationServiceTest {
     private static LlmProperties llmProperties() {
         LlmProperties properties = new LlmProperties();
         LlmModel model = new LlmModel();
-        model.setId("agnes-3.0-flash");
-        model.setInput(List.of("text", "image"));
         model.setContext(128000);
         properties.setModel(model);
         properties.setContextSummaryMessageLimit(20);
@@ -322,40 +319,6 @@ class ConversationServiceTest {
         assertThat(conversation.getContextSummaryThroughMessageId()).isEqualTo(2L);
         assertThat(conversation.getContextSummary()).isEqualTo("Payment endpoints: one endpoint has been created; more remain.");
         verify(client).chat(any());
-    }
-
-    @Test
-    void chatRejectsImageAttachmentWhenModelDoesNotSupportVision() {
-        ConversationRepository conversationRepository = mock(ConversationRepository.class);
-        ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
-        AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
-        LlmClient client = mock(LlmClient.class);
-        ServerService serverService = mock(ServerService.class);
-        ConversationMessageEntity message = new ConversationMessageEntity();
-        message.setId(20L);
-        message.setRole(MessageRoleEnum.USER);
-        message.setContent("Use this image");
-        AttachmentEntity image = new AttachmentEntity();
-        image.setUserId(3L);
-        image.setMessageId(20L);
-        image.setName("diagram.png");
-        image.setContentType("image/png");
-        image.setParseStatus(AttachmentParseStatusEnum.READY);
-        when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
-        when(serverService.getOrThrow(4L)).thenReturn(httpServer());
-        when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.singletonList(message));
-        when(attachmentRepository.findByMessageIdInOrderByIdAsc(Collections.singletonList(20L)))
-                .thenReturn(Collections.singletonList(image));
-        when(client.supportsVision()).thenReturn(false);
-        authenticate();
-        ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
-                mock(EndpointRepository.class), serverService, client);
-
-        ServiceException exception = catchThrowableOfType(() -> service.chat(6L, chatRequest("Use this image")), ServiceException.class);
-        assertThat(exception).isNotNull();
-
-        assertThat(exception.getErrorCode()).isEqualTo(LlmErrorCodeEnum.LLM_NO_VISION);
-        verify(client, never()).chat(any());
     }
 
     @Test

@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatus;
 public enum LlmErrorCodeEnum implements ErrorCode {
     LLM_API_KEY_MISSING(HttpStatus.BAD_REQUEST, 112001),
     LLM_NO_CHAT_CONTENT(HttpStatus.BAD_REQUEST, 112002),
-    LLM_NO_VISION(HttpStatus.BAD_REQUEST, 112003),
     LLM_UPSTREAM_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, 112004),
     LLM_UPSTREAM_UNAVAILABLE(HttpStatus.BAD_GATEWAY, 112005),
     LLM_UPSTREAM_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, 112006),

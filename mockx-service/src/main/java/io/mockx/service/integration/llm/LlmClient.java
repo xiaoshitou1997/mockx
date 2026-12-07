@@ -27,6 +27,7 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
@@ -51,9 +52,11 @@ public class LlmClient {
     private static final Logger log = LoggerFactory.getLogger(LlmClient.class);
 
     private final OpenAiChatModel chatModel;
+    private final Environment environment;
     private final LlmProperties properties;
 
-    public LlmClient(OpenAiChatModel chatModel, LlmProperties properties) {
+    public LlmClient(OpenAiChatModel chatModel, Environment environment, LlmProperties properties) {
+        this.environment = environment;
         this.chatModel = chatModel;
         this.properties = properties;
     }
@@ -71,12 +74,9 @@ public class LlmClient {
         return callApi(history, tools);
     }
 
-    public boolean supportsVision() {
-        return properties.supportsVision();
-    }
 
     private ChatCompletionResponse callApi(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
-        if (StringUtils.isBlank(properties.getApiKey())) {
+        if (StringUtils.isBlank(environment.getProperty("spring.ai.openai.api-key"))) {
             throw new ServiceException(LlmErrorCodeEnum.LLM_API_KEY_MISSING);
         }
         Prompt prompt = toPrompt(history, tools);

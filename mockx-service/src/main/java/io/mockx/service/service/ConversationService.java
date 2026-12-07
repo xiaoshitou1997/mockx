@@ -755,9 +755,6 @@ public class ConversationService {
                     + StringUtils.defaultString(attachment.getParsedText())
                     + "\n[End attachment: " + attachment.getName() + "]");
         }
-        if (!client.supportsVision()) {
-            throw new ServiceException(LlmErrorCodeEnum.LLM_NO_VISION);
-        }
         return imagePart(attachment);
     }
 

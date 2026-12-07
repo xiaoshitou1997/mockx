@@ -33,10 +33,8 @@ def drop_server(api, sid):
 class TestLlmCapabilities:
     def test_capabilities_shape(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/llm/capabilities"), "capabilities")
-        assert d["modelId"]
         assert isinstance(d["input"], list) and "text" in d["input"]
         assert d["context"] > 0
-        assert isinstance(d["visionSupported"], bool)
 
 
 class TestConversationCrud:

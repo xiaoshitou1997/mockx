@@ -78,14 +78,11 @@ class TestMultipartAndMultimodal:
             self._teardown(s, h, sv, conv)
 
     def test_vision_chat_with_image_attachment(self, e2e_api, free_port):
-        """L11：图片附件 vision 对话（capabilities.visionSupported=true）。
+        L11：图片附件 vision 对话。注意：agnes 上游不支持 image_url（litellm 500），        """L11：图片附件 vision 对话（capabilities.visionSupported=true）。
         注意：agnes 上游不支持 image_url（litellm 500），需切 vision 模型
         （MOCKX_LLM_MODEL_ID=deepseek-v4-flash-vision-exp）。"""
         s, h, sv, conv = self._setup(e2e_api, free_port)
         try:
-            caps = data_of(s.get(f"{API_BASE}/api/llm/capabilities", headers=h, timeout=30))
-            if not caps.get("visionSupported"):
-                pytest.skip("当前模型不支持 vision")
             r = s.post(f"{API_BASE}/api/conversations/{conv['id']}/messages", headers=h,
                        data={"content": "图里是什么？简短回答。", "mode": "BUILD"},
                        files={"files": ("dot.png", _png_1px(), "image/png")},

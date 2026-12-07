@@ -22,6 +22,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.core.env.Environment;
+import org.springframework.mock.env.MockEnvironment;
 import io.mockx.service.exception.LlmErrorCodeEnum;
 import io.mockx.service.integration.llm.LlmClient;
 
@@ -29,23 +31,24 @@ class LlmClientRetryTest {
 
     private OpenAiChatModel chatModel;
     private LlmProperties properties;
+    private MockEnvironment environment;
 
     @BeforeEach
     void setUp() {
         chatModel = mock(OpenAiChatModel.class);
         properties = new LlmProperties();
-        properties.setApiKey("test-key");
+        environment = new MockEnvironment();
+        environment.setProperty("spring.ai.openai.api-key", "test-key");
         properties.setReadTimeoutMs(1000);
         properties.setRetryMaxAttempts(3);
         properties.setRetryBackoffMs(1);
         LlmModel model = new LlmModel();
-        model.setId("test-model");
-        model.setInput(List.of("text"));
+        model.setContext(128000);
         properties.setModel(model);
     }
 
     private LlmClient client() {
-        return new LlmClient(chatModel, properties);
+        return new LlmClient(chatModel, environment, properties);
     }
 
     private static ChatMessage userMessage() {

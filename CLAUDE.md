@@ -28,4 +28,4 @@
 ## 环境快速参考
 
 - 本地启动/种子数据/凭证：README.md（本地运行一节）
-- LLM：本地 LiteLLM 网关（:4000，Spring AI 自动拼 /v1/chat/completions）或直连 agnes，默认模型 `agnes-3.0-flash`（文本+图像双模态，vision 开箱即用；换非 vision 模型需同步 `MOCKX_LLM_MODEL_INPUT=text`）
+- LLM：本地 LiteLLM 网关（:4000，Spring AI 自动拼 /v1/chat/completions）或直连 agnes，默认模型 `agnes-3.0-flash`（文本+图像双模态，vision 开箱即用；图片输入是默认能力，不做应用侧能力声明，上游不支持时按上游错误暴露）

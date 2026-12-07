@@ -46,7 +46,7 @@ spring:
     openai:
       # Spring AI OpenAI 兼容接入（LiteLLM 网关或任意兼容端点）；Spring AI 在 base-url 后拼 /v1/chat/completions，
       # 因此 MOCKX_LLM_BASE_URL 需为网关根地址（不含 /v1，例：http://127.0.0.1:4000）
-      api-key: ${MOCKX_LLM_API_KEY:unset}
+      api-key: ${MOCKX_LLM_API_KEY:}
       base-url: ${MOCKX_LLM_BASE_URL:http://127.0.0.1:4000}
       chat:
         options:
@@ -85,10 +85,6 @@ mockx:
     # 初始管理员口令以 BCrypt 哈希形态经环境变量注入（改密 = 改 env 重启）；管理员缺失且未配置时拒绝启动（AdminInitializer）
     password-hash: ${MOCKX_ADMIN_PASSWORD_HASH:}
   llm:
-    # api-key 仅用于「未配置」前置检查（40005 LLM_API_KEY_MISSING）；实际请求由 spring.ai.openai 承载，
-    # 同一环境变量两处绑定。read-timeout 经 OpenAiHttpClientBuilderCustomizer 注入模型客户端。
-    # 此处默认留空：presence 检查以空判定「未配置」（spring.ai 侧默认 unset 仅为占位）
-    api-key: ${MOCKX_LLM_API_KEY:}
     read-timeout-ms: ${MOCKX_LLM_READ_TIMEOUT_MS:300000}
     # 瞬时故障重试（429/503/传输失败）：指数退避 + 抖动 + 次数上限；参数错误/鉴权失败不重试
     retry-max-attempts: ${MOCKX_LLM_RETRY_MAX_ATTEMPTS:3}
@@ -96,9 +92,7 @@ mockx:
     context-summary-message-limit: ${MOCKX_LLM_CONTEXT_SUMMARY_MESSAGE_LIMIT:20}
     context-summary-recent-messages: ${MOCKX_LLM_CONTEXT_SUMMARY_RECENT_MESSAGES:8}
     model:
-      # 默认模型需支持文本+图像双模态（与下方 input 声明一致）；换非 vision 模型同步 MOCKX_LLM_MODEL_INPUT=text
-      id: ${MOCKX_LLM_MODEL_ID:agnes-3.0-flash}
-      input: ${MOCKX_LLM_MODEL_INPUT:text,image}
+      # 模型标识/凭据以 spring.ai.openai.* 为单一事实源；此处只承载上下文窗口（提示词字符预算换算）
       context: ${MOCKX_LLM_MODEL_CONTEXT:512000}
   oss:
     # 凭据必须经环境变量注入；本地开发用 .env 配 docker-compose.infra.yml 的 MinIO 默认值
