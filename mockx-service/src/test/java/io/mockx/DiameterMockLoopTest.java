@@ -9,7 +9,7 @@ import io.mockx.protocol.diameter.codec.DiameterCodec;
 import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.protocol.diameter.codec.DiameterMessage;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
@@ -69,7 +69,7 @@ class DiameterMockLoopTest {
             assertThat(cca.avp("Session-Id")).isEqualTo("sess-1");
             requestLogLatch.await(1, TimeUnit.SECONDS);
             assertThat(requestLog.get()).isNotNull();
-            assertThat(requestLog.get().getStatus()).isEqualTo(RequestLogStatus.MATCHED);
+            assertThat(requestLog.get().getStatus()).isEqualTo(RequestLogStatusEnum.MATCHED);
         } finally {
             server.stop();
         }

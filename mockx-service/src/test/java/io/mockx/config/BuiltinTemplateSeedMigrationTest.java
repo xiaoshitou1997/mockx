@@ -1,6 +1,6 @@
 package io.mockx.config;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -30,16 +30,16 @@ class BuiltinTemplateSeedMigrationTest {
         String headerBlock = sql.substring(sql.indexOf("-- 1) Template headers."), sql.indexOf("-- 2) Endpoints"));
 
         Set<String> names = new HashSet<>();
-        Set<Protocol> protocols = new HashSet<>();
+        Set<ProtocolEnum> protocols = new HashSet<>();
         Matcher matcher = Pattern.compile("\\('((?:[^']|'')+)', '(?:[^']|'')*', '([A-Z]+)'").matcher(headerBlock);
         while (matcher.find()) {
             names.add(matcher.group(1).replace("''", "'"));
-            protocols.add(Protocol.valueOf(matcher.group(2)));
+            protocols.add(ProtocolEnum.valueOf(matcher.group(2)));
         }
 
         assertThat(names).as("V15 必须播种全部 11 个内置模板").hasSize(11);
         assertThat(names).containsAll(REQUIRED_TEMPLATE_NAMES);
-        assertThat(protocols).contains(Protocol.HTTP, Protocol.COAP, Protocol.SNMP, Protocol.DIAMETER);
+        assertThat(protocols).contains(ProtocolEnum.HTTP, ProtocolEnum.COAP, ProtocolEnum.SNMP, ProtocolEnum.DIAMETER);
         assertThat(sql).contains("where not exists");
         assertThat(sql).contains("'SYSTEM', 'BUILTIN'");
     }

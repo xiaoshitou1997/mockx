@@ -1,6 +1,6 @@
 package io.mockx.service;
 
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.repository.ServerRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -16,7 +16,7 @@ public class ServerStatusStore {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void update(Long serverId, ServerStatus status) {
+    public void update(Long serverId, ServerStatusEnum status) {
         serverRepository.updateStatus(serverId, status);
     }
 }

@@ -64,7 +64,7 @@ class TestTlsServer:
                          tlsEnabled=True, certPem="not-a-cert", keyPem="not-a-key")
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/start")
         assert r.status_code in (400, 500)
-        assert r.json()["code"] == "SERVER_START_FAILED"
+        assert r.json()["code"] == 102003
         d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}"))
         assert d["status"] != "RUNNING"
 
@@ -88,19 +88,19 @@ class TestListEdges:
         # 返回 400 COMMON_PARAM_INVALID + 字段级明细，不再静默钳制
         r = e2e_api.req("GET", "/api/servers", params={"page": 0, "size": 5})
         assert r.status_code == 400
-        assert r.json().get("code") == "COMMON_PARAM_INVALID"
+        assert r.json().get("code") == 100002
 
     def test_pagination_huge_size_rejected(self, e2e_api):
         # 规范对齐：size 上限 100 由列表载体的约束注解声明，超限入参在入口被拒（400），
         # 服务层 PageUtils 仍保留 ≤100 的钳制作为兜底，防止变相无界拖取
         r = e2e_api.req("GET", "/api/servers", params={"size": 1000})
         assert r.status_code == 400
-        assert r.json().get("code") == "COMMON_PARAM_INVALID"
+        assert r.json().get("code") == 100002
 
     def test_non_numeric_page_rejected(self, e2e_api):
         r = e2e_api.req("GET", "/api/servers", params={"page": "abc"})
         assert r.status_code == 400
-        assert r.json()["code"] == "COMMON_PARAM_INVALID"
+        assert r.json()["code"] == 100002
 
     def test_sort_direction_asc(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers",
@@ -177,7 +177,7 @@ class TestTemplateManagement:
     def test_import_malformed_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/templates/import", json={"garbage": 1})
         assert r.status_code in (400, 500)
-        assert r.json().get("code") != "0"
+        assert r.json().get("code") != 100000
 
 
 class TestMultiServerConcurrency:

@@ -1,6 +1,6 @@
 package io.mockx.dto.llm;
 
-import io.mockx.enums.AttachmentParseStatus;
+import io.mockx.enums.AttachmentParseStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -24,7 +24,7 @@ public class ListUserAttachmentRow {
     @Schema(description = "附件大小，单位字节")
     private Long sizeBytes;
     @Schema(description = "附件解析状态，可选值 PENDING/PARSING/READY/FAILED")
-    private AttachmentParseStatus parseStatus;
+    private AttachmentParseStatusEnum parseStatus;
     @Schema(description = "附件创建时间")
     private Instant createdAt;
     @Schema(description = "附件最近更新时间")

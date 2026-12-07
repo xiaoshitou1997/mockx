@@ -1,7 +1,7 @@
 package io.mockx.security;
 
 import io.mockx.entity.UserEntity;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.repository.RoleRepository;
 import io.mockx.service.UserService;
 import org.slf4j.Logger;
@@ -61,7 +61,7 @@ public class OidcIdentityService implements OAuth2UserService<OidcUserRequest, O
             user = userService.registerOidcUser(username, name, roleName);
             log.info("OIDC account provisioned: username={} role={}", username, user.getRole());
         }
-        if (user.getStatus() == UserStatus.DISABLED) {
+        if (user.getStatus() == UserStatusEnum.DISABLED) {
             log.warn("OIDC login rejected for a disabled account: username={}", username);
         }
 

@@ -1,10 +1,9 @@
 package io.mockx.service;
 
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
 import io.mockx.common.web.Page;
 import io.mockx.dto.scene.CreateSceneRequest;
 import io.mockx.dto.scene.ListSceneRow;
@@ -29,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Collections;
 import java.util.stream.Collectors;
+import io.mockx.exception.SceneErrorCodeEnum;
 
 @Service
 public class SceneService {
@@ -54,14 +54,14 @@ public class SceneService {
     @Transactional(readOnly = true)
     public SceneEntity getOrThrow(Long id) {
         SceneEntity scene = Asserts.notNull(sceneRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.SCENE_NOT_FOUND);
+                SceneErrorCodeEnum.SCENE_NOT_FOUND);
         endpointService.getOrThrow(scene.getEndpointId());
         return scene;
     }
 
     private SceneEntity getWritableOrThrow(Long id) {
         SceneEntity scene = Asserts.notNull(sceneRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.SCENE_NOT_FOUND);
+                SceneErrorCodeEnum.SCENE_NOT_FOUND);
         endpointService.getWritableOrThrow(scene.getEndpointId());
         return scene;
     }
@@ -80,7 +80,7 @@ public class SceneService {
         scene.setResponsePayload(request.getResponsePayload());
         scene.setPriority(request.getPriority() == null ? 0 : request.getPriority());
         sceneRepository.save(scene);
-        audit(server, scene, AuditAction.CREATE);
+        audit(server, scene, AuditActionEnum.CREATE);
         afterCommit(() -> serverManager.apply(server));
         return toResponse(scene);
     }
@@ -98,7 +98,7 @@ public class SceneService {
         scene.setResponsePayload(request.getResponsePayload());
         scene.setPriority(request.getPriority() == null ? 0 : request.getPriority());
         sceneRepository.save(scene);
-        audit(server, scene, AuditAction.UPDATE);
+        audit(server, scene, AuditActionEnum.UPDATE);
         afterCommit(() -> serverManager.apply(server));
         return toResponse(scene);
     }
@@ -108,7 +108,7 @@ public class SceneService {
         SceneEntity scene = getWritableOrThrow(id);
         EndpointEntity endpoint = endpointService.getWritableOrThrow(scene.getEndpointId());
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
-        audit(server, scene, AuditAction.DELETE);
+        audit(server, scene, AuditActionEnum.DELETE);
         sceneRepository.deleteById(id);
         afterCommit(() -> serverManager.apply(server));
     }
@@ -154,14 +154,14 @@ public class SceneService {
                 continue;
             }
             if (MatchUtils.canonicalCondition(other.getCondition()).equals(conditionCanonical)) {
-                Asserts.isTrue(false, MockxErrorCodeEnum.SCENE_MATCH_CONFLICT);
+                Asserts.isTrue(false, SceneErrorCodeEnum.SCENE_MATCH_CONFLICT);
             }
         }
     }
 
     private void validateSchemaFields(EndpointEntity endpoint, Map<String, Object> condition,
                                       Map<String, Object> responsePayload) {
-        Protocol protocol = serverService.getOrThrow(endpoint.getServerId()).getProtocol();
+        ProtocolEnum protocol = serverService.getOrThrow(endpoint.getServerId()).getProtocol();
         Map<String, Object> requestSchema = safeMap(endpoint.getRequestSchema());
         Map<String, Object> responseSchema = safeMap(endpoint.getResponseSchema());
         Map<String, Object> requestCondition = safeMap(condition);
@@ -237,7 +237,7 @@ public class SceneService {
         }
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             Map<String, Object> field = fields.get(entry.getKey());
-            Asserts.notNull(field, MockxErrorCodeEnum.SCHEMA_VIOLATION, entry.getKey());
+            Asserts.notNull(field, SceneErrorCodeEnum.SCHEMA_VIOLATION, entry.getKey());
             if ("object".equals(field.get("type")) && entry.getValue() instanceof Map) {
                 validateFields(safeMap(entry.getValue()), fields(field.get("properties")));
             }
@@ -278,8 +278,8 @@ public class SceneService {
         });
     }
 
-    private void audit(ServerEntity server, SceneEntity scene, AuditAction action) {
-        auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.SCENE,
+    private void audit(ServerEntity server, SceneEntity scene, AuditActionEnum action) {
+        auditLogService.record(server.getWorkspaceId(), action, AuditResourceTypeEnum.SCENE,
                 scene.getId(), scene.getName());
     }
 }

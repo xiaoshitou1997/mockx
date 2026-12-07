@@ -1,7 +1,6 @@
 package io.mockx.service;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -16,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import io.mockx.exception.AttachmentErrorCodeEnum;
 
 class AttachmentParserServiceTest {
 
@@ -70,7 +70,7 @@ class AttachmentParserServiceTest {
         assertThatThrownBy(() -> parser.parse("video/mp4", "clip.mp4", new byte[]{1}))
                 .isInstanceOf(ServiceException.class)
                 .extracting(ex -> ((ServiceException) ex).getErrorCode())
-                .isEqualTo(MockxErrorCodeEnum.ATTACHMENT_TYPE_UNDETECTABLE);
+                .isEqualTo(AttachmentErrorCodeEnum.ATTACHMENT_TYPE_UNDETECTABLE);
     }
 
     @Test
@@ -78,7 +78,7 @@ class AttachmentParserServiceTest {
         assertThatThrownBy(() -> parser.parse("text/plain", "empty.txt", new byte[0]))
                 .isInstanceOf(ServiceException.class)
                 .extracting(ex -> ((ServiceException) ex).getErrorCode())
-                .isEqualTo(MockxErrorCodeEnum.ATTACHMENT_EMPTY);
+                .isEqualTo(AttachmentErrorCodeEnum.ATTACHMENT_EMPTY);
     }
 
     @ParameterizedTest
@@ -93,7 +93,7 @@ class AttachmentParserServiceTest {
         assertThatThrownBy(() -> parser.parse(declaredContentType, "file", content))
                 .isInstanceOf(ServiceException.class)
                 .extracting(ex -> ((ServiceException) ex).getErrorCode())
-                .isEqualTo(MockxErrorCodeEnum.ATTACHMENT_TYPE_MISMATCH);
+                .isEqualTo(AttachmentErrorCodeEnum.ATTACHMENT_TYPE_MISMATCH);
     }
 
     @ParameterizedTest

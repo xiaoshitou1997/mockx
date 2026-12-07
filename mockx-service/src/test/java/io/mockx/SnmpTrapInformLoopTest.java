@@ -165,8 +165,8 @@ class SnmpTrapInformLoopTest {
     }
 
     private static final class RequestLogStatusMatcher {
-        static final Object MATCHED = io.mockx.protocol.log.RequestLogStatus.MATCHED;
-        static final Object ENDPOINT_MISS = io.mockx.protocol.log.RequestLogStatus.ENDPOINT_MISS;
+        static final Object MATCHED = io.mockx.protocol.log.RequestLogStatusEnum.MATCHED;
+        static final Object ENDPOINT_MISS = io.mockx.protocol.log.RequestLogStatusEnum.ENDPOINT_MISS;
     }
 
     private static ServerEntity serverEntity(long id, String name, int port) {

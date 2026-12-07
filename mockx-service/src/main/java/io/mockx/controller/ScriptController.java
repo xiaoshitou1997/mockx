@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.script.ListScriptLanguagesResponse;
 import io.mockx.service.ScriptEngineService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +22,7 @@ public class ScriptController {
     @Operation(summary = "查询脚本引擎支持的脚本语言")
     @GetMapping("/languages")
     @PreAuthorize("hasAuthority('platform:script')")
-    public ListScriptLanguagesResponse languages() {
-        return new ListScriptLanguagesResponse(scriptEngineService.supportedLanguages());
+    public Result<ListScriptLanguagesResponse> languages() {
+        return Result.success(new ListScriptLanguagesResponse(scriptEngineService.supportedLanguages()));
     }
 }

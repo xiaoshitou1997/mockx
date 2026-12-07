@@ -2,7 +2,7 @@ package io.mockx.service;
 
 import io.mockx.common.error.ServiceException;
 import io.mockx.dto.dict.DictItem;
-import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.exception.DictErrorCodeEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +15,8 @@ import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 class DictServiceTest {
 
@@ -58,6 +60,6 @@ class DictServiceTest {
         ServiceException exception = catchThrowableOfType(() -> service.values("not_a_domain"), ServiceException.class);
 
         assertThat(exception).isNotNull();
-        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.DICT_NOT_FOUND);
+        assertThat(exception.getErrorCode()).isEqualTo(DictErrorCodeEnum.DICT_NOT_FOUND);
     }
 }

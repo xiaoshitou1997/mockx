@@ -64,16 +64,19 @@ http.interceptors.request.use((config) => {
   const workspaceId = localStorage.getItem('mockx_workspace_id')
   if (workspaceId) config.headers['X-Workspace-Id'] = workspaceId
   const savedLocale = localStorage.getItem('mockx_locale')
-  config.headers['Accept-Language'] = savedLocale === 'zh-CN' || savedLocale === 'en'
-    ? savedLocale
-    : (navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en')
+  // BCP47 规范 tag（en-US/zh-CN）：后端 AcceptHeaderLocaleResolver 按 supported locales 精确匹配
+  config.headers['Accept-Language'] = savedLocale === 'zh-CN'
+    ? 'zh-CN'
+    : savedLocale === 'en'
+      ? 'en-US'
+      : (navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US')
   return config
 })
-// 后端错误码契约标识（与 mockx-service MockxErrorCodeEnum/CommonErrorCodeEnum 常量名对齐，
-// 仅收录需前端特殊处理的码；系统生成文案由后端按 Accept-Language 渲染后原样展示）
-export const ErrorCode = { LLM_API_KEY_MISSING: 'LLM_API_KEY_MISSING' } as const
-/** 统一包络成功码（io.mockx.common.web.Result.SUCCESS_CODE 同源） */
-const SUCCESS_CODE = '0'
+// 后端错误码契约（六位数字：高三位业务域、低三位域内序号，与 -common ErrorCode 契约同源）；
+// 仅收录需前端特殊处理的码，系统生成文案由后端按 Accept-Language 渲染后原样展示
+export const ErrorCode = { LLM_API_KEY_MISSING: 112001 } as const
+/** 统一包络成功码（CommonErrorCodeEnum.COMMON_SUCCESS，域 100 序号 000） */
+const SUCCESS_CODE = 100000
 /** 拦截器统一包装的错误：networkError 标记网络层故障（上层据此保留会话），status 为 HTTP 状态码 */
 export interface WrappedError extends Error { networkError?: boolean; status?: number }
 http.interceptors.response.use(

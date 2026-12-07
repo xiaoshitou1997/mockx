@@ -4,9 +4,8 @@ import io.mockx.dto.requestlog.RecordRequestResponse;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.entity.SceneEntity;
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.repository.SceneRepository;
@@ -25,6 +24,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import java.util.ArrayList;
+import io.mockx.exception.RequestLogErrorCodeEnum;
 
 @Service
 public class RequestRecordingService {
@@ -56,9 +56,9 @@ public class RequestRecordingService {
     public RecordRequestResponse record(long serverId, long requestLogId) {
         serverService.getWritableOrThrow(serverId);
         RequestLogEntity log = Asserts.notNull(requestLogRepository.findById(requestLogId).orElse(null),
-                MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
+                RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
         Asserts.isTrue(Long.valueOf(serverId).equals(log.getServerId()),
-                MockxErrorCodeEnum.ONLY_RECORD_OWN_SERVER);
+                RequestLogErrorCodeEnum.ONLY_RECORD_OWN_SERVER);
         RecordRequestResponse recorded = recordSingle(serverId, log);
         applyAfterCommit(serverId);
         return recorded;
@@ -162,7 +162,7 @@ public class RequestRecordingService {
         endpoint.setServerId(serverId);
         endpoint.setName(endpointName(route));
         endpoint.setRoute(route);
-        endpoint.setResponseMode(ResponseMode.SCENE);
+        endpoint.setResponseMode(ResponseModeEnum.SCENE);
         return endpointRepository.save(endpoint);
     }
 
@@ -179,7 +179,7 @@ public class RequestRecordingService {
 
     private Map<String, Object> routeOf(RequestLogEntity log) {
         Object route = log.getRequestPayload().get("route");
-        Asserts.isTrue(route instanceof Map<?, ?>, MockxErrorCodeEnum.NO_RECORDABLE_ROUTE);
+        Asserts.isTrue(route instanceof Map<?, ?>, RequestLogErrorCodeEnum.NO_RECORDABLE_ROUTE);
         Map<String, Object> result = new LinkedHashMap<>();
         result.putAll((Map<String, Object>) route);
         return result;

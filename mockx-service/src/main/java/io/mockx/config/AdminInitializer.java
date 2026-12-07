@@ -1,7 +1,7 @@
 package io.mockx.config;
 
 import io.mockx.entity.UserEntity;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +46,7 @@ public class AdminInitializer implements ApplicationRunner {
             admin.setPassword(passwordHash);
             admin.setName("Administrator");
             admin.setRole(ADMIN_ROLE);
-            admin.setStatus(UserStatus.ENABLED);
+            admin.setStatus(UserStatusEnum.ENABLED);
             userRepository.save(admin);
             log.info("Initial admin account created: {}", username);
             return;

@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.dashboard.GetDashboardRequest;
 import io.mockx.dto.dashboard.GetDashboardResponse;
 import io.mockx.service.DashboardService;
@@ -29,30 +30,30 @@ public class DashboardController {
     @Operation(summary = "查询管理端全局总览统计")
     @GetMapping("/dashboard/admin")
     @PreAuthorize("hasAuthority('platform:dashboard:view_all')")
-    public GetDashboardResponse admin(@Valid @ModelAttribute GetDashboardRequest request) {
-        return dashboardService.admin(request.getRangeHours());
+    public Result<GetDashboardResponse> admin(@Valid @ModelAttribute GetDashboardRequest request) {
+        return Result.success(dashboardService.admin(request.getRangeHours()));
     }
 
     @Operation(summary = "查询指定工作区的总览统计")
     @GetMapping("/dashboard/me")
     @PreAuthorize("hasAuthority('platform:dashboard')")
-    public GetDashboardResponse mine(
+    public Result<GetDashboardResponse> mine(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute GetDashboardRequest request) {
-        return dashboardService.mine(workspaceId, request.getRangeHours());
+        return Result.success(dashboardService.mine(workspaceId, request.getRangeHours()));
     }
 
     @Operation(summary = "查询指定服务器的总览统计")
     @GetMapping("/servers/{id}/dashboard")
     @PreAuthorize("hasAuthority('server:detail')")
-    public GetDashboardResponse server(@PathVariable Long id) {
-        return dashboardService.server(id);
+    public Result<GetDashboardResponse> server(@PathVariable Long id) {
+        return Result.success(dashboardService.server(id));
     }
 
     @Operation(summary = "查询指定端点的总览统计")
     @GetMapping("/endpoints/{id}/dashboard")
     @PreAuthorize("hasAuthority('endpoint:page')")
-    public GetDashboardResponse endpoint(@PathVariable Long id) {
-        return dashboardService.endpoint(id);
+    public Result<GetDashboardResponse> endpoint(@PathVariable Long id) {
+        return Result.success(dashboardService.endpoint(id));
     }
 }

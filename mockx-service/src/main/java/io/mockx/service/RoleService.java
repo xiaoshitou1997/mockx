@@ -3,10 +3,9 @@ package io.mockx.service;
 import io.mockx.dto.role.ListRoleRow;
 import io.mockx.dto.role.UpdateRolePermissionsRequest;
 import io.mockx.entity.PermissionEntity;
-import io.mockx.enums.PermissionNodeType;
+import io.mockx.enums.PermissionNodeTypeEnum;
 import io.mockx.entity.RoleEntity;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.PermissionRepository;
 import io.mockx.repository.RoleRepository;
 import io.mockx.repository.UserRepository;
@@ -19,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import io.mockx.exception.RoleErrorCodeEnum;
 
 @Service
 public class RoleService {
@@ -37,25 +37,25 @@ public class RoleService {
     @Transactional
     public ListRoleRow create(String name, String description, List<String> permissionCodes) {
         String trimmed = StringUtils.trimToEmpty(name);
-        Asserts.isTrue(roleRepository.findByName(trimmed).isEmpty(), MockxErrorCodeEnum.ROLE_NAME_EXISTS);
+        Asserts.isTrue(roleRepository.findByName(trimmed).isEmpty(), RoleErrorCodeEnum.ROLE_NAME_EXISTS);
         Set<String> codes = parseCodes(permissionCodes);
         RoleEntity role = new RoleEntity();
         role.setName(trimmed);
         role.setDescription(description);
         role.setSystem(false);
         role.setPermissions(new HashSet<>(permissionRepository.findByCodeIn(codes)));
-        Asserts.isTrue(role.getPermissions().size() == codes.size(), MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+        Asserts.isTrue(role.getPermissions().size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         return toResponse(roleRepository.save(role));
     }
 
     @Transactional
     public ListRoleRow rename(Long id, String name, String description) {
-        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), MockxErrorCodeEnum.ROLE_NOT_FOUND);
-        Asserts.isTrue(!Boolean.TRUE.equals(role.getSystem()), MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
+        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), RoleErrorCodeEnum.ROLE_NOT_FOUND);
+        Asserts.isTrue(!Boolean.TRUE.equals(role.getSystem()), RoleErrorCodeEnum.ROLE_SYSTEM_LOCKED);
         String trimmed = StringUtils.trimToEmpty(name);
         if (!trimmed.equals(role.getName())) {
-            Asserts.isTrue(userRepository.countByRole(role.getName()) == 0, MockxErrorCodeEnum.ROLE_IN_USE);
-            Asserts.isTrue(roleRepository.findByName(trimmed).isEmpty(), MockxErrorCodeEnum.ROLE_NAME_EXISTS);
+            Asserts.isTrue(userRepository.countByRole(role.getName()) == 0, RoleErrorCodeEnum.ROLE_IN_USE);
+            Asserts.isTrue(roleRepository.findByName(trimmed).isEmpty(), RoleErrorCodeEnum.ROLE_NAME_EXISTS);
         }
         role.setName(trimmed);
         if (description != null) {
@@ -66,9 +66,9 @@ public class RoleService {
 
     @Transactional
     public void delete(Long id) {
-        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), MockxErrorCodeEnum.ROLE_NOT_FOUND);
-        Asserts.isTrue(!Boolean.TRUE.equals(role.getSystem()), MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
-        Asserts.isTrue(userRepository.countByRole(role.getName()) == 0, MockxErrorCodeEnum.ROLE_IN_USE);
+        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), RoleErrorCodeEnum.ROLE_NOT_FOUND);
+        Asserts.isTrue(!Boolean.TRUE.equals(role.getSystem()), RoleErrorCodeEnum.ROLE_SYSTEM_LOCKED);
+        Asserts.isTrue(userRepository.countByRole(role.getName()) == 0, RoleErrorCodeEnum.ROLE_IN_USE);
         roleRepository.delete(role);
     }
 
@@ -76,7 +76,7 @@ public class RoleService {
         Set<String> codes = new HashSet<>();
         if (permissionCodes != null) {
             for (String code : permissionCodes) {
-                Asserts.isTrue(code != null && !code.isBlank(), MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+                Asserts.isTrue(code != null && !code.isBlank(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
                 codes.add(code.trim());
             }
         }
@@ -92,7 +92,7 @@ public class RoleService {
     @Transactional(readOnly = true)
     public List<String> permissions() {
         return permissionRepository.findAllByOrderBySortOrderAscIdAsc(PageRequest.of(0, PermissionRepository.MAX_PERMISSION_COUNT)).stream()
-                .filter(point -> point.getNodeType() != PermissionNodeType.DIRECTORY)
+                .filter(point -> point.getNodeType() != PermissionNodeTypeEnum.DIRECTORY)
                 .map(PermissionEntity::getCode)
                 .filter(code -> code != null)
                 .sorted()
@@ -101,12 +101,12 @@ public class RoleService {
 
     @Transactional
     public ListRoleRow updatePermissions(Long id, UpdateRolePermissionsRequest request) {
-        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), MockxErrorCodeEnum.ROLE_NOT_FOUND);
+        RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), RoleErrorCodeEnum.ROLE_NOT_FOUND);
         Asserts.isTrue(!(Boolean.TRUE.equals(role.getSystem()) && "ADMIN".equals(role.getName())),
-                MockxErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
+                RoleErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
         Set<String> codes = parseCodes(request.getPermissions());
         List<PermissionEntity> entities = permissionRepository.findByCodeIn(codes);
-        Asserts.isTrue(entities.size() == codes.size(), MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+        Asserts.isTrue(entities.size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         role.setPermissions(new HashSet<>(entities));
         return toResponse(roleRepository.save(role));
     }

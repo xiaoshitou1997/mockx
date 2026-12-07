@@ -5,7 +5,6 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.mockx.common.error.ServiceException;
 import io.mockx.config.OssProperties;
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +19,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.OssErrorCodeEnum;
 
 class S3CompatibleClientTest {
 
@@ -84,7 +84,7 @@ class S3CompatibleClientTest {
                 ServiceException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.OSS_WRITE_FAILED);
+        assertThat(ex.getErrorCode()).isEqualTo(OssErrorCodeEnum.OSS_WRITE_FAILED);
     }
 
     @Test
@@ -95,7 +95,7 @@ class S3CompatibleClientTest {
         ServiceException ex = catchThrowableOfType(() -> client().get("uploads/missing.txt"), ServiceException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.OSS_READ_FAILED);
+        assertThat(ex.getErrorCode()).isEqualTo(OssErrorCodeEnum.OSS_READ_FAILED);
     }
 
     @Test
@@ -108,7 +108,7 @@ class S3CompatibleClientTest {
                 ServiceException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.OSS_NOT_CONFIGURED);
+        assertThat(ex.getErrorCode()).isEqualTo(OssErrorCodeEnum.OSS_NOT_CONFIGURED);
     }
 
     private S3CompatibleClient client() {

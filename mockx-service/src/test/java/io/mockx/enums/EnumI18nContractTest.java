@@ -1,7 +1,7 @@
 package io.mockx.enums;
 
-import io.mockx.common.i18n.I18nEnum;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.common.error.Localizable;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -14,22 +14,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EnumI18nContractTest {
 
     private static final List<Class<? extends Enum<?>>> DOMAINS = List.of(
-            AgentMode.class, AgentRunOperationStatus.class, AgentRunStatus.class, AttachmentParseStatus.class, AvpType.class,
-            AuditAction.class, AuditResourceType.class, ConversationStatus.class, DiagnosticAction.class,
-            DiagnosticSeverity.class, MatchResult.class, MessageRole.class, PermissionNodeType.class, Protocol.class,
-            RequestLogStatus.class, ResponseMode.class, RuntimeServerStatus.class, ServerDiagnosticCode.class,
-            ServerEnvironment.class, ServerLimitation.class, ServerStatus.class, TemplateScope.class, TemplateSource.class,
-            UserStatus.class, WorkspaceMemberRole.class);
+            AgentModeEnum.class, AgentRunOperationStatusEnum.class, AgentRunStatusEnum.class, AttachmentParseStatusEnum.class, AvpTypeEnum.class,
+            AuditActionEnum.class, AuditResourceTypeEnum.class, ConversationStatusEnum.class, DiagnosticActionEnum.class,
+            DiagnosticSeverityEnum.class, MatchResultEnum.class, MessageRoleEnum.class, PermissionNodeTypeEnum.class, ProtocolEnum.class,
+            RequestLogStatusEnum.class, ResponseModeEnum.class, RuntimeServerStatusEnum.class, ServerDiagnosticCodeEnum.class,
+            ServerEnvironmentEnum.class, ServerLimitationEnum.class, ServerStatusEnum.class, TemplateScopeEnum.class, TemplateSourceEnum.class,
+            UserStatusEnum.class, WorkspaceMemberRoleEnum.class);
 
     @Test
-    void everyDomainEnumImplementsI18nEnum() {
+    void everyDomainEnumImplementsLocalizable() {
         List<String> missing = new ArrayList<>();
         for (Class<? extends Enum<?>> domain : DOMAINS) {
-            if (!I18nEnum.class.isAssignableFrom(domain)) {
+            if (!Localizable.class.isAssignableFrom(domain)) {
                 missing.add(domain.getSimpleName());
             }
         }
-        assertThat(missing).as("enums without I18nEnum").isEmpty();
+        assertThat(missing).as("enums without Localizable").isEmpty();
     }
 
     @Test
@@ -39,7 +39,7 @@ class EnumI18nContractTest {
         List<String> missing = new ArrayList<>();
         for (Class<? extends Enum<?>> domain : DOMAINS) {
             for (Enum<?> constant : domain.getEnumConstants()) {
-                String key = ((I18nEnum) constant).messageKey();
+                String key = ((Localizable) constant).getLocaleKey() + ".label";
                 if (!zh.containsKey(key)) {
                     missing.add("zh_CN:" + key);
                 }

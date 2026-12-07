@@ -1,8 +1,8 @@
 package io.mockx.entity;
 
-import io.mockx.enums.Protocol;
-import io.mockx.enums.TemplateScope;
-import io.mockx.enums.TemplateSource;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.TemplateScopeEnum;
+import io.mockx.enums.TemplateSourceEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -32,7 +32,7 @@ public class TemplateEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "protocol", nullable = false, length = 16)
-    private Protocol protocol;
+    private ProtocolEnum protocol;
 
     @Column(name = "category", length = 50)
     private String category;
@@ -48,7 +48,7 @@ public class TemplateEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "scope", nullable = false, length = 16)
-    private TemplateScope scope = TemplateScope.SYSTEM;
+    private TemplateScopeEnum scope = TemplateScopeEnum.SYSTEM;
 
     @Column(name = "workspace_id")
     private Long workspaceId;
@@ -58,7 +58,7 @@ public class TemplateEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "source", nullable = false, length = 16)
-    private TemplateSource source = TemplateSource.BUILTIN;
+    private TemplateSourceEnum source = TemplateSourceEnum.BUILTIN;
 
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "panels_json")

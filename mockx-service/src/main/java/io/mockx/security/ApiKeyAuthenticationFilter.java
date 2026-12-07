@@ -3,7 +3,7 @@ package io.mockx.security;
 import org.springframework.util.StringUtils;
 import java.nio.charset.StandardCharsets;
 import io.mockx.entity.ApiKeyEntity;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.repository.ApiKeyRepository;
 import io.mockx.entity.UserEntity;
 import io.mockx.repository.UserRepository;
@@ -55,7 +55,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             UserEntity user = userRepository.findById(apiKey.getUserId()).orElse(null);
-            if (user == null || user.getStatus() != UserStatus.ENABLED) {
+            if (user == null || user.getStatus() != UserStatusEnum.ENABLED) {
                 return;
             }
             UserPrincipal principal = new UserPrincipal(user.getId(), user.getUsername(), user.getRole());

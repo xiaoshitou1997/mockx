@@ -1,20 +1,19 @@
 package io.mockx.service;
 
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.util.PageUtils;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
-import io.mockx.enums.DiagnosticAction;
-import io.mockx.enums.DiagnosticSeverity;
-import io.mockx.enums.RuntimeServerStatus;
-import io.mockx.enums.ServerDiagnosticCode;
-import io.mockx.enums.ServerEnvironment;
-import io.mockx.enums.ServerLimitation;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
+import io.mockx.enums.DiagnosticActionEnum;
+import io.mockx.enums.DiagnosticSeverityEnum;
+import io.mockx.enums.RuntimeServerStatusEnum;
+import io.mockx.enums.ServerDiagnosticCodeEnum;
+import io.mockx.enums.ServerEnvironmentEnum;
+import io.mockx.enums.ServerLimitationEnum;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.dto.server.ExportServerResponse;
 import io.mockx.dto.server.ExportedServerConfig;
 import io.mockx.dto.server.ServerDiagnosticResponse;
@@ -30,7 +29,7 @@ import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.entity.UserEntity;
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.repository.AttachmentRepository;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
@@ -57,6 +56,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @Service
 public class ServerService {
@@ -105,12 +107,12 @@ public class ServerService {
     @Transactional(readOnly = true)
     public ServerEntity getOrThrow(Long id) {
         ServerEntity server = Asserts.notNull(serverRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.SERVER_NOT_FOUND);
+                ServerErrorCodeEnum.SERVER_NOT_FOUND);
         if (workspaceService != null && server.getWorkspaceId() != null) {
             workspaceService.requireRead(server.getWorkspaceId());
         } else {
             Asserts.isTrue(SecurityUtils.isAdmin() || SecurityUtils.currentUserId().equals(server.getUserId()),
-                    MockxErrorCodeEnum.SERVER_FORBIDDEN);
+                    ServerErrorCodeEnum.SERVER_FORBIDDEN);
         }
         return server;
     }
@@ -138,18 +140,18 @@ public class ServerService {
 
     @Transactional
     public ListServerRow create(Long workspaceId, CreateServerRequest request) {
-        Asserts.isTrue(workspaceId != null, MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
         long userId = SecurityUtils.currentUserId();
         ensureNameAvailable(workspaceId, request.getName(), null);
         ensurePortAvailable(request.getPort(), null);
         Asserts.isTrue(!request.isTlsEnabled() || (StringUtils.isNotBlank(request.getCertPem())
                         && StringUtils.isNotBlank(request.getKeyPem())),
-                MockxErrorCodeEnum.TLS_REQUIRES_CERT);
+                ServerErrorCodeEnum.TLS_REQUIRES_CERT);
         ServerEntity server = new ServerEntity();
         server.setName(request.getName());
         server.setDescription(StringUtils.trimToNull(request.getDescription()));
-        server.setEnvironment(request.getEnvironment() == null ? ServerEnvironment.DEVELOPMENT : request.getEnvironment());
+        server.setEnvironment(request.getEnvironment() == null ? ServerEnvironmentEnum.DEVELOPMENT : request.getEnvironment());
         server.setTags(normalizeTags(request.getTags()));
         server.setProtocol(request.getProtocol());
         server.setHost(normalizeHost(request.getHost()));
@@ -157,18 +159,18 @@ public class ServerService {
         server.setTlsEnabled(request.isTlsEnabled());
         server.setCertPem(request.getCertPem());
         server.setKeyPem(request.getKeyPem());
-        server.setStatus(ServerStatus.STOPPED);
+        server.setStatus(ServerStatusEnum.STOPPED);
         server.setUserId(userId);
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
-        audit(server, AuditAction.CREATE);
+        audit(server, AuditActionEnum.CREATE);
         return toResponse(server);
     }
 
     @Transactional
     public ListServerRow update(Long id, UpdateServerRequest request) {
         ServerEntity server = getWritableOrThrow(id);
-        boolean running = server.getStatus() == ServerStatus.RUNNING;
+        boolean running = server.getStatus() == ServerStatusEnum.RUNNING;
         boolean restartRequired = false;
 
         if (request.getHost() != null) {
@@ -193,9 +195,9 @@ public class ServerService {
         restartRequired |= applyTlsChanges(server, request, running);
         Asserts.isTrue(!Boolean.TRUE.equals(server.getTlsEnabled())
                         || (StringUtils.isNotBlank(server.getCertPem()) && StringUtils.isNotBlank(server.getKeyPem())),
-                MockxErrorCodeEnum.TLS_REQUIRES_CERT);
+                ServerErrorCodeEnum.TLS_REQUIRES_CERT);
         serverRepository.save(server);
-        audit(server, AuditAction.UPDATE);
+        audit(server, AuditActionEnum.UPDATE);
         if (restartRequired) {
             afterCommit(() -> serverManager.restart(server));
         }
@@ -222,11 +224,11 @@ public class ServerService {
     @Transactional
     public void start(Long id) {
         ServerEntity server = getWritableOrThrow(id);
-        if (server.getStatus() == ServerStatus.RUNNING && serverManager.isRunning(id)) {
+        if (server.getStatus() == ServerStatusEnum.RUNNING && serverManager.isRunning(id)) {
             return;
         }
         serverRepository.updateRestartRequired(id, false);
-        audit(server, AuditAction.START);
+        audit(server, AuditActionEnum.START);
         afterCommit(() -> serverManager.start(server));
     }
 
@@ -234,7 +236,7 @@ public class ServerService {
     public void stop(Long id) {
         ServerEntity server = getWritableOrThrow(id);
         serverRepository.updateRestartRequired(id, false);
-        audit(server, AuditAction.STOP);
+        audit(server, AuditActionEnum.STOP);
         afterCommit(() -> serverManager.stop(server));
     }
 
@@ -242,15 +244,15 @@ public class ServerService {
     public void restart(Long id) {
         ServerEntity server = getWritableOrThrow(id);
         serverRepository.updateRestartRequired(id, false);
-        audit(server, AuditAction.RESTART);
+        audit(server, AuditActionEnum.RESTART);
         afterCommit(() -> serverManager.restart(server));
     }
 
     @Transactional
     public void delete(Long id) {
         ServerEntity server = getWritableOrThrow(id);
-        boolean wasRunning = server.getStatus() == ServerStatus.RUNNING;
-        audit(server, AuditAction.DELETE);
+        boolean wasRunning = server.getStatus() == ServerStatusEnum.RUNNING;
+        audit(server, AuditActionEnum.DELETE);
         List<Long> endpointIds = endpointRepository.findByServerIdOrderByIdDesc(id).stream()
                 .map(EndpointEntity::getId).toList();
         if (!endpointIds.isEmpty()) {
@@ -282,7 +284,7 @@ public class ServerService {
     public GetServerConnectionResponse connectionInfo(Long id) {
         ServerEntity server = getOrThrow(id);
         String host = publicHost(server.getHost());
-        Protocol protocol = server.getProtocol();
+        ProtocolEnum protocol = server.getProtocol();
         boolean tls = Boolean.TRUE.equals(server.getTlsEnabled());
         String example = buildExample(protocol, host, server.getPort(), tls);
         return new GetServerConnectionResponse(server.getProtocol().name(), host, server.getPort(), tls, example);
@@ -292,39 +294,39 @@ public class ServerService {
     public GetServerHealthResponse health(Long id) {
         ServerEntity server = getOrThrow(id);
         boolean runtimeRunning = serverManager.isRunning(id);
-        RuntimeServerStatus runtimeStatus = runtimeRunning ? RuntimeServerStatus.RUNNING : RuntimeServerStatus.STOPPED;
+        RuntimeServerStatusEnum runtimeStatus = runtimeRunning ? RuntimeServerStatusEnum.RUNNING : RuntimeServerStatusEnum.STOPPED;
         long endpointCount = endpointRepository.countByServerId(id);
         long sceneCount = sceneRepository.countByServerId(id);
-        List<ServerLimitation> limitations = new ArrayList<>();
+        List<ServerLimitationEnum> limitations = new ArrayList<>();
         List<ServerDiagnosticResponse> diagnostics = new ArrayList<>();
-        if (server.getProtocol() == Protocol.COAP) {
-            limitations.add(ServerLimitation.COAP_ENDPOINT_CHANGES_REQUIRE_RESTART);
+        if (server.getProtocol() == ProtocolEnum.COAP) {
+            limitations.add(ServerLimitationEnum.COAP_ENDPOINT_CHANGES_REQUIRE_RESTART);
         }
-        if (server.getStatus() == ServerStatus.RUNNING && !runtimeRunning) {
-            diagnostics.add(diagnostic(ServerDiagnosticCode.CONFIGURED_RUNNING_RUNTIME_STOPPED,
-                    DiagnosticSeverity.ERROR, DiagnosticAction.START));
-        } else if (server.getStatus() != ServerStatus.RUNNING && runtimeRunning) {
-            diagnostics.add(diagnostic(ServerDiagnosticCode.CONFIGURED_STOPPED_RUNTIME_RUNNING,
-                    DiagnosticSeverity.ERROR, DiagnosticAction.STOP));
+        if (server.getStatus() == ServerStatusEnum.RUNNING && !runtimeRunning) {
+            diagnostics.add(diagnostic(ServerDiagnosticCodeEnum.CONFIGURED_RUNNING_RUNTIME_STOPPED,
+                    DiagnosticSeverityEnum.ERROR, DiagnosticActionEnum.START));
+        } else if (server.getStatus() != ServerStatusEnum.RUNNING && runtimeRunning) {
+            diagnostics.add(diagnostic(ServerDiagnosticCodeEnum.CONFIGURED_STOPPED_RUNTIME_RUNNING,
+                    DiagnosticSeverityEnum.ERROR, DiagnosticActionEnum.STOP));
         }
-        if (server.getStatus() == ServerStatus.ERROR) {
-            diagnostics.add(diagnostic(ServerDiagnosticCode.CONFIGURED_ERROR,
-                    DiagnosticSeverity.ERROR, DiagnosticAction.REVIEW_CONFIGURATION));
+        if (server.getStatus() == ServerStatusEnum.ERROR) {
+            diagnostics.add(diagnostic(ServerDiagnosticCodeEnum.CONFIGURED_ERROR,
+                    DiagnosticSeverityEnum.ERROR, DiagnosticActionEnum.REVIEW_CONFIGURATION));
         }
         if (endpointCount == 0) {
-            diagnostics.add(diagnostic(ServerDiagnosticCode.NO_ENDPOINTS,
-                    DiagnosticSeverity.WARNING, DiagnosticAction.ADD_ENDPOINT));
+            diagnostics.add(diagnostic(ServerDiagnosticCodeEnum.NO_ENDPOINTS,
+                    DiagnosticSeverityEnum.WARNING, DiagnosticActionEnum.ADD_ENDPOINT));
         } else if (sceneCount == 0) {
-            diagnostics.add(diagnostic(ServerDiagnosticCode.NO_SCENES,
-                    DiagnosticSeverity.WARNING, DiagnosticAction.ADD_SCENE));
+            diagnostics.add(diagnostic(ServerDiagnosticCodeEnum.NO_SCENES,
+                    DiagnosticSeverityEnum.WARNING, DiagnosticActionEnum.ADD_SCENE));
         }
         boolean restartRequired = Boolean.TRUE.equals(server.getRestartRequired());
         if (restartRequired) {
-            diagnostics.add(diagnostic(ServerDiagnosticCode.RESTART_REQUIRED,
-                    DiagnosticSeverity.WARNING, DiagnosticAction.RESTART));
+            diagnostics.add(diagnostic(ServerDiagnosticCodeEnum.RESTART_REQUIRED,
+                    DiagnosticSeverityEnum.WARNING, DiagnosticActionEnum.RESTART));
         }
-        boolean consistent = (server.getStatus() == ServerStatus.RUNNING) == runtimeRunning
-                && server.getStatus() != ServerStatus.STARTING;
+        boolean consistent = (server.getStatus() == ServerStatusEnum.RUNNING) == runtimeRunning
+                && server.getStatus() != ServerStatusEnum.STARTING;
         return new GetServerHealthResponse(server.getStatus(), runtimeStatus, consistent, endpointCount, sceneCount,
                 restartRequired, limitations, diagnostics);
     }
@@ -335,16 +337,16 @@ public class ServerService {
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         } else {
-            Asserts.isTrue(SecurityUtils.isAdmin(), MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+            Asserts.isTrue(SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         }
-        String sortColumn = SORTABLE_COLUMNS.contains(query.sort()) ? query.sort() : DEFAULT_SORT_COLUMN;
+        String sortColumn = SORTABLE_COLUMNS.contains(query.getSort()) ? query.getSort() : DEFAULT_SORT_COLUMN;
         Sort.Direction sortDirection = "asc".equalsIgnoreCase(query.direction()) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        Pageable pageable = PageUtils.of(query.page(), query.size(),
+        Pageable pageable = PageUtils.of(query.getPage(), query.getSize(),
                 JpaSort.unsafe(sortDirection, "s.\"" + sortColumn + "\"")
                         .and(JpaSort.unsafe(Sort.Direction.ASC, "s.\"id\"")));
-        ServerStatus serverStatus = query.status();
-        Protocol serverProtocol = query.protocol();
-        ServerEnvironment serverEnvironment = query.environment();
+        ServerStatusEnum serverStatus = query.status();
+        ProtocolEnum serverProtocol = query.protocol();
+        ServerEnvironmentEnum serverEnvironment = query.environment();
         var result = serverRepository.findPage(serverProtocol == null ? null : serverProtocol.name(),
                 serverStatus == null ? null : serverStatus.name(),
                 serverEnvironment == null ? null : serverEnvironment.name(),
@@ -369,26 +371,26 @@ public class ServerService {
 
     private void ensureNameAvailable(long workspaceId, String name, Long excludeId) {
         Asserts.isTrue(serverRepository.countByUserIdAndName(workspaceId, name, excludeId) == 0,
-                MockxErrorCodeEnum.SERVER_NAME_EXISTS);
+                ServerErrorCodeEnum.SERVER_NAME_EXISTS);
     }
 
     private void ensurePortAvailable(Integer port, Long excludeId) {
         Asserts.isTrue(serverRepository.countByPort(port, excludeId) == 0,
-                MockxErrorCodeEnum.PORT_IN_USE, String.valueOf(port));
+                ServerErrorCodeEnum.PORT_IN_USE, String.valueOf(port));
     }
 
-    private Protocol parseProtocol(String protocol) {
+    private ProtocolEnum parseProtocol(String protocol) {
         if (StringUtils.isBlank(protocol)) {
             return null;
         }
         try {
-            return Protocol.valueOf(protocol);
+            return ProtocolEnum.valueOf(protocol);
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
+            throw new ServiceException(ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
         }
     }
 
-    private String buildExample(Protocol protocol, String host, int port, boolean tls) {
+    private String buildExample(ProtocolEnum protocol, String host, int port, boolean tls) {
         switch (protocol) {
             case HTTP:
                 return (tls ? "https" : "http") + "://" + host + ":" + port + "/";
@@ -471,12 +473,12 @@ public class ServerService {
         clone.setTlsEnabled(source.getTlsEnabled());
         clone.setCertPem(source.getCertPem());
         clone.setKeyPem(source.getKeyPem());
-        clone.setStatus(ServerStatus.STOPPED);
+        clone.setStatus(ServerStatusEnum.STOPPED);
         clone.setUserId(SecurityUtils.currentUserId());
         clone.setWorkspaceId(workspaceId);
         clone.setPanelsJson(source.getPanelsJson());
         serverRepository.save(clone);
-        audit(clone, AuditAction.CREATE);
+        audit(clone, AuditActionEnum.CREATE);
         cloneEndpoints(clone, endpointRepository.findByServerIdOrderByIdDesc(sourceId));
         return toResponse(clone);
     }
@@ -552,13 +554,13 @@ public class ServerService {
         }
         return new EndpointExportResponse(
                 ep.getName(), ep.getRoute(), ep.getRequestSchema(), ep.getResponseSchema(),
-                ep.getResponseMode() != null ? ep.getResponseMode().name() : ResponseMode.SCENE.name(),
+                ep.getResponseMode() != null ? ep.getResponseMode().name() : ResponseModeEnum.SCENE.name(),
                 ep.getScriptLanguage(), ep.getScriptContent(), exportedScenes);
     }
 
     @Transactional
     public ListServerRow importConfig(Long workspaceId, ExportServerResponse config) {
-        Asserts.isTrue(workspaceId != null, MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
         ExportedServerConfig serverConfig = config.getServer();
         String name = serverConfig.getName();
@@ -568,18 +570,18 @@ public class ServerService {
         ServerEntity server = new ServerEntity();
         server.setName(name);
         server.setDescription(StringUtils.trimToNull(serverConfig.getDescription()));
-        server.setEnvironment(serverConfig.getEnvironment() == null ? ServerEnvironment.DEVELOPMENT : serverConfig.getEnvironment());
+        server.setEnvironment(serverConfig.getEnvironment() == null ? ServerEnvironmentEnum.DEVELOPMENT : serverConfig.getEnvironment());
         server.setTags(normalizeTags(serverConfig.getTags()));
         server.setProtocol(parseProtocol(serverConfig.getProtocol()));
         server.setHost(normalizeHost(serverConfig.getHost()));
         server.setPort(port);
         server.setTlsEnabled(Boolean.TRUE.equals(serverConfig.getTlsEnabled()));
-        server.setStatus(ServerStatus.STOPPED);
+        server.setStatus(ServerStatusEnum.STOPPED);
         server.setUserId(SecurityUtils.currentUserId());
         server.setWorkspaceId(workspaceId);
         server.setPanelsJson(serverConfig.getPanelsJson());
         serverRepository.save(server);
-        audit(server, AuditAction.CREATE);
+        audit(server, AuditActionEnum.CREATE);
 
         importEndpoints(server, config.getEndpoints());
         return toResponse(server);
@@ -619,14 +621,14 @@ public class ServerService {
         }
     }
 
-    private ResponseMode parseResponseMode(String responseMode) {
+    private ResponseModeEnum parseResponseMode(String responseMode) {
         if (responseMode == null || responseMode.isBlank()) {
-            return ResponseMode.SCENE;
+            return ResponseModeEnum.SCENE;
         }
         try {
-            return ResponseMode.valueOf(responseMode);
+            return ResponseModeEnum.valueOf(responseMode);
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(MockxErrorCodeEnum.RESPONSE_MODE_INVALID);
+            throw new ServiceException(EndpointErrorCodeEnum.RESPONSE_MODE_INVALID);
         }
     }
 
@@ -644,11 +646,11 @@ public class ServerService {
                 return p;
             }
         }
-        throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE);
+        throw new ServiceException(ServerErrorCodeEnum.PORT_IN_USE);
     }
 
     public void markRestartRequired(ServerEntity server) {
-        if (server.getProtocol() == Protocol.COAP && server.getStatus() == ServerStatus.RUNNING) {
+        if (server.getProtocol() == ProtocolEnum.COAP && server.getStatus() == ServerStatusEnum.RUNNING) {
             server.setRestartRequired(true);
             serverRepository.updateRestartRequired(server.getId(), true);
         }
@@ -665,13 +667,13 @@ public class ServerService {
         return new ArrayList<>(normalized);
     }
 
-    private ServerDiagnosticResponse diagnostic(ServerDiagnosticCode code, DiagnosticSeverity severity,
-                                                DiagnosticAction action) {
+    private ServerDiagnosticResponse diagnostic(ServerDiagnosticCodeEnum code, DiagnosticSeverityEnum severity,
+                                                DiagnosticActionEnum action) {
         return new ServerDiagnosticResponse(code, severity, action);
     }
 
-    private void audit(ServerEntity server, AuditAction action) {
-        auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.SERVER,
+    private void audit(ServerEntity server, AuditActionEnum action) {
+        auditLogService.record(server.getWorkspaceId(), action, AuditResourceTypeEnum.SERVER,
                 server.getId(), server.getName());
     }
 }

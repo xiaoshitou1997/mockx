@@ -1,7 +1,7 @@
 package io.mockx.protocol.snmp;
 
 import io.mockx.common.web.RequestContext;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.protocol.fault.FaultInjection;
 import io.mockx.protocol.response.EndpointResponseResolver;
@@ -9,7 +9,7 @@ import io.mockx.protocol.response.ResponseResolution;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.snmp4j.CommandResponder;
@@ -127,9 +127,9 @@ public class SnmpCommandResponder implements CommandResponder {
         if (isTrap) {
             EndpointEntity endpoint = resolveEndpoint(pduType, requestOid);
             if (endpoint == null) {
-                record(traceId, null, null, requestPayload, null, RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
+                record(traceId, null, null, requestPayload, null, RequestLogStatusEnum.ENDPOINT_MISS, null, startedNanos);
             } else {
-                record(traceId, endpoint.getId(), null, requestPayload, null, RequestLogStatus.MATCHED, null, startedNanos);
+                record(traceId, endpoint.getId(), null, requestPayload, null, RequestLogStatusEnum.MATCHED, null, startedNanos);
             }
             event.setProcessed(true);
             return;
@@ -157,7 +157,7 @@ public class SnmpCommandResponder implements CommandResponder {
                 if (count >= maxReps) {
                     break;
                 }
-                ResponseResolution resolution = responseResolver.resolve(Protocol.SNMP, ep,
+                ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.SNMP, ep,
                         endpointRegistry.scenesOf(ep.getId()), requestPayload);
                 OID respOid = new OID(String.valueOf(ep.getRoute().get("oid")));
                 if (resolution.hasResponse()) {
@@ -171,7 +171,7 @@ public class SnmpCommandResponder implements CommandResponder {
                 responseMessage.add(new VariableBinding(requestOid, Null.endOfMibView));
             }
             sendResponse(event, responseMessage);
-            record(traceId, null, null, requestPayload, null, RequestLogStatus.MATCHED, "GETBULK:" + count, startedNanos);
+            record(traceId, null, null, requestPayload, null, RequestLogStatusEnum.MATCHED, "GETBULK:" + count, startedNanos);
             return;
         }
 
@@ -186,12 +186,12 @@ public class SnmpCommandResponder implements CommandResponder {
                 }
                 sendResponse(event, responseMessage);
                 record(traceId, null, null, requestPayload, missResponsePayload(pduType),
-                        RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
+                        RequestLogStatusEnum.ENDPOINT_MISS, null, startedNanos);
                 return;
             }
             endpointId = endpoint.getId();
 
-            ResponseResolution resolution = responseResolver.resolve(Protocol.SNMP, endpoint,
+            ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.SNMP, endpoint,
                     endpointRegistry.scenesOf(endpoint.getId()), requestPayload);
             if (!resolution.hasResponse()) {
                 buildMissResponse(responseMessage, requestOid, pduType, v1);
@@ -200,7 +200,7 @@ public class SnmpCommandResponder implements CommandResponder {
                 }
                 sendResponse(event, responseMessage);
                 record(traceId, endpointId, null, requestPayload, missResponsePayload(pduType),
-                        RequestLogStatus.SCENE_MISS, null, startedNanos);
+                        RequestLogStatusEnum.SCENE_MISS, null, startedNanos);
                 return;
             }
             sceneId = resolution.getSceneId();
@@ -216,7 +216,7 @@ public class SnmpCommandResponder implements CommandResponder {
             }
             if (fault != null) {
                 record(traceId, endpointId, sceneId, requestPayload, responsePayload,
-                        RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
+                        RequestLogStatusEnum.MATCHED, "fault:" + fault, startedNanos);
                 return;
             }
             buildSceneResponse(responseMessage, responsePayload, endpoint, requestOid, pduType);
@@ -225,20 +225,20 @@ public class SnmpCommandResponder implements CommandResponder {
             }
             sendResponse(event, responseMessage);
             record(traceId, endpointId, sceneId, requestPayload, responsePayload,
-                    RequestLogStatus.MATCHED, null, startedNanos);
+                    RequestLogStatusEnum.MATCHED, null, startedNanos);
         } catch (Exception e) {
             responseMessage.setErrorStatus(PDU.genErr);
             responseMessage.add(new VariableBinding(requestOid));
             sendResponse(event, responseMessage);
             record(traceId, endpointId, sceneId, requestPayload, errorResponsePayload(),
-                    RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
         }
     }
 
     private void record(String traceId, Long endpointId, Long sceneId,
                         Map<String, Object> requestPayload, Map<String, Object> responsePayload,
-                        RequestLogStatus status, String errorMessage, long startedNanos) {
-        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, Protocol.SNMP,
+                        RequestLogStatusEnum status, String errorMessage, long startedNanos) {
+        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, ProtocolEnum.SNMP,
                 requestPayload, responsePayload, status, errorMessage,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
     }

@@ -5,11 +5,11 @@ import tools.jackson.databind.SerializationFeature;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.config.RequestLogProperties;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.service.RequestLogService;
 import org.junit.jupiter.api.Test;
@@ -55,8 +55,8 @@ class RequestLogServiceTest {
         requestPayload.put("headers", headers);
         requestPayload.put("password", "plain-text");
 
-        RequestLogEvent event = new RequestLogEvent("trace-1", 1L, 2L, 3L, Protocol.HTTP,
-                requestPayload, new LinkedHashMap<>(), RequestLogStatus.MATCHED, null, 12L);
+        RequestLogEvent event = new RequestLogEvent("trace-1", 1L, 2L, 3L, ProtocolEnum.HTTP,
+                requestPayload, new LinkedHashMap<>(), RequestLogStatusEnum.MATCHED, null, 12L);
         new RequestLogService(requestLogRepository, requestLogExecutor, null, null, null, null, null, requestLogProperties()).record(event);
 
         ArgumentCaptor<RequestLogEntity> captor = ArgumentCaptor.forClass(RequestLogEntity.class);

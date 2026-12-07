@@ -38,13 +38,13 @@ class TestLogin:
                         json={"username": "e2e", "password": "definitely-wrong"})
         assert r.status_code in (400, 401)
         # 登录失败统一 COMMON_LOGIN_FAILED，不区分「用户不存在」与「密码错误」
-        assert r.json()["code"] != "0"
+        assert r.json()["code"] != 100000
 
     def test_login_unknown_user(self, e2e_api):
         r = e2e_api.req("POST", "/api/auth/login",
                         json={"username": "ghost_user_x", "password": "x"})
         assert r.status_code in (400, 401)
-        assert r.json()["code"] == "COMMON_LOGIN_FAILED"
+        assert r.json()["code"] == 100005
 
     def test_login_missing_password(self, e2e_api):
         r = e2e_api.req("POST", "/api/auth/login", json={"username": "e2e"})
@@ -54,14 +54,14 @@ class TestLogin:
         # /api/servers 强制要求 X-Workspace-Id（WORKSPACE_REQUIRED）
         r = e2e_api.req("GET", "/api/servers", workspace=False)
         assert r.status_code == 400
-        assert r.json()["code"] == "WORKSPACE_REQUIRED"
+        assert r.json()["code"] == 101001
 
     def test_no_token_gets_401_with_code(self, e2e_api):
         # 用裸 requests 避开客户端自动附加的 token
         import requests as _r
         resp = _r.get(f"{API_BASE}/api/servers", timeout=TIMEOUT)
         assert resp.status_code == 401
-        assert resp.json()["code"] == "COMMON_UNAUTHORIZED"
+        assert resp.json()["code"] == 100003
 
     def test_garbage_token_gets_401(self, e2e_api):
         r = e2e_api.req("GET", "/api/servers", token="garbage.token.here")
@@ -89,7 +89,7 @@ class TestRemovedPasswordChannels:
             "username": uname, "password": "Passw0rd!", "name": "注册测试"
         })
         assert r.status_code == 404, f"通道应已移除，实际 {r.status_code}"
-        assert r.json()["code"] != "0"
+        assert r.json()["code"] != 100000
 
     def test_register_channel_removed_authenticated_still_gone(self, e2e_api):
         uname = f"e2ereg_{rand_suffix()}"
@@ -98,7 +98,7 @@ class TestRemovedPasswordChannels:
         })
         # 端点已下线：带有效会话访问也不存在（404），不会创建任何账号
         assert r.status_code == 404
-        assert r.json()["code"] != "0"
+        assert r.json()["code"] != 100000
 
 
 class TestRemovedChangePasswordChannel:
@@ -109,7 +109,7 @@ class TestRemovedChangePasswordChannel:
             "oldPassword": "Passw0rd!", "newPassword": "NewPassw0rd!"
         })
         assert r.status_code == 404, f"通道应已移除，实际 {r.status_code}"
-        assert r.json()["code"] != "0"
+        assert r.json()["code"] != 100000
 
     def test_change_password_channel_removed_authenticated_still_gone(self, e2e_api):
         r = e2e_api.req("POST", "/api/auth/change-password", token=e2e_api.token, json={
@@ -124,7 +124,7 @@ class TestPermissionBoundary:
     def test_user_cannot_list_users(self, e2e_api):
         r = e2e_api.req("GET", "/api/users")
         assert r.status_code == 403
-        assert r.json()["code"] == "COMMON_FORBIDDEN"
+        assert r.json()["code"] == 100006
 
     def test_user_cannot_access_platform_dashboard(self, e2e_api):
         r = e2e_api.req("GET", "/api/dashboard/admin")

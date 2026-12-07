@@ -1,6 +1,6 @@
 package io.mockx.dto.llm;
 
-import io.mockx.enums.ConversationStatus;
+import io.mockx.enums.ConversationStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -24,7 +24,7 @@ public class ListUserConversationRow {
     @Schema(description = "对话标题")
     private String title;
     @Schema(description = "对话状态，可选值 ACTIVE/ARCHIVED")
-    private ConversationStatus status;
+    private ConversationStatusEnum status;
     @Schema(description = "创建时间")
     private Instant createdAt;
     @Schema(description = "最近更新时间")

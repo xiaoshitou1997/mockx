@@ -7,9 +7,8 @@ import io.mockx.entity.ServerEntity;
 import io.mockx.entity.UserEntity;
 import io.mockx.entity.WorkspaceEntity;
 import io.mockx.entity.WorkspaceMemberEntity;
-import io.mockx.enums.WorkspaceMemberRole;
+import io.mockx.enums.WorkspaceMemberRoleEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -32,6 +31,9 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import io.mockx.exception.AdminErrorCodeEnum;
+import io.mockx.exception.UserErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @Service
 public class WorkspaceService {
@@ -64,7 +66,7 @@ public class WorkspaceService {
 
     @Transactional
     public ListWorkspaceRow create(String name) {
-        Asserts.isTrue(!SecurityUtils.isAdmin(), MockxErrorCodeEnum.ADMIN_CANNOT_CREATE_WORKSPACE);
+        Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_WORKSPACE);
         WorkspaceEntity workspace = new WorkspaceEntity();
         workspace.setName(StringUtils.trim(name));
         workspace.setUserId(SecurityUtils.currentUserId());
@@ -99,26 +101,26 @@ public class WorkspaceService {
     }
 
     public void requireRead(Long workspaceId) {
-        requireRole(workspaceId, WorkspaceMemberRole.VIEWER, true);
+        requireRole(workspaceId, WorkspaceMemberRoleEnum.VIEWER, true);
     }
 
     public void requireWrite(Long workspaceId) {
-        Asserts.isTrue(!SecurityUtils.isAdmin(), MockxErrorCodeEnum.ADMIN_ONLY_VIEW);
-        requireRole(workspaceId, WorkspaceMemberRole.EDITOR, false);
+        Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_ONLY_VIEW);
+        requireRole(workspaceId, WorkspaceMemberRoleEnum.EDITOR, false);
     }
 
     public void requireOwner(Long workspaceId) {
         boolean isOwner = workspaceRepository.findById(workspaceId)
                 .map(workspace -> SecurityUtils.currentUserId().equals(workspace.getUserId())).orElse(false);
-        Asserts.isTrue(isOwner, MockxErrorCodeEnum.WORKSPACE_FORBIDDEN);
+        Asserts.isTrue(isOwner, WorkspaceErrorCodeEnum.WORKSPACE_FORBIDDEN);
     }
 
     @Transactional
-    public void addMember(Long workspaceId, String username, WorkspaceMemberRole role) {
+    public void addMember(Long workspaceId, String username, WorkspaceMemberRoleEnum role) {
         requireOwner(workspaceId);
-        WorkspaceMemberRole workspaceRole = role;
+        WorkspaceMemberRoleEnum workspaceRole = role;
         UserEntity user = Asserts.notNull(userRepository.findByUsername(username),
-                MockxErrorCodeEnum.USER_NOT_FOUND);
+                UserErrorCodeEnum.USER_NOT_FOUND);
         WorkspaceMemberEntity member = memberRepository.findByWorkspaceIdAndUserId(workspaceId, user.getId())
                 .orElseGet(WorkspaceMemberEntity::new);
         member.setWorkspaceId(workspaceId);
@@ -131,7 +133,7 @@ public class WorkspaceService {
     public ListWorkspaceRow rename(Long workspaceId, String name) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         workspace.setName(StringUtils.trim(name));
         workspaceRepository.save(workspace);
         return new ListWorkspaceRow(workspace.getId(), workspace.getName(), "OWNER");
@@ -141,7 +143,7 @@ public class WorkspaceService {
     public List<ListWorkspaceMemberRow> listMembers(Long workspaceId) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         List<WorkspaceMemberEntity> members = memberRepository.findTop200ByWorkspaceId(workspaceId);
         Set<Long> userIds = new LinkedHashSet<>();
         userIds.add(workspace.getUserId());
@@ -152,7 +154,7 @@ public class WorkspaceService {
         }
         List<ListWorkspaceMemberRow> views = new ArrayList<>();
         UserEntity owner = Asserts.notNull(usersById.get(workspace.getUserId()),
-                MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         views.add(memberView(owner.getId(), owner.getUsername(), owner.getName(), "OWNER"));
         for (WorkspaceMemberEntity m : members) {
             UserEntity u = usersById.get(m.getUserId());
@@ -167,26 +169,26 @@ public class WorkspaceService {
     @Transactional
     public void removeMember(Long workspaceId, Long userId) {
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         Long currentUserId = SecurityUtils.currentUserId();
         boolean isOwner = currentUserId.equals(workspace.getUserId());
         boolean isSelf = currentUserId.equals(userId);
-        Asserts.isTrue(isOwner || isSelf, MockxErrorCodeEnum.WORKSPACE_FORBIDDEN);
-        Asserts.isTrue(!(isOwner && isSelf), MockxErrorCodeEnum.CANNOT_REMOVE_OWNER);
+        Asserts.isTrue(isOwner || isSelf, WorkspaceErrorCodeEnum.WORKSPACE_FORBIDDEN);
+        Asserts.isTrue(!(isOwner && isSelf), WorkspaceErrorCodeEnum.CANNOT_REMOVE_OWNER);
         memberRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
                 .ifPresent(memberRepository::delete);
     }
 
     @Transactional
-    public void updateMemberRole(Long workspaceId, Long userId, WorkspaceMemberRole role) {
+    public void updateMemberRole(Long workspaceId, Long userId, WorkspaceMemberRoleEnum role) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
-        Asserts.isTrue(!userId.equals(workspace.getUserId()), MockxErrorCodeEnum.CANNOT_REMOVE_OWNER);
-        WorkspaceMemberRole workspaceRole = role;
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
+        Asserts.isTrue(!userId.equals(workspace.getUserId()), WorkspaceErrorCodeEnum.CANNOT_REMOVE_OWNER);
+        WorkspaceMemberRoleEnum workspaceRole = role;
         WorkspaceMemberEntity member = Asserts.notNull(
                 memberRepository.findByWorkspaceIdAndUserId(workspaceId, userId).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_MEMBER_NOT_FOUND);
+                WorkspaceErrorCodeEnum.WORKSPACE_MEMBER_NOT_FOUND);
         member.setRole(workspaceRole);
         memberRepository.save(member);
     }
@@ -195,16 +197,16 @@ public class WorkspaceService {
     public void transferOwnership(Long workspaceId, String username) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         UserEntity target = Asserts.notNull(userRepository.findByUsername(username),
-                MockxErrorCodeEnum.USER_NOT_FOUND);
+                UserErrorCodeEnum.USER_NOT_FOUND);
         Long currentUserId = SecurityUtils.currentUserId();
-        Asserts.isTrue(!target.getId().equals(currentUserId), MockxErrorCodeEnum.CANNOT_TRANSFER_TO_SELF);
+        Asserts.isTrue(!target.getId().equals(currentUserId), WorkspaceErrorCodeEnum.CANNOT_TRANSFER_TO_SELF);
         WorkspaceMemberEntity oldOwnerMember = memberRepository.findByWorkspaceIdAndUserId(workspaceId, currentUserId)
                 .orElseGet(WorkspaceMemberEntity::new);
         oldOwnerMember.setWorkspaceId(workspaceId);
         oldOwnerMember.setUserId(currentUserId);
-        oldOwnerMember.setRole(WorkspaceMemberRole.EDITOR);
+        oldOwnerMember.setRole(WorkspaceMemberRoleEnum.EDITOR);
         memberRepository.save(oldOwnerMember);
         memberRepository.findByWorkspaceIdAndUserId(workspaceId, target.getId())
                 .ifPresent(memberRepository::delete);
@@ -216,7 +218,7 @@ public class WorkspaceService {
     public void delete(Long workspaceId) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_NOT_FOUND);
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         List<ServerEntity> servers = serverRepository.findByUserAndStatus(workspaceId, null);
         for (ServerEntity server : servers) {
             List<Long> endpointIds = endpointRepository.findByServerIdOrderByIdDesc(server.getId()).stream()
@@ -257,7 +259,7 @@ public class WorkspaceService {
         return new ListWorkspaceMemberRow(userId, username, name, role);
     }
 
-    private void requireRole(Long workspaceId, WorkspaceMemberRole required, boolean adminReadBypass) {
+    private void requireRole(Long workspaceId, WorkspaceMemberRoleEnum required, boolean adminReadBypass) {
         if (adminReadBypass && SecurityUtils.isAdmin()) {
             return;
         }
@@ -268,7 +270,7 @@ public class WorkspaceService {
         }
         WorkspaceMemberEntity member = Asserts.notNull(
                 memberRepository.findByWorkspaceIdAndUserId(workspaceId, SecurityUtils.currentUserId()).orElse(null),
-                MockxErrorCodeEnum.WORKSPACE_FORBIDDEN);
-        Asserts.isTrue(member.getRole().allows(required), MockxErrorCodeEnum.WORKSPACE_FORBIDDEN);
+                WorkspaceErrorCodeEnum.WORKSPACE_FORBIDDEN);
+        Asserts.isTrue(member.getRole().allows(required), WorkspaceErrorCodeEnum.WORKSPACE_FORBIDDEN);
     }
 }

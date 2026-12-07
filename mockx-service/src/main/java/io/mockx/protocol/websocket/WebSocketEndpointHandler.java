@@ -3,12 +3,12 @@ package io.mockx.protocol.websocket;
 import io.mockx.common.web.RequestContext;
 import org.springframework.util.AntPathMatcher;
 import io.mockx.protocol.fault.FaultActions;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.protocol.fault.FaultInjection;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.protocol.response.ResponseResolution;
@@ -140,7 +140,7 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
                     : Base64.getEncoder().encodeToString(ByteBufUtil.getBytes(frame.content()));
         } catch (IllegalArgumentException e) {
             record(traceId, endpoint.getId(), null, new LinkedHashMap<>(), null,
-                    RequestLogStatus.ERROR, e.getMessage(), started);
+                    RequestLogStatusEnum.ERROR, e.getMessage(), started);
             ctx.close();
             return;
         }
@@ -155,10 +155,10 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
         }
         Long sceneId = null;
         try {
-            ResponseResolution resolution = responseResolver.resolve(Protocol.WEBSOCKET, endpoint,
+            ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.WEBSOCKET, endpoint,
                     endpointRegistry.scenesOf(endpoint.getId()), request);
             if (!resolution.hasResponse()) {
-                record(traceId, endpoint.getId(), null, request, null, RequestLogStatus.SCENE_MISS, null, started);
+                record(traceId, endpoint.getId(), null, request, null, RequestLogStatusEnum.SCENE_MISS, null, started);
                 return;
             }
             sceneId = resolution.getSceneId();
@@ -170,7 +170,7 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
             }
             if (fault != null) {
                 FaultActions.applyNettyFault(ctx, fault);
-                record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatus.MATCHED, "fault:" + fault, started);
+                record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatusEnum.MATCHED, "fault:" + fault, started);
                 return;
             }
             WebSocketFrame outbound = buildResponseFrame(response);
@@ -178,9 +178,9 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
                 clients.writeAndFlush(outbound);
             }
             else ctx.writeAndFlush(outbound);
-            record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatus.MATCHED, null, started);
+            record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatusEnum.MATCHED, null, started);
         } catch (Exception e) {
-            record(traceId, endpoint.getId(), sceneId, request, null, RequestLogStatus.ERROR, e.getMessage(), started);
+            record(traceId, endpoint.getId(), sceneId, request, null, RequestLogStatusEnum.ERROR, e.getMessage(), started);
             throw e;
         }
     }
@@ -234,8 +234,8 @@ final class WebSocketEndpointHandler extends SimpleChannelInboundHandler<Object>
     }
 
     private void record(String traceId, Long endpointId, Long sceneId, Map<String, Object> request, Map<String, Object> response,
-                        RequestLogStatus status, String error, long started) {
-        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, Protocol.WEBSOCKET, request, response,
+                        RequestLogStatusEnum status, String error, long started) {
+        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, ProtocolEnum.WEBSOCKET, request, response,
                 status, error, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)));
     }
 

@@ -1,28 +1,30 @@
 package io.mockx.security;
 
-import tools.jackson.databind.json.JsonMapper;
 import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.common.web.Result;
+import io.mockx.common.web.RestAuthenticationEntryPoint;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.support.RequestContextUtils;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.util.Locale;
 
 @Component
 public class CsrfOriginGuardFilter extends OncePerRequestFilter {
 
+    private final MessageSourceAccessor messageSourceAccessor;
     private final JsonMapper jsonMapper;
 
-    public CsrfOriginGuardFilter(JsonMapper jsonMapper) {
+    public CsrfOriginGuardFilter(MessageSourceAccessor messageSourceAccessor, JsonMapper jsonMapper) {
+        this.messageSourceAccessor = messageSourceAccessor;
         this.jsonMapper = jsonMapper;
     }
 
@@ -33,14 +35,10 @@ public class CsrfOriginGuardFilter extends OncePerRequestFilter {
         if (isUnsafeMethod(request.getMethod())) {
             String origin = request.getHeader("Origin");
             if (origin != null && !origin.isBlank() && !isSameOrigin(origin, request)) {
-                CommonErrorCodeEnum code = CommonErrorCodeEnum.COMMON_FORBIDDEN;
-                Locale locale = RequestContextUtils.getLocale(request);
-                response.setStatus(code.status().value());
-                response.setContentType("application/json");
-                response.setCharacterEncoding("UTF-8");
-                LocaleContextHolder.setLocale(locale);
+                LocaleContextHolder.setLocale(RequestContextUtils.getLocale(request));
                 try {
-                    response.getWriter().write(jsonMapper.writeValueAsString(Result.fail(code)));
+                    RestAuthenticationEntryPoint.render(response, CommonErrorCodeEnum.COMMON_FORBIDDEN,
+                            messageSourceAccessor, jsonMapper);
                 } finally {
                     LocaleContextHolder.resetLocaleContext();
                 }

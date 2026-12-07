@@ -1,7 +1,7 @@
 package io.mockx.protocol.http;
 
 import io.mockx.common.web.RequestContext;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.util.JsonUtils;
 import io.mockx.protocol.fault.FaultInjection;
@@ -10,7 +10,7 @@ import io.mockx.protocol.response.ResponseResolution;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.netty.buffer.Unpooled;
 import org.apache.commons.lang3.StringUtils;
 import io.netty.channel.ChannelFutureListener;
@@ -110,7 +110,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
         } catch (IllegalArgumentException e) {
             writeSimple(ctx, message, HttpResponseStatus.BAD_REQUEST, "Malformed JSON request body");
             record(traceId, null, null, new LinkedHashMap<>(),
-                    simpleResponsePayload(400, "Malformed JSON request body"), RequestLogStatus.ERROR,
+                    simpleResponsePayload(400, "Malformed JSON request body"), RequestLogStatusEnum.ERROR,
                     e.getMessage(), startedNanos);
             return;
         }
@@ -124,7 +124,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
             log.error("HTTP mock request failed: path={}, traceId={}", path, traceId, e);
             writeSimple(ctx, message, HttpResponseStatus.INTERNAL_SERVER_ERROR, "Mock error");
             record(traceId, null, null, requestPayload,
-                    simpleResponsePayload(500, "Mock error"), RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    simpleResponsePayload(500, "Mock error"), RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
         }
     }
 
@@ -134,7 +134,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
         if (re == null) {
             writeSimple(ctx, message, HttpResponseStatus.NOT_FOUND, "No matching endpoint");
             record(traceId, null, null, requestPayload,
-                    simpleResponsePayload(404, "No matching endpoint"), RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
+                    simpleResponsePayload(404, "No matching endpoint"), RequestLogStatusEnum.ENDPOINT_MISS, null, startedNanos);
             return;
         }
         EndpointEntity endpoint = re.getEndpoint();
@@ -145,7 +145,7 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
         if (validationError != null) {
             writeSimple(ctx, message, HttpResponseStatus.BAD_REQUEST, validationError);
             record(traceId, endpoint.getId(), null, requestPayload,
-                    simpleResponsePayload(400, validationError), RequestLogStatus.ERROR, validationError, startedNanos);
+                    simpleResponsePayload(400, validationError), RequestLogStatusEnum.ERROR, validationError, startedNanos);
             return;
         }
         writeResolved(ctx, message, endpoint, requestPayload, traceId, startedNanos);
@@ -153,19 +153,19 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
 
     private void writeResolved(ChannelHandlerContext ctx, FullHttpRequest message, EndpointEntity endpoint,
                                Map<String, Object> requestPayload, String traceId, long startedNanos) throws Exception {
-        ResponseResolution resolution = responseResolver.resolve(Protocol.HTTP, endpoint,
+        ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.HTTP, endpoint,
                 endpointRegistry.scenesOf(endpoint.getId()), requestPayload);
         if (!resolution.hasResponse()) {
             Map<String, Object> proxied = proxy(endpoint, message);
             if (proxied != null) {
                 writeSceneResponse(ctx, message, proxied);
                 record(traceId, endpoint.getId(), null, requestPayload, proxied,
-                        RequestLogStatus.MATCHED, "proxied", startedNanos);
+                        RequestLogStatusEnum.MATCHED, "proxied", startedNanos);
                 return;
             }
             writeSimple(ctx, message, HttpResponseStatus.NOT_FOUND, "No matching scene");
             record(traceId, endpoint.getId(), null, requestPayload,
-                    simpleResponsePayload(404, "No matching scene"), RequestLogStatus.SCENE_MISS, null, startedNanos);
+                    simpleResponsePayload(404, "No matching scene"), RequestLogStatusEnum.SCENE_MISS, null, startedNanos);
             return;
         }
         Long sceneId = resolution.getSceneId();
@@ -176,12 +176,12 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
         if (fault != null) {
             applyFault(ctx, message, fault);
             record(traceId, endpoint.getId(), sceneId, requestPayload, responsePayload,
-                    RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
+                    RequestLogStatusEnum.MATCHED, "fault:" + fault, startedNanos);
             return;
         }
         writeSceneResponse(ctx, message, responsePayload);
         record(traceId, endpoint.getId(), sceneId, requestPayload, responsePayload,
-                RequestLogStatus.MATCHED, null, startedNanos);
+                RequestLogStatusEnum.MATCHED, null, startedNanos);
     }
 
     private Map<String, Object> route(String method, String path) {
@@ -193,8 +193,8 @@ public class HttpEndpointHandler extends SimpleChannelInboundHandler<FullHttpReq
 
     private void record(String traceId, Long endpointId, Long sceneId,
                         Map<String, Object> requestPayload, Map<String, Object> responsePayload,
-                        RequestLogStatus status, String errorMessage, long startedNanos) {
-        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, Protocol.HTTP,
+                        RequestLogStatusEnum status, String errorMessage, long startedNanos) {
+        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, ProtocolEnum.HTTP,
                 requestPayload, responsePayload, status, errorMessage,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
     }

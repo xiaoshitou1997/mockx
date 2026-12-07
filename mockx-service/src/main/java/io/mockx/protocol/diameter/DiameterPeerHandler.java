@@ -2,7 +2,7 @@ package io.mockx.protocol.diameter;
 
 import io.mockx.common.web.RequestContext;
 import io.mockx.protocol.fault.FaultActions;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.protocol.fault.FaultInjection;
 import io.mockx.protocol.response.EndpointResponseResolver;
@@ -10,7 +10,7 @@ import io.mockx.protocol.response.ResponseResolution;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.diameter.codec.DiameterMessage;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelFutureListener;
@@ -129,17 +129,17 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
                 Map<String, Object> responsePayload = resultCodePayload(DiameterPeerHandler.RESULT_COMMAND_UNSUPPORTED);
                 ctx.writeAndFlush(baseAnswer(message, DiameterPeerHandler.RESULT_COMMAND_UNSUPPORTED));
                 record(traceId, null, null, requestPayload, responsePayload,
-                        RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
+                        RequestLogStatusEnum.ENDPOINT_MISS, null, startedNanos);
                 return;
             }
             endpointId = endpoint.getId();
-            ResponseResolution resolution = responseResolver.resolve(Protocol.DIAMETER, endpoint,
+            ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.DIAMETER, endpoint,
                     endpointRegistry.scenesOf(endpoint.getId()), requestPayload);
             if (!resolution.hasResponse()) {
                 Map<String, Object> responsePayload = resultCodePayload(DiameterPeerHandler.RESULT_UNABLE_TO_DELIVER);
                 ctx.writeAndFlush(baseAnswer(message, DiameterPeerHandler.RESULT_UNABLE_TO_DELIVER));
                 record(traceId, endpointId, null, requestPayload, responsePayload,
-                        RequestLogStatus.SCENE_MISS, null, startedNanos);
+                        RequestLogStatusEnum.SCENE_MISS, null, startedNanos);
                 return;
             }
             sceneId = resolution.getSceneId();
@@ -156,23 +156,23 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
             if (fault != null) {
                 FaultActions.applyNettyFault(ctx, fault);
                 record(traceId, endpointId, sceneId, requestPayload, responsePayload,
-                        RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
+                        RequestLogStatusEnum.MATCHED, "fault:" + fault, startedNanos);
                 return;
             }
             ctx.writeAndFlush(buildBusinessAnswer(message, responsePayload));
             record(traceId, endpointId, sceneId, requestPayload, responsePayload,
-                    RequestLogStatus.MATCHED, null, startedNanos);
+                    RequestLogStatusEnum.MATCHED, null, startedNanos);
         } catch (RuntimeException e) {
             record(traceId, endpointId, sceneId, requestPayload, null,
-                    RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
             throw e;
         }
     }
 
     private void record(String traceId, Long endpointId, Long sceneId,
                         Map<String, Object> requestPayload, Map<String, Object> responsePayload,
-                        RequestLogStatus status, String errorMessage, long startedNanos) {
-        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, Protocol.DIAMETER,
+                        RequestLogStatusEnum status, String errorMessage, long startedNanos) {
+        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, ProtocolEnum.DIAMETER,
                 requestPayload, responsePayload, status, errorMessage,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
     }
@@ -184,8 +184,8 @@ public class DiameterPeerHandler extends SimpleChannelInboundHandler<DiameterMes
         answerPayload.put("application_id", message.getApplicationId());
         answerPayload.put("Result-Code", message.avp("Result-Code"));
         answerPayload.put("avps", new LinkedHashMap<>(message.getAvps()));
-        requestLogSink.record(new RequestLogEvent(traceId, serverId, null, null, Protocol.DIAMETER,
-                answerPayload, answerPayload, RequestLogStatus.MATCHED, "answer-received", 0L));
+        requestLogSink.record(new RequestLogEvent(traceId, serverId, null, null, ProtocolEnum.DIAMETER,
+                answerPayload, answerPayload, RequestLogStatusEnum.MATCHED, "answer-received", 0L));
     }
 
     private Map<String, Object> resultCodePayload(long resultCode) {

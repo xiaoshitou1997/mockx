@@ -18,7 +18,7 @@ public class AgentRunOperationResponse {
     private String toolCallId;
     @Schema(description = "工具调用入参，JSON 字符串")
     private String arguments;
-    @Schema(description = "操作状态，取值同 AgentRunOperationStatus 枚举名：RUNNING/COMPLETED/FAILED/BLOCKED")
+    @Schema(description = "操作状态，取值同 AgentRunOperationStatusEnum 枚举名：RUNNING/COMPLETED/FAILED/BLOCKED")
     private String status;
     @Schema(description = "工具执行结果，JSON 字符串，未执行时为空")
     private String result;

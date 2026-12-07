@@ -2,7 +2,6 @@ package io.mockx.service;
 
 import io.mockx.config.OssProperties;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import io.mockx.exception.OssErrorCodeEnum;
 
 @Service
 public class S3CompatibleClient {
@@ -59,13 +59,13 @@ public class S3CompatibleClient {
             exchange(HttpMethod.PUT, objectUri(key), bytes, contentType);
             byte[] stored = exchange(HttpMethod.GET, objectUri(key), null, null);
             if (stored == null || stored.length != bytes.length) {
-                throw new ServiceException(MockxErrorCodeEnum.OSS_WRITE_FAILED, key);
+                throw new ServiceException(OssErrorCodeEnum.OSS_WRITE_FAILED, key);
             }
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
             log.error("Object storage write failed: key={}", key, e);
-            throw new ServiceException(MockxErrorCodeEnum.OSS_WRITE_FAILED, key);
+            throw new ServiceException(OssErrorCodeEnum.OSS_WRITE_FAILED, key);
         }
     }
 
@@ -86,7 +86,7 @@ public class S3CompatibleClient {
             throw e;
         } catch (Exception e) {
             log.error("Object storage read failed: key={}", key, e);
-            throw new ServiceException(MockxErrorCodeEnum.OSS_READ_FAILED, key);
+            throw new ServiceException(OssErrorCodeEnum.OSS_READ_FAILED, key);
         }
     }
 
@@ -154,7 +154,7 @@ public class S3CompatibleClient {
 
     private void requireConfigured() {
         if (signer == null || StringUtils.isAnyBlank(properties.getBucket(), properties.getEndpoint())) {
-            throw new ServiceException(MockxErrorCodeEnum.OSS_NOT_CONFIGURED);
+            throw new ServiceException(OssErrorCodeEnum.OSS_NOT_CONFIGURED);
         }
     }
 }

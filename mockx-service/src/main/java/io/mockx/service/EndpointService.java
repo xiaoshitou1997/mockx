@@ -1,13 +1,12 @@
 package io.mockx.service;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.util.PageUtils;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.common.web.Page;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.dto.endpoint.CreateEndpointRequest;
 import io.mockx.dto.endpoint.ListEndpointRow;
 import io.mockx.dto.endpoint.UpdateEndpointRequest;
@@ -26,6 +25,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.ScriptErrorCodeEnum;
 
 @Service
 public class EndpointService {
@@ -54,7 +55,7 @@ public class EndpointService {
     @Transactional(readOnly = true)
     public EndpointEntity getOrThrow(Long id) {
         EndpointEntity endpoint = Asserts.notNull(endpointRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.ENDPOINT_NOT_FOUND);
+                EndpointErrorCodeEnum.ENDPOINT_NOT_FOUND);
         serverService.getOrThrow(endpoint.getServerId());
         return endpoint;
     }
@@ -62,7 +63,7 @@ public class EndpointService {
     @Transactional(readOnly = true)
     public EndpointEntity getWritableOrThrow(Long id) {
         EndpointEntity endpoint = Asserts.notNull(endpointRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.ENDPOINT_NOT_FOUND);
+                EndpointErrorCodeEnum.ENDPOINT_NOT_FOUND);
         serverService.getWritableOrThrow(endpoint.getServerId());
         return endpoint;
     }
@@ -71,7 +72,7 @@ public class EndpointService {
     public ListEndpointRow create(Long serverId, CreateEndpointRequest request) {
         ServerEntity server = serverService.getWritableOrThrow(serverId);
         ensureRouteAvailable(serverId, server.getProtocol(), request.getRoute(), null);
-        ResponseMode responseMode = request.getResponseMode() == null ? ResponseMode.SCENE : request.getResponseMode();
+        ResponseModeEnum responseMode = request.getResponseMode() == null ? ResponseModeEnum.SCENE : request.getResponseMode();
         validateResponseMode(responseMode, request.getScriptLanguage(), request.getScriptContent());
 
         EndpointEntity endpoint = new EndpointEntity();
@@ -81,10 +82,10 @@ public class EndpointService {
         endpoint.setRequestSchema(request.getRequestSchema());
         endpoint.setResponseSchema(request.getResponseSchema());
         endpoint.setResponseMode(responseMode);
-        endpoint.setScriptLanguage(responseMode == ResponseMode.SCRIPT ? request.getScriptLanguage() : null);
-        endpoint.setScriptContent(responseMode == ResponseMode.SCRIPT ? request.getScriptContent() : null);
+        endpoint.setScriptLanguage(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptLanguage() : null);
+        endpoint.setScriptContent(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptContent() : null);
         endpointRepository.save(endpoint);
-        audit(server, endpoint, AuditAction.CREATE);
+        audit(server, endpoint, AuditActionEnum.CREATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
         return toResponse(endpoint);
@@ -95,7 +96,7 @@ public class EndpointService {
         EndpointEntity endpoint = getWritableOrThrow(id);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
         ensureRouteAvailable(endpoint.getServerId(), server.getProtocol(), request.getRoute(), id);
-        ResponseMode responseMode = request.getResponseMode() == null ? ResponseMode.SCENE : request.getResponseMode();
+        ResponseModeEnum responseMode = request.getResponseMode() == null ? ResponseModeEnum.SCENE : request.getResponseMode();
         validateResponseMode(responseMode, request.getScriptLanguage(), request.getScriptContent());
 
         endpoint.setName(request.getName());
@@ -103,10 +104,10 @@ public class EndpointService {
         endpoint.setRequestSchema(request.getRequestSchema());
         endpoint.setResponseSchema(request.getResponseSchema());
         endpoint.setResponseMode(responseMode);
-        endpoint.setScriptLanguage(responseMode == ResponseMode.SCRIPT ? request.getScriptLanguage() : null);
-        endpoint.setScriptContent(responseMode == ResponseMode.SCRIPT ? request.getScriptContent() : null);
+        endpoint.setScriptLanguage(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptLanguage() : null);
+        endpoint.setScriptContent(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptContent() : null);
         endpointRepository.save(endpoint);
-        audit(server, endpoint, AuditAction.UPDATE);
+        audit(server, endpoint, AuditActionEnum.UPDATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
         return toResponse(endpoint);
@@ -116,7 +117,7 @@ public class EndpointService {
     public void delete(Long id) {
         EndpointEntity endpoint = getWritableOrThrow(id);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
-        audit(server, endpoint, AuditAction.DELETE);
+        audit(server, endpoint, AuditActionEnum.DELETE);
         sceneRepository.deleteByEndpointIdIn(List.of(id));
         endpointRepository.deleteById(id);
         serverService.markRestartRequired(server);
@@ -144,12 +145,12 @@ public class EndpointService {
         return toResponse(endpoint);
     }
 
-    private void ensureRouteAvailable(Long serverId, Protocol protocol, Map<String, Object> route, Long excludeId) {
+    private void ensureRouteAvailable(Long serverId, ProtocolEnum protocol, Map<String, Object> route, Long excludeId) {
         for (EndpointEntity other : endpointRepository.findByServerIdOrderByIdDesc(serverId)) {
             if (excludeId != null && excludeId.equals(other.getId())) {
                 continue;
             }
-            Asserts.isTrue(!protocol.routesOverlap(route, other.getRoute()), MockxErrorCodeEnum.ROUTE_CONFLICT);
+            Asserts.isTrue(!protocol.routesOverlap(route, other.getRoute()), EndpointErrorCodeEnum.ROUTE_CONFLICT);
         }
     }
 
@@ -160,14 +161,14 @@ public class EndpointService {
                 endpoint.getCreatedAt());
     }
 
-    private void validateResponseMode(ResponseMode responseMode, String scriptLanguage, String scriptContent) {
-        if (responseMode != ResponseMode.SCRIPT) {
+    private void validateResponseMode(ResponseModeEnum responseMode, String scriptLanguage, String scriptContent) {
+        if (responseMode != ResponseModeEnum.SCRIPT) {
             return;
         }
         Asserts.isTrue(StringUtils.isNotBlank(scriptLanguage) && StringUtils.isNotBlank(scriptContent),
-                MockxErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
+                ScriptErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
         Asserts.isTrue(scriptEngineService.supportedLanguages().contains(scriptLanguage),
-                MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, scriptLanguage);
+                ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, scriptLanguage);
     }
 
     private void afterCommit(Runnable action) {
@@ -183,8 +184,8 @@ public class EndpointService {
         });
     }
 
-    private void audit(ServerEntity server, EndpointEntity endpoint, AuditAction action) {
-        auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.ENDPOINT,
+    private void audit(ServerEntity server, EndpointEntity endpoint, AuditActionEnum action) {
+        auditLogService.record(server.getWorkspaceId(), action, AuditResourceTypeEnum.ENDPOINT,
                 endpoint.getId(), endpoint.getName());
     }
 }

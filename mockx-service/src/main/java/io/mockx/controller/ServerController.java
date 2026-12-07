@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.server.GetServerManagementResponse;
 import io.mockx.dto.server.GetServerManagementRequest;
 import io.mockx.dto.server.CloneServerRequest;
@@ -74,149 +75,153 @@ public class ServerController {
     @Operation(summary = "创建 Server")
     @PostMapping
     @PreAuthorize("hasAuthority('server:list:create')")
-    public CreateServerResponse create(@RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId, @Valid @RequestBody CreateServerRequest request) {
-        return new CreateServerResponse(serverService.create(workspaceId, request));
+    public Result<CreateServerResponse> create(@RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId, @Valid @RequestBody CreateServerRequest request) {
+        return Result.success(new CreateServerResponse(serverService.create(workspaceId, request)));
     }
 
     @Operation(summary = "更新 Server 配置")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('server:detail:update')")
-    public UpdateServerResponse update(@PathVariable Long id, @Valid @RequestBody UpdateServerRequest request) {
-        return new UpdateServerResponse(serverService.update(id, request));
+    public Result<UpdateServerResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateServerRequest request) {
+        return Result.success(new UpdateServerResponse(serverService.update(id, request)));
     }
 
     @Operation(summary = "启动 Server")
     @PostMapping("/{id}/start")
     @PreAuthorize("hasAuthority('server:detail:start')")
-    public void start(@PathVariable Long id) {
+    public Result<Void> start(@PathVariable Long id) {
         serverService.start(id);
+        return Result.success();
     }
 
     @Operation(summary = "停止 Server")
     @PostMapping("/{id}/stop")
     @PreAuthorize("hasAuthority('server:detail:stop')")
-    public void stop(@PathVariable Long id) {
+    public Result<Void> stop(@PathVariable Long id) {
         serverService.stop(id);
+        return Result.success();
     }
 
     @Operation(summary = "重启 Server")
     @PostMapping("/{id}/restart")
     @PreAuthorize("hasAuthority('server:detail:restart')")
-    public void restart(@PathVariable Long id) {
+    public Result<Void> restart(@PathVariable Long id) {
         serverService.restart(id);
+        return Result.success();
     }
 
     @Operation(summary = "删除 Server")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('server:detail:delete')")
-    public void delete(@PathVariable Long id) {
+    public Result<Void> delete(@PathVariable Long id) {
         serverService.delete(id);
+        return Result.success();
     }
 
     @Operation(summary = "查询 Server 详情")
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('server:detail')")
-    public GetServerResponse get(@PathVariable Long id) {
-        return new GetServerResponse(serverService.get(id));
+    public Result<GetServerResponse> get(@PathVariable Long id) {
+        return Result.success(new GetServerResponse(serverService.get(id)));
     }
 
     @Operation(summary = "查询 Server 连接信息与调用示例")
     @GetMapping("/{id}/connection")
     @PreAuthorize("hasAuthority('server:detail')")
-    public GetServerConnectionResponse connection(@PathVariable Long id) {
-        return serverService.connectionInfo(id);
+    public Result<GetServerConnectionResponse> connection(@PathVariable Long id) {
+        return Result.success(serverService.connectionInfo(id));
     }
 
     @Operation(summary = "查询 Server 健康状态与诊断")
     @GetMapping("/{id}/health")
     @PreAuthorize("hasAuthority('server:detail')")
-    public GetServerHealthResponse health(@PathVariable Long id) {
-        return serverService.health(id);
+    public Result<GetServerHealthResponse> health(@PathVariable Long id) {
+        return Result.success(serverService.health(id));
     }
 
     @Operation(summary = "查询 Server 运行管理总览")
     @GetMapping("/{id}/management")
     @PreAuthorize("hasAuthority('server:detail')")
-    public GetServerManagementResponse management(@PathVariable Long id,
+    public Result<GetServerManagementResponse> management(@PathVariable Long id,
                                                   @Valid @ModelAttribute GetServerManagementRequest request) {
-        return managementService.overview(id, request.getLogLimit());
+        return Result.success(managementService.overview(id, request.getLogLimit()));
     }
 
     @Operation(summary = "按条件校验 Server 的历史请求记录")
     @PostMapping("/{id}/requests/verify")
     @PreAuthorize("hasAuthority('request_log:list')")
-    public VerifyServerRequestsResponse verifyRequests(@PathVariable Long id,
+    public Result<VerifyServerRequestsResponse> verifyRequests(@PathVariable Long id,
                                                           @Valid @RequestBody VerifyServerRequestsRequest request) {
-        return requestVerificationService.verify(id, request);
+        return Result.success(requestVerificationService.verify(id, request));
     }
 
     @Operation(summary = "将单条请求记录录制为场景桩")
     @PostMapping("/{id}/requests/{logId}/record")
     @PreAuthorize("hasAuthority('scene:page:create')")
-    public RecordRequestResponse recordRequest(@PathVariable Long id, @PathVariable Long logId) {
-        return requestRecordingService.record(id, logId);
+    public Result<RecordRequestResponse> recordRequest(@PathVariable Long id, @PathVariable Long logId) {
+        return Result.success(requestRecordingService.record(id, logId));
     }
 
     @Operation(summary = "批量将请求记录录制为场景桩")
     @PostMapping("/{id}/requests/record-all")
     @PreAuthorize("hasAuthority('scene:page:create')")
-    public RecordAllRequestsResponse recordAll(
+    public Result<RecordAllRequestsResponse> recordAll(
             @PathVariable Long id,
             @Valid @ModelAttribute RecordAllRequestsRequest request) {
         int created = requestRecordingService.recordAll(id, request.getMaxScenes());
-        return new RecordAllRequestsResponse(created);
+        return Result.success(new RecordAllRequestsResponse(created));
     }
 
     @Operation(summary = "分页查询 Server 列表")
     @GetMapping
     @PreAuthorize("hasAuthority('server:list')")
-    public Page<ListServerRow> page(
+    public Result<Page<ListServerRow>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute ListServersRequest request) {
-        return serverService.page(new ServerPageQuery(workspaceId, request.page(), request.size(),
+        return Result.success(serverService.page(new ServerPageQuery(workspaceId, request.getPage(), request.getSize(),
                 request.getProtocol(), request.getStatus(), request.getEnvironment(), request.getTag(),
-                request.getKeyword(), request.getSort(), request.getDirection()));
+                request.getKeyword(), request.getSort(), request.getDirection())));
     }
 
     @Operation(summary = "分页查询 Server 的请求日志")
     @GetMapping("/{id}/requests")
     @PreAuthorize("hasAuthority('request_log:list')")
-    public Page<ListRequestLogRow> requestLogs(
+    public Result<Page<ListRequestLogRow>> requestLogs(
             @PathVariable Long id,
             @Valid @ModelAttribute ListServerRequestLogsRequest request) {
-        return requestLogService.pageByServer(new RequestLogPageQuery(
-                id, request.page(), request.size(), request.getStatus(), request.getEndpointId()));
+        return Result.success(requestLogService.pageByServer(new RequestLogPageQuery(
+                id, request.getPage(), request.getSize(), request.getStatus(), request.getEndpointId())));
     }
 
     @Operation(summary = "查询 Server 的单个请求日志详情")
     @GetMapping("/{id}/requests/{logId}")
     @PreAuthorize("hasAuthority('request_log:list')")
-    public GetRequestLogResponse requestLogDetail(@PathVariable Long id, @PathVariable Long logId) {
-        return new GetRequestLogResponse(requestLogService.getForServer(id, logId));
+    public Result<GetRequestLogResponse> requestLogDetail(@PathVariable Long id, @PathVariable Long logId) {
+        return Result.success(new GetRequestLogResponse(requestLogService.getForServer(id, logId)));
     }
 
     @Operation(summary = "克隆 Server 及其端点与场景")
     @PostMapping("/{id}/clone")
     @PreAuthorize("hasAuthority('server:detail:clone')")
-    public CloneServerResponse clone(@PathVariable Long id,
+    public Result<CloneServerResponse> clone(@PathVariable Long id,
                                      @Valid @ModelAttribute CloneServerRequest request) {
-        return new CloneServerResponse(serverService.clone(id, request.getName()));
+        return Result.success(new CloneServerResponse(serverService.clone(id, request.getName())));
     }
 
     @Operation(summary = "导出 Server 配置")
     @GetMapping("/{id}/export")
     @PreAuthorize("hasAuthority('server:detail:export')")
-    public ExportServerResponse exportConfig(@PathVariable Long id) {
-        return serverService.exportConfig(id);
+    public Result<ExportServerResponse> exportConfig(@PathVariable Long id) {
+        return Result.success(serverService.exportConfig(id));
     }
 
     @Operation(summary = "导入配置创建 Server")
     @PostMapping("/import")
     @PreAuthorize("hasAuthority('server:list:import')")
-    public ImportServerResponse importConfig(
+    public Result<ImportServerResponse> importConfig(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @RequestBody ImportServerRequest request) {
-        return new ImportServerResponse(serverService.importConfig(workspaceId,
-                new ExportServerResponse(request.getServer(), request.getEndpoints())));
+        return Result.success(new ImportServerResponse(serverService.importConfig(workspaceId,
+                new ExportServerResponse(request.getServer(), request.getEndpoints()))));
     }
 }

@@ -1,7 +1,7 @@
 package io.mockx.repository;
 
 import io.mockx.entity.ConversationEntity;
-import io.mockx.enums.ConversationStatus;
+import io.mockx.enums.ConversationStatusEnum;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,6 +44,6 @@ public interface ConversationRepository extends JpaRepository<ConversationEntity
             + "and (:keyword = '' or lower(c.title) like lower(concat('%', :keyword, '%')))")
     Page<ConversationEntity> searchByUserId(@Param("userId") Long userId,
                                             @Param("keyword") String keyword,
-                                            @Param("status") ConversationStatus status,
+                                            @Param("status") ConversationStatusEnum status,
                                             Pageable pageable);
 }

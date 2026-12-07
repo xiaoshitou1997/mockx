@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import io.mockx.common.error.CommonErrorCodeEnum;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -50,7 +51,7 @@ class AgentIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"Use create_endpoint to create exactly one HTTP endpoint named Live Agent Test with method GET and path " + path + ". Do not create any other resources.\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()));
 
         mockMvc.perform(get("/api/conversations/{id}/agent-runs/latest", conversationId)
                         .header(AUTHORIZATION, BEARER_PREFIX + token))

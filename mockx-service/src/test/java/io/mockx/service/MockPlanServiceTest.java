@@ -8,7 +8,7 @@ import io.mockx.dto.llm.GetMockPlanResponse;
 import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
 import io.mockx.entity.MockPlanEntity;
-import io.mockx.enums.AgentRunStatus;
+import io.mockx.enums.AgentRunStatusEnum;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.MockPlanRepository;
 import io.mockx.security.UserPrincipal;
@@ -53,10 +53,10 @@ class MockPlanServiceTest {
         when(agentRunRepository.findFirstByMockPlanIdOrderByIdDesc(9L)).thenReturn(Optional.empty());
         assertThat(service.getOwned(conversation, 9L).getStatus()).isEqualTo(GetMockPlanResponse.STATUS_DRAFT);
 
-        assertThat(derived(service, conversation, run(AgentRunStatus.RUNNING), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_BUILDING);
-        assertThat(derived(service, conversation, run(AgentRunStatus.COMPLETED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_APPLIED);
-        assertThat(derived(service, conversation, run(AgentRunStatus.FAILED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_FAILED);
-        assertThat(derived(service, conversation, run(AgentRunStatus.CANCELLED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_DRAFT);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.RUNNING), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_BUILDING);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.COMPLETED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_APPLIED);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.FAILED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_FAILED);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.CANCELLED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_DRAFT);
     }
 
     private String derived(MockPlanService service, ConversationEntity conversation, AgentRunEntity run,
@@ -75,7 +75,7 @@ class MockPlanServiceTest {
         return entity;
     }
 
-    private static AgentRunEntity run(AgentRunStatus status) {
+    private static AgentRunEntity run(AgentRunStatusEnum status) {
         AgentRunEntity run = new AgentRunEntity();
         run.setStatus(status);
         return run;

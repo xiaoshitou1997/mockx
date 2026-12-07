@@ -15,11 +15,10 @@ import io.mockx.entity.TemplateEndpointEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.entity.TemplateEntity;
 import io.mockx.entity.TemplateSceneEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ResponseMode;
-import io.mockx.enums.TemplateScope;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ResponseModeEnum;
+import io.mockx.enums.TemplateScopeEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -53,6 +52,8 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.TemplateErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class TemplateServiceTest {
@@ -90,7 +91,7 @@ class TemplateServiceTest {
                         null, Collections.emptyList()));
     }
 
-    private TemplateEntity template(long id, String name, Protocol protocol, String category, TemplateScope scope) {
+    private TemplateEntity template(long id, String name, ProtocolEnum protocol, String category, TemplateScopeEnum scope) {
         TemplateEntity t = new TemplateEntity();
         t.setId(id); t.setName(name); t.setProtocol(protocol); t.setCategory(category); t.setScope(scope);
         return t;
@@ -99,22 +100,22 @@ class TemplateServiceTest {
     @Test
     void pageDelegatesFiltersAndPaginationForNonAdmin() {
         authenticate(2L, false);
-        TemplateEntity mine = template(3L, "c", Protocol.HTTP, "web", TemplateScope.USER);
-        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScope.SYSTEM)),
-                eq(TemplateScope.USER), eq(2L), eq("billing"), eq(Protocol.HTTP), eq("web"),
-                eq(TemplateScope.USER), any(Pageable.class)))
+        TemplateEntity mine = template(3L, "c", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER);
+        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
+                eq(TemplateScopeEnum.USER), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP), eq("web"),
+                eq(TemplateScopeEnum.USER), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(mine)));
 
         Page<ListTemplateRow> result = service().page(
-                2, 25, " billing ", Protocol.HTTP, " web ", TemplateScope.USER);
+                2, 25, " billing ", ProtocolEnum.HTTP, " web ", TemplateScopeEnum.USER);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScope.SYSTEM)),
-                eq(TemplateScope.USER), eq(2L), eq("billing"), eq(Protocol.HTTP), eq("web"),
-                eq(TemplateScope.USER), pageable.capture());
-        assertThat(result.getTotal()).isEqualTo(1);
-        assertThat(result.getRows().get(0).getId()).isEqualTo(mine.getId());
-        assertThat(result.getRows().get(0).getName()).isEqualTo(mine.getName());
+        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
+                eq(TemplateScopeEnum.USER), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP), eq("web"),
+                eq(TemplateScopeEnum.USER), pageable.capture());
+        assertThat(result.total()).isEqualTo(1);
+        assertThat(result.rows().get(0).getId()).isEqualTo(mine.getId());
+        assertThat(result.rows().get(0).getName()).isEqualTo(mine.getName());
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
         assertThat(pageable.getValue().getPageSize()).isEqualTo(25);
     }
@@ -122,17 +123,17 @@ class TemplateServiceTest {
     @Test
     void pageUsesSystemOnlyVisibilityForAdmin() {
         authenticate(1L, true);
-        TemplateEntity sys = template(1L, "a", Protocol.HTTP, null, TemplateScope.SYSTEM);
-        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScope.SYSTEM)),
-                eq(TemplateScope.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
+        TemplateEntity sys = template(1L, "a", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM);
+        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
+                eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
         Page<ListTemplateRow> result = service().page(0, 0, null, null, null, null);
 
-        assertThat(result.getRows().size()).isEqualTo(1);
+        assertThat(result.rows().size()).isEqualTo(1);
         ArgumentCaptor<Pageable> normalized = ArgumentCaptor.forClass(Pageable.class);
-        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScope.SYSTEM)),
-                eq(TemplateScope.USER), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
+        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
+                eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
         assertThat(normalized.getValue().getPageNumber()).isEqualTo(0);
         assertThat(normalized.getValue().getPageSize()).isEqualTo(1);
     }
@@ -142,12 +143,12 @@ class TemplateServiceTest {
         when(templateRepository.findById(7L)).thenReturn(Optional.empty());
         ServiceException e = catchThrowableOfType(() -> service().getOrThrow(7L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.TEMPLATE_NOT_FOUND);
+        assertThat(e.getErrorCode()).isEqualTo(TemplateErrorCodeEnum.TEMPLATE_NOT_FOUND);
     }
 
     @Test
     void detailAssemblesEndpointsAndScenes() {
-        TemplateEntity t = template(1L, "t", Protocol.HTTP, null, TemplateScope.SYSTEM);
+        TemplateEntity t = template(1L, "t", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM);
         TemplateEndpointEntity ep = new TemplateEndpointEntity();
         ep.setId(10L); ep.setTemplateId(1L); ep.setName("ep");
         TemplateSceneEntity sc = new TemplateSceneEntity();
@@ -166,11 +167,11 @@ class TemplateServiceTest {
 
     @Test
     void exportTemplateBuildsRoundTripDto() {
-        TemplateEntity t = template(1L, "t", Protocol.HTTP, "web", TemplateScope.SYSTEM);
+        TemplateEntity t = template(1L, "t", ProtocolEnum.HTTP, "web", TemplateScopeEnum.SYSTEM);
         t.setDescription("description");
         t.setPanelsJson("[{\"title\":\"Stats\",\"type\":\"stat\"}]");
         TemplateEndpointEntity ep = new TemplateEndpointEntity();
-        ep.setId(10L); ep.setTemplateId(1L); ep.setName("ep"); ep.setResponseMode(ResponseMode.SCENE);
+        ep.setId(10L); ep.setTemplateId(1L); ep.setName("ep"); ep.setResponseMode(ResponseModeEnum.SCENE);
         TemplateSceneEntity sc = new TemplateSceneEntity();
         sc.setId(100L); sc.setTemplateEndpointId(10L); sc.setName("scene");
         when(templateRepository.findById(1L)).thenReturn(Optional.of(t));
@@ -189,7 +190,7 @@ class TemplateServiceTest {
     @Test
     void instantiateCreatesServerAndEndpoints() {
         authenticate(2L, false);
-        TemplateEntity t = template(1L, "t", Protocol.HTTP, null, TemplateScope.SYSTEM);
+        TemplateEntity t = template(1L, "t", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM);
         t.setHost("0.0.0.0"); t.setPort(8080);
         TemplateEndpointEntity ep = new TemplateEndpointEntity();
         ep.setId(10L); ep.setName("ep"); ep.setRoute(mapOf("path", "/a"));
@@ -218,7 +219,7 @@ class TemplateServiceTest {
     @Test
     void instantiateResolvesPortConflictWithinRange() {
         authenticate(2L, false);
-        TemplateEntity t = template(1L, "t", Protocol.HTTP, null, TemplateScope.SYSTEM);
+        TemplateEntity t = template(1L, "t", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM);
         t.setPort(8080);
         when(templateRepository.findById(1L)).thenReturn(Optional.of(t));
         when(templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(1L)).thenReturn(Collections.emptyList());
@@ -236,7 +237,7 @@ class TemplateServiceTest {
     @Test
     void instantiateThrowsWhenNoPortAvailable() {
         authenticate(2L, false);
-        TemplateEntity t = template(1L, "t", Protocol.HTTP, null, TemplateScope.SYSTEM);
+        TemplateEntity t = template(1L, "t", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM);
         t.setPort(8080);
         when(templateRepository.findById(1L)).thenReturn(Optional.of(t));
         when(templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(1L)).thenReturn(Collections.emptyList());
@@ -254,7 +255,7 @@ class TemplateServiceTest {
 
         ServiceException e = catchThrowableOfType(() -> service().instantiate(1L, 5L, "svc", 9000), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.PORT_IN_USE);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.PORT_IN_USE);
     }
 
     @Test
@@ -268,7 +269,7 @@ class TemplateServiceTest {
         sc.setName("s");
         ep.setScenes(Collections.singletonList(sc));
         dto.setEndpoints(Collections.singletonList(ep));
-        when(templateRepository.findByNameAndScope("imp", TemplateScope.USER)).thenReturn(Optional.empty());
+        when(templateRepository.findByNameAndScope("imp", TemplateScopeEnum.USER)).thenReturn(Optional.empty());
         when(templateRepository.save(any())).thenAnswer(inv -> {
             TemplateEntity t = inv.getArgument(0); t.setId(8L); return t;
         });
@@ -291,40 +292,40 @@ class TemplateServiceTest {
         ServerTemplate dto = new ServerTemplate();
         dto.setName("imp"); dto.setProtocol("COAP");
         dto.setEndpoints(Collections.emptyList());
-        TemplateEntity existed = template(8L, "imp", Protocol.HTTP, null, TemplateScope.USER);
-        when(templateRepository.findByNameAndScope("imp", TemplateScope.USER)).thenReturn(Optional.of(existed));
+        TemplateEntity existed = template(8L, "imp", ProtocolEnum.HTTP, null, TemplateScopeEnum.USER);
+        when(templateRepository.findByNameAndScope("imp", TemplateScopeEnum.USER)).thenReturn(Optional.of(existed));
         when(templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(8L)).thenReturn(Collections.emptyList());
 
         Long id = service().importTemplate(dto);
 
         assertThat(id).isEqualTo(8L);
-        assertThat(existed.getProtocol()).isEqualTo(Protocol.COAP);
-        assertThat(existed.getScope()).isEqualTo(TemplateScope.USER);
+        assertThat(existed.getProtocol()).isEqualTo(ProtocolEnum.COAP);
+        assertThat(existed.getScope()).isEqualTo(TemplateScopeEnum.USER);
     }
 
     @Test
     void deleteRejectsSystemTemplate() {
-        when(templateRepository.findById(1L)).thenReturn(Optional.of(template(1L, "s", Protocol.HTTP, null, TemplateScope.SYSTEM)));
+        when(templateRepository.findById(1L)).thenReturn(Optional.of(template(1L, "s", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM)));
         ServiceException e = catchThrowableOfType(() -> service().delete(1L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SYSTEM_TEMPLATE_CANNOT_DELETE);
+        assertThat(e.getErrorCode()).isEqualTo(TemplateErrorCodeEnum.SYSTEM_TEMPLATE_CANNOT_DELETE);
     }
 
     @Test
     void deleteRejectsNonOwnerUserTemplate() {
         authenticate(9L, false);
-        TemplateEntity t = template(1L, "s", Protocol.HTTP, null, TemplateScope.USER);
+        TemplateEntity t = template(1L, "s", ProtocolEnum.HTTP, null, TemplateScopeEnum.USER);
         t.setUserId(1L);
         when(templateRepository.findById(1L)).thenReturn(Optional.of(t));
         ServiceException e = catchThrowableOfType(() -> service().delete(1L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.TEMPLATE_FORBIDDEN);
+        assertThat(e.getErrorCode()).isEqualTo(TemplateErrorCodeEnum.TEMPLATE_FORBIDDEN);
     }
 
     @Test
     void deleteRemovesOwnedUserTemplate() {
         authenticate(1L, false);
-        TemplateEntity t = template(1L, "s", Protocol.HTTP, null, TemplateScope.USER);
+        TemplateEntity t = template(1L, "s", ProtocolEnum.HTTP, null, TemplateScopeEnum.USER);
         t.setUserId(1L);
         TemplateEndpointEntity ep = new TemplateEndpointEntity();
         ep.setId(10L);
@@ -343,7 +344,7 @@ class TemplateServiceTest {
         ServerTemplate dto = new ServerTemplate();
         dto.setName("builtin"); dto.setProtocol("HTTP");
         dto.setEndpoints(Collections.emptyList());
-        when(templateRepository.findByNameAndScope("builtin", TemplateScope.SYSTEM)).thenReturn(Optional.empty());
+        when(templateRepository.findByNameAndScope("builtin", TemplateScopeEnum.SYSTEM)).thenReturn(Optional.empty());
         when(templateRepository.save(any())).thenAnswer(inv -> {
             TemplateEntity t = inv.getArgument(0); t.setId(1L); return t;
         });

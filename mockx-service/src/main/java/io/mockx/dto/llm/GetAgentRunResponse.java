@@ -13,9 +13,9 @@ import java.util.List;
 public class GetAgentRunResponse {
     @Schema(description = "Agent 运行主键")
     private Long id;
-    @Schema(description = "运行状态，取值同 AgentRunStatus 枚举名：RUNNING/COMPLETED/CANCELLED/FAILED")
+    @Schema(description = "运行状态，取值同 AgentRunStatusEnum 枚举名：RUNNING/COMPLETED/CANCELLED/FAILED")
     private String status;
-    @Schema(description = "运行模式，取值同 AgentMode 枚举名：PLAN/BUILD")
+    @Schema(description = "运行模式，取值同 AgentModeEnum 枚举名：PLAN/BUILD")
     private String mode;
     @Schema(description = "本次运行产出的 Mock 方案主键，未产出方案时为空")
     private Long mockPlanId;

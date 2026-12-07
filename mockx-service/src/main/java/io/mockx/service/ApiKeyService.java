@@ -4,7 +4,6 @@ import io.mockx.dto.apikey.CreateApiKeyResponse;
 import io.mockx.dto.apikey.ListApiKeyRow;
 import io.mockx.entity.ApiKeyEntity;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.ApiKeyRepository;
 import io.mockx.security.SecurityUtils;
 import org.springframework.context.MessageSource;
@@ -18,6 +17,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.stream.Collectors;
+import io.mockx.exception.ApiKeyErrorCodeEnum;
 
 @Service
 public class ApiKeyService {
@@ -72,9 +72,9 @@ public class ApiKeyService {
     @Transactional
     public void revoke(Long id) {
         ApiKeyEntity key = Asserts.notNull(apiKeyRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.API_KEY_NOT_FOUND);
+                ApiKeyErrorCodeEnum.API_KEY_NOT_FOUND);
         Asserts.isTrue(key.getUserId().equals(SecurityUtils.currentUserId()),
-                MockxErrorCodeEnum.API_KEY_FORBIDDEN);
+                ApiKeyErrorCodeEnum.API_KEY_FORBIDDEN);
         key.setActive(false);
         apiKeyRepository.save(key);
     }

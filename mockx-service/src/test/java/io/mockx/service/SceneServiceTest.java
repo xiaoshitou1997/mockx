@@ -14,12 +14,11 @@ import io.mockx.dto.scene.CreateSceneRequest;
 import io.mockx.dto.scene.ListSceneRow;
 import io.mockx.common.web.Page;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
 import io.mockx.repository.SceneRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +40,7 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.SceneErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class SceneServiceTest {
@@ -69,7 +69,7 @@ class SceneServiceTest {
         return e;
     }
 
-    private ServerEntity server(long id, Protocol protocol) {
+    private ServerEntity server(long id, ProtocolEnum protocol) {
         ServerEntity s = new ServerEntity();
         s.setId(id); s.setProtocol(protocol); s.setWorkspaceId(5L);
         return s;
@@ -84,7 +84,7 @@ class SceneServiceTest {
     @Test
     void createForNonHttpServerSkipsSchemaValidation() {
         EndpointEntity endpoint = endpoint(1L, 1L, null, null);
-        ServerEntity server = server(1L, Protocol.SMPP);
+        ServerEntity server = server(1L, ProtocolEnum.SMPP);
         when(endpointService.getWritableOrThrow(1L)).thenReturn(endpoint);
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(serverService.getOrThrow(1L)).thenReturn(server);
@@ -100,13 +100,13 @@ class SceneServiceTest {
         assertThat(view.getId()).isEqualTo(5L);
         assertThat(view.getName()).isEqualTo("sc");
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditAction.CREATE, AuditResourceType.SCENE, 5L, "sc");
+        verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.SCENE, 5L, "sc");
     }
 
     @Test
     void createRejectsDuplicateCondition() {
         EndpointEntity endpoint = endpoint(1L, 1L, null, null);
-        ServerEntity server = server(1L, Protocol.SMPP);
+        ServerEntity server = server(1L, ProtocolEnum.SMPP);
         when(endpointService.getWritableOrThrow(1L)).thenReturn(endpoint);
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(serverService.getOrThrow(1L)).thenReturn(server);
@@ -118,14 +118,14 @@ class SceneServiceTest {
         request.setName("sc"); request.setCondition(mapOf("env", "prod")); request.setResponsePayload(mapOf("p", 1));
         ServiceException e = catchThrowableOfType(() -> service().create(1L, request), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCENE_MATCH_CONFLICT);
+        assertThat(e.getErrorCode()).isEqualTo(SceneErrorCodeEnum.SCENE_MATCH_CONFLICT);
     }
 
     @Test
     void createRejectsUndefinedBodyFieldAgainstSchema() {
         Map<String, Object> requestSchema = bodySchema("name");
         EndpointEntity endpoint = endpoint(1L, 1L, requestSchema, null);
-        ServerEntity server = server(1L, Protocol.HTTP);
+        ServerEntity server = server(1L, ProtocolEnum.HTTP);
         when(endpointService.getWritableOrThrow(1L)).thenReturn(endpoint);
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(serverService.getOrThrow(1L)).thenReturn(server);
@@ -134,14 +134,14 @@ class SceneServiceTest {
         req.setName("bad"); req.setCondition(mapOf("body", mapOf("unknown_field", 1))); req.setResponsePayload(mapOf("body", mapOf()));
         ServiceException e = catchThrowableOfType(() -> service().create(1L, req), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCHEMA_VIOLATION);
+        assertThat(e.getErrorCode()).isEqualTo(SceneErrorCodeEnum.SCHEMA_VIOLATION);
     }
 
     @Test
     void createAllowsSchemaConformingNestedBody() {
         Map<String, Object> requestSchema = bodySchema("name");
         EndpointEntity endpoint = endpoint(1L, 1L, requestSchema, null);
-        ServerEntity server = server(1L, Protocol.HTTP);
+        ServerEntity server = server(1L, ProtocolEnum.HTTP);
         when(endpointService.getWritableOrThrow(1L)).thenReturn(endpoint);
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(serverService.getOrThrow(1L)).thenReturn(server);
@@ -160,7 +160,7 @@ class SceneServiceTest {
         Map<String, Object> requestSchema = new LinkedHashMap<>();
         requestSchema.put("queryParams", Arrays.asList(mapOf("name", "env", "type", "string")));
         EndpointEntity endpoint = endpoint(1L, 1L, requestSchema, null);
-        ServerEntity server = server(1L, Protocol.HTTP);
+        ServerEntity server = server(1L, ProtocolEnum.HTTP);
         when(endpointService.getWritableOrThrow(1L)).thenReturn(endpoint);
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(serverService.getOrThrow(1L)).thenReturn(server);
@@ -169,7 +169,7 @@ class SceneServiceTest {
         req.setName("bad"); req.setCondition(mapOf("query_params", mapOf("bogus", 1))); req.setResponsePayload(mapOf("payload", 1));
         ServiceException e = catchThrowableOfType(() -> service().create(1L, req), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCHEMA_VIOLATION);
+        assertThat(e.getErrorCode()).isEqualTo(SceneErrorCodeEnum.SCHEMA_VIOLATION);
     }
 
     @Test
@@ -177,7 +177,7 @@ class SceneServiceTest {
         when(sceneRepository.findById(7L)).thenReturn(Optional.empty());
         ServiceException e = catchThrowableOfType(() -> service().get(7L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCENE_NOT_FOUND);
+        assertThat(e.getErrorCode()).isEqualTo(SceneErrorCodeEnum.SCENE_NOT_FOUND);
     }
 
     @Test
@@ -185,7 +185,7 @@ class SceneServiceTest {
         SceneEntity scene = new SceneEntity();
         scene.setId(3L); scene.setEndpointId(1L); scene.setName("obsolete");
         EndpointEntity endpoint = endpoint(1L, 1L, null, null);
-        ServerEntity server = server(1L, Protocol.SMPP);
+        ServerEntity server = server(1L, ProtocolEnum.SMPP);
         when(sceneRepository.findById(3L)).thenReturn(Optional.of(scene));
         when(endpointService.getWritableOrThrow(1L)).thenReturn(endpoint);
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
@@ -194,7 +194,7 @@ class SceneServiceTest {
 
         verify(sceneRepository).deleteById(3L);
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditAction.DELETE, AuditResourceType.SCENE, 3L, "obsolete");
+        verify(auditLogService).record(5L, AuditActionEnum.DELETE, AuditResourceTypeEnum.SCENE, 3L, "obsolete");
     }
 
     @Test
@@ -212,7 +212,7 @@ class SceneServiceTest {
 
         Page<ListSceneRow> result = service().pageByEndpoint(1L, 1, 10);
 
-        assertThat(result.getRows().get(0).getPriority()).isEqualTo(50);
+        assertThat(result.rows().get(0).getPriority()).isEqualTo(50);
         verify(sceneRepository).findByEndpointId(1L, pageable);
     }
 

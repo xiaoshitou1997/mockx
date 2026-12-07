@@ -1,7 +1,7 @@
 package io.mockx.protocol.match;
 
 import io.mockx.entity.SceneEntity;
-import io.mockx.enums.MatchResult;
+import io.mockx.enums.MatchResultEnum;
 import io.mockx.util.MatchUtils;
 
 import java.util.ArrayList;
@@ -26,7 +26,7 @@ public final class SceneSelector {
 
         for (SceneEntity scene : ordered) {
             if (MatchUtils.matches(scene.getCondition(), requestPayload)) {
-                return new SceneSelection(scene, MatchResult.MATCHED);
+                return new SceneSelection(scene, MatchResultEnum.MATCHED);
             }
         }
         return SceneSelection.miss();

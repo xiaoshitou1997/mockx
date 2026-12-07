@@ -3,7 +3,6 @@ package io.mockx.service;
 import io.mockx.common.error.ServiceException;
 import io.mockx.dto.apikey.CreateApiKeyResponse;
 import io.mockx.entity.ApiKeyEntity;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.ApiKeyRepository;
 import io.mockx.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +25,7 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.ApiKeyErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class ApiKeyServiceTest {
@@ -97,7 +97,7 @@ class ApiKeyServiceTest {
         ServiceException ex = catchThrowableOfType(() -> service().revoke(99L), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.API_KEY_NOT_FOUND);
+        assertThat(ex.getErrorCode()).isEqualTo(ApiKeyErrorCodeEnum.API_KEY_NOT_FOUND);
     }
 
     @Test
@@ -107,7 +107,7 @@ class ApiKeyServiceTest {
         ServiceException ex = catchThrowableOfType(() -> service().revoke(9L), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.API_KEY_FORBIDDEN);
+        assertThat(ex.getErrorCode()).isEqualTo(ApiKeyErrorCodeEnum.API_KEY_FORBIDDEN);
         verify(apiKeyRepository, never()).save(any());
     }
 

@@ -2,12 +2,10 @@ package io.mockx.controller;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.web.Result;
-import io.mockx.common.web.ResultAdvice;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
 import io.mockx.dto.user.CreateUserRequest;
 import io.mockx.dto.user.ListUserRow;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.security.ApiKeyAuthenticationFilter;
 import io.mockx.security.CsrfOriginGuardFilter;
 import io.mockx.security.JwtAuthenticationFilter;
@@ -62,13 +60,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import io.mockx.exception.UserErrorCodeEnum;
 
 @WebMvcTest(value = UserController.class,
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                 classes = {ApiKeyAuthenticationFilter.class, JwtAuthenticationFilter.class,
                         CsrfOriginGuardFilter.class}))
 @AutoConfigureMockMvc
-@Import({GlobalExceptionHandler.class, ResultAdvice.class, io.mockx.common.i18n.I18nConfig.class, UserControllerSliceTest.SliceConfig.class})
+@Import({GlobalExceptionHandler.class, io.mockx.common.i18n.I18nConfig.class, UserControllerSliceTest.SliceConfig.class})
 class UserControllerSliceTest {
 
     private static final String USER_CREATE = "user:list:create";
@@ -135,7 +134,7 @@ class UserControllerSliceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"\",\"password\":\"secret123\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.code()))
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode()))
                 .andExpect(jsonPath("$.data[0].field").value("username"))
                 .andExpect(jsonPath("$.data[0].message").isNotEmpty());
 
@@ -148,7 +147,7 @@ class UserControllerSliceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"bob\",\"password\":\"12345\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.code()))
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode()))
                 .andExpect(jsonPath("$.data[0].field").value("password"));
 
         verify(userService, never()).create(any());
@@ -175,7 +174,7 @@ class UserControllerSliceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"bob\",\"password\":\"secret123\",\"name\":\"Bob\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
                 .andExpect(jsonPath("$.message").isNotEmpty())
                 .andExpect(jsonPath("$.data.user.username").value("bob"));
     }
@@ -186,7 +185,7 @@ class UserControllerSliceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{not-json"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.code()));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode()));
 
         verify(userService, never()).update(eq(7L), any());
     }
@@ -195,7 +194,7 @@ class UserControllerSliceTest {
     void unknownStatusFilterIsRejectedByBinding() throws Exception {
         mvc().perform(get("/api/users").with(withAuthorities(USER_CREATE)).param("status", "NOT_A_STATUS"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.code()));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode()));
 
         verify(userService, never()).page(anyLong(), anyLong(), any(), any());
     }
@@ -204,7 +203,7 @@ class UserControllerSliceTest {
     void oversizedPageSizeIsRejectedByBinding() throws Exception {
         mvc().perform(get("/api/users").with(withAuthorities(USER_CREATE)).param("size", "1000"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.code()))
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode()))
                 .andExpect(jsonPath("$.data[0].field").value("size"));
 
         verify(userService, never()).page(anyLong(), anyLong(), any(), any());
@@ -220,14 +219,15 @@ class UserControllerSliceTest {
         when(violation.getMessage()).thenReturn("页码不能小于 1");
 
         StaticMessageSource messageSource = new StaticMessageSource();
-        messageSource.addMessage(CommonErrorCodeEnum.COMMON_PARAM_INVALID.messageKey(),
+        messageSource.addMessage(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getMessage(),
                 java.util.Locale.SIMPLIFIED_CHINESE, "参数校验失败");
-        var response = new GlobalExceptionHandler(messageSource, emptyResolvers())
-                .handleConstraintViolation(new jakarta.validation.ConstraintViolationException(Set.of(violation)));
+        var servletResponse = new org.springframework.mock.web.MockHttpServletResponse();
+        var body = new GlobalExceptionHandler(messageSource, emptyResolvers())
+                .handleConstraintViolation(servletResponse, new jakarta.validation.ConstraintViolationException(Set.of(violation)));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(400);
-        assertThat(response.getBody().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_PARAM_INVALID.code());
-        assertThat(response.getBody().getData().get(0).getField()).isEqualTo("page.page");
+        assertThat(servletResponse.getStatus()).isEqualTo(400);
+        assertThat(body.code()).isEqualTo(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode());
+        assertThat(body.data().get(0).field()).isEqualTo("page.page");
     }
 
     private static ObjectProvider<UnreadableBodyCodeResolver> emptyResolvers() {
@@ -240,13 +240,13 @@ class UserControllerSliceTest {
     @Test
     void serviceBusinessFailureMapsToItsErrorCode() throws Exception {
         when(userService.create(any(CreateUserRequest.class)))
-                .thenThrow(new io.mockx.common.error.ServiceException(MockxErrorCodeEnum.USERNAME_EXISTS));
+                .thenThrow(new io.mockx.common.error.ServiceException(UserErrorCodeEnum.USERNAME_EXISTS));
 
         mvc().perform(post("/api/users").with(withAuthorities(USER_CREATE))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"bob\",\"password\":\"secret123\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(MockxErrorCodeEnum.USERNAME_EXISTS.code()));
+                .andExpect(jsonPath("$.code").value(UserErrorCodeEnum.USERNAME_EXISTS.getCode()));
     }
 
     @Test
@@ -255,7 +255,7 @@ class UserControllerSliceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"bob\",\"password\":\"secret123\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.code()));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.getCode()));
 
         verify(userService, never()).create(any());
     }

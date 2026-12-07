@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -30,5 +30,5 @@ public class UserEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
-    private UserStatus status;
+    private UserStatusEnum status;
 }

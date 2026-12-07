@@ -1,13 +1,13 @@
 package io.mockx.protocol.coap;
 
 import io.mockx.common.web.RequestContext;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.AbstractProtocolServer;
 import io.mockx.protocol.fault.FaultInjection;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.response.ResponseResolution;
 import io.mockx.util.JsonUtils;
 import org.eclipse.californium.core.CoapResource;
@@ -158,20 +158,20 @@ public class CoapProtocolServer extends AbstractProtocolServer {
             } catch (IllegalArgumentException e) {
                 exchange.respond(CoAP.ResponseCode.BAD_REQUEST);
                 record(traceId, endpointId, null, request, response(400, null),
-                        RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                        RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
                 return;
             }
             try {
                 if (endpoint == null) {
                     exchange.respond(CoAP.ResponseCode.NOT_FOUND);
-                    record(traceId, null, null, request, response(404, null), RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
+                    record(traceId, null, null, request, response(404, null), RequestLogStatusEnum.ENDPOINT_MISS, null, startedNanos);
                     return;
                 }
-                ResponseResolution resolution = responseResolver.resolve(Protocol.COAP, endpoint,
+                ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.COAP, endpoint,
                         endpointRegistry.scenesOf(endpointId), request);
                 if (!resolution.hasResponse()) {
                     exchange.respond(CoAP.ResponseCode.NOT_FOUND);
-                    record(traceId, endpointId, null, request, response(404, null), RequestLogStatus.SCENE_MISS, null, startedNanos);
+                    record(traceId, endpointId, null, request, response(404, null), RequestLogStatusEnum.SCENE_MISS, null, startedNanos);
                     return;
                 }
                 sceneId = resolution.getSceneId();
@@ -183,16 +183,16 @@ public class CoapProtocolServer extends AbstractProtocolServer {
                 }
                 if (fault != null) {
                     exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR);
-                    record(traceId, endpointId, sceneId, request, payload, RequestLogStatus.MATCHED, "fault:" + fault, startedNanos);
+                    record(traceId, endpointId, sceneId, request, payload, RequestLogStatusEnum.MATCHED, "fault:" + fault, startedNanos);
                     return;
                 }
                 exchange.respond(responseCode(payload), body(payload), MediaTypeRegistry.APPLICATION_JSON);
                 scheduleObserveNotifications(payload);
-                record(traceId, endpointId, sceneId, request, payload, RequestLogStatus.MATCHED, null, startedNanos);
+                record(traceId, endpointId, sceneId, request, payload, RequestLogStatusEnum.MATCHED, null, startedNanos);
             } catch (Exception e) {
                 log.error("CoAP mock request failed: path={}, traceId={}", path, traceId, e);
                 exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR);
-                record(traceId, endpointId, sceneId, request, response(500, null), RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                record(traceId, endpointId, sceneId, request, response(500, null), RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
             }
         }
 
@@ -271,8 +271,8 @@ public class CoapProtocolServer extends AbstractProtocolServer {
     }
 
     private void record(String traceId, Long endpointId, Long sceneId, Map<String, Object> request,
-                        Map<String, Object> response, RequestLogStatus status, String error, long startedNanos) {
-        requestLogSink.record(new RequestLogEvent(traceId, server.getId(), endpointId, sceneId, Protocol.COAP, request,
+                        Map<String, Object> response, RequestLogStatusEnum status, String error, long startedNanos) {
+        requestLogSink.record(new RequestLogEvent(traceId, server.getId(), endpointId, sceneId, ProtocolEnum.COAP, request,
                 response, status, error, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
     }
 }

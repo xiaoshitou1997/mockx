@@ -1,11 +1,11 @@
 package io.mockx.protocol.snmp;
 
 import java.nio.charset.StandardCharsets;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,8 +78,8 @@ class SnmpCommandResponderTest {
         assertThat(resp.getType()).isEqualTo(PDU.RESPONSE);
         assertThat(resp.get(0).getVariable().toString()).isEqualTo("MockX");
         assertThat(logs).isNotNull();
-        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
-        assertThat(logs.get(logs.size() - 1).getProtocol()).isEqualTo(Protocol.SNMP);
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatusEnum.MATCHED);
+        assertThat(logs.get(logs.size() - 1).getProtocol()).isEqualTo(ProtocolEnum.SNMP);
     }
 
     @Test
@@ -92,7 +92,7 @@ class SnmpCommandResponderTest {
 
         responder.processPdu(event(pdu, SnmpConstants.version2c));
 
-        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.ENDPOINT_MISS);
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatusEnum.ENDPOINT_MISS);
     }
 
     @Test
@@ -105,7 +105,7 @@ class SnmpCommandResponderTest {
 
         responder.processPdu(event(pdu, SnmpConstants.version2c));
 
-        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.SCENE_MISS);
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatusEnum.SCENE_MISS);
     }
 
     @Test
@@ -138,7 +138,7 @@ class SnmpCommandResponderTest {
 
         responder.processPdu(event(pdu, SnmpConstants.version2c));
 
-        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatusEnum.MATCHED);
     }
 
     @Test

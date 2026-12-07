@@ -1,5 +1,7 @@
 package io.mockx.common.error;
 
+import java.util.Collection;
+
 public final class Asserts {
 
     private Asserts() {
@@ -11,14 +13,14 @@ public final class Asserts {
         }
     }
 
-    public static <T> T notNull(T obj, ErrorCode errorCode, Object... args) {
-        if (obj == null) {
+    public static <T> T notNull(T value, ErrorCode errorCode, Object... args) {
+        if (value == null) {
             throw new ServiceException(errorCode, args);
         }
-        return obj;
+        return value;
     }
 
-    public static <T> java.util.Collection<T> notEmpty(java.util.Collection<T> collection, ErrorCode errorCode, Object... args) {
+    public static <T> Collection<T> notEmpty(Collection<T> collection, ErrorCode errorCode, Object... args) {
         if (collection == null || collection.isEmpty()) {
             throw new ServiceException(errorCode, args);
         }

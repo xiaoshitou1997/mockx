@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.MessageRole;
+import io.mockx.enums.MessageRoleEnum;
 import io.mockx.persistence.MessageRoleConverter;
 import jakarta.persistence.Convert;
 
@@ -33,7 +33,7 @@ public class ConversationMessageEntity extends BaseEntity {
 
     @Convert(converter = MessageRoleConverter.class)
     @Column(name = "role", nullable = false, length = 16)
-    private MessageRole role;
+    private MessageRoleEnum role;
 
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "content", nullable = false)

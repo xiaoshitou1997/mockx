@@ -1,8 +1,8 @@
 package io.mockx.repository;
 
 import io.mockx.entity.TemplateEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.TemplateScope;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.TemplateScopeEnum;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,19 +16,19 @@ public interface TemplateRepository extends JpaRepository<TemplateEntity, Long> 
 
     int MAX_TEMPLATE_ROWS = 200;
 
-    List<TemplateEntity> findByScope(TemplateScope scope);
+    List<TemplateEntity> findByScope(TemplateScopeEnum scope);
 
-    List<TemplateEntity> findTop200ByScope(TemplateScope scope);
+    List<TemplateEntity> findTop200ByScope(TemplateScopeEnum scope);
 
-    List<TemplateEntity> findByScopeAndWorkspaceId(TemplateScope scope, Long workspaceId);
+    List<TemplateEntity> findByScopeAndWorkspaceId(TemplateScopeEnum scope, Long workspaceId);
 
-    List<TemplateEntity> findTop200ByScopeAndWorkspaceId(TemplateScope scope, Long workspaceId);
+    List<TemplateEntity> findTop200ByScopeAndWorkspaceId(TemplateScopeEnum scope, Long workspaceId);
 
-    List<TemplateEntity> findByScopeAndUserId(TemplateScope scope, Long userId);
+    List<TemplateEntity> findByScopeAndUserId(TemplateScopeEnum scope, Long userId);
 
-    List<TemplateEntity> findTop200ByScopeAndUserId(TemplateScope scope, Long userId);
+    List<TemplateEntity> findTop200ByScopeAndUserId(TemplateScopeEnum scope, Long userId);
 
-    Optional<TemplateEntity> findByNameAndScope(String name, TemplateScope scope);
+    Optional<TemplateEntity> findByNameAndScope(String name, TemplateScopeEnum scope);
 
     @Query("SELECT t FROM TemplateEntity t "
             + "WHERE (t.scope IN :sharedScopes OR (t.scope = :ownedScope AND t.userId = :userId)) "
@@ -37,12 +37,12 @@ public interface TemplateRepository extends JpaRepository<TemplateEntity, Long> 
             + "AND (:protocol IS NULL OR t.protocol = :protocol) "
             + "AND (:category IS NULL OR LOWER(t.category) = LOWER(:category)) "
             + "AND (:scope IS NULL OR t.scope = :scope)")
-    Page<TemplateEntity> findPage(@Param("sharedScopes") List<TemplateScope> sharedScopes,
-                                  @Param("ownedScope") TemplateScope ownedScope,
+    Page<TemplateEntity> findPage(@Param("sharedScopes") List<TemplateScopeEnum> sharedScopes,
+                                  @Param("ownedScope") TemplateScopeEnum ownedScope,
                                   @Param("userId") Long userId,
                                   @Param("keyword") String keyword,
-                                  @Param("protocol") Protocol protocol,
+                                  @Param("protocol") ProtocolEnum protocol,
                                   @Param("category") String category,
-                                  @Param("scope") TemplateScope scope,
+                                  @Param("scope") TemplateScopeEnum scope,
                                   Pageable pageable);
 }

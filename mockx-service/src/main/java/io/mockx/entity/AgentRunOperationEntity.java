@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.AgentRunOperationStatus;
+import io.mockx.enums.AgentRunOperationStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -40,7 +40,7 @@ public class AgentRunOperationEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
-    private AgentRunOperationStatus status;
+    private AgentRunOperationStatusEnum status;
 
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "result", nullable = false)

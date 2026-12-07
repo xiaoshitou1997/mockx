@@ -5,7 +5,7 @@ import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.snmp.SnmpProtocolServer;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import org.junit.jupiter.api.Test;
 import org.snmp4j.CommunityTarget;
 import org.snmp4j.PDU;
@@ -60,7 +60,7 @@ class SnmpMockLoopTest {
             String value = event.getResponse().get(0).getVariable().toString();
             assertThat(value).isEqualTo("MockX SNMP Agent");
             assertThat(requestLog.get()).isNotNull();
-            assertThat(requestLog.get().getStatus()).isEqualTo(RequestLogStatus.MATCHED);
+            assertThat(requestLog.get().getStatus()).isEqualTo(RequestLogStatusEnum.MATCHED);
         } finally {
             snmp.close();
             server.stop();

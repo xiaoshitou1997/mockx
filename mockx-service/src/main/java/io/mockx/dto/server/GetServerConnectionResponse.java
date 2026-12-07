@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public class GetServerConnectionResponse {
-    @Schema(description = "协议名称，取值为 Protocol 枚举名，如 HTTP、SNMP、DIAMETER")
+    @Schema(description = "协议名称，取值为 ProtocolEnum 枚举名，如 HTTP、SNMP、DIAMETER")
     private String protocol;
     @Schema(description = "对外可访问的主机地址（内网地址已按公网入口改写）")
     private String host;

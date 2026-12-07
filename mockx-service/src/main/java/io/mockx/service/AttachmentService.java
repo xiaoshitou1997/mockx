@@ -4,10 +4,9 @@ import io.mockx.dto.llm.ListAttachmentRow;
 import io.mockx.dto.llm.CreateAttachmentRequest;
 import io.mockx.dto.llm.ListUserAttachmentRow;
 import io.mockx.entity.AttachmentEntity;
-import io.mockx.enums.AttachmentParseStatus;
+import io.mockx.enums.AttachmentParseStatusEnum;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AttachmentRepository;
 import io.mockx.security.SecurityUtils;
 import org.slf4j.Logger;
@@ -24,6 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import io.mockx.exception.AttachmentErrorCodeEnum;
 
 @Service
 public class AttachmentService {
@@ -90,7 +90,7 @@ public class AttachmentService {
     private ListAttachmentRow upload(AttachmentUploadRequest request) {
         MultipartFile file = request.files().get(0);
         Asserts.isTrue(file != null && !file.isEmpty() && file.getSize() <= MAX_UPLOAD_BYTES,
-                MockxErrorCodeEnum.ATTACHMENT_SIZE_LIMIT);
+                AttachmentErrorCodeEnum.ATTACHMENT_SIZE_LIMIT);
         String name = file.getOriginalFilename() == null ? DEFAULT_FILE_NAME : file.getOriginalFilename();
         String contentType = file.getContentType() == null ? DEFAULT_CONTENT_TYPE : file.getContentType();
         String objectKey = objectKey(request.serverId(), name);
@@ -112,7 +112,7 @@ public class AttachmentService {
                 s3CompatibleClient.remove(objectKey);
             }
             log.error("Attachment upload failed: name={}, objectKey={}", name, objectKey, e);
-            throw new ServiceException(MockxErrorCodeEnum.ATTACHMENT_UPLOAD_FAILED, objectKey);
+            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_UPLOAD_FAILED, objectKey);
         }
     }
 
@@ -127,9 +127,9 @@ public class AttachmentService {
         entity.setObjectKey(objectKey);
         entity.setContentType(contentType);
         entity.setSizeBytes((long) bytes.length);
-        entity.setParseStatus(AttachmentParseStatus.PARSING);
+        entity.setParseStatus(AttachmentParseStatusEnum.PARSING);
         entity.setParsedText(attachmentParserService.parse(contentType, name, bytes));
-        entity.setParseStatus(AttachmentParseStatus.READY);
+        entity.setParseStatus(AttachmentParseStatusEnum.READY);
         return entity;
     }
 
@@ -194,9 +194,9 @@ public class AttachmentService {
     @Transactional(readOnly = true)
     public AttachmentEntity currentUserAttachment(Long id) {
         AttachmentEntity attachment = Asserts.notNull(attachmentRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.ATTACHMENT_NOT_FOUND);
+                AttachmentErrorCodeEnum.ATTACHMENT_NOT_FOUND);
         Asserts.isTrue(SecurityUtils.currentUserId().equals(attachment.getUserId()),
-                MockxErrorCodeEnum.ATTACHMENT_FORBIDDEN);
+                AttachmentErrorCodeEnum.ATTACHMENT_FORBIDDEN);
         return attachment;
     }
 

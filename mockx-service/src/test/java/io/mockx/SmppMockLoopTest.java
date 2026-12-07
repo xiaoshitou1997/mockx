@@ -4,7 +4,7 @@ import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.smpp.SmppProtocol;
 import io.mockx.protocol.smpp.SmppMessageCodec;
 import io.mockx.protocol.smpp.SmppPdu;
@@ -73,7 +73,7 @@ class SmppMockLoopTest {
 
             write(output, SmppTestPdus.empty(SmppProtocol.ENQUIRE_LINK, 3));
             assertThat(read(input).getCommandId()).isEqualTo(SmppProtocol.responseId(SmppProtocol.ENQUIRE_LINK));
-            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "submit_sm".equals(log.getRequestPayload().get("command_id")))).isTrue();
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatusEnum.MATCHED && "submit_sm".equals(log.getRequestPayload().get("command_id")))).isTrue();
         } finally {
             server.stop();
         }

@@ -2,7 +2,7 @@ package io.mockx.config;
 
 import org.springframework.data.domain.PageRequest;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.repository.ServerRepository;
 import io.mockx.service.ServerManager;
 import org.slf4j.Logger;
@@ -28,7 +28,7 @@ public class ServerStartupInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        List<ServerEntity> servers = serverRepository.findByUserAndStatus(null, ServerStatus.RUNNING,
+        List<ServerEntity> servers = serverRepository.findByUserAndStatus(null, ServerStatusEnum.RUNNING,
                 PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS)).getContent();
         int success = 0;
         int failed = 0;

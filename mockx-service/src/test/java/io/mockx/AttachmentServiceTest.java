@@ -1,7 +1,7 @@
 package io.mockx;
 
 import io.mockx.entity.AttachmentEntity;
-import io.mockx.enums.AttachmentParseStatus;
+import io.mockx.enums.AttachmentParseStatusEnum;
 import io.mockx.repository.AttachmentRepository;
 import io.mockx.security.UserPrincipal;
 import io.mockx.service.AttachmentParserService;
@@ -42,14 +42,14 @@ class AttachmentServiceTest {
         attachment.setId(2L);
         attachment.setServerId(4L);
         attachment.setName("reference.pdf");
-        attachment.setParseStatus(AttachmentParseStatus.READY);
+        attachment.setParseStatus(AttachmentParseStatusEnum.READY);
         when(attachmentRepository.findTop200ByUserIdOrderByIdDesc(3L)).thenReturn(Collections.singletonList(attachment));
         when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
         AttachmentService service = new AttachmentService(attachmentRepository, serverService,
                 mock(S3CompatibleClient.class), mock(AttachmentParserService.class), txService(attachmentRepository));
 
-        assertThat(service.listUserAttachments().get(0).getParseStatus()).isEqualTo(AttachmentParseStatus.READY);
+        assertThat(service.listUserAttachments().get(0).getParseStatus()).isEqualTo(AttachmentParseStatusEnum.READY);
         verify(attachmentRepository).findTop200ByUserIdOrderByIdDesc(3L);
     }
 

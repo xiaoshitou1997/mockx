@@ -4,7 +4,7 @@ import io.mockx.dto.llm.MockPlan;
 import io.mockx.dto.llm.MockPlanEndpoint;
 import io.mockx.dto.llm.MockPlanScene;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ServerStatusEnum;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.HttpMethod;
@@ -24,7 +24,7 @@ class MockPlanValidatorTest {
     @Test
     void validateReturnsNotRunWithoutSendingRequests() {
         ServerEntity server = new ServerEntity();
-        server.setStatus(ServerStatus.STOPPED);
+        server.setStatus(ServerStatusEnum.STOPPED);
         RestClient.Builder builder = mock(RestClient.Builder.class);
         MockPlanValidator validator = new MockPlanValidator(builder, mock(EndpointService.class));
 
@@ -47,7 +47,7 @@ class MockPlanValidatorTest {
         RestClient.Builder builder = mock(RestClient.Builder.class);
         Mockito.when(builder.build()).thenReturn(restClient);
         ServerEntity server = new ServerEntity();
-        server.setStatus(ServerStatus.RUNNING);
+        server.setStatus(ServerStatusEnum.RUNNING);
         server.setHost("127.0.0.1");
         server.setPort(9876);
         MockPlanScene scene = new MockPlanScene("success", "SUCCESS", Collections.emptyMap(), Collections.emptyMap(), 0,

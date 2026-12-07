@@ -1,7 +1,7 @@
 package io.mockx.repository;
 
 import io.mockx.dto.dashboard.DashboardLogItem;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.entity.RequestLogEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,7 +21,7 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
                                                                                               Pageable pageable);
 
     Page<RequestLogEntity> findByServerIdAndStatusOrderByCreatedAtDesc(
-            Long serverId, RequestLogStatus status, Pageable pageable);
+            Long serverId, RequestLogStatusEnum status, Pageable pageable);
 
     Page<RequestLogEntity> findByServerIdAndEndpointIdOrderByCreatedAtDesc(
             Long serverId, Long endpointId, Pageable pageable);
@@ -38,7 +38,7 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     long countSinceByServerId(@Param("serverId") Long serverId, @Param("since") Instant since);
 
     @Query("select count(l) from RequestLogEntity l where l.createdAt >= :since and l.serverId = :serverId and l.status = :status")
-    long countSinceByServerIdAndStatus(@Param("serverId") Long serverId, @Param("since") Instant since, @Param("status") RequestLogStatus status);
+    long countSinceByServerIdAndStatus(@Param("serverId") Long serverId, @Param("since") Instant since, @Param("status") RequestLogStatusEnum status);
 
     @Query("select l from RequestLogEntity l where l.serverId = :serverId order by l.id desc")
     List<RequestLogEntity> findRecentByServerId(@Param("serverId") Long serverId, Pageable pageable);
@@ -48,18 +48,18 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
                                                      @Param("since") Instant since,
                                                      Pageable pageable);
 
-    long countByStatus(RequestLogStatus status);
+    long countByStatus(RequestLogStatusEnum status);
 
     long countByServerId(Long serverId);
 
-    long countByServerIdAndStatus(Long serverId, RequestLogStatus status);
+    long countByServerIdAndStatus(Long serverId, RequestLogStatusEnum status);
 
     @Query("select max(l.createdAt) from RequestLogEntity l where l.serverId = :serverId")
     Instant findLatestByServerId(@Param("serverId") Long serverId);
 
     long countByEndpointId(Long endpointId);
 
-    long countByEndpointIdAndStatus(Long endpointId, RequestLogStatus status);
+    long countByEndpointIdAndStatus(Long endpointId, RequestLogStatusEnum status);
 
     @Query("select max(l.createdAt) from RequestLogEntity l where l.endpointId = :endpointId")
     Instant findLatestByEndpointId(@Param("endpointId") Long endpointId);
@@ -69,7 +69,7 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
 
     @Query("select count(l) from RequestLogEntity l where l.status = :status and l.workspaceId = :workspaceId")
     long countByWorkspaceIdAndStatus(@Param("workspaceId") Long workspaceId,
-                                     @Param("status") RequestLogStatus status);
+                                     @Param("status") RequestLogStatusEnum status);
 
     @Query("select max(l.createdAt) from RequestLogEntity l where l.workspaceId = :workspaceId")
     Instant findLatestByWorkspaceId(@Param("workspaceId") Long workspaceId);
@@ -93,7 +93,7 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
 
     @Query("select count(l) from RequestLogEntity l where l.status = :status and l.serverId in "
             + "(select s.id from ServerEntity s where s.userId = :userId)")
-    long countByUserIdAndStatus(@Param("userId") Long userId, @Param("status") RequestLogStatus status);
+    long countByUserIdAndStatus(@Param("userId") Long userId, @Param("status") RequestLogStatusEnum status);
 
     @Query("select max(l.createdAt) from RequestLogEntity l where l.serverId in "
             + "(select s.id from ServerEntity s where s.userId = :userId)")

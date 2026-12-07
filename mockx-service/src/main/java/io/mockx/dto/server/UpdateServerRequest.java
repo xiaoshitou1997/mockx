@@ -1,7 +1,7 @@
 package io.mockx.dto.server;
 
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerEnvironment;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ServerEnvironmentEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -23,11 +23,11 @@ public class UpdateServerRequest {
     @Schema(description = "Server 用途说明，传空值表示清除")
     private String description;
     @Schema(description = "所属环境：DEVELOPMENT/TEST/STAGING/PRODUCTION")
-    private ServerEnvironment environment;
+    private ServerEnvironmentEnum environment;
     @Schema(description = "标签列表，整体覆盖原有标签")
     private List<String> tags;
     @Schema(description = "协议类型，运行中修改会触发重启")
-    private Protocol protocol;
+    private ProtocolEnum protocol;
     @Schema(description = "监听主机地址，运行中修改会触发重启")
     private String host;
     @Schema(description = "监听端口，取值 1-65535，运行中修改会触发重启")

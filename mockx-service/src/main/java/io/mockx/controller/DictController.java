@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.dict.DictItem;
 import io.mockx.service.DictService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,7 +23,7 @@ public class DictController {
 
     @Operation(summary = "按枚举域名查询字典选项")
     @GetMapping("/{enumName}")
-    public List<DictItem> values(@PathVariable String enumName) {
-        return dictService.values(enumName);
+    public Result<List<DictItem>> values(@PathVariable String enumName) {
+        return Result.success(dictService.values(enumName));
     }
 }

@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.health.GetHealthResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.boot.availability.ApplicationAvailability;
@@ -20,8 +21,8 @@ public class HealthController {
 
     @Operation(summary = "查询应用存活状态")
     @GetMapping
-    public GetHealthResponse health() {
+    public Result<GetHealthResponse> health() {
         LivenessState state = availability.getLivenessState();
-        return new GetHealthResponse(state == LivenessState.CORRECT ? "UP" : "DOWN");
+        return Result.success(new GetHealthResponse(state == LivenessState.CORRECT ? "UP" : "DOWN"));
     }
 }

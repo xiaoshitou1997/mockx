@@ -2,7 +2,7 @@ package io.mockx.security;
 
 import io.mockx.config.AppProperties;
 import io.mockx.config.JwtProperties;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -58,7 +58,7 @@ public class OidcLoginSuccessHandler implements AuthenticationSuccessHandler {
         }
         String username = "oidc_" + sub;
         var user = userService.findByUsername(username);
-        if (user == null || user.getStatus() == UserStatus.DISABLED) {
+        if (user == null || user.getStatus() == UserStatusEnum.DISABLED) {
             response.sendRedirect(appBaseUrl + "/oidc-callback?error="
                     + URLEncoder.encode("disabled", StandardCharsets.UTF_8));
             return;

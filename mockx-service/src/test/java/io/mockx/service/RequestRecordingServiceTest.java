@@ -1,12 +1,11 @@
 package io.mockx.service;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.dto.requestlog.RecordRequestResponse;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.RequestLogEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.repository.SceneRepository;
@@ -26,6 +25,7 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.RequestLogErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class RequestRecordingServiceTest {
@@ -40,7 +40,7 @@ class RequestRecordingServiceTest {
         return new RequestRecordingService(requestLogRepository, endpointRepository, sceneRepository, serverService, serverManager);
     }
 
-    private RequestLogEntity log(Map<String, Object> payload, Protocol protocol, long serverId) {
+    private RequestLogEntity log(Map<String, Object> payload, ProtocolEnum protocol, long serverId) {
         RequestLogEntity log = new RequestLogEntity();
         log.setId(11L); log.setServerId(serverId); log.setProtocol(protocol);
         log.setRequestPayload(payload);
@@ -59,7 +59,7 @@ class RequestRecordingServiceTest {
     @Test
     void recordUsesExistingEndpoint() {
         Map<String, Object> route = mapOf("method", "POST", "path", "/api/x");
-        RequestLogEntity log = log(payloadWithRoute(), Protocol.HTTP, 1L);
+        RequestLogEntity log = log(payloadWithRoute(), ProtocolEnum.HTTP, 1L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
         EndpointEntity existing = new EndpointEntity();
@@ -76,7 +76,7 @@ class RequestRecordingServiceTest {
 
     @Test
     void recordCreatesEndpointWhenRouteMissing() {
-        RequestLogEntity log = log(payloadWithRoute(), Protocol.HTTP, 1L);
+        RequestLogEntity log = log(payloadWithRoute(), ProtocolEnum.HTTP, 1L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
@@ -96,18 +96,18 @@ class RequestRecordingServiceTest {
 
     @Test
     void recordThrowsWhenLogServerMismatch() {
-        RequestLogEntity log = log(payloadWithRoute(), Protocol.HTTP, 2L);
+        RequestLogEntity log = log(payloadWithRoute(), ProtocolEnum.HTTP, 2L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
         ServiceException e = catchThrowableOfType(() -> service().record(1L, 11L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ONLY_RECORD_OWN_SERVER);
+        assertThat(e.getErrorCode()).isEqualTo(RequestLogErrorCodeEnum.ONLY_RECORD_OWN_SERVER);
     }
 
     @Test
     void recordAcceptsNonHttpProtocols() {
         Map<String, Object> route = mapOf("command_id", "submit_sm");
-        RequestLogEntity smppLog = log(mapOf("route", route, "body", mapOf("temp", 22)), Protocol.SMPP, 1L);
+        RequestLogEntity smppLog = log(mapOf("route", route, "body", mapOf("temp", 22)), ProtocolEnum.SMPP, 1L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(smppLog));
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
@@ -125,12 +125,12 @@ class RequestRecordingServiceTest {
 
     @Test
     void recordThrowsWhenRouteMissingInPayload() {
-        RequestLogEntity log = log(mapOf("body", "x"), Protocol.HTTP, 1L);
+        RequestLogEntity log = log(mapOf("body", "x"), ProtocolEnum.HTTP, 1L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
         ServiceException e = catchThrowableOfType(() -> service().record(1L, 11L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.NO_RECORDABLE_ROUTE);
+        assertThat(e.getErrorCode()).isEqualTo(RequestLogErrorCodeEnum.NO_RECORDABLE_ROUTE);
     }
 
     @Test
@@ -139,12 +139,12 @@ class RequestRecordingServiceTest {
         when(requestLogRepository.findById(99L)).thenReturn(Optional.empty());
         ServiceException e = catchThrowableOfType(() -> service().record(1L, 99L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
+        assertThat(e.getErrorCode()).isEqualTo(RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
     @Test
     void recordBuildsConditionWithQueryAndBody() {
-        RequestLogEntity log = log(payloadWithRoute(), Protocol.HTTP, 1L);
+        RequestLogEntity log = log(payloadWithRoute(), ProtocolEnum.HTTP, 1L);
         when(serverService.getWritableOrThrow(1L)).thenReturn(null);
         when(requestLogRepository.findById(11L)).thenReturn(Optional.of(log));
         EndpointEntity existing = new EndpointEntity();

@@ -1,7 +1,7 @@
 package io.mockx.repository;
 
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ServerStatusEnum;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,25 +35,25 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
     @Query("select s from ServerEntity s "
             + "where (:workspaceId is null or s.workspaceId = :workspaceId) "
             + "and (:status is null or s.status = :status)")
-    List<ServerEntity> findByUserAndStatus(@Param("workspaceId") Long workspaceId, @Param("status") ServerStatus status);
+    List<ServerEntity> findByUserAndStatus(@Param("workspaceId") Long workspaceId, @Param("status") ServerStatusEnum status);
 
     @Query("select s from ServerEntity s "
             + "where (:workspaceId is null or s.workspaceId = :workspaceId) "
             + "and (:status is null or s.status = :status)")
     Page<ServerEntity> findByUserAndStatus(@Param("workspaceId") Long workspaceId,
-                                           @Param("status") ServerStatus status,
+                                           @Param("status") ServerStatusEnum status,
                                            Pageable pageable);
 
     @Query("select s from ServerEntity s "
             + "where s.userId = :userId "
             + "and (:status is null or s.status = :status)")
-    List<ServerEntity> findByOwnerUserIdAndStatus(@Param("userId") Long userId, @Param("status") ServerStatus status);
+    List<ServerEntity> findByOwnerUserIdAndStatus(@Param("userId") Long userId, @Param("status") ServerStatusEnum status);
 
     @Query("select s from ServerEntity s "
             + "where s.userId = :userId "
             + "and (:status is null or s.status = :status)")
     Page<ServerEntity> findByOwnerUserIdAndStatus(@Param("userId") Long userId,
-                                                   @Param("status") ServerStatus status,
+                                                   @Param("status") ServerStatusEnum status,
                                                    Pageable pageable);
 
     @Query("select count(s) from ServerEntity s "
@@ -93,20 +93,20 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
                                 @Param("keyword") String keyword,
                                 Pageable pageable);
 
-    long countByStatus(ServerStatus status);
+    long countByStatus(ServerStatusEnum status);
 
     long countByWorkspaceId(Long workspaceId);
 
-    long countByWorkspaceIdAndStatus(Long workspaceId, ServerStatus status);
+    long countByWorkspaceIdAndStatus(Long workspaceId, ServerStatusEnum status);
 
     long countByUserId(Long userId);
 
-    long countByUserIdAndStatus(Long userId, ServerStatus status);
+    long countByUserIdAndStatus(Long userId, ServerStatusEnum status);
 
     @Modifying
     @Transactional
     @Query("update ServerEntity s set s.status = :status where s.id = :id")
-    int updateStatus(@Param("id") Long id, @Param("status") ServerStatus status);
+    int updateStatus(@Param("id") Long id, @Param("status") ServerStatusEnum status);
 
     @Modifying
     @Transactional

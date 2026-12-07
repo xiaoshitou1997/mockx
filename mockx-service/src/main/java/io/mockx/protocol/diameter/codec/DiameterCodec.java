@@ -1,6 +1,6 @@
 package io.mockx.protocol.diameter.codec;
 
-import io.mockx.enums.AvpType;
+import io.mockx.enums.AvpTypeEnum;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.slf4j.Logger;
@@ -73,7 +73,7 @@ public final class DiameterCodec {
         }
     }
 
-    private Object decodeValue(AvpType type, byte[] data) {
+    private Object decodeValue(AvpTypeEnum type, byte[] data) {
         switch (type) {
             case UNSIGNED32:
             case ENUMERATED:
@@ -101,7 +101,7 @@ public final class DiameterCodec {
                 return nested;
             }
             default:
-                throw new IllegalArgumentException("Unknown AvpType: " + type);
+                throw new IllegalArgumentException("Unknown AvpTypeEnum: " + type);
         }
     }
 
@@ -140,7 +140,7 @@ public final class DiameterCodec {
         }
         ByteBuf data = Unpooled.buffer();
         try {
-            if (def.type() == AvpType.GROUPED && value instanceof Map<?, ?>) {
+            if (def.type() == AvpTypeEnum.GROUPED && value instanceof Map<?, ?>) {
                 Map<?, ?> map = (Map<?, ?>) value;
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
                     encodeAvp(data, String.valueOf(entry.getKey()), entry.getValue());
@@ -190,9 +190,9 @@ public final class DiameterCodec {
             }
         }
         result.put("code", code);
-        AvpType type;
+        AvpTypeEnum type;
         try {
-            type = AvpType.valueOf(String.valueOf(typeObj).trim().toUpperCase());
+            type = AvpTypeEnum.valueOf(String.valueOf(typeObj).trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -222,12 +222,12 @@ public final class DiameterCodec {
     @SuppressWarnings("unchecked")
     private void encodeDeclaredAvp(ByteBuf out, Map<String, Object> declared) {
         long code = (Long) declared.get("code");
-        AvpType type = (AvpType) declared.get("type");
+        AvpTypeEnum type = (AvpTypeEnum) declared.get("type");
         long vendorId = declared.get("vendor_id") == null ? 0L
                 : ((Number) declared.get("vendor_id")).longValue();
         ByteBuf data = Unpooled.buffer();
         try {
-            if (type == AvpType.GROUPED) {
+            if (type == AvpTypeEnum.GROUPED) {
                 Object avps = declared.get("avps");
                 if (avps instanceof Map<?, ?>) {
                     Map<?, ?> map = (Map<?, ?>) avps;
@@ -273,7 +273,7 @@ public final class DiameterCodec {
         }
     }
 
-    private static void encodeDeclaredValue(ByteBuf data, AvpType type, Map<String, Object> declared) {
+    private static void encodeDeclaredValue(ByteBuf data, AvpTypeEnum type, Map<String, Object> declared) {
         Object base64 = declared.get("value_base64");
         if (base64 != null) {
             data.writeBytes(Base64.getDecoder().decode(String.valueOf(base64)));
@@ -287,7 +287,7 @@ public final class DiameterCodec {
         encodeValue(data, type, declared.get("value"));
     }
 
-    private static void encodeValue(ByteBuf data, AvpType type, Object value) {
+    private static void encodeValue(ByteBuf data, AvpTypeEnum type, Object value) {
         switch (type) {
             case UNSIGNED32:
             case ENUMERATED:

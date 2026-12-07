@@ -1,8 +1,8 @@
 package io.mockx.dto.server;
 
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerEnvironment;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ServerEnvironmentEnum;
+import io.mockx.enums.ServerStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -21,11 +21,11 @@ public class ListServerRow {
     @Schema(description = "Server 用途说明")
     private String description;
     @Schema(description = "所属环境：DEVELOPMENT/TEST/STAGING/PRODUCTION")
-    private ServerEnvironment environment;
+    private ServerEnvironmentEnum environment;
     @Schema(description = "标签列表")
     private List<String> tags;
     @Schema(description = "协议类型：HTTP/SNMP/DIAMETER/COAP/WEBSOCKET/SMPP/LDAP/RADIUS")
-    private Protocol protocol;
+    private ProtocolEnum protocol;
     @Schema(description = "监听主机地址")
     private String host;
     @Schema(description = "监听端口")
@@ -35,7 +35,7 @@ public class ListServerRow {
     @Schema(description = "是否已配置证书与私钥，证书内容本身不回显")
     private boolean certificateConfigured;
     @Schema(description = "运行状态：STOPPED/STARTING/RUNNING/ERROR")
-    private ServerStatus status;
+    private ServerStatusEnum status;
     @Schema(description = "配置变更是否需要重启才生效")
     private boolean restartRequired;
     @Schema(description = "归属用户 ID")

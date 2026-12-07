@@ -4,9 +4,9 @@ import io.mockx.config.JpaAuditingConfig;
 
 import io.mockx.entity.ConversationEntity;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ConversationStatus;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ConversationStatusEnum;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ServerStatusEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -43,11 +43,11 @@ class ConversationRepositoryTest {
     private Long saveServer(String name) {
         ServerEntity server = new ServerEntity();
         server.setName(name);
-        server.setProtocol(Protocol.HTTP);
+        server.setProtocol(ProtocolEnum.HTTP);
         server.setHost("0.0.0.0");
         server.setPort(18081);
         server.setTlsEnabled(false);
-        server.setStatus(ServerStatus.STOPPED);
+        server.setStatus(ServerStatusEnum.STOPPED);
         server.setUserId(USER_ID);
         server.setWorkspaceId(5L);
         return serverRepository.save(server).getId();
@@ -58,7 +58,7 @@ class ConversationRepositoryTest {
         conversation.setUserId(USER_ID);
         conversation.setServerId(serverId);
         conversation.setTitle(title);
-        conversation.setStatus(ConversationStatus.ACTIVE);
+        conversation.setStatus(ConversationStatusEnum.ACTIVE);
         conversationRepository.save(conversation);
     }
 }

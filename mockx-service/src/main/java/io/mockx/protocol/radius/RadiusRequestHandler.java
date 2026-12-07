@@ -2,11 +2,11 @@ package io.mockx.protocol.radius;
 
 import io.mockx.common.web.RequestContext;
 import io.mockx.entity.EndpointEntity;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.protocol.fault.FaultInjection;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.protocol.response.ResponseResolution;
@@ -59,32 +59,32 @@ public class RadiusRequestHandler {
             request = RadiusPacketCodec.decode(data);
         } catch (IllegalArgumentException e) {
             record(traceId, null, null, fallbackRequest(data), null,
-                    RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
             return null;
         }
 
         Map<String, Object> requestPayload = buildRequestPayload(request);
         String codeName = RadiusProtocol.codeName(request.getCode());
         if (codeName == null) {
-            record(traceId, null, null, requestPayload, null, RequestLogStatus.ERROR,
+            record(traceId, null, null, requestPayload, null, RequestLogStatusEnum.ERROR,
                     "unknown code " + request.getCode(), startedNanos);
             return null;
         }
 
         EndpointEntity endpoint = resolveEndpoint(codeName);
         if (endpoint == null) {
-            record(traceId, null, null, requestPayload, null, RequestLogStatus.ENDPOINT_MISS,
+            record(traceId, null, null, requestPayload, null, RequestLogStatusEnum.ENDPOINT_MISS,
                     null, startedNanos);
             return null;
         }
 
         Long sceneId = null;
         try {
-            ResponseResolution resolution = responseResolver.resolve(Protocol.RADIUS, endpoint,
+            ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.RADIUS, endpoint,
                     endpointRegistry.scenesOf(endpoint.getId()), requestPayload);
             if (!resolution.hasResponse()) {
                 record(traceId, endpoint.getId(), null, requestPayload, null,
-                        RequestLogStatus.SCENE_MISS, null, startedNanos);
+                        RequestLogStatusEnum.SCENE_MISS, null, startedNanos);
                 return null;
             }
             sceneId = resolution.getSceneId();
@@ -96,22 +96,22 @@ public class RadiusRequestHandler {
             }
             if (fault != null) {
                 record(traceId, endpoint.getId(), sceneId, requestPayload, responsePayload,
-                        RequestLogStatus.MATCHED, RequestLogEvent.FAULT_PREFIX + fault, startedNanos);
+                        RequestLogStatusEnum.MATCHED, RequestLogEvent.FAULT_PREFIX + fault, startedNanos);
                 return null;
             }
             byte[] response = buildResponse(request, responsePayload);
             record(traceId, endpoint.getId(), sceneId, requestPayload, responsePayload,
-                    RequestLogStatus.MATCHED, null, startedNanos);
+                    RequestLogStatusEnum.MATCHED, null, startedNanos);
             return response;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             record(traceId, endpoint.getId(), sceneId, requestPayload, null,
-                    RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
             return null;
         } catch (Exception e) {
             log.error("RADIUS request handling failed: traceId={}, code={}", traceId, request.getCode(), e);
             record(traceId, endpoint.getId(), sceneId, requestPayload, null,
-                    RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
             return null;
         }
     }
@@ -202,8 +202,8 @@ public class RadiusRequestHandler {
     }
 
     private void record(String traceId, Long endpointId, Long sceneId, Map<String, Object> request,
-                        Map<String, Object> response, RequestLogStatus status, String error, long startedNanos) {
-        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, Protocol.RADIUS,
+                        Map<String, Object> response, RequestLogStatusEnum status, String error, long startedNanos) {
+        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, ProtocolEnum.RADIUS,
                 request, response, status, error,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
     }

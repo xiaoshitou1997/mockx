@@ -1,6 +1,6 @@
 package io.mockx;
 
-import io.mockx.enums.AvpType;
+import io.mockx.enums.AvpTypeEnum;
 import io.mockx.protocol.diameter.codec.AvpDictionary;
 import io.mockx.protocol.diameter.codec.DiameterCodec;
 import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
@@ -115,11 +115,11 @@ class DiameterDictionaryTest {
     @Test
     void constructedDictionaryIsRetrievableByNameAndCode() {
         AvpDictionary dictionary = new AvpDictionary(List.of(
-                new AvpDictionary.Def("Test-Custom-AVP", 8999, 0L, AvpType.UNSIGNED32)));
+                new AvpDictionary.Def("Test-Custom-AVP", 8999, 0L, AvpTypeEnum.UNSIGNED32)));
         AvpDictionary.Def def = dictionary.findByName("Test-Custom-AVP");
         assertThat(def).isNotNull();
         assertThat(def.code()).isEqualTo(8999);
-        assertThat(def.type()).isEqualTo(AvpType.UNSIGNED32);
+        assertThat(def.type()).isEqualTo(AvpTypeEnum.UNSIGNED32);
         AvpDictionary.Def byCode = dictionary.findByCode(8999, 0L);
         assertThat(byCode).isNotNull();
         assertThat(byCode.name()).isEqualTo("Test-Custom-AVP");

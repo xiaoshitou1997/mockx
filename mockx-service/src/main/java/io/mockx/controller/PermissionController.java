@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.permission.GetPermissionTreeResponse;
 import io.mockx.dto.permission.ListNavigationResponse;
 import io.mockx.service.PermissionTreeService;
@@ -22,13 +23,13 @@ public class PermissionController {
     @Operation(summary = "查询完整权限点树")
     @GetMapping("/tree")
     @PreAuthorize("hasAuthority('role:list')")
-    public GetPermissionTreeResponse tree() {
-        return permissionTreeService.tree();
+    public Result<GetPermissionTreeResponse> tree() {
+        return Result.success(permissionTreeService.tree());
     }
 
     @Operation(summary = "查询当前用户可见的导航入口")
     @GetMapping("/navigation")
-    public ListNavigationResponse navigation() {
-        return new ListNavigationResponse(permissionTreeService.navigation());
+    public Result<ListNavigationResponse> navigation() {
+        return Result.success(new ListNavigationResponse(permissionTreeService.navigation()));
     }
 }

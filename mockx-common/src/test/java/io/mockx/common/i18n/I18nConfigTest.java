@@ -13,11 +13,11 @@ class I18nConfigTest {
     private final LocaleResolver resolver = new I18nConfig().localeResolver();
 
     @Test
-    void bareEnglishTagResolvesToEnUs() {
+    void bareEnglishTagFallsBackToDefaultLocale() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Accept-Language", "en");
 
-        assertThat(resolver.resolveLocale(request)).isEqualTo(Locale.US);
+        assertThat(resolver.resolveLocale(request)).isEqualTo(Locale.SIMPLIFIED_CHINESE);
     }
 
     @Test

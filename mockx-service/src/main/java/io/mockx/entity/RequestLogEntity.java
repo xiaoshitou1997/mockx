@@ -1,8 +1,8 @@
 package io.mockx.entity;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.persistence.JsonMapConverter;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -47,7 +47,7 @@ public class RequestLogEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "protocol", nullable = false, length = 16)
-    private Protocol protocol;
+    private ProtocolEnum protocol;
 
     @Convert(converter = JsonMapConverter.class)
     @JdbcTypeCode(Types.LONGVARCHAR)
@@ -61,7 +61,7 @@ public class RequestLogEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
-    private RequestLogStatus status;
+    private RequestLogStatusEnum status;
 
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "error_message")

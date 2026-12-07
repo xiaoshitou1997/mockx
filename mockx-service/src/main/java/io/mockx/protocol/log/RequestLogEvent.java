@@ -1,6 +1,6 @@
 package io.mockx.protocol.log;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -18,10 +18,10 @@ public class RequestLogEvent {
     private Long serverId;
     private Long endpointId;
     private Long sceneId;
-    private Protocol protocol;
+    private ProtocolEnum protocol;
     private Map<String, Object> requestPayload;
     private Map<String, Object> responsePayload;
-    private RequestLogStatus status;
+    private RequestLogStatusEnum status;
     private String errorMessage;
     private long durationMs;
 }

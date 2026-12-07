@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,16 +21,17 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import java.util.Locale;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     private final MessageSource messageSource;
     private final ObjectProvider<UnreadableBodyCodeResolver> unreadableBodyResolvers;
 
@@ -42,100 +42,111 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ServiceException.class)
-    public ResponseEntity<Result<Void>> handleService(ServiceException ex) {
-        ErrorCode code = ex.getErrorCode();
-        return ResponseEntity.status(code.status()).body(Result.fail(code, ex.getArgs()));
+    public Result<Void> handleServiceException(jakarta.servlet.http.HttpServletResponse response, ServiceException e) {
+        return render(response, e.getErrorCode(), e.getArgs());
     }
 
     @ExceptionHandler(BindException.class)
-    public ResponseEntity<Result<List<ParamErrorDetail>>> handleValidation(BindException ex) {
-        ErrorCode code = CommonErrorCodeEnum.COMMON_PARAM_INVALID;
-        List<ParamErrorDetail> details = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> new ParamErrorDetail(error.getField(),
-                        messageSource.getMessage(error, LocaleContextHolder.getLocale())))
-                .toList();
-        return ResponseEntity.status(code.status()).body(Result.failWith(code, details));
+    public Result<List<ValidationError>> handleValidation(jakarta.servlet.http.HttpServletResponse response,
+                                                          BindException e) {
+        response.setStatus(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getStatus().value());
+        Locale locale = LocaleContextHolder.getLocale();
+        List<ValidationError> errors = e.getBindingResult().getFieldErrors().stream()
+            .map(fe -> new ValidationError(fe.getField(), messageSource.getMessage(fe, locale)))
+            .toList();
+        return new Result<>(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode(),
+            messageSource.getMessage(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getMessage(), null, locale), errors);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Result<Void>> handleUnreadableMessage(HttpMessageNotReadableException ex) {
+    public Result<Void> handleUnreadableMessage(jakarta.servlet.http.HttpServletResponse response,
+                                                HttpMessageNotReadableException e) {
         for (UnreadableBodyCodeResolver resolver : unreadableBodyResolvers) {
-            ErrorCode resolved = resolver.resolve(ex);
+            ErrorCode resolved = resolver.resolve(e);
             if (resolved != null) {
-                return respond(resolved);
+                return render(response, resolved);
             }
         }
-        return respond(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
+        return render(response, CommonErrorCodeEnum.COMMON_PARAM_INVALID);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<Result<List<ParamErrorDetail>>> handleConstraintViolation(
-            ConstraintViolationException ex) {
-        ErrorCode code = CommonErrorCodeEnum.COMMON_PARAM_INVALID;
-        List<ParamErrorDetail> details = ex.getConstraintViolations().stream()
-                .map(violation -> new ParamErrorDetail(
-                        violation.getPropertyPath().toString(),
-                        violation.getMessage()))
-                .toList();
-        return ResponseEntity.status(code.status()).body(Result.failWith(code, details));
+    public Result<List<ValidationError>> handleConstraintViolation(jakarta.servlet.http.HttpServletResponse response,
+                                                                   ConstraintViolationException e) {
+        response.setStatus(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getStatus().value());
+        List<ValidationError> errors = e.getConstraintViolations().stream()
+            .map(violation -> new ValidationError(
+                violation.getPropertyPath().toString(), violation.getMessage()))
+            .toList();
+        return new Result<>(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode(),
+            messageSource.getMessage(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getMessage(), null,
+                LocaleContextHolder.getLocale()), errors);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<Result<List<ParamErrorDetail>>> handleMethodValidation(
-            HandlerMethodValidationException ex) {
-        ErrorCode code = CommonErrorCodeEnum.COMMON_PARAM_INVALID;
-        List<ParamErrorDetail> details = new ArrayList<>();
-        ex.getParameterValidationResults().forEach(result -> {
+    public Result<List<ValidationError>> handleMethodValidation(jakarta.servlet.http.HttpServletResponse response,
+                                                                HandlerMethodValidationException e) {
+        response.setStatus(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getStatus().value());
+        Locale locale = LocaleContextHolder.getLocale();
+        List<ValidationError> errors = new ArrayList<>();
+        e.getParameterValidationResults().forEach(result -> {
             String field = result.getMethodParameter().getParameterName();
-            result.getResolvableErrors().forEach(error -> details.add(new ParamErrorDetail(
-                    field == null ? "parameter" : field,
-                    messageSource.getMessage(error, LocaleContextHolder.getLocale()))));
+            result.getResolvableErrors().forEach(error -> errors.add(new ValidationError(
+                field == null ? "parameter" : field, messageSource.getMessage(error, locale))));
         });
-        return ResponseEntity.status(code.status()).body(Result.failWith(code, details));
+        return new Result<>(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode(),
+            messageSource.getMessage(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getMessage(), null, locale), errors);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<Result<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        return respond(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
+    public Result<Void> handleTypeMismatch(jakarta.servlet.http.HttpServletResponse response,
+                                           MethodArgumentTypeMismatchException e) {
+        return render(response, CommonErrorCodeEnum.COMMON_PARAM_INVALID);
     }
 
     @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
-    public ResponseEntity<Result<Void>> handleMissingPart(Exception ex) {
-        return respond(CommonErrorCodeEnum.COMMON_PARAM_INVALID);
+    public Result<Void> handleMissingPart(jakarta.servlet.http.HttpServletResponse response, Exception e) {
+        return render(response, CommonErrorCodeEnum.COMMON_PARAM_INVALID);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException ex) {
-        return respond(CommonErrorCodeEnum.COMMON_FORBIDDEN);
+    public Result<Void> handleAccessDenied(jakarta.servlet.http.HttpServletResponse response,
+                                           AccessDeniedException e) {
+        return render(response, CommonErrorCodeEnum.COMMON_FORBIDDEN);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Result<Void>> handleNoResource(NoResourceFoundException ex) {
-        return respond(CommonErrorCodeEnum.COMMON_NOT_FOUND);
+    public Result<Void> handleNotFound(jakarta.servlet.http.HttpServletResponse response, NoResourceFoundException e) {
+        return render(response, CommonErrorCodeEnum.COMMON_NOT_FOUND);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<Result<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
-        return respond(CommonErrorCodeEnum.COMMON_METHOD_NOT_ALLOWED);
+    public Result<Void> handleMethodNotAllowed(jakarta.servlet.http.HttpServletResponse response,
+                                               HttpRequestMethodNotSupportedException e) {
+        return render(response, CommonErrorCodeEnum.COMMON_METHOD_NOT_ALLOWED);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<Result<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
-        return respond(CommonErrorCodeEnum.COMMON_UNSUPPORTED_MEDIA_TYPE);
+    public Result<Void> handleUnsupportedMediaType(jakarta.servlet.http.HttpServletResponse response,
+                                                   HttpMediaTypeNotSupportedException e) {
+        return render(response, CommonErrorCodeEnum.COMMON_UNSUPPORTED_MEDIA_TYPE);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<Result<Void>> handleOptimisticLocking(ObjectOptimisticLockingFailureException ex) {
-        return respond(CommonErrorCodeEnum.COMMON_CONFLICT);
+    public Result<Void> handleOptimisticLocking(jakarta.servlet.http.HttpServletResponse response,
+                                                ObjectOptimisticLockingFailureException e) {
+        return render(response, CommonErrorCodeEnum.COMMON_CONFLICT);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Result<Void>> handleOther(Exception ex) {
-        log.error("Unhandled exception", ex);
-        return respond(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR);
+    public Result<Void> handleUnexpected(jakarta.servlet.http.HttpServletResponse response, Exception e) {
+        log.error("unhandled exception", e);
+        return render(response, CommonErrorCodeEnum.COMMON_INTERNAL_ERROR);
     }
 
-    private ResponseEntity<Result<Void>> respond(ErrorCode code) {
-        return ResponseEntity.status(code.status()).body(Result.fail(code));
+    private Result<Void> render(jakarta.servlet.http.HttpServletResponse response, ErrorCode errorCode, Object... args) {
+        response.setStatus(errorCode.getStatus().value());
+        Locale locale = LocaleContextHolder.getLocale();
+        return Result.fail(errorCode, messageSource.getMessage(errorCode.getMessage(), args, locale));
     }
 }

@@ -7,8 +7,8 @@ import io.mockx.dto.llm.MockPlanScene;
 import io.mockx.dto.llm.MockPlanSceneValidation;
 import io.mockx.dto.llm.MockPlanValidation;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 import org.eclipse.californium.core.CoapClient;
@@ -72,7 +72,7 @@ public class MockPlanValidator {
     }
 
     public MockPlanValidation validate(ServerEntity server, Long endpointId, MockPlan plan) {
-        if (server.getStatus() != ServerStatus.RUNNING) {
+        if (server.getStatus() != ServerStatusEnum.RUNNING) {
             return new MockPlanValidation(NOT_RUN, Collections.<MockPlanSceneValidation>emptyList());
         }
         List<MockPlanSceneValidation> results = new ArrayList<>();
@@ -88,7 +88,7 @@ public class MockPlanValidator {
     }
 
     private MockPlanSceneValidation validateScene(ServerEntity server, Map<String, Object> route, MockPlanScene scene) {
-        if (server.getProtocol() == Protocol.COAP) {
+        if (server.getProtocol() == ProtocolEnum.COAP) {
             return validateCoapScene(server, route, scene);
         }
         return validateHttpScene(server, String.valueOf(route.get("method")), String.valueOf(route.get("path")), scene);

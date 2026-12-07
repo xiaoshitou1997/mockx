@@ -5,10 +5,9 @@ import java.net.BindException;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
 import io.mockx.protocol.coap.CoapProtocolServer;
 import io.mockx.protocol.diameter.DiameterProtocolServer;
@@ -41,6 +40,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import io.mockx.exception.ServerErrorCodeEnum;
 
 @Component
 public class ServerManager {
@@ -82,39 +82,39 @@ public class ServerManager {
         if (runningServers.containsKey(server.getId())) {
             return;
         }
-        final Protocol protocol;
+        final ProtocolEnum protocol;
         try {
             protocol = server.getProtocol();
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(MockxErrorCodeEnum.SERVER_START_FAILED, server.getProtocol().name());
+            throw new ServiceException(ServerErrorCodeEnum.SERVER_START_FAILED, server.getProtocol().name());
         }
         ProtocolServer ps = null;
         try {
-            serverStatusStore.update(server.getId(), ServerStatus.STARTING);
+            serverStatusStore.update(server.getId(), ServerStatusEnum.STARTING);
             ps = createProtocolServer(protocol, server);
             ps.setRequestLogSink(requestLogSink);
             ps.setResponseResolver(responseResolver);
             applyTo(server, ps);
             ps.start();
             runningServers.put(server.getId(), ps);
-            serverStatusStore.update(server.getId(), ServerStatus.RUNNING);
+            serverStatusStore.update(server.getId(), ServerStatusEnum.RUNNING);
         } catch (BindException e) {
             if (ps != null) {
                 ps.stop();
             }
-            serverStatusStore.update(server.getId(), ServerStatus.ERROR);
-            throw new ServiceException(MockxErrorCodeEnum.SERVER_PORT_BIND_FAILED, String.valueOf(server.getPort()));
+            serverStatusStore.update(server.getId(), ServerStatusEnum.ERROR);
+            throw new ServiceException(ServerErrorCodeEnum.SERVER_PORT_BIND_FAILED, String.valueOf(server.getPort()));
         } catch (Exception e) {
             if (ps != null) {
                 ps.stop();
             }
-            serverStatusStore.update(server.getId(), ServerStatus.ERROR);
+            serverStatusStore.update(server.getId(), ServerStatusEnum.ERROR);
             log.error("Server start failed: id={}", server.getId(), e);
-            throw new ServiceException(MockxErrorCodeEnum.SERVER_START_FAILED, String.valueOf(server.getId()));
+            throw new ServiceException(ServerErrorCodeEnum.SERVER_START_FAILED, String.valueOf(server.getId()));
         }
     }
 
-    private ProtocolServer createProtocolServer(Protocol protocol, ServerEntity server) {
+    private ProtocolServer createProtocolServer(ProtocolEnum protocol, ServerEntity server) {
         return switch (protocol) {
             case HTTP -> new HttpProtocolServer(server);
             case SNMP -> new SnmpProtocolServer(server);
@@ -132,7 +132,7 @@ public class ServerManager {
         if (ps != null) {
             ps.stop();
         }
-        serverStatusStore.update(server.getId(), ServerStatus.STOPPED);
+        serverStatusStore.update(server.getId(), ServerStatusEnum.STOPPED);
         try {
             serverCacheRegistry.clear(server.getId());
         } catch (Exception e) {
@@ -171,7 +171,7 @@ public class ServerManager {
     }
 
     public synchronized void stopAllOfUser(Long userId) {
-        List<ServerEntity> servers = serverRepository.findByOwnerUserIdAndStatus(userId, ServerStatus.RUNNING,
+        List<ServerEntity> servers = serverRepository.findByOwnerUserIdAndStatus(userId, ServerStatusEnum.RUNNING,
                 org.springframework.data.domain.PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS)).getContent();
         for (ServerEntity server : servers) {
             try {

@@ -1,6 +1,6 @@
 package io.mockx.repository;
 
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.entity.UserEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,12 +27,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     long countByRole(String role);
 
-    Page<UserEntity> findByStatus(UserStatus status, Pageable pageable);
+    Page<UserEntity> findByStatus(UserStatusEnum status, Pageable pageable);
 
     @Query("select u from UserEntity u where (:status is null or u.status = :status) "
             + "and (lower(u.username) like lower(concat('%', :keyword, '%')) "
             + "or lower(coalesce(u.name, '')) like lower(concat('%', :keyword, '%')))")
-    Page<UserEntity> search(@Param("status") UserStatus status,
+    Page<UserEntity> search(@Param("status") UserStatusEnum status,
                             @Param("keyword") String keyword,
                             Pageable pageable);
 

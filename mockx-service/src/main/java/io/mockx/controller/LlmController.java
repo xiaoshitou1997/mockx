@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.config.LlmProperties;
 import io.mockx.dto.llm.GetLlmCapabilitiesResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,12 +21,12 @@ public class LlmController {
     @Operation(summary = "查询大模型能力配置")
     @GetMapping("/capabilities")
     @PreAuthorize("hasAuthority('platform:llm')")
-    public GetLlmCapabilitiesResponse capabilities() {
+    public Result<GetLlmCapabilitiesResponse> capabilities() {
         GetLlmCapabilitiesResponse view = new GetLlmCapabilitiesResponse(
                 properties.getModel().getId(),
                 properties.getModel().getInput(),
                 properties.getModel().getContext(),
                 properties.supportsVision());
-        return view;
+        return Result.success(view);
     }
 }

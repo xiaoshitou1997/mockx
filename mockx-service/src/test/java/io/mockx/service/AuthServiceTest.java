@@ -4,7 +4,7 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.config.AppProperties;
 import io.mockx.dto.auth.LoginRequest;
 import io.mockx.entity.UserEntity;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.security.JwtService;
 import io.mockx.security.OidcSessionService;
 import io.mockx.security.PermissionResolver;
@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
+import io.mockx.common.error.CommonErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -40,7 +41,7 @@ class AuthServiceTest {
                 oidcSessionService, tokenBlacklistService, appProperties, permissionTreeService);
     }
 
-    private UserEntity user(String username, String passwordHash, UserStatus status) {
+    private UserEntity user(String username, String passwordHash, UserStatusEnum status) {
         UserEntity u = new UserEntity();
         u.setId(1L);
         u.setUsername(username);
@@ -55,34 +56,34 @@ class AuthServiceTest {
         ServiceException ex = catchThrowableOfType(
                 () -> service().login(new LoginRequest("ghost", "whatever")), ServiceException.class);
 
-        assertThat(ex.getErrorCode().code()).isEqualTo("COMMON_LOGIN_FAILED");
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }
 
     @Test
     void loginRejectsWrongPasswordWithGenericFailure() {
-        when(userService.findByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatus.ENABLED));
+        when(userService.findByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatusEnum.ENABLED));
         when(passwordEncoder.matches("wrong", "$2a$hash")).thenReturn(false);
 
         ServiceException ex = catchThrowableOfType(
                 () -> service().login(new LoginRequest("bob", "wrong")), ServiceException.class);
 
-        assertThat(ex.getErrorCode().code()).isEqualTo("COMMON_LOGIN_FAILED");
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }
 
     @Test
     void loginRejectsDisabledAccountWithTheSameGenericFailure() {
-        when(userService.findByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatus.DISABLED));
+        when(userService.findByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatusEnum.DISABLED));
         when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
 
         ServiceException ex = catchThrowableOfType(
                 () -> service().login(new LoginRequest("bob", "right")), ServiceException.class);
 
-        assertThat(ex.getErrorCode().code()).isEqualTo("COMMON_LOGIN_FAILED");
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }
 
     @Test
     void loginSucceedsAndIssuesToken() {
-        UserEntity enabled = user("bob", "$2a$hash", UserStatus.ENABLED);
+        UserEntity enabled = user("bob", "$2a$hash", UserStatusEnum.ENABLED);
         when(userService.findByUsername("bob")).thenReturn(enabled);
         when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
         when(jwtService.generate(1L, "bob", "USER")).thenReturn("jwt-token");
@@ -96,7 +97,7 @@ class AuthServiceTest {
 
     @Test
     void loginThrottlesAfterRepeatedFailures() {
-        when(userService.findByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatus.ENABLED));
+        when(userService.findByUsername("bob")).thenReturn(user("bob", "$2a$hash", UserStatusEnum.ENABLED));
         when(passwordEncoder.matches("wrong", "$2a$hash")).thenReturn(false);
         AuthService service = service();
 
@@ -107,6 +108,6 @@ class AuthServiceTest {
         ServiceException ex = catchThrowableOfType(
                 () -> service.login(new LoginRequest("bob", "right")), ServiceException.class);
 
-        assertThat(ex.getErrorCode().code()).isEqualTo("COMMON_LOGIN_FAILED");
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }
 }

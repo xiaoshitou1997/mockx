@@ -83,7 +83,7 @@ class TestConversationCrud:
         r = e2e_api.req("POST", "/api/servers/999999/conversations", json={"title": "x"})
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != "0"
+            assert r.json()["code"] != 100000
 
 
 class TestRealLlmChat:
@@ -96,8 +96,8 @@ class TestRealLlmChat:
         r = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                         json={"content": "请只回复两个字：收到"}, timeout=120)
         if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
-                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
-                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
+                112001, 112004, 112005,
+                112006, 112007, 112008):
             pytest.skip("LLM 上游限流（免费额度耗尽），跳过")
         msg = e2e_api.ok(r, "chat")
         assert msg["role"] == "assistant"
@@ -120,8 +120,8 @@ class TestRealLlmChat:
         r = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                         json={"content": "查看当前服务器有哪些端点和场景？"}, timeout=180)
         if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
-                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
-                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
+                112001, 112004, 112005,
+                112006, 112007, 112008):
             pytest.skip("LLM 上游限流（免费额度耗尽），跳过")
         e2e_api.ok(r, "agent chat")
         # agent-run 已记录且包含 get_server_info 工具调用
@@ -137,15 +137,15 @@ class TestRealLlmChat:
                                    json={"title": "multi"}))
         r0 = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                          json={"content": "我的服务器叫什么名字？"}, timeout=180)
-        if r0.status_code == 400 and r0.json().get("code") in ("LLM_UPSTREAM_UNAVAILABLE", "LLM_UPSTREAM_TIMEOUT",
-                                                              "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_AUTH_FAILED",
-                                                              "LLM_API_KEY_MISSING"):
+        if r0.status_code == 400 and r0.json().get("code") in (112005, 112006,
+                                                              112004, 112007,
+                                                              112001):
             pytest.skip("LLM 不可用（未配置/上游限流），跳过")
         r = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                         json={"content": "它的协议和端口是多少？"}, timeout=180)
         if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
-                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
-                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
+                112001, 112004, 112005,
+                112006, 112007, 112008):
             pytest.skip("LLM 不可用（未配置/上游限流），跳过")
         msg = e2e_api.ok(r, "second turn")
         # 第二轮能结合上下文（端口出现在回答，或经由工具调用结果获得）
@@ -173,7 +173,7 @@ class TestAttachments:
         # 用户附件列表（历史孤儿附件会让此接口 404 —— 见下方 xfail 用例；
         # 清理孤儿后应包含本次上传）
         ua_r = e2e_api.req("GET", "/api/attachments")
-        if ua_r.status_code == 200 and ua_r.json().get("code") == "0":
+        if ua_r.status_code == 200 and ua_r.json().get("code") == 100000:
             ua = data_of(ua_r)
             assert any(a["id"] == att["id"] for a in (ua or []))
         else:
@@ -215,7 +215,7 @@ class TestAttachments:
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload", files=files)
         assert r.status_code in (200, 400)
         if r.status_code == 200:
-            assert r.json()["code"] != "0" or data_of(r)["sizeBytes"] == 0
+            assert r.json()["code"] != 100000 or data_of(r)["sizeBytes"] == 0
         drop_server(e2e_api, sv["id"])
 
 

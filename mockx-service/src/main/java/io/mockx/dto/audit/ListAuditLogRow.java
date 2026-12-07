@@ -1,7 +1,7 @@
 package io.mockx.dto.audit;
 
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -26,10 +26,10 @@ public class ListAuditLogRow {
     private String actorName;
 
     @Schema(description = "操作动作，取值 CREATE/UPDATE/START/STOP/RESTART/DELETE")
-    private AuditAction action;
+    private AuditActionEnum action;
 
     @Schema(description = "被操作资源类型，取值 SERVER/ENDPOINT/SCENE")
-    private AuditResourceType resourceType;
+    private AuditResourceTypeEnum resourceType;
 
     @Schema(description = "被操作资源 ID")
     private Long resourceId;

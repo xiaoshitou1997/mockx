@@ -2,7 +2,6 @@ package io.mockx.service;
 
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StreamUtils;
@@ -10,6 +9,7 @@ import org.springframework.util.StreamUtils;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import io.mockx.exception.PromptErrorCodeEnum;
 
 @Component
 public class PromptTemplate {
@@ -31,7 +31,7 @@ public class PromptTemplate {
     private final ConcurrentMap<String, String> cache = new ConcurrentHashMap<>();
 
     public String get(String name) {
-        Asserts.isTrue(isValidName(name), MockxErrorCodeEnum.PROMPT_NAME_INVALID);
+        Asserts.isTrue(isValidName(name), PromptErrorCodeEnum.PROMPT_NAME_INVALID);
         return cache.computeIfAbsent(name, this::load);
     }
 
@@ -53,7 +53,7 @@ public class PromptTemplate {
             return StreamUtils.copyToString(new ClassPathResource(PROMPT_ROOT + name + PROMPT_EXTENSION)
                     .getInputStream(), StandardCharsets.UTF_8);
         } catch (Exception e) {
-            throw new ServiceException(MockxErrorCodeEnum.PROMPT_NOT_FOUND, name);
+            throw new ServiceException(PromptErrorCodeEnum.PROMPT_NOT_FOUND, name);
         }
     }
 }

@@ -4,13 +4,12 @@ import java.io.IOException;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.error.ErrorCode;
-import io.mockx.common.web.Result;
+import io.mockx.common.web.RestAuthenticationEntryPoint;
 import io.mockx.config.CorsProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -25,8 +24,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
+import org.springframework.context.support.MessageSourceAccessor;
+
 import tools.jackson.databind.json.JsonMapper;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
@@ -37,17 +39,20 @@ public class SecurityConfig {
     private final OidcLoginSuccessHandler oidcLoginSuccessHandler;
     private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
     private final CsrfOriginGuardFilter csrfOriginGuardFilter;
+    private final MessageSourceAccessor messageSourceAccessor;
     private final JsonMapper jsonMapper;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
                           CsrfOriginGuardFilter csrfOriginGuardFilter,
                           OidcLoginSuccessHandler oidcLoginSuccessHandler,
+                          MessageSourceAccessor messageSourceAccessor,
                           JsonMapper jsonMapper) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.apiKeyAuthenticationFilter = apiKeyAuthenticationFilter;
         this.csrfOriginGuardFilter = csrfOriginGuardFilter;
         this.oidcLoginSuccessHandler = oidcLoginSuccessHandler;
+        this.messageSourceAccessor = messageSourceAccessor;
         this.jsonMapper = jsonMapper;
     }
 
@@ -100,21 +105,18 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private ErrorCode entryPointCode(jakarta.servlet.http.HttpServletRequest request) {
+    private ErrorCode entryPointCode(HttpServletRequest request) {
         return Boolean.TRUE.equals(request.getAttribute(JwtAuthenticationFilter.SESSION_EXPIRED_ATTRIBUTE))
                 ? CommonErrorCodeEnum.COMMON_SESSION_EXPIRED
                 : CommonErrorCodeEnum.COMMON_UNAUTHORIZED;
     }
 
-    private void writeError(jakarta.servlet.http.HttpServletRequest request,
+    private void writeError(HttpServletRequest request,
                             HttpServletResponse response,
                             ErrorCode code) throws IOException {
-        response.setStatus(code.status().value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
         LocaleContextHolder.setLocale(RequestContextUtils.getLocale(request));
         try {
-            response.getWriter().write(jsonMapper.writeValueAsString(Result.fail(code)));
+            RestAuthenticationEntryPoint.render(response, code, messageSourceAccessor, jsonMapper);
         } finally {
             LocaleContextHolder.resetLocaleContext();
         }

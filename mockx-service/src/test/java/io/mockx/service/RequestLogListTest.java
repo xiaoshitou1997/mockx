@@ -3,7 +3,6 @@ import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 
@@ -12,8 +11,8 @@ import java.util.Optional;
 import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.entity.EndpointEntity;
-import io.mockx.protocol.log.RequestLogStatus;
-import io.mockx.enums.Protocol;
+import io.mockx.protocol.log.RequestLogStatusEnum;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.common.web.Page;
 import io.mockx.dto.requestlog.ListRequestLogRow;
 import io.mockx.config.RequestLogProperties;
@@ -34,6 +33,7 @@ import java.time.Instant;
 import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.RequestLogErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class RequestLogListTest {
@@ -52,11 +52,11 @@ class RequestLogListTest {
     @Test
     void pageByServerReturnsSortedViews() {
         RequestLogEntity log1 = new RequestLogEntity();
-        log1.setId(1L); log1.setServerId(5L); log1.setProtocol(Protocol.HTTP);
-        log1.setStatus(RequestLogStatus.MATCHED); log1.setDurationMs(10L); log1.setCreatedAt(Instant.now());
+        log1.setId(1L); log1.setServerId(5L); log1.setProtocol(ProtocolEnum.HTTP);
+        log1.setStatus(RequestLogStatusEnum.MATCHED); log1.setDurationMs(10L); log1.setCreatedAt(Instant.now());
         RequestLogEntity log2 = new RequestLogEntity();
-        log2.setId(2L); log2.setServerId(5L); log2.setProtocol(Protocol.HTTP);
-        log2.setStatus(RequestLogStatus.MATCHED); log2.setDurationMs(20L); log2.setCreatedAt(Instant.now());
+        log2.setId(2L); log2.setServerId(5L); log2.setProtocol(ProtocolEnum.HTTP);
+        log2.setStatus(RequestLogStatusEnum.MATCHED); log2.setDurationMs(20L); log2.setCreatedAt(Instant.now());
 
         when(requestLogRepository.findByServerIdOrderByCreatedAtDesc(5L,
                 PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt")
@@ -66,8 +66,8 @@ class RequestLogListTest {
         RequestLogService service = new RequestLogService(requestLogRepository, requestLogExecutor, null, null, null, null, null, requestLogProperties());
         Page<ListRequestLogRow> result = service.pageByServer(new RequestLogPageQuery(5L, 1, 20, null, null));
 
-        assertThat(result.getRows().size()).isEqualTo(2);
-        assertThat(result.getRows().get(0).getId()).isEqualTo(2L);
+        assertThat(result.rows().size()).isEqualTo(2);
+        assertThat(result.rows().get(0).getId()).isEqualTo(2L);
     }
 
     @Test
@@ -78,7 +78,7 @@ class RequestLogListTest {
         ServiceException ex = catchThrowableOfType(() -> service.getForServer(0L, 99L), ServiceException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
+        assertThat(ex.getErrorCode()).isEqualTo(RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
     @Test
@@ -97,7 +97,7 @@ class RequestLogListTest {
     }
 
     private void log1(RequestLogEntity log) {
-        log.setServerId(5L); log.setProtocol(Protocol.HTTP); log.setStatus(RequestLogStatus.MATCHED);
+        log.setServerId(5L); log.setProtocol(ProtocolEnum.HTTP); log.setStatus(RequestLogStatusEnum.MATCHED);
         log.setDurationMs(1L); log.setCreatedAt(Instant.now());
     }
 

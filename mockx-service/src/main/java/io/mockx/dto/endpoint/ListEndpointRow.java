@@ -1,6 +1,6 @@
 package io.mockx.dto.endpoint;
 
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -29,7 +29,7 @@ public class ListEndpointRow {
             + "DIAMETER 为 avps.properties")
     private Map<String, Object> responseSchema;
     @Schema(description = "响应模式：SCENE 按场景匹配返回，SCRIPT 执行脚本返回")
-    private ResponseMode responseMode;
+    private ResponseModeEnum responseMode;
     @Schema(description = "脚本语言标识")
     private String scriptLanguage;
     @Schema(description = "脚本源码内容")

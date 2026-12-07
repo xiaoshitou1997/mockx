@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 
 import io.mockx.dto.apikey.CreateApiKeyResponse;
@@ -32,22 +33,23 @@ public class ApiKeyController {
     @Operation(summary = "创建 API Key 并返回完整密钥明文")
     @PostMapping
     @PreAuthorize("hasAuthority('api_key:list:create')")
-    public CreateApiKeyResponse create(@Valid @RequestBody CreateApiKeyRequest request) {
-        return apiKeyService.create(request.getName());
+    public Result<CreateApiKeyResponse> create(@Valid @RequestBody CreateApiKeyRequest request) {
+        return Result.success(apiKeyService.create(request.getName()));
     }
 
     @Operation(summary = "分页查询当前用户的 API Key 列表")
     @GetMapping
     @PreAuthorize("hasAuthority('api_key:list')")
-    public Page<ListApiKeyRow> list() {
+    public Result<Page<ListApiKeyRow>> list() {
         var rows = apiKeyService.list();
-        return new Page<>(rows, rows.size());
+        return Result.success(new Page<>(rows, rows.size()));
     }
 
     @Operation(summary = "吊销指定的 API Key")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('api_key:list:revoke')")
-    public void revoke(@PathVariable Long id) {
+    public Result<Void> revoke(@PathVariable Long id) {
         apiKeyService.revoke(id);
+        return Result.success();
     }
 }

@@ -5,15 +5,14 @@ import tools.jackson.databind.SerializationFeature;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.dto.dashboard.DashboardLogItem;
 import io.mockx.dto.dashboard.GetDashboardResponse;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.repository.SceneRepository;
@@ -50,6 +49,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class DashboardServiceTest {
@@ -83,8 +84,8 @@ class DashboardServiceTest {
         ServerEntity server = new ServerEntity();
         server.setId(10L);
         server.setUserId(1L);
-        server.setProtocol(Protocol.HTTP);
-        server.setStatus(ServerStatus.RUNNING);
+        server.setProtocol(ProtocolEnum.HTTP);
+        server.setStatus(ServerStatusEnum.RUNNING);
         endpoint = new EndpointEntity();
         endpoint.setId(20L);
         endpoint.setServerId(10L);
@@ -107,7 +108,7 @@ class DashboardServiceTest {
         Instant lastRequestAt = Instant.parse("2026-07-30T12:00:00Z");
         when(sceneRepository.countByEndpointId(20L)).thenReturn(3L);
         when(requestLogRepository.countByEndpointId(20L)).thenReturn(12L);
-        when(requestLogRepository.countByEndpointIdAndStatus(20L, RequestLogStatus.MATCHED))
+        when(requestLogRepository.countByEndpointIdAndStatus(20L, RequestLogStatusEnum.MATCHED))
                 .thenReturn(9L);
         when(requestLogRepository.findLatestByEndpointId(20L)).thenReturn(lastRequestAt);
 
@@ -142,7 +143,7 @@ class DashboardServiceTest {
         ServiceException exception = catchThrowableOfType(() -> service.endpoint(20L), ServiceException.class);
         assertThat(exception).isNotNull();
 
-        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_FORBIDDEN);
+        assertThat(exception.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_FORBIDDEN);
         verifyNoInteractions(requestLogRepository);
     }
 
@@ -153,16 +154,16 @@ class DashboardServiceTest {
         workspaceServer.setId(30L);
         workspaceServer.setName("Shared API");
         workspaceServer.setWorkspaceId(7L);
-        DashboardLogItem matched = requestLog(101L, 30L, RequestLogStatus.MATCHED, 12L);
-        DashboardLogItem failed = requestLog(102L, 30L, RequestLogStatus.ERROR, 40L);
-        DashboardLogItem deletedServerLog = requestLog(103L, 99L, RequestLogStatus.ERROR, 20L);
+        DashboardLogItem matched = requestLog(101L, 30L, RequestLogStatusEnum.MATCHED, 12L);
+        DashboardLogItem failed = requestLog(102L, 30L, RequestLogStatusEnum.ERROR, 40L);
+        DashboardLogItem deletedServerLog = requestLog(103L, 99L, RequestLogStatusEnum.ERROR, 20L);
         deletedServerLog.setServerName("Deleted Billing");
         when(serverRepository.countByWorkspaceId(7L)).thenReturn(2L);
-        when(serverRepository.countByWorkspaceIdAndStatus(7L, ServerStatus.RUNNING)).thenReturn(1L);
+        when(serverRepository.countByWorkspaceIdAndStatus(7L, ServerStatusEnum.RUNNING)).thenReturn(1L);
         when(endpointRepository.countByWorkspaceId(7L)).thenReturn(4L);
         when(sceneRepository.countByWorkspaceId(7L)).thenReturn(8L);
         when(requestLogRepository.countByWorkspaceId(7L)).thenReturn(20L);
-        when(requestLogRepository.countByWorkspaceIdAndStatus(7L, RequestLogStatus.MATCHED)).thenReturn(15L);
+        when(requestLogRepository.countByWorkspaceIdAndStatus(7L, RequestLogStatusEnum.MATCHED)).thenReturn(15L);
         when(requestLogRepository.findDashboardByWorkspaceId(eq(7L), any(Instant.class), any(Pageable.class)))
                 .thenReturn(Arrays.asList(failed, matched, deletedServerLog));
         when(serverRepository.findByUserAndStatus(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.isNull(), any(org.springframework.data.domain.Pageable.class)))
@@ -188,7 +189,7 @@ class DashboardServiceTest {
         ServiceException exception = catchThrowableOfType(() -> service.mine(null, 168), ServiceException.class);
         assertThat(exception).isNotNull();
 
-        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        assertThat(exception.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         verifyNoInteractions(workspaceService, requestLogRepository);
     }
 
@@ -197,11 +198,11 @@ class DashboardServiceTest {
         authenticate(99L, "ADMIN");
         when(userRepository.count()).thenReturn(12L);
         when(serverRepository.count()).thenReturn(9L);
-        when(serverRepository.countByStatus(ServerStatus.RUNNING)).thenReturn(6L);
+        when(serverRepository.countByStatus(ServerStatusEnum.RUNNING)).thenReturn(6L);
         when(endpointRepository.count()).thenReturn(18L);
         when(sceneRepository.count()).thenReturn(27L);
         when(requestLogRepository.count()).thenReturn(100L);
-        when(requestLogRepository.countByStatus(RequestLogStatus.MATCHED)).thenReturn(80L);
+        when(requestLogRepository.countByStatus(RequestLogStatusEnum.MATCHED)).thenReturn(80L);
         when(requestLogRepository.findDashboardSince(any(Instant.class), any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
         when(serverRepository.findAllNames(any(org.springframework.data.domain.Pageable.class))).thenReturn(Collections.emptyList());
@@ -215,8 +216,8 @@ class DashboardServiceTest {
         verifyNoInteractions(workspaceService);
     }
 
-    private DashboardLogItem requestLog(Long id, Long serverId, RequestLogStatus status, Long durationMs) {
-        return new DashboardLogItem(id, serverId, null, Protocol.HTTP, status, durationMs, Instant.now());
+    private DashboardLogItem requestLog(Long id, Long serverId, RequestLogStatusEnum status, Long durationMs) {
+        return new DashboardLogItem(id, serverId, null, ProtocolEnum.HTTP, status, durationMs, Instant.now());
     }
 
     private void authenticate(Long userId, String role) {

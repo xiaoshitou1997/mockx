@@ -5,15 +5,14 @@ import tools.jackson.databind.SerializationFeature;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 
-import io.mockx.enums.Protocol;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
 import io.mockx.dto.endpoint.CreateEndpointRequest;
 import io.mockx.dto.endpoint.ListEndpointRow;
 import io.mockx.dto.endpoint.UpdateEndpointRequest;
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.repository.EndpointRepository;
@@ -37,6 +36,8 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.ScriptErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class EndpointServiceTest {
@@ -63,12 +64,12 @@ class EndpointServiceTest {
 
     private ServerEntity httpServer() {
         ServerEntity s = new ServerEntity();
-        s.setId(1L); s.setProtocol(Protocol.HTTP); s.setWorkspaceId(5L);
+        s.setId(1L); s.setProtocol(ProtocolEnum.HTTP); s.setWorkspaceId(5L);
         return s;
     }
 
     private CreateEndpointRequest sceneRequest(String name, Map<String, Object> route) {
-        CreateEndpointRequest r = new CreateEndpointRequest(name, route, null, null, ResponseMode.SCENE, null, null);
+        CreateEndpointRequest r = new CreateEndpointRequest(name, route, null, null, ResponseModeEnum.SCENE, null, null);
         return r;
     }
 
@@ -90,9 +91,9 @@ class EndpointServiceTest {
         ListEndpointRow view = service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a")));
 
         assertThat(view.getId()).isEqualTo(4L);
-        assertThat(view.getResponseMode()).isEqualTo(ResponseMode.SCENE);
+        assertThat(view.getResponseMode()).isEqualTo(ResponseModeEnum.SCENE);
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditAction.CREATE, AuditResourceType.ENDPOINT, 4L, "ep");
+        verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.ENDPOINT, 4L, "ep");
         verify(serverService).markRestartRequired(server);
     }
 
@@ -106,7 +107,7 @@ class EndpointServiceTest {
 
         ServiceException e = catchThrowableOfType(() -> service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a"))), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROUTE_CONFLICT);
+        assertThat(e.getErrorCode()).isEqualTo(EndpointErrorCodeEnum.ROUTE_CONFLICT);
     }
 
     @Test
@@ -115,10 +116,10 @@ class EndpointServiceTest {
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
 
-        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseMode.SCRIPT, null, null);
+        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, null, null);
         ServiceException e = catchThrowableOfType(() -> service().create(1L, r), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
+        assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
         verify(endpointRepository, never()).save(any());
     }
 
@@ -129,10 +130,10 @@ class EndpointServiceTest {
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
         when(scriptEngineService.supportedLanguages()).thenReturn(Collections.singletonList("js"));
 
-        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseMode.SCRIPT, "python", "x");
+        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "x");
         ServiceException e = catchThrowableOfType(() -> service().create(1L, r), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE);
+        assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE);
     }
 
     @Test
@@ -143,7 +144,7 @@ class EndpointServiceTest {
         when(scriptEngineService.supportedLanguages()).thenReturn(Arrays.asList("js", "python"));
         when(endpointRepository.save(any(EndpointEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseMode.SCRIPT, "python", "print(1)");
+        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "print(1)");
         ListEndpointRow view = service().create(1L, r);
 
         assertThat(view.getScriptLanguage()).isEqualTo("python");
@@ -155,7 +156,7 @@ class EndpointServiceTest {
         when(endpointRepository.findById(7L)).thenReturn(Optional.empty());
         ServiceException e = catchThrowableOfType(() -> service().get(7L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ENDPOINT_NOT_FOUND);
+        assertThat(e.getErrorCode()).isEqualTo(EndpointErrorCodeEnum.ENDPOINT_NOT_FOUND);
     }
 
     @Test
@@ -163,7 +164,7 @@ class EndpointServiceTest {
         when(serverService.getOrThrow(1L)).thenReturn(httpServer());
         EndpointEntity e = new EndpointEntity();
         e.setId(2L); e.setServerId(1L); e.setName("ep"); e.setRoute(mapOf("method", "POST", "path", "/a"));
-        e.setResponseMode(ResponseMode.SCENE);
+        e.setResponseMode(ResponseModeEnum.SCENE);
         when(endpointRepository.findTop200ByServerIdOrderByIdDesc(1L)).thenReturn(Collections.singletonList(e));
 
         List<ListEndpointRow> views = service().listByServer(1L);
@@ -185,6 +186,6 @@ class EndpointServiceTest {
         verify(sceneRepository).deleteByEndpointIdIn(java.util.List.of(2L));
         verify(endpointRepository).deleteById(2L);
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditAction.DELETE, AuditResourceType.ENDPOINT, 2L, "retired");
+        verify(auditLogService).record(5L, AuditActionEnum.DELETE, AuditResourceTypeEnum.ENDPOINT, 2L, "retired");
     }
 }

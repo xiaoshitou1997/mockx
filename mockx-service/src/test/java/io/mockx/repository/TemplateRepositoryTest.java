@@ -3,8 +3,8 @@ package io.mockx.repository;
 import io.mockx.config.JpaAuditingConfig;
 
 import io.mockx.entity.TemplateEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.TemplateScope;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.TemplateScopeEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -24,28 +24,28 @@ class TemplateRepositoryTest {
 
     @Test
     void findPageFiltersVisibleTemplatesBeforePagination() {
-        save("Billing API", "system template", Protocol.HTTP, "web", TemplateScope.SYSTEM, null);
-        save("Personal API", "billing workflow", Protocol.HTTP, "web", TemplateScope.USER, 7L);
-        save("Other API", "billing workflow", Protocol.HTTP, "web", TemplateScope.USER, 8L);
-        save("Billing CoAP", "system template", Protocol.COAP, "iot", TemplateScope.SYSTEM, null);
+        save("Billing API", "system template", ProtocolEnum.HTTP, "web", TemplateScopeEnum.SYSTEM, null);
+        save("Personal API", "billing workflow", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER, 7L);
+        save("Other API", "billing workflow", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER, 8L);
+        save("Billing CoAP", "system template", ProtocolEnum.COAP, "iot", TemplateScopeEnum.SYSTEM, null);
 
         var firstPage = templateRepository.findPage(
-                Collections.singletonList(TemplateScope.SYSTEM), TemplateScope.USER, 7L,
-                "billing", Protocol.HTTP, "web", null, PageRequest.of(0, 1));
+                Collections.singletonList(TemplateScopeEnum.SYSTEM), TemplateScopeEnum.USER, 7L,
+                "billing", ProtocolEnum.HTTP, "web", null, PageRequest.of(0, 1));
 
         assertThat(firstPage.getTotalElements()).isEqualTo(2);
         assertThat(firstPage.getContent().size()).isEqualTo(1);
 
         var personal = templateRepository.findPage(
-                Collections.singletonList(TemplateScope.SYSTEM), TemplateScope.USER, 7L,
-                "billing", Protocol.HTTP, "web", TemplateScope.USER, PageRequest.of(0, 10));
+                Collections.singletonList(TemplateScopeEnum.SYSTEM), TemplateScopeEnum.USER, 7L,
+                "billing", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER, PageRequest.of(0, 10));
 
         assertThat(personal.getTotalElements()).isEqualTo(1);
         assertThat(personal.getContent().get(0).getName()).isEqualTo("Personal API");
     }
 
-    private void save(String name, String description, Protocol protocol, String category,
-                      TemplateScope scope, Long userId) {
+    private void save(String name, String description, ProtocolEnum protocol, String category,
+                      TemplateScopeEnum scope, Long userId) {
         TemplateEntity template = new TemplateEntity();
         template.setName(name);
         template.setDescription(description);

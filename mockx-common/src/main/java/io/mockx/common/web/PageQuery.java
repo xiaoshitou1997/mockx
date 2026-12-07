@@ -1,10 +1,13 @@
 package io.mockx.common.web;
 
 public interface PageQuery {
+    int DEFAULT_PAGE = 1;
+    int DEFAULT_SIZE = 20;
+    int MAX_SIZE = 100;
 
-    long page();
+    Integer getPage();
 
-    long size();
+    Integer getSize();
 
-    String sort();
+    String getSort();
 }

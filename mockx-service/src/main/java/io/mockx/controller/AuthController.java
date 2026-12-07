@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.auth.LoginRequest;
 import io.mockx.dto.auth.LoginResponse;
 import io.mockx.dto.auth.LogoutResponse;
@@ -34,32 +35,32 @@ public class AuthController {
 
     @Operation(summary = "账号密码登录并下发会话令牌")
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+    public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
         LoginResponse data = authService.login(request);
         sessionCookieService.set(response, data.getToken());
-        return data;
+        return Result.success(data);
     }
 
     @Operation(summary = "用 OIDC 授权码换取会话令牌")
     @PostMapping("/oidc/exchange")
-    public LoginResponse exchangeOidc(@Valid @RequestBody OidcExchangeRequest request, HttpServletResponse response) {
+    public Result<LoginResponse> exchangeOidc(@Valid @RequestBody OidcExchangeRequest request, HttpServletResponse response) {
         LoginResponse data = authService.exchangeOidcCode(request.getCode());
         sessionCookieService.set(response, data.getToken());
-        return data;
+        return Result.success(data);
     }
 
     @Operation(summary = "退出登录并吊销当前会话")
     @PostMapping("/logout")
-    public LogoutResponse logout(HttpServletRequest request, HttpServletResponse response) {
+    public Result<LogoutResponse> logout(HttpServletRequest request, HttpServletResponse response) {
         String endSessionUrl = authService.logout(resolveSessionToken(request));
         sessionCookieService.clear(response);
-        return new LogoutResponse(endSessionUrl);
+        return Result.success(new LogoutResponse(endSessionUrl));
     }
 
     @Operation(summary = "查询当前登录用户的身份、权限与导航")
     @GetMapping("/me")
-    public GetCurrentUserResponse me() {
-        return authService.currentUser();
+    public Result<GetCurrentUserResponse> me() {
+        return Result.success(authService.currentUser());
     }
 
     private String resolveSessionToken(HttpServletRequest request) {

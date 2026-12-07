@@ -7,9 +7,9 @@ import io.mockx.dto.endpoint.ListEndpointRow;
 import io.mockx.dto.llm.ToolExecutionResult;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.dto.scene.ListSceneRow;
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.dto.llm.OpenAiToolDefinition;
-import io.mockx.enums.AgentMode;
+import io.mockx.enums.AgentModeEnum;
 import io.mockx.util.JsonUtils;
 import io.mockx.util.MatchUtils;
 import org.junit.jupiter.api.Test;
@@ -44,7 +44,7 @@ class MockxAgentToolsTest {
         route.put("method", "GET");
         route.put("path", "/payments");
         ListEndpointRow existing = new ListEndpointRow(1L, 2L, "payments", route, null, null,
-                ResponseMode.SCENE, null, null, null);
+                ResponseModeEnum.SCENE, null, null, null);
         when(endpointService.listByServer(2L)).thenReturn(Collections.singletonList(existing));
         MockxAgentTools tools = new MockxAgentTools(null, mock(ServerService.class), endpointService, mock(SceneService.class));
 
@@ -78,11 +78,11 @@ class MockxAgentToolsTest {
     void toolDefinitionsExposeOnlyPlanToolsInPlanMode() {
         MockxAgentTools tools = new MockxAgentTools(null, mock(ServerService.class), mock(EndpointService.class), mock(SceneService.class));
 
-        assertThat(toolNames(tools.toolDefinitions(AgentMode.PLAN, false)))
+        assertThat(toolNames(tools.toolDefinitions(AgentModeEnum.PLAN, false)))
                 .containsExactly("get_server_info", "submit_mock_plan");
-        assertThat(toolNames(tools.toolDefinitions(AgentMode.BUILD, false)))
+        assertThat(toolNames(tools.toolDefinitions(AgentModeEnum.BUILD, false)))
                 .containsExactly("get_server_info", "create_endpoint", "update_endpoint", "delete_endpoint");
-        assertThat(toolNames(tools.toolDefinitions(AgentMode.BUILD, true)))
+        assertThat(toolNames(tools.toolDefinitions(AgentModeEnum.BUILD, true)))
                 .containsExactly("get_server_info", "create_scene", "update_scene", "delete_scene");
     }
 

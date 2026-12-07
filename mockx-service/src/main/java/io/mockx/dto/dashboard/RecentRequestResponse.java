@@ -1,7 +1,7 @@
 package io.mockx.dto.dashboard;
 
-import io.mockx.enums.Protocol;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -23,10 +23,10 @@ public class RecentRequestResponse {
     private String serverName;
 
     @Schema(description = "请求协议，取值 HTTP/SNMP/DIAMETER/COAP/WEBSOCKET/SMPP/LDAP/RADIUS")
-    private Protocol protocol;
+    private ProtocolEnum protocol;
 
     @Schema(description = "请求状态，取值 MATCHED/ENDPOINT_MISS/SCENE_MISS/ERROR")
-    private RequestLogStatus status;
+    private RequestLogStatusEnum status;
 
     @Schema(description = "请求处理耗时（毫秒），未记录时为空")
     private Long durationMs;

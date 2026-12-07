@@ -1,12 +1,12 @@
 package io.mockx.config;
 
-import io.mockx.enums.Protocol;
-import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.enums.ProtocolEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import tools.jackson.databind.exc.InvalidFormatException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import io.mockx.exception.ServerErrorCodeEnum;
 
 class ProtocolErrorResolverTest {
 
@@ -14,10 +14,10 @@ class ProtocolErrorResolverTest {
 
     @Test
     void jackson3ProtocolBindingFailureMapsToProtocolNotSupported() {
-        InvalidFormatException cause = InvalidFormatException.from(null, "MQTT", "MQTT", Protocol.class);
+        InvalidFormatException cause = InvalidFormatException.from(null, "MQTT", "MQTT", ProtocolEnum.class);
 
         assertThat(resolver.resolve(new HttpMessageNotReadableException("JSON parse error", cause, null)))
-                .isEqualTo(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
+                .isEqualTo(ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
     }
 
     @Test

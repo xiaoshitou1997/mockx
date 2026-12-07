@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.AvpType;
+import io.mockx.enums.AvpTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -31,5 +31,5 @@ public class DiameterAvpDefinitionEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 16)
-    private AvpType type;
+    private AvpTypeEnum type;
 }

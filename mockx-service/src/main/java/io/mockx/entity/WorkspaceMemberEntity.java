@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.WorkspaceMemberRole;
+import io.mockx.enums.WorkspaceMemberRoleEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -27,5 +27,5 @@ public class WorkspaceMemberEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 16)
-    private WorkspaceMemberRole role;
+    private WorkspaceMemberRoleEnum role;
 }

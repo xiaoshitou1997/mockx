@@ -14,7 +14,7 @@ import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.ldap.LdapProtocolServer;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.util.TestSelfSignedCertificate;
 import org.junit.jupiter.api.Test;
 
@@ -66,8 +66,8 @@ class LdapMockLoopTest {
                 assertThat(e.getResultCode()).isEqualTo(ResultCode.INVALID_CREDENTIALS);
             }
 
-            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "bind".equals(log.getRequestPayload().get("operation")))).isTrue();
-            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "search".equals(log.getRequestPayload().get("operation")))).isTrue();
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatusEnum.MATCHED && "bind".equals(log.getRequestPayload().get("operation")))).isTrue();
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatusEnum.MATCHED && "search".equals(log.getRequestPayload().get("operation")))).isTrue();
         } finally {
             connection.close();
             server.stop();

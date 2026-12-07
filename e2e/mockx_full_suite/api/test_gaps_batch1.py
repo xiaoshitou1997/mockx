@@ -112,8 +112,8 @@ class TestIdorProtection:
                 assert r.status_code == 403, \
                     f"IDOR LEAK: {method} {path} returned {r.status_code} for cross-user"
                 # 各资源归属拒绝一资源一码（无工作区 Server/附件/会话/请求日志各自业务码）
-                assert r.json()["code"] in ("SERVER_FORBIDDEN", "ATTACHMENT_FORBIDDEN",
-                                            "CONVERSATION_FORBIDDEN", "REQUEST_LOG_FORBIDDEN")
+                assert r.json()["code"] in (102007, 107002,
+                                            105003, 119002)
         finally:
             e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
             disable_user(admin_api, uid_of(admin_api, bname))
@@ -404,7 +404,7 @@ class TestQuickWins:
         h = {"X-API-Key": key, "X-Workspace-Id": str(e2e_api.workspace_id)}
         r = rq.get(f"{API_BASE}/api/servers", headers=h, timeout=10)
         assert r.status_code == 200
-        assert r.json()["code"] == "0"
+        assert r.json()["code"] == 100000
         # Bearer 方式不带 JWT 不行（key 不是 JWT）
         r2 = rq.get(f"{API_BASE}/api/servers",
                     headers={"Authorization": f"Bearer {key}",
@@ -434,7 +434,7 @@ class TestQuickWins:
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload",
                         files={"file": ("x.bin", b"\x00\x01", "application/octet-stream")})
         assert r.status_code == 400
-        assert r.json()["code"] == "ATTACHMENT_TYPE_UNDETECTABLE"
+        assert r.json()["code"] == 107006
         e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
     def test_role_permission_update_takes_effect(self, admin_api, e2e_api):

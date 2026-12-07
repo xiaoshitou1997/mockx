@@ -1,6 +1,6 @@
 package io.mockx.dto.workspace;
 
-import io.mockx.enums.WorkspaceMemberRole;
+import io.mockx.enums.WorkspaceMemberRoleEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,5 +20,5 @@ public class AddWorkspaceMemberRequest {
 
     @Schema(description = "分配给成员的工作区角色，必填，取值 EDITOR/VIEWER")
     @NotNull(message = "{validation.workspaceMember.role.notNull}")
-    private WorkspaceMemberRole role;
+    private WorkspaceMemberRoleEnum role;
 }

@@ -2,11 +2,11 @@ package io.mockx.protocol.ldap;
 
 import io.mockx.common.web.RequestContext;
 import io.mockx.entity.EndpointEntity;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.protocol.fault.FaultInjection;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.protocol.response.ResponseResolution;
@@ -78,7 +78,7 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
             log.warn("LDAP request could not be decoded: cause={}", e.getClass().getSimpleName());
             respondProtocolError(context);
             record(traceId, null, null, Collections.<String, Object>emptyMap(),
-                    Collections.<String, Object>emptyMap(), RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    Collections.<String, Object>emptyMap(), RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
             return;
         }
         if (message == null) {
@@ -90,7 +90,7 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
 
         if (operationTag == LdapProtocol.UNBIND_REQUEST) {
             record(traceId, null, null, request, Collections.<String, Object>emptyMap(),
-                    RequestLogStatus.MATCHED, null, startedNanos);
+                    RequestLogStatusEnum.MATCHED, null, startedNanos);
             context.close();
             return;
         }
@@ -98,7 +98,7 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
         String operationName = LdapProtocol.operationName(operationTag);
         if (operationName == null) {
             respond(context, message, LdapProtocol.responseTag(operationTag), unwillingPayload());
-            record(traceId, null, null, request, unwillingPayload(), RequestLogStatus.ENDPOINT_MISS,
+            record(traceId, null, null, request, unwillingPayload(), RequestLogStatusEnum.ENDPOINT_MISS,
                     null, startedNanos);
             return;
         }
@@ -106,7 +106,7 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
         if (!bound && operationTag != LdapProtocol.BIND_REQUEST) {
             Map<String, Object> response = errorPayload(LdapProtocol.INSUFFICIENT_ACCESS_RIGHTS);
             respond(context, message, LdapProtocol.responseTag(operationTag), response);
-            record(traceId, null, null, request, response, RequestLogStatus.ERROR, null, startedNanos);
+            record(traceId, null, null, request, response, RequestLogStatusEnum.ERROR, null, startedNanos);
             return;
         }
 
@@ -115,25 +115,25 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
             if (operationTag == LdapProtocol.BIND_REQUEST) {
                 Map<String, Object> response = errorPayload(LdapProtocol.INVALID_CREDENTIALS);
                 respond(context, message, LdapProtocol.BIND_RESPONSE, response);
-                record(traceId, null, null, request, response, RequestLogStatus.ENDPOINT_MISS,
+                record(traceId, null, null, request, response, RequestLogStatusEnum.ENDPOINT_MISS,
                         null, startedNanos);
                 return;
             }
             Map<String, Object> response = unwillingPayload();
             respond(context, message, LdapProtocol.responseTag(operationTag), response);
-            record(traceId, null, null, request, response, RequestLogStatus.ENDPOINT_MISS, null, startedNanos);
+            record(traceId, null, null, request, response, RequestLogStatusEnum.ENDPOINT_MISS, null, startedNanos);
             return;
         }
 
         Long sceneId = null;
         try {
-            ResponseResolution resolution = responseResolver.resolve(Protocol.LDAP, endpoint,
+            ResponseResolution resolution = responseResolver.resolve(ProtocolEnum.LDAP, endpoint,
                     endpointRegistry.scenesOf(endpoint.getId()), request);
             if (!resolution.hasResponse()) {
                 Map<String, Object> response = operationTag == LdapProtocol.BIND_REQUEST
                         ? errorPayload(LdapProtocol.INVALID_CREDENTIALS) : unwillingPayload();
                 respond(context, message, LdapProtocol.responseTag(operationTag), response);
-                record(traceId, endpoint.getId(), null, request, response, RequestLogStatus.SCENE_MISS,
+                record(traceId, endpoint.getId(), null, request, response, RequestLogStatusEnum.SCENE_MISS,
                         null, startedNanos);
                 return;
             }
@@ -146,7 +146,7 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
             }
             if (fault != null) {
                 context.close();
-                record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatus.MATCHED,
+                record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatusEnum.MATCHED,
                         RequestLogEvent.FAULT_PREFIX + fault, startedNanos);
                 return;
             }
@@ -157,17 +157,17 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
                 bound = true;
                 sessionManager.bound(context.channel(), String.valueOf(request.get("name")));
             }
-            record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatus.MATCHED,
+            record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatusEnum.MATCHED,
                     null, startedNanos);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             context.close();
             record(traceId, endpoint.getId(), sceneId, request, errorPayload(LdapProtocol.OPERATIONS_ERROR),
-                    RequestLogStatus.ERROR, e.getMessage(), startedNanos);
+                    RequestLogStatusEnum.ERROR, e.getMessage(), startedNanos);
         } catch (Exception e) {
             Map<String, Object> response = errorPayload(LdapProtocol.OTHER);
             respond(context, message, LdapProtocol.responseTag(operationTag), response);
-            record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatus.ERROR,
+            record(traceId, endpoint.getId(), sceneId, request, response, RequestLogStatusEnum.ERROR,
                     e.getMessage(), startedNanos);
         }
     }
@@ -230,12 +230,12 @@ public class LdapChannelHandler extends SimpleChannelInboundHandler<byte[]> {
     }
 
     private void record(String traceId, Long endpointId, Long sceneId, Map<String, Object> request,
-                        Map<String, Object> response, RequestLogStatus status, String error, long startedNanos) {
+                        Map<String, Object> response, RequestLogStatusEnum status, String error, long startedNanos) {
         Map<String, Object> loggedRequest = new LinkedHashMap<>(request);
         if (loggedRequest.containsKey("password")) {
             loggedRequest.put("password", "***");
         }
-        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, Protocol.LDAP,
+        requestLogSink.record(new RequestLogEvent(traceId, serverId, endpointId, sceneId, ProtocolEnum.LDAP,
                 loggedRequest, response, status, error,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)));
     }

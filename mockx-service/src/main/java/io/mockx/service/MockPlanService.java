@@ -8,9 +8,8 @@ import io.mockx.dto.llm.MockPlanValidation;
 import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
 import io.mockx.entity.MockPlanEntity;
-import io.mockx.enums.AgentRunStatus;
+import io.mockx.enums.AgentRunStatusEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.MockPlanRepository;
 import io.mockx.security.SecurityUtils;
@@ -22,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import io.mockx.exception.MockPlanErrorCodeEnum;
 
 @Service
 public class MockPlanService {
@@ -75,20 +75,20 @@ public class MockPlanService {
     @Transactional
     public GetMockPlanResponse persistValidation(Long planId, MockPlanValidation validation) {
         MockPlanEntity entity = Asserts.notNull(mockPlanRepository.findById(planId).orElse(null),
-                MockxErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
+                MockPlanErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
         entity.setValidationResultJson(JsonUtils.write(validation));
         return toResponse(mockPlanRepository.save(entity));
     }
 
     private String derivedStatus(MockPlanEntity entity) {
         AgentRunEntity run = agentRunRepository.findFirstByMockPlanIdOrderByIdDesc(entity.getId()).orElse(null);
-        if (run == null || run.getStatus() == AgentRunStatus.CANCELLED) {
+        if (run == null || run.getStatus() == AgentRunStatusEnum.CANCELLED) {
             return GetMockPlanResponse.STATUS_DRAFT;
         }
-        if (run.getStatus() == AgentRunStatus.RUNNING) {
+        if (run.getStatus() == AgentRunStatusEnum.RUNNING) {
             return GetMockPlanResponse.STATUS_BUILDING;
         }
-        if (run.getStatus() == AgentRunStatus.COMPLETED) {
+        if (run.getStatus() == AgentRunStatusEnum.COMPLETED) {
             return GetMockPlanResponse.STATUS_APPLIED;
         }
         return GetMockPlanResponse.STATUS_FAILED;
@@ -97,25 +97,25 @@ public class MockPlanService {
     private void validatePlan(ConversationEntity conversation, MockPlan plan) {
         serverService.getOrThrow(conversation.getServerId());
         Asserts.isTrue(plan != null && !CollectionUtils.isEmpty(plan.getEndpoints()),
-                MockxErrorCodeEnum.MOCK_PLAN_EMPTY);
+                MockPlanErrorCodeEnum.MOCK_PLAN_EMPTY);
         for (MockPlanEndpoint endpoint : plan.getEndpoints()) {
-            Asserts.isTrue(!CollectionUtils.isEmpty(endpoint.getScenes()), MockxErrorCodeEnum.MOCK_PLAN_EMPTY);
+            Asserts.isTrue(!CollectionUtils.isEmpty(endpoint.getScenes()), MockPlanErrorCodeEnum.MOCK_PLAN_EMPTY);
             Asserts.isTrue(conversation.getEndpointId() != null
                             || (StringUtils.isNotBlank(endpoint.getName()) && !route(endpoint).isEmpty()),
-                    MockxErrorCodeEnum.MOCK_PLAN_ENDPOINT_INVALID);
+                    MockPlanErrorCodeEnum.MOCK_PLAN_ENDPOINT_INVALID);
             for (MockPlanScene scene : endpoint.getScenes()) {
                 Asserts.isTrue(StringUtils.isNotBlank(scene.getName()) && scene.getResponse() != null,
-                        MockxErrorCodeEnum.MOCK_PLAN_SCENE_INVALID);
+                        MockPlanErrorCodeEnum.MOCK_PLAN_SCENE_INVALID);
             }
         }
     }
 
     private MockPlanEntity ownedPlan(ConversationEntity conversation, Long planId) {
         MockPlanEntity entity = Asserts.notNull(mockPlanRepository.findById(planId).orElse(null),
-                MockxErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
+                MockPlanErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
         Asserts.isTrue(conversation.getId().equals(entity.getConversationId())
                         && SecurityUtils.currentUserId().equals(entity.getUserId()),
-                MockxErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
+                MockPlanErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
         return entity;
     }
 

@@ -1,6 +1,6 @@
 package io.mockx.dto.workspace;
 
-import io.mockx.enums.WorkspaceMemberRole;
+import io.mockx.enums.WorkspaceMemberRoleEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -15,5 +15,5 @@ public class UpdateWorkspaceMemberRoleRequest {
 
     @Schema(description = "成员的新工作区角色，必填，取值 EDITOR/VIEWER")
     @NotNull(message = "{validation.workspaceMemberRole.role.notNull}")
-    private WorkspaceMemberRole role;
+    private WorkspaceMemberRoleEnum role;
 }

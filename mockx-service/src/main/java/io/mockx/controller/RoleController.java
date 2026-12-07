@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 
 import io.mockx.dto.role.CreateRoleRequest;
@@ -38,44 +39,45 @@ public class RoleController {
     @Operation(summary = "查询全部角色列表")
     @GetMapping
     @PreAuthorize("hasAuthority('role:list')")
-    public Page<ListRoleRow> list() {
+    public Result<Page<ListRoleRow>> list() {
         var rows = roleService.list();
-        return new Page<>(rows, rows.size());
+        return Result.success(new Page<>(rows, rows.size()));
     }
 
     @Operation(summary = "查询可分配给角色的权限点编码集合")
     @GetMapping("/permissions")
     @PreAuthorize("hasAuthority('role:list')")
-    public ListRolePermissionsResponse permissions() {
-        return new ListRolePermissionsResponse(roleService.permissions());
+    public Result<ListRolePermissionsResponse> permissions() {
+        return Result.success(new ListRolePermissionsResponse(roleService.permissions()));
     }
 
     @Operation(summary = "全量覆盖指定角色的权限点")
     @PutMapping("/{id}/permissions")
     @PreAuthorize("hasAuthority('role:list:update')")
-    public UpdateRolePermissionsResponse updatePermissions(@PathVariable Long id,
+    public Result<UpdateRolePermissionsResponse> updatePermissions(@PathVariable Long id,
                                                            @Valid @RequestBody UpdateRolePermissionsRequest request) {
-        return new UpdateRolePermissionsResponse(roleService.updatePermissions(id, request));
+        return Result.success(new UpdateRolePermissionsResponse(roleService.updatePermissions(id, request)));
     }
 
     @Operation(summary = "创建角色并绑定权限点")
     @PostMapping
     @PreAuthorize("hasAuthority('role:list:create')")
-    public CreateRoleResponse create(@Valid @RequestBody CreateRoleRequest request) {
-        return new CreateRoleResponse(roleService.create(request.getName(), request.getDescription(), request.getPermissions()));
+    public Result<CreateRoleResponse> create(@Valid @RequestBody CreateRoleRequest request) {
+        return Result.success(new CreateRoleResponse(roleService.create(request.getName(), request.getDescription(), request.getPermissions())));
     }
 
     @Operation(summary = "修改指定角色的名称与描述")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('role:list:update')")
-    public RenameRoleResponse rename(@PathVariable Long id, @Valid @RequestBody RenameRoleRequest request) {
-        return new RenameRoleResponse(roleService.rename(id, request.getName(), request.getDescription()));
+    public Result<RenameRoleResponse> rename(@PathVariable Long id, @Valid @RequestBody RenameRoleRequest request) {
+        return Result.success(new RenameRoleResponse(roleService.rename(id, request.getName(), request.getDescription())));
     }
 
     @Operation(summary = "删除指定角色")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('role:list:delete')")
-    public void delete(@PathVariable Long id) {
+    public Result<Void> delete(@PathVariable Long id) {
         roleService.delete(id);
+        return Result.success();
     }
 }

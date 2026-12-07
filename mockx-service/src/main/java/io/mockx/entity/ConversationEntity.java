@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.ConversationStatus;
+import io.mockx.enums.ConversationStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -36,7 +36,7 @@ public class ConversationEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
-    private ConversationStatus status = ConversationStatus.ACTIVE;
+    private ConversationStatusEnum status = ConversationStatusEnum.ACTIVE;
 
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "context_summary")

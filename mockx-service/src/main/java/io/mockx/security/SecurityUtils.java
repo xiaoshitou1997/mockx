@@ -3,7 +3,6 @@ package io.mockx.security;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.CommonErrorCodeEnum;
 
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 

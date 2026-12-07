@@ -6,8 +6,7 @@ import io.mockx.dto.user.UpdateUserRequest;
 import io.mockx.dto.user.ListUserRow;
 import io.mockx.entity.RoleEntity;
 import io.mockx.entity.UserEntity;
-import io.mockx.enums.UserStatus;
-import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.repository.RoleRepository;
 import io.mockx.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -29,6 +28,9 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.AdminErrorCodeEnum;
+import io.mockx.exception.RoleErrorCodeEnum;
+import io.mockx.exception.UserErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -42,7 +44,7 @@ class UserServiceTest {
         return new UserService(userRepository, passwordEncoder, serverManager, roleRepository);
     }
 
-    private UserEntity user(long id, String role, UserStatus status) {
+    private UserEntity user(long id, String role, UserStatusEnum status) {
         UserEntity u = new UserEntity();
         u.setId(id);
         u.setUsername("u" + id);
@@ -58,7 +60,7 @@ class UserServiceTest {
         ServiceException ex = catchThrowableOfType(() -> service().getByIdOrThrow(42L), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.USER_NOT_FOUND);
+        assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USER_NOT_FOUND);
     }
 
     @Test
@@ -68,7 +70,7 @@ class UserServiceTest {
         ServiceException ex = catchThrowableOfType(() -> service().register("dup", "secret123", "n"), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.USERNAME_EXISTS);
+        assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USERNAME_EXISTS);
         verify(userRepository, never()).save(any());
     }
 
@@ -81,7 +83,7 @@ class UserServiceTest {
         ServiceException ex = catchThrowableOfType(() -> service().create(request), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ADMIN_ROLE_ASSIGN_FORBIDDEN);
+        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_ROLE_ASSIGN_FORBIDDEN);
     }
 
     @Test
@@ -94,7 +96,7 @@ class UserServiceTest {
         ServiceException ex = catchThrowableOfType(() -> service().create(request), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_NOT_FOUND);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_NOT_FOUND);
     }
 
     @Test
@@ -115,12 +117,12 @@ class UserServiceTest {
 
     @Test
     void updateRejectsChangingAdminAccountRole() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatus.ENABLED)));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
 
         ServiceException ex = catchThrowableOfType(() -> service().update(1L, new UpdateUserRequest("Admin", "USER")), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ADMIN_ACCOUNT_LOCKED);
+        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_ACCOUNT_LOCKED);
         verify(userRepository, never()).save(any());
     }
 
@@ -131,23 +133,23 @@ class UserServiceTest {
         ServiceException ex = catchThrowableOfType(() -> service().resetPassword(7L, "newpass123"), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.USER_NOT_FOUND);
+        assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USER_NOT_FOUND);
     }
 
     @Test
     void resetPasswordRejectsAdminAccount() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatus.ENABLED)));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
 
         ServiceException ex = catchThrowableOfType(() -> service().resetPassword(1L, "newpass123"), ServiceException.class);
 
         assertThat(ex).isNotNull();
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
+        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
         verify(userRepository, never()).save(any());
     }
 
     @Test
     void resetPasswordStoresEncodedValue() {
-        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L, "USER", UserStatus.ENABLED)));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L, "USER", UserStatusEnum.ENABLED)));
         when(passwordEncoder.encode("newpass123")).thenReturn("$2a$new");
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -160,18 +162,18 @@ class UserServiceTest {
 
     @Test
     void setStatusRejectsDisablingAdmin() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatus.ENABLED)));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
 
         ServiceException ex = catchThrowableOfType(() -> service().setStatus(1L, false), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ADMIN_CANNOT_DISABLE);
+        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_CANNOT_DISABLE);
         verify(serverManager, never()).stopAllOfUser(any());
     }
 
     @Test
     void setStatusDisableStopsUserServers() {
-        when(userRepository.findById(8L)).thenReturn(Optional.of(user(8L, "USER", UserStatus.ENABLED)));
+        when(userRepository.findById(8L)).thenReturn(Optional.of(user(8L, "USER", UserStatusEnum.ENABLED)));
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ListUserRow view = service().setStatus(8L, false);
@@ -182,11 +184,11 @@ class UserServiceTest {
 
     @Test
     void pageFiltersByTheTypedStatus() {
-        when(userRepository.findByStatus(eq(UserStatus.DISABLED), any(Pageable.class)))
+        when(userRepository.findByStatus(eq(UserStatusEnum.DISABLED), any(Pageable.class)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(Collections.emptyList()));
 
-        service().page(1, 10, UserStatus.DISABLED, null);
+        service().page(1, 10, UserStatusEnum.DISABLED, null);
 
-        verify(userRepository).findByStatus(eq(UserStatus.DISABLED), any(Pageable.class));
+        verify(userRepository).findByStatus(eq(UserStatusEnum.DISABLED), any(Pageable.class));
     }
 }

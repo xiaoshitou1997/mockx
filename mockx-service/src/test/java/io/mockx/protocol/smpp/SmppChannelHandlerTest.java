@@ -3,7 +3,7 @@ package io.mockx.protocol.smpp;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.model.EndpointRegistry;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -42,7 +42,7 @@ class SmppChannelHandlerTest {
         assertThat(delivery).isNotNull();
         assertThat(delivery.getCommandId()).isEqualTo(SmppProtocol.DELIVER_SM);
         assertThat(SmppMessageCodec.decode(delivery).get("short_message")).isEqualTo("accepted");
-        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatusEnum.MATCHED);
         channel.finishAndReleaseAll();
     }
 
@@ -56,7 +56,7 @@ class SmppChannelHandlerTest {
         SmppPdu response = channel.readOutbound();
 
         assertThat(response.getCommandStatus()).isEqualTo(SmppProtocol.ESME_RINVBNDSTS);
-        assertThat(logs.get(0).getStatus()).isEqualTo(RequestLogStatus.ERROR);
+        assertThat(logs.get(0).getStatus()).isEqualTo(RequestLogStatusEnum.ERROR);
         channel.finishAndReleaseAll();
     }
 
@@ -73,8 +73,8 @@ class SmppChannelHandlerTest {
         assertThat(((SmppPdu) channel.readOutbound()).getCommandStatus()).isEqualTo(SmppProtocol.ESME_RINVCMDID);
         channel.writeInbound(SmppTestPdus.submit(3, "1", "2", "x"));
         assertThat(((SmppPdu) channel.readOutbound()).getCommandStatus()).isEqualTo(SmppProtocol.ESME_RSYSERR);
-        assertThat(logs.get(logs.size() - 2).getStatus()).isEqualTo(RequestLogStatus.ENDPOINT_MISS);
-        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatus.SCENE_MISS);
+        assertThat(logs.get(logs.size() - 2).getStatus()).isEqualTo(RequestLogStatusEnum.ENDPOINT_MISS);
+        assertThat(logs.get(logs.size() - 1).getStatus()).isEqualTo(RequestLogStatusEnum.SCENE_MISS);
         channel.finishAndReleaseAll();
     }
 
@@ -87,7 +87,7 @@ class SmppChannelHandlerTest {
         channel.writeInbound(new SmppPdu(SmppProtocol.responseId(SmppProtocol.DELIVER_SM), 0, 8, new byte[]{0}));
 
         assertThat(channel.outboundMessages().iterator().hasNext()).isFalse();
-        assertThat(logs.get(0).getStatus()).isEqualTo(RequestLogStatus.MATCHED);
+        assertThat(logs.get(0).getStatus()).isEqualTo(RequestLogStatusEnum.MATCHED);
         channel.finishAndReleaseAll();
     }
 

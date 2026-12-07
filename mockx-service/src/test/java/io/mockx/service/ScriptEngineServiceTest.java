@@ -1,6 +1,5 @@
 package io.mockx.service;
 
-import io.mockx.exception.MockxErrorCodeEnum;
 
 import io.mockx.common.error.ServiceException;
 
@@ -26,6 +25,7 @@ import io.mockx.service.cache.ServerCacheRegistry;
 import io.mockx.service.cache.ServerCache;
 import io.mockx.service.store.ServerStoreRegistry;
 import io.mockx.service.store.ServerStore;
+import io.mockx.exception.ScriptErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 
@@ -112,34 +112,34 @@ class ScriptEngineServiceTest {
     void executeThrowsForUnknownLanguage() {
         io.mockx.common.error.ServiceException e = catchThrowableOfType(() -> service().execute("nonexistent-lang", "x", "HTTP", new LinkedHashMap<>()), io.mockx.common.error.ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE);
+        assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE);
     }
 
     @Test
     void executeThrowsWhenScriptThrows() {
         io.mockx.common.error.ServiceException e = catchThrowableOfType(() -> service().execute("js", "throw new Error('boom');", "HTTP", new LinkedHashMap<>()), io.mockx.common.error.ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+        assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
     }
 
     @Test
     void executeThrowsWhenScriptTimesOut() {
         io.mockx.common.error.ServiceException e = catchThrowableOfType(() -> service().execute("js", "while (true) {}", "HTTP", new LinkedHashMap<>()), io.mockx.common.error.ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
+        assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
     }
 
     @Test
     void javaClassAccessIsDeniedByTheSandbox() {
         io.mockx.common.error.ServiceException e = catchThrowableOfType(() -> service().execute("js", "java.lang.Thread.sleep(1);", "HTTP", new LinkedHashMap<>()), io.mockx.common.error.ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+        assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
     }
 
     @Test
     void executeThrowsWhenResultNotAMap() {
         io.mockx.common.error.ServiceException e = catchThrowableOfType(() -> service().execute("js", "response = 'just a string';", "HTTP", new LinkedHashMap<>()), io.mockx.common.error.ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(io.mockx.exception.MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+        assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
     }
 }

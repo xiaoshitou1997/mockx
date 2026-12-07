@@ -23,15 +23,14 @@ import io.mockx.dto.server.GetServerHealthResponse;
 import io.mockx.dto.server.UpdateServerRequest;
 import io.mockx.entity.ServerEntity;
 import io.mockx.entity.SceneEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
-import io.mockx.enums.RuntimeServerStatus;
-import io.mockx.enums.ServerEnvironment;
-import io.mockx.enums.ResponseMode;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
+import io.mockx.enums.RuntimeServerStatusEnum;
+import io.mockx.enums.ServerEnvironmentEnum;
+import io.mockx.enums.ResponseModeEnum;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -62,6 +61,8 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class ServerServiceTest {
@@ -102,10 +103,10 @@ class ServerServiceTest {
                         null, Collections.emptyList()));
     }
 
-    private ServerEntity server(long id, long userId, Long workspaceId, ServerStatus status) {
+    private ServerEntity server(long id, long userId, Long workspaceId, ServerStatusEnum status) {
         ServerEntity s = new ServerEntity();
         s.setId(id); s.setUserId(userId); s.setWorkspaceId(workspaceId);
-        s.setStatus(status); s.setProtocol(Protocol.HTTP); s.setHost("0.0.0.0"); s.setPort(8080);
+        s.setStatus(status); s.setProtocol(ProtocolEnum.HTTP); s.setHost("0.0.0.0"); s.setPort(8080);
         return s;
     }
 
@@ -114,29 +115,29 @@ class ServerServiceTest {
         when(serverRepository.findById(1L)).thenReturn(Optional.empty());
         ServiceException e = catchThrowableOfType(() -> service().getOrThrow(1L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_NOT_FOUND);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_NOT_FOUND);
     }
 
     @Test
     void getOrThrowRejectsNonOwnerLegacyServer() {
         authenticate(9L, false);
-        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, null, ServerStatus.STOPPED)));
+        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, null, ServerStatusEnum.STOPPED)));
         ServiceException e = catchThrowableOfType(() -> service().getOrThrow(1L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_FORBIDDEN);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_FORBIDDEN);
     }
 
     @Test
     void getOrThrowAllowsOwnerLegacyServer() {
         authenticate(1L, false);
-        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, null, ServerStatus.STOPPED)));
+        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, null, ServerStatusEnum.STOPPED)));
         assertThat(service().getOrThrow(1L).getId()).isEqualTo(1L);
     }
 
     @Test
     void getOrThrowDelegatesToWorkspaceRequireRead() {
         authenticate(1L, false);
-        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, 5L, ServerStatus.STOPPED)));
+        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, 5L, ServerStatusEnum.STOPPED)));
         service().getOrThrow(1L);
         verify(workspaceService).requireRead(5L);
     }
@@ -144,47 +145,47 @@ class ServerServiceTest {
     @Test
     void getWritableOrThrowRejectsAdminForOthersServer() {
         authenticate(1L, true);
-        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, 5L, ServerStatus.STOPPED)));
-        org.mockito.Mockito.doThrow(new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN))
+        when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, 5L, ServerStatusEnum.STOPPED)));
+        org.mockito.Mockito.doThrow(new ServiceException(ServerErrorCodeEnum.SERVER_FORBIDDEN))
                 .when(workspaceService).requireWrite(5L);
         ServiceException e = catchThrowableOfType(() -> service().getWritableOrThrow(1L), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_FORBIDDEN);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_FORBIDDEN);
     }
 
     @Test
     void createRejectsWhenWorkspaceNotWritable() {
         authenticate(1L, true);
-        org.mockito.Mockito.doThrow(new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN))
+        org.mockito.Mockito.doThrow(new ServiceException(ServerErrorCodeEnum.SERVER_FORBIDDEN))
                 .when(workspaceService).requireWrite(5L);
-        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)), ServiceException.class);
+        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, ProtocolEnum.HTTP, "h", 9000, false, null, null)), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_FORBIDDEN);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_FORBIDDEN);
     }
 
     @Test
     void createRejectsNullWorkspace() {
         authenticate(2L, false);
-        ServiceException e = catchThrowableOfType(() -> service().create(null, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)), ServiceException.class);
+        ServiceException e = catchThrowableOfType(() -> service().create(null, new CreateServerRequest("s", null, null, null, ProtocolEnum.HTTP, "h", 9000, false, null, null)), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        assertThat(e.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
     }
 
     @Test
     void createRejectsTlsWithoutCertificate() {
         authenticate(2L, false);
-        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, true, null, null)), ServiceException.class);
+        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, ProtocolEnum.HTTP, "h", 9000, true, null, null)), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.TLS_REQUIRES_CERT);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.TLS_REQUIRES_CERT);
     }
 
     @Test
     void createRejectsDuplicateName() {
         authenticate(2L, false);
         when(serverRepository.countByUserIdAndName(5L, "s", null)).thenReturn(1L);
-        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)), ServiceException.class);
+        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, ProtocolEnum.HTTP, "h", 9000, false, null, null)), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_NAME_EXISTS);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_NAME_EXISTS);
     }
 
     @Test
@@ -192,9 +193,9 @@ class ServerServiceTest {
         authenticate(2L, false);
         when(serverRepository.countByUserIdAndName(5L, "s", null)).thenReturn(0L);
         when(serverRepository.countByPort(9000, null)).thenReturn(1L);
-        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, Protocol.HTTP, "h", 9000, false, null, null)), ServiceException.class);
+        ServiceException e = catchThrowableOfType(() -> service().create(5L, new CreateServerRequest("s", null, null, null, ProtocolEnum.HTTP, "h", 9000, false, null, null)), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.PORT_IN_USE);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.PORT_IN_USE);
     }
 
     @Test
@@ -207,20 +208,20 @@ class ServerServiceTest {
         });
 
         ListServerRow view = service().create(5L, new CreateServerRequest("s", " demo ", null,
-                Arrays.asList("api", " api "), Protocol.HTTP, "  ", 9000, false, null, null));
+                Arrays.asList("api", " api "), ProtocolEnum.HTTP, "  ", 9000, false, null, null));
 
         assertThat(view.getHost()).isEqualTo("0.0.0.0");
-        assertThat(view.getProtocol()).isEqualTo(Protocol.HTTP);
+        assertThat(view.getProtocol()).isEqualTo(ProtocolEnum.HTTP);
         assertThat(view.getDescription()).isEqualTo("demo");
         assertThat(view.getTags()).isEqualTo(Collections.singletonList("api"));
         verify(workspaceService).requireWrite(5L);
-        verify(auditLogService).record(5L, AuditAction.CREATE, AuditResourceType.SERVER, 7L, "s");
+        verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.SERVER, 7L, "s");
     }
 
     @Test
     void updateTriggersRestartWhenPortChangesOnRunningServer() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, 5L, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 1L, 5L, ServerStatusEnum.RUNNING);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         when(serverRepository.countByPort(9001, 1L)).thenReturn(0L);
         when(serverRepository.countByUserIdAndName(5L, "s2", 1L)).thenReturn(0L);
@@ -234,14 +235,14 @@ class ServerServiceTest {
     @Test
     void updateDoesNotRestartWhenConnectionSettingsAreUnchanged() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, 5L, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 1L, 5L, ServerStatusEnum.RUNNING);
         s.setName("old");
         s.setTlsEnabled(false);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         when(serverRepository.countByUserIdAndName(5L, "new", 1L)).thenReturn(0L);
         when(serverRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service().update(1L, new UpdateServerRequest("new", null, null, null, Protocol.HTTP, "0.0.0.0", 8080, false, null, null));
+        service().update(1L, new UpdateServerRequest("new", null, null, null, ProtocolEnum.HTTP, "0.0.0.0", 8080, false, null, null));
 
         verify(serverManager, never()).restart(any());
     }
@@ -249,19 +250,19 @@ class ServerServiceTest {
     @Test
     void updateRejectsTlsEnabledWithoutCert() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, 5L, ServerStatus.STOPPED);
+        ServerEntity s = server(1L, 1L, 5L, ServerStatusEnum.STOPPED);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         when(serverRepository.countByUserIdAndName(5L, "s2", 1L)).thenReturn(0L);
 
         ServiceException e = catchThrowableOfType(() -> service().update(1L, new UpdateServerRequest("s2", null, null, null, null, null, null, true, null, null)), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.TLS_REQUIRES_CERT);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.TLS_REQUIRES_CERT);
     }
 
     @Test
     void startNoopsWhenAlreadyRunning() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, null, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 1L, null, ServerStatusEnum.RUNNING);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         when(serverManager.isRunning(1L)).thenReturn(true);
 
@@ -273,7 +274,7 @@ class ServerServiceTest {
     @Test
     void startStartsWhenNotRunning() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, null, ServerStatus.STOPPED);
+        ServerEntity s = server(1L, 1L, null, ServerStatusEnum.STOPPED);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
 
         service().start(1L);
@@ -284,7 +285,7 @@ class ServerServiceTest {
     @Test
     void stopDelegatesToManager() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, null, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 1L, null, ServerStatusEnum.RUNNING);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         service().stop(1L);
         verify(serverManager).stop(s);
@@ -293,7 +294,7 @@ class ServerServiceTest {
     @Test
     void restartDelegatesToManager() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, 5L, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 1L, 5L, ServerStatusEnum.RUNNING);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
 
         service().restart(1L);
@@ -304,7 +305,7 @@ class ServerServiceTest {
     @Test
     void deleteStopsRunningServerAndCascades() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, null, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 1L, null, ServerStatusEnum.RUNNING);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         EndpointEntity ep = new EndpointEntity();
         ep.setId(3L);
@@ -330,14 +331,14 @@ class ServerServiceTest {
         ServiceException e = catchThrowableOfType(() -> service().importConfig(5L, config), ServiceException.class);
         assertThat(e).isNotNull();
 
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
         verify(serverRepository, never()).save(any(ServerEntity.class));
     }
 
     @Test
     void connectionInfoBuildsHttpExampleAndNormalizesHost() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, null, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 1L, null, ServerStatusEnum.RUNNING);
         s.setHost("0.0.0.0"); s.setPort(8080); s.setTlsEnabled(false);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
 
@@ -350,22 +351,22 @@ class ServerServiceTest {
     @Test
     void connectionInfoBuildsTlsAndOtherProtocolExamples() {
         authenticate(1L, false);
-        when(serverRepository.findById(eq(1L))).thenReturn(Optional.of(server(1L, 1L, null, ServerStatus.RUNNING)));
+        when(serverRepository.findById(eq(1L))).thenReturn(Optional.of(server(1L, 1L, null, ServerStatusEnum.RUNNING)));
         ServerService svc = service();
 
-        ServerEntity https = server(1L, 1L, null, ServerStatus.RUNNING); https.setProtocol(Protocol.HTTP); https.setTlsEnabled(true);
+        ServerEntity https = server(1L, 1L, null, ServerStatusEnum.RUNNING); https.setProtocol(ProtocolEnum.HTTP); https.setTlsEnabled(true);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(https));
         assertThat(svc.connectionInfo(1L).getExample().startsWith("https://")).isTrue();
 
-        ServerEntity snmp = server(1L, 1L, null, ServerStatus.RUNNING); snmp.setProtocol(Protocol.SNMP);
+        ServerEntity snmp = server(1L, 1L, null, ServerStatusEnum.RUNNING); snmp.setProtocol(ProtocolEnum.SNMP);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(snmp));
         assertThat(svc.connectionInfo(1L).getExample().startsWith("snmpget")).isTrue();
 
-        ServerEntity coap = server(1L, 1L, null, ServerStatus.RUNNING); coap.setProtocol(Protocol.COAP);
+        ServerEntity coap = server(1L, 1L, null, ServerStatusEnum.RUNNING); coap.setProtocol(ProtocolEnum.COAP);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(coap));
         assertThat(svc.connectionInfo(1L).getExample().startsWith("coap://")).isTrue();
 
-        ServerEntity ws = server(1L, 1L, null, ServerStatus.RUNNING); ws.setProtocol(Protocol.WEBSOCKET);
+        ServerEntity ws = server(1L, 1L, null, ServerStatusEnum.RUNNING); ws.setProtocol(ProtocolEnum.WEBSOCKET);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(ws));
         assertThat(svc.connectionInfo(1L).getExample().startsWith("ws://")).isTrue();
 
@@ -374,8 +375,8 @@ class ServerServiceTest {
     @Test
     void healthReportsRuntimeMismatchCountsAndRestartRequirementWithoutProbing() {
         authenticate(1L, false);
-        ServerEntity s = server(1L, 1L, 5L, ServerStatus.RUNNING);
-        s.setEnvironment(ServerEnvironment.TEST);
+        ServerEntity s = server(1L, 1L, 5L, ServerStatusEnum.RUNNING);
+        s.setEnvironment(ServerEnvironmentEnum.TEST);
         s.setRestartRequired(true);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
         when(serverManager.isRunning(1L)).thenReturn(false);
@@ -384,8 +385,8 @@ class ServerServiceTest {
 
         GetServerHealthResponse health = service().health(1L);
 
-        assertThat(health.getConfiguredStatus()).isEqualTo(ServerStatus.RUNNING);
-        assertThat(health.getRuntimeStatus()).isEqualTo(RuntimeServerStatus.STOPPED);
+        assertThat(health.getConfiguredStatus()).isEqualTo(ServerStatusEnum.RUNNING);
+        assertThat(health.getRuntimeStatus()).isEqualTo(RuntimeServerStatusEnum.STOPPED);
         assertThat(health.isConsistent()).isFalse();
         assertThat(health.getEndpointCount()).isEqualTo(2L);
         assertThat(health.getSceneCount()).isEqualTo(3L);
@@ -395,8 +396,8 @@ class ServerServiceTest {
 
     @Test
     void markRestartRequiredOnlyForRunningCoapServer() {
-        ServerEntity s = server(1L, 1L, 5L, ServerStatus.RUNNING);
-        s.setProtocol(Protocol.COAP);
+        ServerEntity s = server(1L, 1L, 5L, ServerStatusEnum.RUNNING);
+        s.setProtocol(ProtocolEnum.COAP);
 
         service().markRestartRequired(s);
 
@@ -409,13 +410,13 @@ class ServerServiceTest {
         authenticate(2L, false);
         ServiceException e = catchThrowableOfType(() -> service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc")), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        assertThat(e.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
     }
 
     @Test
     void pageReturnsViewsForAdminWithoutWorkspace() {
         authenticate(1L, true);
-        ServerEntity s = server(1L, 2L, null, ServerStatus.RUNNING);
+        ServerEntity s = server(1L, 2L, null, ServerStatusEnum.RUNNING);
         Pageable pageable = PageRequest.of(0, 10, JpaSort.unsafe(Sort.Direction.DESC, "s.\"created_at\"")
                 .and(JpaSort.unsafe(Sort.Direction.ASC, "s.\"id\"")));
         when(serverRepository.findPage(null, null, null, null, null, null, pageable))
@@ -425,14 +426,14 @@ class ServerServiceTest {
 
         Page<ListServerRow> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc"));
 
-        assertThat(result.getRows().size()).isEqualTo(1);
-        assertThat(result.getRows().get(0).getUserName()).isEqualTo("alice");
+        assertThat(result.rows().size()).isEqualTo(1);
+        assertThat(result.rows().get(0).getUserName()).isEqualTo("alice");
     }
 
     @Test
     void clonePreservesEndpointAndScenePriority() {
         authenticate(2L, false);
-        ServerEntity source = server(1L, 2L, 5L, ServerStatus.RUNNING);
+        ServerEntity source = server(1L, 2L, 5L, ServerStatusEnum.RUNNING);
         source.setName("source");
         when(serverRepository.findById(1L)).thenReturn(Optional.of(source));
         when(serverRepository.findOccupiedPortsInRange(8080, 8180)).thenReturn(java.util.Set.of(8080));
@@ -444,7 +445,7 @@ class ServerServiceTest {
         EndpointEntity endpoint = new EndpointEntity();
         endpoint.setId(10L);
         endpoint.setName("GET demo");
-        endpoint.setResponseMode(ResponseMode.SCENE);
+        endpoint.setResponseMode(ResponseModeEnum.SCENE);
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.singletonList(endpoint));
         when(endpointRepository.save(any())).thenAnswer(invocation -> {
             EndpointEntity saved = invocation.getArgument(0);
@@ -473,14 +474,14 @@ class ServerServiceTest {
     @Test
     void exportAndImportPreserveScenePriority() {
         authenticate(2L, false);
-        ServerEntity source = server(1L, 2L, 5L, ServerStatus.STOPPED);
+        ServerEntity source = server(1L, 2L, 5L, ServerStatusEnum.STOPPED);
         source.setName("portable");
         when(serverRepository.findById(1L)).thenReturn(Optional.of(source));
         EndpointEntity endpoint = new EndpointEntity();
         endpoint.setId(10L);
         endpoint.setName("endpoint");
         endpoint.setRoute(new HashMap<>());
-        endpoint.setResponseMode(ResponseMode.SCENE);
+        endpoint.setResponseMode(ResponseModeEnum.SCENE);
         SceneEntity scene = new SceneEntity();
         scene.setEndpointId(10L);
         scene.setName("fallback");
@@ -495,10 +496,10 @@ class ServerServiceTest {
         assertThat(exported.getEndpoints().get(0).getScenes().get(0).getPriority()).isEqualTo(-10);
 
         ExportedServerConfig config = new ExportedServerConfig("imported", null, null, null,
-                Protocol.HTTP.name(), "0.0.0.0", 8080, false, null);
+                ProtocolEnum.HTTP.name(), "0.0.0.0", 8080, false, null);
         SceneExportResponse importedScene = new SceneExportResponse("fallback", 45, new HashMap<>(), new HashMap<>());
         EndpointExportResponse importedEndpoint = new EndpointExportResponse("endpoint", new HashMap<>(), null, null,
-                ResponseMode.SCENE.name(), null, null, Collections.singletonList(importedScene));
+                ResponseModeEnum.SCENE.name(), null, null, Collections.singletonList(importedScene));
         when(serverRepository.findOccupiedPortsInRange(8080, 8180)).thenReturn(java.util.Set.of());
         when(serverRepository.save(any())).thenAnswer(invocation -> {
             ServerEntity saved = invocation.getArgument(0);

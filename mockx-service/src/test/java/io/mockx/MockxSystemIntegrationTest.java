@@ -6,7 +6,7 @@ import io.mockx.common.web.Result;
 import io.mockx.entity.PermissionEntity;
 import io.mockx.entity.RoleEntity;
 import io.mockx.dto.role.UpdateRolePermissionsRequest;
-import io.mockx.enums.PermissionNodeType;
+import io.mockx.enums.PermissionNodeTypeEnum;
 import io.mockx.repository.PermissionRepository;
 import io.mockx.repository.RoleRepository;
 import io.mockx.service.UserService;
@@ -32,6 +32,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThat;
+import io.mockx.common.error.CommonErrorCodeEnum;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -87,9 +90,9 @@ class MockxSystemIntegrationTest {
         PermissionEntity permission = new PermissionEntity();
         permission.setCode(code);
         permission.setNodeType(switch (code.split(":").length) {
-            case 1 -> PermissionNodeType.DIRECTORY;
-            case 2 -> PermissionNodeType.PAGE;
-            default -> PermissionNodeType.ACTION;
+            case 1 -> PermissionNodeTypeEnum.DIRECTORY;
+            case 2 -> PermissionNodeTypeEnum.PAGE;
+            default -> PermissionNodeTypeEnum.ACTION;
         });
         permission.setSortOrder(1);
         return permission;
@@ -99,7 +102,7 @@ class MockxSystemIntegrationTest {
     void rejectsUnauthenticatedRequests() throws Exception {
         mockMvc.perform(get(API_AUTH_ME))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_UNAUTHORIZED.getCode()));
     }
 
     @Test
@@ -108,13 +111,13 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"ab\",\"password\":\"short\"}"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_UNAUTHORIZED.getCode()));
 
         mockMvc.perform(post(API_AUTH_LOGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"missing\",\"password\":\"wrong\"}"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("COMMON_LOGIN_FAILED"));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode()));
     }
 
     @Test
@@ -125,13 +128,13 @@ class MockxSystemIntegrationTest {
 
         mockMvc.perform(get(API_AUTH_ME).header(AUTHORIZATION, BEARER_PREFIX + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
                 .andExpect(jsonPath("$.data.permissions").isArray())
                 .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.hasItem(SERVER_CREATE)));
 
         mockMvc.perform(get(API_USERS).header(AUTHORIZATION, BEARER_PREFIX + token))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("COMMON_FORBIDDEN"));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.getCode()));
 
         RoleEntity userRole = roleRepository.findByName("USER").orElseThrow(AssertionError::new);
         assertThat(userRole.getPermissions().stream() .map(PermissionEntity::getCode) .anyMatch(SERVER_CREATE::equals)).isTrue();
@@ -149,7 +152,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validServer))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("WORKSPACE_REQUIRED"));
+                .andExpect(jsonPath("$.code").value(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED.getCode()));
 
         mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
@@ -157,7 +160,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(serverRequest("system-server-invalid-port", 0)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_PARAM_INVALID"));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode()));
 
         mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
@@ -173,7 +176,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(serverRequest("system-server-two", port)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("PORT_IN_USE"));
+                .andExpect(jsonPath("$.code").value(ServerErrorCodeEnum.PORT_IN_USE.getCode()));
     }
 
     @Test
@@ -208,7 +211,7 @@ class MockxSystemIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(serverRequest("permission-denied-server", 48080)))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("COMMON_FORBIDDEN"));
+                    .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.getCode()));
         } finally {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
                             API_ROLES + "/" + userRole.getId() + "/permissions")

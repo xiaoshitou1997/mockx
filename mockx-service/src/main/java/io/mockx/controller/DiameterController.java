@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.dto.diameter.GetDiameterDictionaryResponse;
 import io.mockx.service.DiameterService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +22,7 @@ public class DiameterController {
     @Operation(summary = "查询 Diameter AVP 字典全部定义")
     @GetMapping("/dictionary")
     @PreAuthorize("hasAuthority('platform:diameter_dict')")
-    public GetDiameterDictionaryResponse dictionary() {
-        return new GetDiameterDictionaryResponse(diameterService.dictionary());
+    public Result<GetDiameterDictionaryResponse> dictionary() {
+        return Result.success(new GetDiameterDictionaryResponse(diameterService.dictionary()));
     }
 }

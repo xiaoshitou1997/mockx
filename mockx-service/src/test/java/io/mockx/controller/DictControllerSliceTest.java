@@ -1,12 +1,10 @@
 package io.mockx.controller;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.common.web.Result;
-import io.mockx.common.web.ResultAdvice;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
 import io.mockx.dto.dict.DictItem;
-import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.exception.DictErrorCodeEnum;
 import io.mockx.service.DictService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,16 +40,13 @@ class DictControllerSliceTest {
             setDefaultEncoding("UTF-8");
             setFallbackToSystemLocale(false);
         }};
-        Result.bindMessageSource(messageSource);
 
         @SuppressWarnings("unchecked")
         ObjectProvider<UnreadableBodyCodeResolver> resolvers = mock(ObjectProvider.class);
         when(resolvers.iterator()).thenReturn(Collections.emptyIterator());
 
         mvc = MockMvcBuilders.standaloneSetup(new DictController(dictService))
-                .setControllerAdvice(new GlobalExceptionHandler(messageSource, resolvers),
-                        new ResultAdvice(new MockEnvironment()
-                                .withProperty("management.endpoints.web.base-path", "/actuator")))
+                .setControllerAdvice(new GlobalExceptionHandler(messageSource, resolvers))
                 .build();
     }
 
@@ -68,7 +63,7 @@ class DictControllerSliceTest {
 
         mvc.perform(get("/api/dicts/protocol").locale(Locale.SIMPLIFIED_CHINESE))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
                 .andExpect(jsonPath("$.data[0].value").value("HTTP"))
                 .andExpect(jsonPath("$.data[0].label").value("HTTP"))
                 .andExpect(jsonPath("$.data[1].value").value("WEBSOCKET"));
@@ -77,11 +72,11 @@ class DictControllerSliceTest {
     @Test
     void unknownDictionaryMapsToItsErrorCode() throws Exception {
         when(dictService.values(any())).thenThrow(
-                new io.mockx.common.error.ServiceException(MockxErrorCodeEnum.DICT_NOT_FOUND));
+                new io.mockx.common.error.ServiceException(DictErrorCodeEnum.DICT_NOT_FOUND));
 
         mvc.perform(get("/api/dicts/not_a_domain").locale(Locale.SIMPLIFIED_CHINESE))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(MockxErrorCodeEnum.DICT_NOT_FOUND.code()));
+                .andExpect(jsonPath("$.code").value(DictErrorCodeEnum.DICT_NOT_FOUND.getCode()));
     }
 
     @Test
@@ -92,6 +87,6 @@ class DictControllerSliceTest {
 
         mvc.perform(get("/api/dicts/protocol").locale(Locale.SIMPLIFIED_CHINESE))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.code()));
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.getCode()));
     }
 }

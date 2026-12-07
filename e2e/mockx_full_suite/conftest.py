@@ -37,10 +37,10 @@ def ensure_user(admin_api, username, password=USER_PASS, name=None, role=None):
     if role:
         body["role"] = role
     r = admin_api.req("POST", "/api/users", json=body)
-    if r.status_code == 200 and r.json().get("code") == Api.SUCCESS_CODE:
+    if r.status_code == 200 and r.json().get("code") == 100000:
         return
     body_json = r.json() if r.content else {}
-    assert body_json.get("code") == "USERNAME_EXISTS", \
+    assert body_json.get("code") == 109002, \
         f"ensure_user {username} failed: http={r.status_code} body={r.text[:200]}"
 
 
@@ -48,7 +48,7 @@ def e2e_token_for(username, password=USER_PASS):
     """多用户隔离用例的令牌：管理员建号时已设初始密码，直接走正常口令登录签发会话令牌。"""
     r = requests.post(f"{API_BASE}/api/auth/login",
                       json={"username": username, "password": password}, timeout=30)
-    assert r.status_code == 200 and r.json()["code"] == "0", \
+    assert r.status_code == 200 and r.json()["code"] == 100000, \
         f"login as {username} failed: {r.text[:200]}"
     return r.json()["data"]["token"]
 
@@ -150,7 +150,7 @@ class Api:
     # ---- 认证 ----
     def login(self, username, password):
         r = self.req("POST", "/api/auth/login", json={"username": username, "password": password})
-        assert r.status_code == 200 and r.json()["code"] == "0", f"login failed: {r.text[:200]}"
+        assert r.status_code == 200 and r.json()["code"] == 100000, f"login failed: {r.text[:200]}"
         data = r.json()["data"]
         self.token = data["token"]
         # 自动解析默认工作区（多数接口要求 X-Workspace-Id）；
@@ -163,7 +163,7 @@ class Api:
                 self.workspace_id = wdata[0]["id"]
             else:
                 cr = self.req("POST", "/api/workspaces", json={"name": "E2E-默认"})
-                if cr.status_code == 200 and cr.json().get("code") == "0":
+                if cr.status_code == 200 and cr.json().get("code") == 100000:
                     created = cr.json()["data"]
                     self.workspace_id = created["id"] if isinstance(created, dict) else created
         except Exception:
@@ -173,7 +173,7 @@ class Api:
     # ---- 断言辅助 ----
     # 统一包络成功码是字符串 "0"（common/web/Result.java SUCCESS_CODE，规范基线包络），
     # 成功 message 固定 "OK"；失败 code 为错误码枚举常量名。
-    SUCCESS_CODE = "0"
+    SUCCESS_CODE = 100000
 
     def ok(self, r, msg=""):
         body = r.json() if r.content else {}

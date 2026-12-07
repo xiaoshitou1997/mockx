@@ -6,8 +6,7 @@ import io.mockx.dto.role.ListRoleRow;
 import io.mockx.dto.role.UpdateRolePermissionsRequest;
 import io.mockx.entity.PermissionEntity;
 import io.mockx.entity.RoleEntity;
-import io.mockx.enums.PermissionNodeType;
-import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.enums.PermissionNodeTypeEnum;
 import io.mockx.repository.PermissionRepository;
 import io.mockx.repository.RoleRepository;
 import io.mockx.repository.UserRepository;
@@ -32,6 +31,7 @@ import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import io.mockx.exception.RoleErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class RoleServiceTest {
@@ -62,7 +62,7 @@ class RoleServiceTest {
     private PermissionEntity permission(String code) {
         PermissionEntity p = new PermissionEntity();
         p.setCode(code);
-        p.setNodeType(PermissionNodeType.ACTION);
+        p.setNodeType(PermissionNodeTypeEnum.ACTION);
         return p;
     }
 
@@ -87,7 +87,7 @@ class RoleServiceTest {
         ServiceException ex = catchThrowableOfType(
                 () -> service().create("OPS", null, Collections.emptyList()), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_NAME_EXISTS);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_NAME_EXISTS);
     }
 
     @Test
@@ -98,7 +98,7 @@ class RoleServiceTest {
                 () -> service().create("OPS", null, Collections.singletonList("NOT_A_PERMISSION")),
                 ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         verify(roleRepository, never()).save(any());
     }
 
@@ -111,7 +111,7 @@ class RoleServiceTest {
         ServiceException ex = catchThrowableOfType(
                 () -> service().create("OPS", null, Arrays.asList(SERVER_LIST, ROLE_UPDATE)), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
     }
 
     @Test
@@ -120,7 +120,7 @@ class RoleServiceTest {
 
         ServiceException ex = catchThrowableOfType(() -> service().rename(1L, "ADMIN2", null), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_SYSTEM_LOCKED);
     }
 
     @Test
@@ -130,7 +130,7 @@ class RoleServiceTest {
 
         ServiceException ex = catchThrowableOfType(() -> service().rename(2L, "OPS2", null), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_IN_USE);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_IN_USE);
         verify(roleRepository, never()).save(any());
     }
 
@@ -142,7 +142,7 @@ class RoleServiceTest {
 
         ServiceException ex = catchThrowableOfType(() -> service().rename(2L, "OPS2", null), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_NAME_EXISTS);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_NAME_EXISTS);
     }
 
     @Test
@@ -151,7 +151,7 @@ class RoleServiceTest {
 
         ServiceException ex = catchThrowableOfType(() -> service().delete(1L), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_SYSTEM_LOCKED);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_SYSTEM_LOCKED);
         verify(roleRepository, never()).delete(any());
     }
 
@@ -162,7 +162,7 @@ class RoleServiceTest {
 
         ServiceException ex = catchThrowableOfType(() -> service().delete(2L), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_IN_USE);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_IN_USE);
         verify(roleRepository, never()).delete(any());
     }
 
@@ -185,7 +185,7 @@ class RoleServiceTest {
         ServiceException ex = catchThrowableOfType(
                 () -> service().updatePermissions(1L, request), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
     }
 
     @Test
@@ -196,17 +196,17 @@ class RoleServiceTest {
         ServiceException ex = catchThrowableOfType(
                 () -> service().updatePermissions(2L, request), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.INVALID_PERMISSION_CODE);
+        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
     }
 
     @Test
     void permissionsListsTheGrantablePointsOnly() {
         PermissionEntity directory = permission("server");
-        directory.setNodeType(PermissionNodeType.DIRECTORY);
+        directory.setNodeType(PermissionNodeTypeEnum.DIRECTORY);
         PermissionEntity page = permission(SERVER_LIST);
-        page.setNodeType(PermissionNodeType.PAGE);
+        page.setNodeType(PermissionNodeTypeEnum.PAGE);
         PermissionEntity action = permission(ROLE_UPDATE);
-        action.setNodeType(PermissionNodeType.ACTION);
+        action.setNodeType(PermissionNodeTypeEnum.ACTION);
         when(permissionRepository.findAllByOrderBySortOrderAscIdAsc(any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(List.of(directory, page, action));
 

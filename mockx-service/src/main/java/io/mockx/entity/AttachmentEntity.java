@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.AttachmentParseStatus;
+import io.mockx.enums.AttachmentParseStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -47,7 +47,7 @@ public class AttachmentEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "parse_status", nullable = false, length = 16)
-    private AttachmentParseStatus parseStatus = AttachmentParseStatus.PENDING;
+    private AttachmentParseStatusEnum parseStatus = AttachmentParseStatusEnum.PENDING;
 
     @JdbcTypeCode(Types.LONGVARCHAR)
     @Column(name = "parsed_text")

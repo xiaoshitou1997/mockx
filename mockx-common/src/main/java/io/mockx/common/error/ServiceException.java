@@ -1,14 +1,13 @@
 package io.mockx.common.error;
 
 public class ServiceException extends RuntimeException {
-
     private final ErrorCode errorCode;
     private final Object[] args;
 
     public ServiceException(ErrorCode errorCode, Object... args) {
-        super(errorCode.messageKey());
+        super(errorCode.getMessage());
         this.errorCode = errorCode;
-        this.args = args == null ? new Object[0] : args;
+        this.args = args.clone();
     }
 
     public ErrorCode getErrorCode() {
@@ -16,6 +15,6 @@ public class ServiceException extends RuntimeException {
     }
 
     public Object[] getArgs() {
-        return args;
+        return args.clone();
     }
 }

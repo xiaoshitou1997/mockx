@@ -1,19 +1,19 @@
 package io.mockx.persistence;
 
-import io.mockx.enums.MessageRole;
+import io.mockx.enums.MessageRoleEnum;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
 @Converter
-public class MessageRoleConverter implements AttributeConverter<MessageRole, String> {
+public class MessageRoleConverter implements AttributeConverter<MessageRoleEnum, String> {
 
     @Override
-    public String convertToDatabaseColumn(MessageRole attribute) {
+    public String convertToDatabaseColumn(MessageRoleEnum attribute) {
         return attribute == null ? null : attribute.wireValue();
     }
 
     @Override
-    public MessageRole convertToEntityAttribute(String dbData) {
-        return dbData == null ? null : MessageRole.fromWire(dbData);
+    public MessageRoleEnum convertToEntityAttribute(String dbData) {
+        return dbData == null ? null : MessageRoleEnum.fromWire(dbData);
     }
 }

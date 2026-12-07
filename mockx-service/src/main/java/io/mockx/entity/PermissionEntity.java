@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.PermissionNodeType;
+import io.mockx.enums.PermissionNodeTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -24,7 +24,7 @@ public class PermissionEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "node_type", nullable = false, length = 16)
-    private PermissionNodeType nodeType;
+    private PermissionNodeTypeEnum nodeType;
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;

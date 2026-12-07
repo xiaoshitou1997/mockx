@@ -4,7 +4,7 @@ import io.mockx.dto.permission.GetNavigationEntryResponse;
 import io.mockx.dto.permission.GetPermissionTreeResponse;
 import io.mockx.dto.permission.PermissionNode;
 import io.mockx.entity.PermissionEntity;
-import io.mockx.enums.PermissionNodeType;
+import io.mockx.enums.PermissionNodeTypeEnum;
 import io.mockx.repository.PermissionRepository;
 import org.springframework.data.domain.PageRequest;
 import io.mockx.security.PermissionResolver;
@@ -58,7 +58,7 @@ public class PermissionTreeService {
         List<GetNavigationEntryResponse> entries = new ArrayList<>();
         for (PermissionEntity directory : byParent.getOrDefault(null, List.of())) {
             for (PermissionEntity page : byParent.getOrDefault(directory.getCode(), List.of())) {
-                if (page.getNodeType() != PermissionNodeType.PAGE
+                if (page.getNodeType() != PermissionNodeTypeEnum.PAGE
                         || page.getRoutePath() == null || page.getRoutePath().isBlank()) {
                     continue;
                 }

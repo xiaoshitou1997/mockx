@@ -11,7 +11,6 @@ import io.mockx.common.error.ErrorCode;
 
 import io.mockx.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -36,6 +35,7 @@ import static org.mockito.Mockito.lenient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.ServerErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class ServerServiceAuthorizationTest {
@@ -86,7 +86,7 @@ class ServerServiceAuthorizationTest {
     @Test
     void otherUserCannotReadServer() {
         authenticate(2L, "USER");
-        assertError(MockxErrorCodeEnum.SERVER_FORBIDDEN, () -> service.getOrThrow(10L));
+        assertError(ServerErrorCodeEnum.SERVER_FORBIDDEN, () -> service.getOrThrow(10L));
     }
 
     @Test
@@ -100,7 +100,7 @@ class ServerServiceAuthorizationTest {
         authenticate(99L, "ADMIN");
         io.mockx.service.WorkspaceService workspaceService =
                 org.mockito.Mockito.mock(io.mockx.service.WorkspaceService.class);
-        org.mockito.Mockito.doThrow(new ServiceException(MockxErrorCodeEnum.SERVER_FORBIDDEN))
+        org.mockito.Mockito.doThrow(new ServiceException(ServerErrorCodeEnum.SERVER_FORBIDDEN))
                 .when(workspaceService).requireWrite(5L);
         ServerEntity wsServer = new ServerEntity();
         wsServer.setId(11L);
@@ -109,7 +109,7 @@ class ServerServiceAuthorizationTest {
         when(serverRepository.findById(11L)).thenReturn(Optional.of(wsServer));
         ServerService full = new ServerService(serverRepository, endpointRepository, sceneRepository,
                 userRepository, serverManager, workspaceService, null, null, null);
-        assertError(MockxErrorCodeEnum.SERVER_FORBIDDEN, () -> full.getWritableOrThrow(11L));
+        assertError(ServerErrorCodeEnum.SERVER_FORBIDDEN, () -> full.getWritableOrThrow(11L));
     }
 
     @Test
@@ -121,7 +121,7 @@ class ServerServiceAuthorizationTest {
     void missingServerReturnsNotFound() {
         authenticate(1L, "USER");
         when(serverRepository.findById(11L)).thenReturn(Optional.empty());
-        assertError(MockxErrorCodeEnum.SERVER_NOT_FOUND, () -> service.getOrThrow(11L));
+        assertError(ServerErrorCodeEnum.SERVER_NOT_FOUND, () -> service.getOrThrow(11L));
     }
 
     private void authenticate(Long userId, String role) {

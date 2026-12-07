@@ -26,10 +26,9 @@ class CsrfOriginGuardFilterTest {
     void setUp() {
         StaticMessageSource messageSource = new StaticMessageSource();
         for (CommonErrorCodeEnum code : CommonErrorCodeEnum.values()) {
-            messageSource.addMessage(code.messageKey(), Locale.SIMPLIFIED_CHINESE, code.code());
+            messageSource.addMessage(code.getMessage(), Locale.SIMPLIFIED_CHINESE, code.name());
         }
-        Result.bindMessageSource(messageSource);
-        filter = new CsrfOriginGuardFilter(JsonMapper.builder().build());
+        filter = new CsrfOriginGuardFilter(new org.springframework.context.support.MessageSourceAccessor(messageSource), JsonMapper.builder().build());
         chain = mock(FilterChain.class);
     }
 
@@ -92,7 +91,7 @@ class CsrfOriginGuardFilterTest {
         verify(chain, never()).doFilter(request, response);
         assertThat(response.getStatus()).isEqualTo(403);
         assertThat(response.getContentType()).startsWith("application/json");
-        assertThat(response.getContentAsString()).contains(CommonErrorCodeEnum.COMMON_FORBIDDEN.code());
+        assertThat(response.getContentAsString()).contains(String.valueOf(CommonErrorCodeEnum.COMMON_FORBIDDEN.getCode()));
     }
 
     @Test

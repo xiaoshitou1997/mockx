@@ -1,6 +1,5 @@
 package io.mockx.service;
 
-import io.mockx.exception.MockxErrorCodeEnum;
 
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.CommonErrorCodeEnum;
@@ -19,7 +18,7 @@ import io.mockx.dto.scene.UpdateSceneRequest;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.dto.llm.ServerInfoResponse;
 import io.mockx.dto.llm.EndpointInfoResponse;
 import io.mockx.dto.llm.SceneInfoResponse;
@@ -27,7 +26,7 @@ import io.mockx.util.JsonUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import io.mockx.enums.AgentMode;
+import io.mockx.enums.AgentModeEnum;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,6 +36,9 @@ import java.util.stream.Collectors;
 
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import io.mockx.exception.AgentErrorCodeEnum;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.ServerErrorCodeEnum;
 
 @Component
 public class MockxAgentTools {
@@ -74,12 +76,12 @@ public class MockxAgentTools {
         this.sceneService = sceneService;
     }
 
-    public List<OpenAiToolDefinition> toolDefinitions(AgentMode mode, boolean endpointScoped) {
+    public List<OpenAiToolDefinition> toolDefinitions(AgentModeEnum mode, boolean endpointScoped) {
         List<OpenAiToolDefinition> tools = new ArrayList<>();
         tools.add(OpenAiToolDefinition.function(TOOL_GET_SERVER_INFO,
                 "Get current server info including all endpoints and scenes",
                 params(req("server_id", "integer", "Server ID"))));
-        if (mode == AgentMode.PLAN) {
+        if (mode == AgentModeEnum.PLAN) {
             tools.add(OpenAiToolDefinition.function(SUBMIT_MOCK_PLAN,
                     "Submit a protocol-native mock plan draft for user review. The plan does not modify any endpoint or scene.",
                     params(req("plan", "object", mockPlanDescription()))));
@@ -88,10 +90,10 @@ public class MockxAgentTools {
         if (!endpointScoped) {
             tools.add(OpenAiToolDefinition.function(TOOL_CREATE_ENDPOINT, "Create endpoint",
                     params(req("server_id", "integer", "Server ID"), req("name", "string", "Endpoint name"),
-                            req("route", "object", "Protocol-native route fields"))));
+                            req("route", "object", "ProtocolEnum-native route fields"))));
             tools.add(OpenAiToolDefinition.function(TOOL_UPDATE_ENDPOINT, "Update endpoint",
                     params(req("endpoint_id", "integer", "Endpoint ID"), opt("name", "string", "Endpoint name"),
-                            opt("route", "object", "Protocol-native route fields"))));
+                            opt("route", "object", "ProtocolEnum-native route fields"))));
             tools.add(OpenAiToolDefinition.function(TOOL_DELETE_ENDPOINT, "Delete endpoint",
                     params(req("endpoint_id", "integer", "Endpoint ID"))));
             return tools;
@@ -129,7 +131,7 @@ public class MockxAgentTools {
             return JsonUtils.write(ToolExecutionResult.ok(executeTool(execution)));
         } catch (Exception e) {
             String message = e instanceof ServiceException biz
-                    ? biz.getErrorCode().code() : CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.code();
+                    ? String.valueOf(biz.getErrorCode().getCode()) : String.valueOf(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.getCode());
             log.warn("Agent tool execution failed: tool={}", execution.functionName(), e);
             return JsonUtils.write(ToolExecutionResult.fail(message));
         }
@@ -153,7 +155,7 @@ public class MockxAgentTools {
             case TOOL_DELETE_SCENE:
                 return deleteScene(asLong(args.get("scene_id")));
             default:
-                Asserts.isTrue(false, MockxErrorCodeEnum.TOOL_NAME_UNKNOWN);
+                Asserts.isTrue(false, AgentErrorCodeEnum.TOOL_NAME_UNKNOWN);
                 return null;
         }
     }
@@ -164,7 +166,7 @@ public class MockxAgentTools {
         Long serverId = execution.serverId();
         Long scopedEndpointId = execution.scopedEndpointId();
         if (TOOL_GET_SERVER_INFO.equals(functionName) || TOOL_CREATE_ENDPOINT.equals(functionName)) {
-            Asserts.isTrue(asLong(args.get("server_id")) == serverId, MockxErrorCodeEnum.SERVER_FORBIDDEN);
+            Asserts.isTrue(asLong(args.get("server_id")) == serverId, ServerErrorCodeEnum.SERVER_FORBIDDEN);
             return;
         }
         if (functionName.endsWith("endpoint")) {
@@ -182,7 +184,7 @@ public class MockxAgentTools {
     private void requireEndpointScope(EndpointEntity endpoint, Long serverId, Long scopedEndpointId) {
         boolean inScope = serverId.equals(endpoint.getServerId())
                 && (scopedEndpointId == null || scopedEndpointId.equals(endpoint.getId()));
-        Asserts.isTrue(inScope, MockxErrorCodeEnum.ENDPOINT_FORBIDDEN);
+        Asserts.isTrue(inScope, EndpointErrorCodeEnum.ENDPOINT_FORBIDDEN);
     }
 
     private ServerInfoResponse getServerInfo(long serverId) {
@@ -222,7 +224,7 @@ public class MockxAgentTools {
                 (String) args.get("name"), route,
                 (Map<String, Object>) args.get("request_schema"),
                 (Map<String, Object>) args.get("response_schema"),
-                ResponseMode.SCENE, null, null);
+                ResponseModeEnum.SCENE, null, null);
         return endpointService.create(serverId, req);
     }
 
@@ -329,7 +331,7 @@ public class MockxAgentTools {
         try {
             return Long.parseLong(String.valueOf(v));
         } catch (NumberFormatException e) {
-            throw new ServiceException(MockxErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
+            throw new ServiceException(AgentErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
         }
     }
 
@@ -340,7 +342,7 @@ public class MockxAgentTools {
         try {
             return Integer.parseInt(String.valueOf(v));
         } catch (NumberFormatException e) {
-            throw new ServiceException(MockxErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
+            throw new ServiceException(AgentErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
         }
     }
 

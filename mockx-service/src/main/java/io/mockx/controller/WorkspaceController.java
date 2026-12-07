@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 
 import io.mockx.dto.workspace.AddWorkspaceMemberRequest;
@@ -37,66 +38,71 @@ public class WorkspaceController {
 
     @Operation(summary = "查询当前用户可访问的工作区列表")
     @GetMapping
-    public Page<ListWorkspaceRow> mine() {
+    public Result<Page<ListWorkspaceRow>> mine() {
         var rows = workspaceService.mine();
-        return new Page<>(rows, rows.size());
+        return Result.success(new Page<>(rows, rows.size()));
     }
 
     @Operation(summary = "创建工作区")
     @PostMapping
     @PreAuthorize("hasAuthority('workspace:page:create')")
-    public CreateWorkspaceResponse create(@Valid @RequestBody CreateWorkspaceRequest request) {
-        return new CreateWorkspaceResponse(workspaceService.create(request.getName()));
+    public Result<CreateWorkspaceResponse> create(@Valid @RequestBody CreateWorkspaceRequest request) {
+        return Result.success(new CreateWorkspaceResponse(workspaceService.create(request.getName())));
     }
 
     @Operation(summary = "为工作区添加成员并指定角色")
     @PostMapping("/{id}/members")
     @PreAuthorize("hasAuthority('workspace:page:manage_members')")
-    public void addMember(@PathVariable Long id, @Valid @RequestBody AddWorkspaceMemberRequest request) {
+    public Result<Void> addMember(@PathVariable Long id, @Valid @RequestBody AddWorkspaceMemberRequest request) {
         workspaceService.addMember(id, request.getUsername(), request.getRole());
+        return Result.success();
     }
 
     @Operation(summary = "查询工作区成员列表")
     @GetMapping("/{id}/members")
     @PreAuthorize("hasAuthority('workspace:page')")
-    public Page<ListWorkspaceMemberRow> listMembers(@PathVariable Long id) {
+    public Result<Page<ListWorkspaceMemberRow>> listMembers(@PathVariable Long id) {
         var rows = workspaceService.listMembers(id);
-        return new Page<>(rows, rows.size());
+        return Result.success(new Page<>(rows, rows.size()));
     }
 
     @Operation(summary = "从工作区移除指定成员")
     @DeleteMapping("/{id}/members/{userId}")
     @PreAuthorize("hasAuthority('workspace:page:manage_members')")
-    public void removeMember(@PathVariable Long id, @PathVariable Long userId) {
+    public Result<Void> removeMember(@PathVariable Long id, @PathVariable Long userId) {
         workspaceService.removeMember(id, userId);
+        return Result.success();
     }
 
     @Operation(summary = "修改工作区成员的角色")
     @PutMapping("/{id}/members/{userId}")
     @PreAuthorize("hasAuthority('workspace:page:manage_members')")
-    public void updateMemberRole(@PathVariable Long id, @PathVariable Long userId,
+    public Result<Void> updateMemberRole(@PathVariable Long id, @PathVariable Long userId,
                                               @Valid @RequestBody UpdateWorkspaceMemberRoleRequest request) {
         workspaceService.updateMemberRole(id, userId, request.getRole());
+        return Result.success();
     }
 
     @Operation(summary = "重命名工作区")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('workspace:page:rename')")
-    public RenameWorkspaceResponse rename(@PathVariable Long id, @Valid @RequestBody RenameWorkspaceRequest request) {
-        return new RenameWorkspaceResponse(workspaceService.rename(id, request.getName()));
+    public Result<RenameWorkspaceResponse> rename(@PathVariable Long id, @Valid @RequestBody RenameWorkspaceRequest request) {
+        return Result.success(new RenameWorkspaceResponse(workspaceService.rename(id, request.getName())));
     }
 
     @Operation(summary = "转让工作区所有权给指定用户")
     @PostMapping("/{id}/transfer")
     @PreAuthorize("hasAuthority('workspace:page:transfer')")
-    public void transfer(@PathVariable Long id, @Valid @RequestBody TransferWorkspaceRequest request) {
+    public Result<Void> transfer(@PathVariable Long id, @Valid @RequestBody TransferWorkspaceRequest request) {
         workspaceService.transferOwnership(id, request.getUsername());
+        return Result.success();
     }
 
     @Operation(summary = "删除工作区及其下全部资源")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('workspace:page:delete')")
-    public void delete(@PathVariable Long id) {
+    public Result<Void> delete(@PathVariable Long id) {
         workspaceService.delete(id);
+        return Result.success();
     }
 }

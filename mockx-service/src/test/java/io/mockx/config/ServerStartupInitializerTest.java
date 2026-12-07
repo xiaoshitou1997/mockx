@@ -1,7 +1,7 @@
 package io.mockx.config;
 
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.repository.ServerRepository;
 import io.mockx.service.ServerManager;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,7 @@ class ServerStartupInitializerTest {
         ServerEntity first = server(1L);
         ServerEntity second = server(2L);
         when(repository.findByUserAndStatus(org.mockito.ArgumentMatchers.isNull(),
-                org.mockito.ArgumentMatchers.eq(ServerStatus.RUNNING), any(org.springframework.data.domain.Pageable.class)))
+                org.mockito.ArgumentMatchers.eq(ServerStatusEnum.RUNNING), any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(Arrays.asList(first, second)));
         doThrow(new RuntimeException("port busy")).when(manager).start(second);
 
@@ -50,7 +50,7 @@ class ServerStartupInitializerTest {
         ServerEntity server = new ServerEntity();
         server.setId(id);
         server.setName("srv-" + id);
-        server.setStatus(ServerStatus.RUNNING);
+        server.setStatus(ServerStatusEnum.RUNNING);
         return server;
     }
 }

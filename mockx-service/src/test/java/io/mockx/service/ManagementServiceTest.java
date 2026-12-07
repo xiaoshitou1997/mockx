@@ -10,11 +10,10 @@ import io.mockx.service.store.ServerStoreRegistry;
 import io.mockx.service.cache.ServerCacheRegistry;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.dto.server.GetServerManagementResponse;
-import io.mockx.enums.ServerStatus;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ServerStatusEnum;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
 import io.mockx.repository.ServerRepository;
 import org.junit.jupiter.api.Test;
@@ -31,6 +30,7 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.ServerErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class ManagementServiceTest {
@@ -51,8 +51,8 @@ class ManagementServiceTest {
 
     private ServerEntity server(String panelsJson) {
         ServerEntity s = new ServerEntity();
-        s.setId(5L); s.setName("svc"); s.setProtocol(Protocol.HTTP); s.setHost("127.0.0.1"); s.setPort(8080);
-        s.setStatus(ServerStatus.RUNNING); s.setSourceTemplateId(2L); s.setPanelsJson(panelsJson);
+        s.setId(5L); s.setName("svc"); s.setProtocol(ProtocolEnum.HTTP); s.setHost("127.0.0.1"); s.setPort(8080);
+        s.setStatus(ServerStatusEnum.RUNNING); s.setSourceTemplateId(2L); s.setPanelsJson(panelsJson);
         return s;
     }
 
@@ -61,7 +61,7 @@ class ManagementServiceTest {
         when(serverRepository.findById(9L)).thenReturn(Optional.empty());
         ServiceException e = catchThrowableOfType(() -> service().overview(9L, 10), ServiceException.class);
         assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(MockxErrorCodeEnum.SERVER_NOT_FOUND);
+        assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_NOT_FOUND);
     }
 
     @Test
@@ -97,7 +97,7 @@ class ManagementServiceTest {
                         io.mockx.common.error.ServiceException.class);
 
         assertThat(exception).isNotNull();
-        assertThat(exception.getErrorCode()).isEqualTo(io.mockx.exception.MockxErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
+        assertThat(exception.getErrorCode()).isEqualTo(ServerErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
     }
 
     @Test

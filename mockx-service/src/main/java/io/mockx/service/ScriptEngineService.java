@@ -2,7 +2,6 @@ package io.mockx.service;
 
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.web.RequestContext;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.service.cache.ServerCache;
 import io.mockx.service.cache.ServerCacheRegistry;
 import io.mockx.service.store.ServerStore;
@@ -30,6 +29,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import io.mockx.exception.ScriptErrorCodeEnum;
 
 @Service
 public class ScriptEngineService {
@@ -96,25 +96,25 @@ public class ScriptEngineService {
             return task.get(EXECUTE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             task.cancel(true);
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
+            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof ServiceException biz) {
                 throw biz;
             }
             log.error("Script execution failed: language={}, cause={}",
                     request.language(), e.getCause() == null ? null : e.getCause().getClass().getSimpleName());
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
         } catch (CancellationException e) {
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
+            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_INTERRUPTED);
+            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_INTERRUPTED);
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
             log.error("Script execution failed: language={}, cause={}",
                     request.language(), e.getClass().getSimpleName());
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
         }
     }
 
@@ -122,7 +122,7 @@ public class ScriptEngineService {
     private Map<String, Object> evaluate(ScriptExecutionRequest request) throws Exception {
         ScriptEngine engine = newEngine(request.language());
         if (engine == null) {
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, request.language());
+            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, request.language());
         }
         Bindings bindings = engine.createBindings();
         bindings.put("request", request.requestPayload());
@@ -137,7 +137,7 @@ public class ScriptEngineService {
         Object response = bindings.getOrDefault("response", value);
         Map<String, Object> result = JsonUtils.convertValue(response, Map.class);
         if (result == null) {
-            throw new ServiceException(MockxErrorCodeEnum.SCRIPT_RESULT_INVALID);
+            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_RESULT_INVALID);
         }
         return new LinkedHashMap<>(result);
     }

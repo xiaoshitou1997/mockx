@@ -1,6 +1,6 @@
 package io.mockx.dto.llm;
 
-import io.mockx.enums.AgentMode;
+import io.mockx.enums.AgentModeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -15,5 +15,5 @@ public class ChatRequest {
     @Schema(description = "用户消息正文，必填，最长 12000 字符", requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 12000)
     private String content;
     @Schema(description = "Agent 运行模式，可选值 PLAN（规划）/BUILD（落地），缺省为 PLAN")
-    private AgentMode mode = AgentMode.PLAN;
+    private AgentModeEnum mode = AgentModeEnum.PLAN;
 }

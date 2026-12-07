@@ -30,16 +30,15 @@ import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.AgentRunOperationEntity;
 import io.mockx.entity.ConversationMessageEntity;
 import io.mockx.entity.EndpointEntity;
-import io.mockx.enums.AttachmentParseStatus;
-import io.mockx.enums.AgentRunStatus;
-import io.mockx.enums.AgentMode;
-import io.mockx.enums.MessageRole;
-import io.mockx.enums.AgentRunOperationStatus;
-import io.mockx.enums.ConversationStatus;
+import io.mockx.enums.AttachmentParseStatusEnum;
+import io.mockx.enums.AgentRunStatusEnum;
+import io.mockx.enums.AgentModeEnum;
+import io.mockx.enums.MessageRoleEnum;
+import io.mockx.enums.AgentRunOperationStatusEnum;
+import io.mockx.enums.ConversationStatusEnum;
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.ConversationMessageRepository;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.AgentRunOperationRepository;
@@ -71,6 +70,13 @@ import java.util.Base64;
 import java.util.stream.Collectors;
 
 import java.util.Set;
+import io.mockx.exception.AdminErrorCodeEnum;
+import io.mockx.exception.AgentErrorCodeEnum;
+import io.mockx.exception.ConversationErrorCodeEnum;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.LlmErrorCodeEnum;
+import io.mockx.exception.MessageErrorCodeEnum;
+import io.mockx.exception.MockPlanErrorCodeEnum;
 @Service
 public class ConversationService {
 
@@ -125,16 +131,16 @@ public class ConversationService {
 
     @Transactional
     public ListConversationRow createConversation(Long serverId, Long endpointId, CreateConversationRequest request) {
-        Asserts.isTrue(!SecurityUtils.isAdmin(), MockxErrorCodeEnum.ADMIN_CANNOT_CREATE_CONVERSATION);
+        Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_CONVERSATION);
         Long resolvedServerId = serverId;
         Long resolvedEndpointId = endpointId != null ? endpointId : request.getEndpointId();
         if (resolvedEndpointId != null) {
             EndpointEntity endpoint = endpointService.getOrThrow(resolvedEndpointId);
             resolvedServerId = endpoint.getServerId();
             Asserts.isTrue(serverId == null || serverId.equals(resolvedServerId),
-                    MockxErrorCodeEnum.ENDPOINT_NOT_BELONG_TO_SERVER);
+                    EndpointErrorCodeEnum.ENDPOINT_NOT_BELONG_TO_SERVER);
         } else {
-            Asserts.isTrue(resolvedServerId != null, MockxErrorCodeEnum.NEED_SERVER_OR_ENDPOINT);
+            Asserts.isTrue(resolvedServerId != null, EndpointErrorCodeEnum.NEED_SERVER_OR_ENDPOINT);
             serverService.getOrThrow(resolvedServerId);
         }
         ConversationEntity entity = new ConversationEntity();
@@ -193,12 +199,12 @@ public class ConversationService {
         Map<Long, String> serverNames = conversation.getServerId() == null ? Collections.<Long, String>emptyMap()
                 : serverService.namesByIds(Set.of(conversation.getServerId()));
         return Asserts.notNull(userConversationView(conversation, endpointNames, serverNames),
-                MockxErrorCodeEnum.CONVERSATION_SERVER_NOT_FOUND);
+                ConversationErrorCodeEnum.CONVERSATION_SERVER_NOT_FOUND);
     }
 
     @Transactional(readOnly = true)
     public Page<ListUserConversationRow> pageUserConversations(long page, long size, String keyword,
-                                                                   ConversationStatus status) {
+                                                                   ConversationStatusEnum status) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = conversationRepository
                 .searchByUserId(SecurityUtils.currentUserId(), StringUtils.trimToEmpty(keyword), status, pageable);
@@ -225,12 +231,12 @@ public class ConversationService {
 
     @Transactional
     public ListUserConversationRow archive(Long conversationId) {
-        return updateStatus(conversationId, ConversationStatus.ARCHIVED);
+        return updateStatus(conversationId, ConversationStatusEnum.ARCHIVED);
     }
 
     @Transactional
     public ListUserConversationRow restore(Long conversationId) {
-        return updateStatus(conversationId, ConversationStatus.ACTIVE);
+        return updateStatus(conversationId, ConversationStatusEnum.ACTIVE);
     }
 
     @Transactional
@@ -249,7 +255,7 @@ public class ConversationService {
         conversationRepository.delete(conversation);
     }
 
-    private ListUserConversationRow updateStatus(Long conversationId, ConversationStatus status) {
+    private ListUserConversationRow updateStatus(Long conversationId, ConversationStatusEnum status) {
         ConversationEntity conversation = conversationForCurrentUser(conversationId);
         conversation.setStatus(status);
         conversationRepository.save(conversation);
@@ -270,19 +276,19 @@ public class ConversationService {
 
     public ListMessageRow chat(Long conversationId, ChatRequest request) {
         ConversationEntity conversation = activeConversationForCurrentUser(conversationId);
-        saveMessage(conversation, MessageRole.USER, request.getContent());
+        saveMessage(conversation, MessageRoleEnum.USER, request.getContent());
         return completeChat(conversation, request.getMode());
     }
 
-    public ListMessageRow chatWithAttachments(Long conversationId, String content, List<MultipartFile> files, AgentMode mode) {
+    public ListMessageRow chatWithAttachments(Long conversationId, String content, List<MultipartFile> files, AgentModeEnum mode) {
         return chatWithAttachments(new ChatWithAttachmentsRequest(conversationId, content, files, mode));
     }
 
     public ListMessageRow chatWithAttachments(ChatWithAttachmentsRequest request) {
         Asserts.isTrue(StringUtils.isNotBlank(request.content()) || !CollectionUtils.isEmpty(request.files()),
-                MockxErrorCodeEnum.MESSAGE_OR_ATTACHMENT_REQUIRED);
+                MessageErrorCodeEnum.MESSAGE_OR_ATTACHMENT_REQUIRED);
         ConversationEntity conversation = activeConversationForCurrentUser(request.conversationId());
-        ConversationMessageEntity message = saveMessage(conversation, MessageRole.USER,
+        ConversationMessageEntity message = saveMessage(conversation, MessageRoleEnum.USER,
                 StringUtils.defaultIfBlank(request.content(), ""));
         if (!CollectionUtils.isEmpty(request.files())) {
             attachmentService.uploadConversationAttachments(new AttachmentUploadRequest(conversation.getServerId(),
@@ -318,49 +324,49 @@ public class ConversationService {
         GetMockPlanResponse plan = mockPlanService.getOwned(conversation, planId);
         String instruction = promptTemplate.render(PromptTemplate.AGENT_APPROVED_PLAN,
                 new PromptVariable("PLAN", JsonUtils.write(plan.getPlan())));
-        return completeChat(conversation, AgentMode.BUILD, instruction, plan.getId());
+        return completeChat(conversation, AgentModeEnum.BUILD, instruction, plan.getId());
     }
 
     @Transactional
     public void cancelAgentRun(Long conversationId, Long runId) {
         activeConversationForCurrentUser(conversationId);
         AgentRunEntity run = Asserts.notNull(agentRunRepository.findByIdAndConversationId(runId, conversationId).orElse(null),
-                MockxErrorCodeEnum.AGENT_RUN_NOT_FOUND);
-        Asserts.isTrue(run.getStatus() == AgentRunStatus.RUNNING, MockxErrorCodeEnum.AGENT_RUN_NOT_CANCELLABLE);
-        run.setStatus(AgentRunStatus.CANCELLED);
+                AgentErrorCodeEnum.AGENT_RUN_NOT_FOUND);
+        Asserts.isTrue(run.getStatus() == AgentRunStatusEnum.RUNNING, AgentErrorCodeEnum.AGENT_RUN_NOT_CANCELLABLE);
+        run.setStatus(AgentRunStatusEnum.CANCELLED);
         agentRunRepository.save(run);
     }
 
-    private ListMessageRow completeChat(ConversationEntity conversation, AgentMode mode) {
+    private ListMessageRow completeChat(ConversationEntity conversation, AgentModeEnum mode) {
         return completeChat(conversation, mode, null, null);
     }
 
     private ListMessageRow completeChat(ConversationEntity conversation, String continuationInstruction) {
-        return completeChat(conversation, AgentMode.PLAN, continuationInstruction, null);
+        return completeChat(conversation, AgentModeEnum.PLAN, continuationInstruction, null);
     }
 
-    private ListMessageRow completeChat(ConversationEntity conversation, AgentMode mode, String continuationInstruction,
+    private ListMessageRow completeChat(ConversationEntity conversation, AgentModeEnum mode, String continuationInstruction,
                                      Long mockPlanId) {
-        AgentRunEntity run = createRun(conversation, mode == null ? AgentMode.PLAN : mode, mockPlanId);
+        AgentRunEntity run = createRun(conversation, mode == null ? AgentModeEnum.PLAN : mode, mockPlanId);
         AgentResult result;
         try {
             List<ChatMessage> history = conversationHistory(conversation, run.getMode());
             if (StringUtils.isNotBlank(continuationInstruction)) {
                 ChatMessage instruction = new ChatMessage();
-                instruction.setRole(MessageRole.USER.wireValue());
+                instruction.setRole(MessageRoleEnum.USER.wireValue());
                 instruction.setContent(continuationInstruction);
                 history.add(instruction);
             }
             result = runAgentLoop(conversation, history, run);
         } catch (RuntimeException ex) {
-            run.setStatus(AgentRunStatus.FAILED);
+            run.setStatus(AgentRunStatusEnum.FAILED);
             if (ex instanceof ServiceException biz) {
-                run.setErrorCode(biz.getErrorCode().code());
+                run.setErrorCode(String.valueOf(biz.getErrorCode().getCode()));
                 run.setErrorMessage(biz.getMessage());
             } else {
                 log.error("Agent run failed unexpectedly: runId={}", run.getId(), ex);
-                run.setErrorCode(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.code());
-                run.setErrorMessage(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.messageKey());
+                run.setErrorCode(String.valueOf(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.getCode()));
+                run.setErrorMessage(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.getMessage());
             }
             agentRunRepository.save(run);
             throw ex;
@@ -372,10 +378,10 @@ public class ConversationService {
         run.setCompletedOperations(run.getCompletedOperations() + result.getToolCalls().size());
         run.setSummary(result.getReply());
         if (!result.isCancelled()) {
-            run.setStatus(AgentRunStatus.COMPLETED);
+            run.setStatus(AgentRunStatusEnum.COMPLETED);
         }
         agentRunRepository.save(run);
-        return toResponse(saveMessage(conversation, run.getId(), MessageRole.ASSISTANT, result.getReply()));
+        return toResponse(saveMessage(conversation, run.getId(), MessageRoleEnum.ASSISTANT, result.getReply()));
     }
 
     private AgentResult runAgentLoop(ConversationEntity conversation, List<ChatMessage> history, AgentRunEntity run) {
@@ -399,19 +405,19 @@ public class ConversationService {
                 return result;
             }
         }
-        throw new ServiceException(MockxErrorCodeEnum.AGENT_LOOP_LIMIT_EXCEEDED);
+        throw new ServiceException(AgentErrorCodeEnum.AGENT_LOOP_LIMIT_EXCEEDED);
     }
 
     private ChatCompletionMessage nextAssistantMessage(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
         ChatCompletionResponse response = client.chatWithTools(history, tools);
         Asserts.isTrue(response != null && !CollectionUtils.isEmpty(response.getChoices()),
-                MockxErrorCodeEnum.LLM_INVALID_RESPONSE);
+                LlmErrorCodeEnum.LLM_INVALID_RESPONSE);
         return response.getChoices().get(0).getMessage();
     }
 
     private ChatMessage assistantMessage(String content, List<ChatToolCall> toolCalls) {
         ChatMessage assistantMsg = new ChatMessage();
-        assistantMsg.setRole(MessageRole.ASSISTANT.wireValue());
+        assistantMsg.setRole(MessageRoleEnum.ASSISTANT.wireValue());
         assistantMsg.setContent(content.isEmpty() ? null : content);
         assistantMsg.setToolCalls(toolCalls);
         return assistantMsg;
@@ -442,21 +448,21 @@ public class ConversationService {
         if (MockxAgentTools.SUBMIT_MOCK_PLAN.equals(fnName)) {
             return new ToolOutcome(operation, fnName, submitMockPlanResult(conversation, fnArgs));
         }
-        if (run.getMode() != AgentMode.BUILD) {
+        if (run.getMode() != AgentModeEnum.BUILD) {
             String blocked = JsonUtils.write(ToolExecutionResult.fail(
                     promptTemplate.get(PromptTemplate.AGENT_PLAN_MODE_BLOCKED)));
-            return new ToolOutcome(operation, fnName, blocked, AgentRunOperationStatus.BLOCKED);
+            return new ToolOutcome(operation, fnName, blocked, AgentRunOperationStatusEnum.BLOCKED);
         }
         Map<String, Object> parsedArgs = parseToolArguments(fnArgs);
         if (parsedArgs == null) {
             String invalid = JsonUtils.write(ToolExecutionResult.fail(
-                    MockxErrorCodeEnum.TOOL_ARGUMENTS_INVALID.code()));
-            return new ToolOutcome(operation, fnName, invalid, AgentRunOperationStatus.FAILED);
+                    String.valueOf(AgentErrorCodeEnum.TOOL_ARGUMENTS_INVALID.getCode())));
+            return new ToolOutcome(operation, fnName, invalid, AgentRunOperationStatusEnum.FAILED);
         }
         String toolResult = agentTools.execute(new AgentToolExecution(fnName, parsedArgs,
                 conversation.getServerId(), conversation.getEndpointId()));
-        AgentRunOperationStatus status = isToolFailure(toolResult)
-                ? AgentRunOperationStatus.FAILED : AgentRunOperationStatus.COMPLETED;
+        AgentRunOperationStatusEnum status = isToolFailure(toolResult)
+                ? AgentRunOperationStatusEnum.FAILED : AgentRunOperationStatusEnum.COMPLETED;
         return new ToolOutcome(operation, fnName, toolResult, status);
     }
 
@@ -465,10 +471,10 @@ public class ConversationService {
             GetMockPlanResponse plan = submitMockPlan(conversation, fnArgs);
             return JsonUtils.write(ToolExecutionResult.ok(plan));
         } catch (ServiceException biz) {
-            return JsonUtils.write(ToolExecutionResult.fail(biz.getErrorCode().code()));
+            return JsonUtils.write(ToolExecutionResult.fail(String.valueOf(biz.getErrorCode().getCode())));
         } catch (RuntimeException e) {
             log.error("Mock plan submission failed: conversationId={}", conversation.getId(), e);
-            return JsonUtils.write(ToolExecutionResult.fail(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.code()));
+            return JsonUtils.write(ToolExecutionResult.fail(String.valueOf(CommonErrorCodeEnum.COMMON_INTERNAL_ERROR.getCode())));
         }
     }
 
@@ -481,24 +487,24 @@ public class ConversationService {
     }
 
     private record ToolOutcome(AgentRunOperationEntity operation, String toolName, String result,
-                               AgentRunOperationStatus status) {
+                               AgentRunOperationStatusEnum status) {
 
         ToolOutcome(AgentRunOperationEntity operation, String toolName, String result) {
-            this(operation, toolName, result, AgentRunOperationStatus.COMPLETED);
+            this(operation, toolName, result, AgentRunOperationStatusEnum.COMPLETED);
         }
     }
 
     private boolean isRunCancelled(AgentRunEntity run) {
-        if (run.getStatus() == AgentRunStatus.CANCELLED) {
+        if (run.getStatus() == AgentRunStatusEnum.CANCELLED) {
             return true;
         }
         return run.getId() != null && agentRunRepository.findById(run.getId())
-                .map(stored -> stored.getStatus() == AgentRunStatus.CANCELLED).orElse(false);
+                .map(stored -> stored.getStatus() == AgentRunStatusEnum.CANCELLED).orElse(false);
     }
 
     private void addToolResult(List<ChatMessage> history, String toolCallId, String toolResult) {
         ChatMessage toolResultMsg = new ChatMessage();
-        toolResultMsg.setRole(MessageRole.TOOL.wireValue());
+        toolResultMsg.setRole(MessageRoleEnum.TOOL.wireValue());
         toolResultMsg.setToolCallId(toolCallId);
         toolResultMsg.setContent(toolResult);
         history.add(toolResultMsg);
@@ -520,7 +526,7 @@ public class ConversationService {
                 .collect(Collectors.toList());
     }
 
-    private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentMode mode) {
+    private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentModeEnum mode) {
         List<ChatMessage> history = new ArrayList<>();
         history.add(systemMessage(conversation, mode));
         GetMockPlanResponse latestPlan = mockPlanService.findLatest(conversation.getId());
@@ -532,7 +538,7 @@ public class ConversationService {
         compactContext(conversation, messages);
         if (StringUtils.isNotBlank(conversation.getContextSummary())) {
             ChatMessage summary = new ChatMessage();
-            summary.setRole(MessageRole.SYSTEM.wireValue());
+            summary.setRole(MessageRoleEnum.SYSTEM.wireValue());
             summary.setContent(conversation.getContextSummary());
             history.add(summary);
         }
@@ -540,9 +546,9 @@ public class ConversationService {
         return history;
     }
 
-    private ChatMessage systemMessage(ConversationEntity conversation, AgentMode mode) {
+    private ChatMessage systemMessage(ConversationEntity conversation, AgentModeEnum mode) {
         ChatMessage systemMsg = new ChatMessage();
-        systemMsg.setRole(MessageRole.SYSTEM.wireValue());
+        systemMsg.setRole(MessageRoleEnum.SYSTEM.wireValue());
         systemMsg.setContent(promptTemplate.get(PromptTemplate.AGENT_SYSTEM) + "\n\n"
                 + promptTemplate.get(PromptTemplate.AGENT_MODE_PREFIX + mode.name().toLowerCase()) + "\n\n"
                 + scopePrompt(conversation) + "\n\n"
@@ -564,7 +570,7 @@ public class ConversationService {
 
     private ChatMessage planValidationMessage(GetMockPlanResponse latestPlan) {
         ChatMessage validation = new ChatMessage();
-        validation.setRole(MessageRole.SYSTEM.wireValue());
+        validation.setRole(MessageRoleEnum.SYSTEM.wireValue());
         validation.setContent(promptTemplate.render(PromptTemplate.AGENT_PLAN_VALIDATION,
                 new PromptVariable("VALIDATION", JsonUtils.write(latestPlan.getValidation()))));
         return validation;
@@ -594,7 +600,7 @@ public class ConversationService {
                                          Map<Long, List<AttachmentEntity>> attachmentsByMessage) {
         ChatMessage item = new ChatMessage();
         item.setRole(message.getRole().wireValue());
-        item.setContent(message.getRole() == MessageRole.USER
+        item.setContent(message.getRole() == MessageRoleEnum.USER
                 ? userContent(message, attachmentsByMessage.getOrDefault(message.getId(), List.of()))
                 : message.getContent());
         return item;
@@ -621,7 +627,7 @@ public class ConversationService {
 
     private void addRunOperationsToHistory(List<ChatMessage> history, ConversationMessageEntity message,
                                            Map<Long, List<AgentRunOperationEntity>> operationsByRun) {
-        if (message.getRole() != MessageRole.ASSISTANT || message.getAgentRunId() == null) {
+        if (message.getRole() != MessageRoleEnum.ASSISTANT || message.getAgentRunId() == null) {
             return;
         }
         List<AgentRunOperationEntity> operations = operationsByRun.getOrDefault(message.getAgentRunId(), List.of());
@@ -629,14 +635,14 @@ public class ConversationService {
             return;
         }
         ChatMessage toolCalls = new ChatMessage();
-        toolCalls.setRole(MessageRole.ASSISTANT.wireValue());
+        toolCalls.setRole(MessageRoleEnum.ASSISTANT.wireValue());
         toolCalls.setToolCalls(operations.stream().map(operation -> new ChatToolCall(operation.getToolCallId(), "function",
                 new ChatToolCallFunction(operation.getTool(), operation.getArguments()))).collect(Collectors.toList()));
         List<ChatMessage> restored = new ArrayList<>();
         restored.add(toolCalls);
         for (AgentRunOperationEntity operation : operations) {
             ChatMessage toolResult = new ChatMessage();
-            toolResult.setRole(MessageRole.TOOL.wireValue());
+            toolResult.setRole(MessageRoleEnum.TOOL.wireValue());
             toolResult.setToolCallId(operation.getToolCallId());
             toolResult.setContent(operation.getResult());
             restored.add(toolResult);
@@ -661,10 +667,10 @@ public class ConversationService {
             return;
         }
         ChatMessage system = new ChatMessage();
-        system.setRole(MessageRole.SYSTEM.wireValue());
+        system.setRole(MessageRoleEnum.SYSTEM.wireValue());
         system.setContent(promptTemplate.get(PromptTemplate.AGENT_CONTEXT_SUMMARY_SYSTEM));
         ChatMessage content = new ChatMessage();
-        content.setRole(MessageRole.USER.wireValue());
+        content.setRole(MessageRoleEnum.USER.wireValue());
         content.setContent(source);
         List<ChatMessage> summaryHistory = new ArrayList<>();
         summaryHistory.add(system);
@@ -715,7 +721,7 @@ public class ConversationService {
         Long userId = SecurityUtils.currentUserId();
         List<AttachmentEntity> attachments = messageAttachments.stream()
                 .filter(attachment -> userId.equals(attachment.getUserId()))
-                .filter(attachment -> attachment.getParseStatus() == AttachmentParseStatus.READY)
+                .filter(attachment -> attachment.getParseStatus() == AttachmentParseStatusEnum.READY)
                 .collect(Collectors.toList());
         if (attachments.isEmpty()) {
             return message.getContent();
@@ -737,7 +743,7 @@ public class ConversationService {
                     + "\n[End attachment: " + attachment.getName() + "]");
         }
         if (!client.supportsVision()) {
-            throw new ServiceException(MockxErrorCodeEnum.LLM_NO_VISION);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_NO_VISION);
         }
         return imagePart(attachment);
     }
@@ -779,7 +785,7 @@ public class ConversationService {
 
     private ConversationEntity conversationForCurrentUser(Long id) {
         ConversationEntity entity = Asserts.notNull(conversationRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.CONVERSATION_NOT_FOUND);
+                ConversationErrorCodeEnum.CONVERSATION_NOT_FOUND);
         ensureCurrentUser(entity.getUserId());
         serverService.getOrThrow(entity.getServerId());
         return entity;
@@ -787,20 +793,20 @@ public class ConversationService {
 
     private ConversationEntity activeConversationForCurrentUser(Long id) {
         ConversationEntity conversation = conversationForCurrentUser(id);
-        Asserts.isTrue(conversation.getStatus() != ConversationStatus.ARCHIVED,
-                MockxErrorCodeEnum.CONVERSATION_ARCHIVED);
+        Asserts.isTrue(conversation.getStatus() != ConversationStatusEnum.ARCHIVED,
+                ConversationErrorCodeEnum.CONVERSATION_ARCHIVED);
         return conversation;
     }
 
     private void ensureCurrentUser(Long userId) {
-        Asserts.isTrue(SecurityUtils.currentUserId().equals(userId), MockxErrorCodeEnum.CONVERSATION_FORBIDDEN);
+        Asserts.isTrue(SecurityUtils.currentUserId().equals(userId), ConversationErrorCodeEnum.CONVERSATION_FORBIDDEN);
     }
 
-    private ConversationMessageEntity saveMessage(ConversationEntity conversation, MessageRole role, String content) {
+    private ConversationMessageEntity saveMessage(ConversationEntity conversation, MessageRoleEnum role, String content) {
         return saveMessage(conversation, null, role, content);
     }
 
-    private ConversationMessageEntity saveMessage(ConversationEntity conversation, Long agentRunId, MessageRole role, String content) {
+    private ConversationMessageEntity saveMessage(ConversationEntity conversation, Long agentRunId, MessageRoleEnum role, String content) {
         ConversationMessageEntity m = new ConversationMessageEntity();
         m.setConversationId(conversation.getId());
         m.setUserId(conversation.getUserId());
@@ -811,7 +817,7 @@ public class ConversationService {
         return messageRepository.save(m);
     }
 
-    private AgentRunEntity createRun(ConversationEntity conversation, AgentMode mode, Long mockPlanId) {
+    private AgentRunEntity createRun(ConversationEntity conversation, AgentModeEnum mode, Long mockPlanId) {
         return agentRunService.create(conversation, mode, mockPlanId);
     }
 
@@ -834,18 +840,18 @@ public class ConversationService {
         operation.setTool(tool);
         operation.setToolCallId(toolCallId);
         operation.setArguments(arguments);
-        operation.setStatus(AgentRunOperationStatus.RUNNING);
+        operation.setStatus(AgentRunOperationStatusEnum.RUNNING);
         operation.setResult("");
         operation.setStartedAt(Instant.now());
         AgentRunOperationEntity saved = agentRunOperationRepository.save(operation);
         return saved == null ? operation : saved;
     }
 
-    private void completeOperation(AgentRunOperationEntity operation, AgentRunOperationStatus status, String result) {
+    private void completeOperation(AgentRunOperationEntity operation, AgentRunOperationStatusEnum status, String result) {
         operation.setStatus(status);
         operation.setResult(result);
         operation.setCompletedAt(Instant.now());
-        if (status == AgentRunOperationStatus.FAILED) {
+        if (status == AgentRunOperationStatusEnum.FAILED) {
             operation.setErrorCode("TOOL_EXECUTION_FAILED");
             operation.setErrorMessage(result);
         }
@@ -868,10 +874,10 @@ public class ConversationService {
         try {
             plan = JsonUtils.convertValue(values.get("plan"), MockPlan.class);
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new ServiceException(MockxErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID);
+            throw new ServiceException(MockPlanErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID);
         }
         return mockPlanService.createDraft(conversation, Asserts.notNull(plan,
-                MockxErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID));
+                MockPlanErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID));
     }
 
     private AgentRunOperationResponse toResponse(AgentRunOperationEntity operation) {

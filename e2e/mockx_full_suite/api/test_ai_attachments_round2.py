@@ -68,8 +68,8 @@ class TestMultipartAndMultimodal:
                                         "text/markdown")},
                        timeout=180)
             if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
-                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
-                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
+                112001, 112004, 112005,
+                112006, 112007, 112008):
                 pytest.skip("LLM 上游异常")
             assert r.status_code == 200, f"multipart chat failed: {r.text[:200]}"
             msg = data_of(r)
@@ -91,8 +91,8 @@ class TestMultipartAndMultimodal:
                        files={"files": ("dot.png", _png_1px(), "image/png")},
                        timeout=180)
             if r.status_code in (400, 429, 502, 504) and r.json().get("code") in (
-                "LLM_API_KEY_MISSING", "LLM_UPSTREAM_RATE_LIMITED", "LLM_UPSTREAM_UNAVAILABLE",
-                "LLM_UPSTREAM_TIMEOUT", "LLM_UPSTREAM_AUTH_FAILED", "LLM_INVALID_RESPONSE"):
+                112001, 112004, 112005,
+                112006, 112007, 112008):
                 pytest.skip("LLM 上游不支持当前图片输入")
             assert r.status_code == 200, f"vision chat failed: {r.status_code} {r.text[:200]}"
             msg = data_of(r)

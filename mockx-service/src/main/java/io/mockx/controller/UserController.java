@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.dto.user.CreateUserRequest;
 import io.mockx.dto.user.CreateUserResponse;
@@ -40,42 +41,43 @@ public class UserController {
     @Operation(summary = "创建用户并返回用户详情")
     @PostMapping
     @PreAuthorize("hasAuthority('user:list:create')")
-    public CreateUserResponse create(@Valid @RequestBody CreateUserRequest request) {
-        return new CreateUserResponse(userService.create(request));
+    public Result<CreateUserResponse> create(@Valid @RequestBody CreateUserRequest request) {
+        return Result.success(new CreateUserResponse(userService.create(request)));
     }
 
     @Operation(summary = "修改指定用户的姓名与角色")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('user:list:update')")
-    public UpdateUserResponse update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
-        return new UpdateUserResponse(userService.update(id, request));
+    public Result<UpdateUserResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
+        return Result.success(new UpdateUserResponse(userService.update(id, request)));
     }
 
     @Operation(summary = "重置指定用户的登录密码")
     @PostMapping("/{id}/reset-password")
     @PreAuthorize("hasAuthority('user:list:reset_password')")
-    public void resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
+    public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
         userService.resetPassword(id, request.getNewPassword());
+        return Result.success();
     }
 
     @Operation(summary = "启用指定用户账号")
     @PostMapping("/{id}/enable")
     @PreAuthorize("hasAuthority('user:list:enable')")
-    public EnableUserResponse enable(@PathVariable Long id) {
-        return new EnableUserResponse(userService.setStatus(id, true));
+    public Result<EnableUserResponse> enable(@PathVariable Long id) {
+        return Result.success(new EnableUserResponse(userService.setStatus(id, true)));
     }
 
     @Operation(summary = "禁用指定用户账号")
     @PostMapping("/{id}/disable")
     @PreAuthorize("hasAuthority('user:list:disable')")
-    public DisableUserResponse disable(@PathVariable Long id) {
-        return new DisableUserResponse(userService.setStatus(id, false));
+    public Result<DisableUserResponse> disable(@PathVariable Long id) {
+        return Result.success(new DisableUserResponse(userService.setStatus(id, false)));
     }
 
     @Operation(summary = "分页查询用户列表")
     @GetMapping
     @PreAuthorize("hasAuthority('user:list')")
-    public Page<ListUserRow> page(@Valid @ModelAttribute ListUsersRequest request) {
-        return userService.page(request.page(), request.size(), request.getStatus(), request.getKeyword());
+    public Result<Page<ListUserRow>> page(@Valid @ModelAttribute ListUsersRequest request) {
+        return Result.success(userService.page(request.getPage(), request.getSize(), request.getStatus(), request.getKeyword()));
     }
 }

@@ -1,6 +1,6 @@
 package io.mockx.security;
 
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.config.JwtProperties;
 import io.mockx.entity.UserEntity;
 import io.mockx.repository.UserRepository;
@@ -61,7 +61,7 @@ class JwtAuthenticationFilterTest {
     void disabledUserClearsContext() throws Exception {
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token());
         UserEntity user = new UserEntity();
-        user.setStatus(UserStatus.DISABLED);
+        user.setStatus(UserStatusEnum.DISABLED);
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         newFilter().doFilter(request, response, chain);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
@@ -79,7 +79,7 @@ class JwtAuthenticationFilterTest {
     void validUserSetsAuthentication() throws Exception {
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token());
         UserEntity user = new UserEntity();
-        user.setStatus(UserStatus.ENABLED);
+        user.setStatus(UserStatusEnum.ENABLED);
         user.setUsername("bob");
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
 

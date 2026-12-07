@@ -4,7 +4,7 @@ import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.protocol.radius.RadiusProtocol;
 import io.mockx.protocol.radius.RadiusPacket;
 import io.mockx.protocol.radius.RadiusPacketCodec;
@@ -61,7 +61,7 @@ class RadiusMockLoopTest {
             assertThat(verifyAuthenticator(body, requestAuthenticator)).isTrue();
             String reply = attrValue(parsed, RadiusProtocol.ATTR_REPLY_MESSAGE);
             assertThat(reply).isEqualTo("Welcome alice");
-            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED && "Access-Request".equals(log.getRequestPayload().get("code")))).isTrue();
+            assertThat(logs.stream().anyMatch(log -> log.getStatus() == RequestLogStatusEnum.MATCHED && "Access-Request".equals(log.getRequestPayload().get("code")))).isTrue();
         } finally {
             server.stop();
         }

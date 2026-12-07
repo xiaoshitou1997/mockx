@@ -1,9 +1,8 @@
 package io.mockx.service;
 
 import io.mockx.util.PageUtils;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.common.web.Page;
 import io.mockx.dto.user.CreateUserRequest;
 import io.mockx.dto.user.UpdateUserRequest;
@@ -25,6 +24,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import io.mockx.repository.RoleRepository;
+import io.mockx.exception.AdminErrorCodeEnum;
+import io.mockx.exception.RoleErrorCodeEnum;
+import io.mockx.exception.UserErrorCodeEnum;
 @Service
 public class UserService {
 
@@ -50,7 +52,7 @@ public class UserService {
     }
 
     public UserEntity getByIdOrThrow(Long id) {
-        return Asserts.notNull(userRepository.findById(id).orElse(null), MockxErrorCodeEnum.USER_NOT_FOUND);
+        return Asserts.notNull(userRepository.findById(id).orElse(null), UserErrorCodeEnum.USER_NOT_FOUND);
     }
 
     @Transactional
@@ -61,7 +63,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setName(name);
         user.setRole(DEFAULT_ROLE);
-        user.setStatus(UserStatus.ENABLED);
+        user.setStatus(UserStatusEnum.ENABLED);
         userRepository.save(user);
         return user;
     }
@@ -74,7 +76,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         user.setName(name == null || name.isBlank() ? username : name);
         user.setRole(resolveRoleName(roleName));
-        user.setStatus(UserStatus.ENABLED);
+        user.setStatus(UserStatusEnum.ENABLED);
         return userRepository.save(user);
     }
 
@@ -96,9 +98,9 @@ public class UserService {
     }
 
     private void applyRole(UserEntity user, String roleName) {
-        Asserts.isTrue(!"ADMIN".equals(roleName), MockxErrorCodeEnum.ADMIN_ROLE_ASSIGN_FORBIDDEN);
+        Asserts.isTrue(!"ADMIN".equals(roleName), AdminErrorCodeEnum.ADMIN_ROLE_ASSIGN_FORBIDDEN);
         RoleEntity role = Asserts.notNull(roleRepository.findByName(roleName).orElse(null),
-                MockxErrorCodeEnum.ROLE_NOT_FOUND);
+                RoleErrorCodeEnum.ROLE_NOT_FOUND);
         user.setRole(role.getName());
     }
 
@@ -107,7 +109,7 @@ public class UserService {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
-            Asserts.isTrue(!"ADMIN".equals(user.getRole()), MockxErrorCodeEnum.ADMIN_ACCOUNT_LOCKED);
+            Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_ACCOUNT_LOCKED);
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
@@ -117,7 +119,7 @@ public class UserService {
     @Transactional
     public void resetPassword(Long id, String newPassword) {
         UserEntity user = getByIdOrThrow(id);
-        Asserts.isTrue(!"ADMIN".equals(user.getRole()), MockxErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
+        Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
     }
@@ -125,8 +127,8 @@ public class UserService {
     @Transactional
     public ListUserRow setStatus(Long id, boolean enabled) {
         UserEntity user = getByIdOrThrow(id);
-        Asserts.isTrue(!"ADMIN".equals(user.getRole()), MockxErrorCodeEnum.ADMIN_CANNOT_DISABLE);
-        user.setStatus(enabled ? UserStatus.ENABLED : UserStatus.DISABLED);
+        Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_CANNOT_DISABLE);
+        user.setStatus(enabled ? UserStatusEnum.ENABLED : UserStatusEnum.DISABLED);
         userRepository.save(user);
         if (!enabled) {
             afterCommit(() -> serverManager.stopAllOfUser(id));
@@ -148,13 +150,13 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListUserRow> page(long page, long size, UserStatus status) {
+    public Page<ListUserRow> page(long page, long size, UserStatusEnum status) {
         return page(page, size, status, null);
     }
 
-    public Page<ListUserRow> page(long page, long size, UserStatus status, String keyword) {
+    public Page<ListUserRow> page(long page, long size, UserStatusEnum status, String keyword) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        UserStatus statusFilter = status;
+        UserStatusEnum statusFilter = status;
         String keywordFilter = StringUtils.trimToNull(keyword);
         var result = keywordFilter != null
                 ? userRepository.search(statusFilter, keywordFilter, pageable)
@@ -166,7 +168,7 @@ public class UserService {
     }
 
     private void ensureUsernameAvailable(String username) {
-        Asserts.isTrue(userRepository.countByUsername(username) == 0, MockxErrorCodeEnum.USERNAME_EXISTS);
+        Asserts.isTrue(userRepository.countByUsername(username) == 0, UserErrorCodeEnum.USERNAME_EXISTS);
     }
 
     public ListUserRow toResponse(UserEntity user) {

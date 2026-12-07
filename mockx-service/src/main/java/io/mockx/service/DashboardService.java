@@ -10,12 +10,11 @@ import io.mockx.dto.dashboard.RequestStatusBreakdownResponse;
 import io.mockx.dto.dashboard.RequestTrendResponse;
 import io.mockx.entity.EndpointEntity;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.repository.SceneRepository;
@@ -40,6 +39,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import io.mockx.exception.AdminErrorCodeEnum;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @Service
 public class DashboardService {
@@ -77,29 +79,29 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public GetDashboardResponse admin(int requestedRangeHours) {
-        Asserts.isTrue(SecurityUtils.isAdmin(), MockxErrorCodeEnum.DASHBOARD_FORBIDDEN);
+        Asserts.isTrue(SecurityUtils.isAdmin(), AdminErrorCodeEnum.DASHBOARD_FORBIDDEN);
         int rangeHours = normalizeRange(requestedRangeHours);
         Instant rangeStart = rangeStart(rangeHours);
         List<DashboardLogItem> rangeLogs = requestLogRepository.findDashboardSince(rangeStart, aggregateLimit());
         DashboardCounters counters = new DashboardCounters(userRepository.count(), serverRepository.count(),
-                serverRepository.countByStatus(ServerStatus.RUNNING), endpointRepository.count(), sceneRepository.count(),
-                requestLogRepository.count(), requestLogRepository.countByStatus(RequestLogStatus.MATCHED));
+                serverRepository.countByStatus(ServerStatusEnum.RUNNING), endpointRepository.count(), sceneRepository.count(),
+                requestLogRepository.count(), requestLogRepository.countByStatus(RequestLogStatusEnum.MATCHED));
         return view(counters, requestLogRepository.findLatest(), null, rangeHours, rangeStart, rangeLogs,
                 serverNameMap(serverRepository.findAllNames(PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS))));
     }
 
     @Transactional(readOnly = true)
     public GetDashboardResponse mine(Long workspaceId, int requestedRangeHours) {
-        Asserts.isTrue(workspaceId != null, MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireRead(workspaceId);
         int rangeHours = normalizeRange(requestedRangeHours);
         Instant rangeStart = rangeStart(rangeHours);
         List<DashboardLogItem> rangeLogs = requestLogRepository.findDashboardByWorkspaceId(workspaceId, rangeStart, aggregateLimit());
         DashboardCounters counters = new DashboardCounters(0, serverRepository.countByWorkspaceId(workspaceId),
-                serverRepository.countByWorkspaceIdAndStatus(workspaceId, ServerStatus.RUNNING),
+                serverRepository.countByWorkspaceIdAndStatus(workspaceId, ServerStatusEnum.RUNNING),
                 endpointRepository.countByWorkspaceId(workspaceId), sceneRepository.countByWorkspaceId(workspaceId),
                 requestLogRepository.countByWorkspaceId(workspaceId),
-                requestLogRepository.countByWorkspaceIdAndStatus(workspaceId, RequestLogStatus.MATCHED));
+                requestLogRepository.countByWorkspaceIdAndStatus(workspaceId, RequestLogStatusEnum.MATCHED));
         return view(counters, requestLogRepository.findLatestByWorkspaceId(workspaceId), null, rangeHours, rangeStart,
                 rangeLogs, workspaceServerNames(workspaceId));
     }
@@ -119,8 +121,8 @@ public class DashboardService {
     public GetDashboardResponse server(Long serverId) {
         ServerEntity server = serverService.getOrThrow(serverId);
         long requests = requestLogRepository.countByServerId(serverId);
-        long matched = requestLogRepository.countByServerIdAndStatus(serverId, RequestLogStatus.MATCHED);
-        DashboardCounters counters = new DashboardCounters(0, 1, server.getStatus() == ServerStatus.RUNNING ? 1 : 0,
+        long matched = requestLogRepository.countByServerIdAndStatus(serverId, RequestLogStatusEnum.MATCHED);
+        DashboardCounters counters = new DashboardCounters(0, 1, server.getStatus() == ServerStatusEnum.RUNNING ? 1 : 0,
                 endpointRepository.countByServerId(serverId), sceneRepository.countByServerId(serverId), requests, matched);
         return basicView(counters, requestLogRepository.findLatestByServerId(serverId), protocolOverview(server));
     }
@@ -128,11 +130,11 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public GetDashboardResponse endpoint(Long endpointId) {
         EndpointEntity endpoint = Asserts.notNull(endpointRepository.findById(endpointId).orElse(null),
-                MockxErrorCodeEnum.ENDPOINT_NOT_FOUND);
+                EndpointErrorCodeEnum.ENDPOINT_NOT_FOUND);
         ServerEntity server = serverService.getOrThrow(endpoint.getServerId());
         long requests = requestLogRepository.countByEndpointId(endpointId);
-        long matched = requestLogRepository.countByEndpointIdAndStatus(endpointId, RequestLogStatus.MATCHED);
-        DashboardCounters counters = new DashboardCounters(0, 1, server.getStatus() == ServerStatus.RUNNING ? 1 : 0,
+        long matched = requestLogRepository.countByEndpointIdAndStatus(endpointId, RequestLogStatusEnum.MATCHED);
+        DashboardCounters counters = new DashboardCounters(0, 1, server.getStatus() == ServerStatusEnum.RUNNING ? 1 : 0,
                 1, sceneRepository.countByEndpointId(endpointId), requests, matched);
         return basicView(counters, requestLogRepository.findLatestByEndpointId(endpointId), protocolOverview(server));
     }
@@ -179,7 +181,7 @@ public class DashboardService {
                 continue;
             }
             bucket.setRequests(bucket.getRequests() + 1);
-            if (log.getStatus() == RequestLogStatus.MATCHED) {
+            if (log.getStatus() == RequestLogStatusEnum.MATCHED) {
                 bucket.setMatched(bucket.getMatched() + 1);
             } else {
                 bucket.setFailed(bucket.getFailed() + 1);
@@ -189,8 +191,8 @@ public class DashboardService {
     }
 
     private List<RequestStatusBreakdownResponse> statusBreakdown(List<DashboardLogItem> logs) {
-        Map<RequestLogStatus, Long> counts = new EnumMap<>(RequestLogStatus.class);
-        for (RequestLogStatus status : RequestLogStatus.values()) {
+        Map<RequestLogStatusEnum, Long> counts = new EnumMap<>(RequestLogStatusEnum.class);
+        for (RequestLogStatusEnum status : RequestLogStatusEnum.values()) {
             counts.put(status, 0L);
         }
         for (DashboardLogItem log : logs) {
@@ -202,7 +204,7 @@ public class DashboardService {
     }
 
     private List<ProtocolBreakdownResponse> protocolBreakdown(List<DashboardLogItem> logs) {
-        Map<Protocol, Long> counts = new EnumMap<>(Protocol.class);
+        Map<ProtocolEnum, Long> counts = new EnumMap<>(ProtocolEnum.class);
         for (DashboardLogItem log : logs) {
             counts.put(log.getProtocol(), counts.getOrDefault(log.getProtocol(), 0L) + 1);
         }
@@ -221,7 +223,7 @@ public class DashboardService {
             ProblemServerResponse problem = problems.computeIfAbsent(log.getServerId(), serverId ->
                     new ProblemServerResponse(serverId, serverNames.get(serverId), 0, 0));
             problem.setRequests(problem.getRequests() + 1);
-            if (log.getStatus() != RequestLogStatus.MATCHED) {
+            if (log.getStatus() != RequestLogStatusEnum.MATCHED) {
                 problem.setFailedRequests(problem.getFailedRequests() + 1);
             }
         }
@@ -273,7 +275,7 @@ public class DashboardService {
     private ProtocolOverviewResponse protocolOverview(ServerEntity server) {
         List<EndpointEntity> endpoints = endpointRegistry(server);
         Map<String, Long> groups = new LinkedHashMap<>();
-        Protocol protocol = server.getProtocol();
+        ProtocolEnum protocol = server.getProtocol();
         for (EndpointEntity endpoint : endpoints) {
             String key = routeGroupKey(protocol, endpoint.getRoute());
             if (key != null) {
@@ -289,7 +291,7 @@ public class DashboardService {
         return endpointRepository.findByServerIdOrderByIdDesc(server.getId());
     }
 
-    private String routeGroupKey(Protocol protocol, Map<String, Object> route) {
+    private String routeGroupKey(ProtocolEnum protocol, Map<String, Object> route) {
         Map<String, Object> values = route == null ? Collections.emptyMap() : route;
         switch (protocol) {
             case HTTP:

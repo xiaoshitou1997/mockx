@@ -1,6 +1,6 @@
 package io.mockx.protocol.match;
 
-import io.mockx.enums.MatchResult;
+import io.mockx.enums.MatchResultEnum;
 import io.mockx.entity.SceneEntity;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -10,10 +10,10 @@ import lombok.Getter;
 public class SceneSelection {
 
     private final SceneEntity scene;
-    private final MatchResult result;
+    private final MatchResultEnum result;
 
     public static SceneSelection miss() {
-        return new SceneSelection(null, MatchResult.MISS);
+        return new SceneSelection(null, MatchResultEnum.MISS);
     }
 
     public boolean hasScene() {

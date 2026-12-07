@@ -42,7 +42,7 @@ class TestWorkspace:
     def test_create_workspace_missing_name_rejected(self, e2e_api):
         r = e2e_api.req("POST", "/api/workspaces", json={})
         assert r.status_code == 400, f"缺必填 name 应 400，实际 {r.status_code}"
-        assert r.json().get("code") == "COMMON_PARAM_INVALID"
+        assert r.json().get("code") == 100002
 
     def test_workspace_isolation(self, e2e_api):
         """A 工作区创建的服务器，B 工作区不可见。"""
@@ -90,7 +90,7 @@ class TestUserManagement:
     def test_admin_cannot_create_duplicate_username(self, admin_api):
         r = admin_api.req("POST", "/api/users", json={
             "username": "e2e", "password": "Passw0rd!", "name": "dup"})
-        assert r.status_code in (400, 409) or r.json().get("code") != "0"
+        assert r.status_code in (400, 409) or r.json().get("code") != 100000
 
     def test_disable_user_stops_running_servers(self, admin_api, e2e_api, free_port):
         """README：禁用用户会自动停止其运行中的 Server（已修复）。"""
@@ -199,7 +199,7 @@ class TestApiKey:
         r = e2e_api.req("DELETE", "/api/api-keys/999999")
         assert r.status_code in (200, 404)
         if r.status_code == 200:
-            assert r.json()["code"] != "0"
+            assert r.json()["code"] != 100000
 
 
 class TestScriptsAndLlm:
@@ -210,7 +210,7 @@ class TestScriptsAndLlm:
     def test_llm_capabilities_shape(self, e2e_api):
         r = e2e_api.req("GET", "/api/llm/capabilities")
         assert r.status_code == 200
-        assert r.json()["code"] == "0"
+        assert r.json()["code"] == 100000
 
 
 class TestDiameterDictionary:
@@ -270,11 +270,11 @@ class TestTemplates:
         http_t = next((t for t in items if str(t.get("protocol", "")).upper() == "HTTP"), items[0])
         r = e2e_api.req("POST", f"/api/templates/{http_t['id']}/instantiate",
                         json={"name": f"{PREFIX}tpl-inst-{rand()}"})
-        if r.status_code == 200 and r.json().get("code") == "0":
+        if r.status_code == 200 and r.json().get("code") == 100000:
             data = data_of(r)
             sid = data["server"]["id"] if isinstance(data, dict) and "server" in data else data["id"]
             e2e_api.req("POST", f"/api/servers/{sid}/stop")
             e2e_api.req("DELETE", f"/api/servers/{sid}")
         else:
             # 实例化参数不符被拒也算显式失败
-            assert r.json().get("code") != "0"
+            assert r.json().get("code") != 100000

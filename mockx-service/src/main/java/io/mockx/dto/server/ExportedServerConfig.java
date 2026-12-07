@@ -1,6 +1,6 @@
 package io.mockx.dto.server;
 
-import io.mockx.enums.ServerEnvironment;
+import io.mockx.enums.ServerEnvironmentEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -22,7 +22,7 @@ public class ExportedServerConfig {
     @Schema(description = "Server 用途说明")
     private String description;
     @Schema(description = "所属环境：DEVELOPMENT/TEST/STAGING/PRODUCTION")
-    private ServerEnvironment environment;
+    private ServerEnvironmentEnum environment;
     @Schema(description = "标签列表")
     private List<String> tags;
     @Schema(description = "协议名称字符串：HTTP/SNMP/DIAMETER/COAP/WEBSOCKET/SMPP/LDAP/RADIUS")

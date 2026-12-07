@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import io.mockx.common.error.CommonErrorCodeEnum;
 
 @WebMvcTest(value = HealthController.class,
         excludeAutoConfiguration = OAuth2ClientWebSecurityAutoConfiguration.class,
@@ -37,7 +38,7 @@ class HealthControllerTest {
 
         mvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
                 .andExpect(jsonPath("$.data.status").value("UP"));
     }
 

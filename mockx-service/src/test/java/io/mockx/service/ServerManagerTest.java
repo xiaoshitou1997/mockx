@@ -2,7 +2,7 @@ package io.mockx.service;
 
 import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.entity.ServerEntity;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.protocol.log.RequestLogSink;
 import io.mockx.protocol.response.EndpointResponseResolver;
 import io.mockx.repository.EndpointRepository;
@@ -30,7 +30,7 @@ class ServerManagerTest {
 
         assertThatCode(() -> manager.stop(server(7L))).doesNotThrowAnyException();
 
-        verify(serverStatusStore).update(7L, ServerStatus.STOPPED);
+        verify(serverStatusStore).update(7L, ServerStatusEnum.STOPPED);
     }
 
     @Test

@@ -5,7 +5,7 @@ import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.protocol.http.HttpProtocolServer;
 import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
@@ -42,7 +42,7 @@ class HttpMockLoopTest {
             int notFound = httpGet("http://127.0.0.1:" + port + "/nope");
             assertThat(notFound).isEqualTo(404);
             assertThat(requestLogs.size()).isEqualTo(3);
-            assertThat(requestLogs.stream().anyMatch(log -> log.getStatus() == RequestLogStatus.MATCHED)).isTrue();
+            assertThat(requestLogs.stream().anyMatch(log -> log.getStatus() == RequestLogStatusEnum.MATCHED)).isTrue();
             assertThat(requestLogs.stream().allMatch(log -> log.getRequestPayload().containsKey("route"))).isTrue();
         } finally {
             server.stop();

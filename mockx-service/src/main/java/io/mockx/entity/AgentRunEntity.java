@@ -1,7 +1,7 @@
 package io.mockx.entity;
 
-import io.mockx.enums.AgentMode;
-import io.mockx.enums.AgentRunStatus;
+import io.mockx.enums.AgentModeEnum;
+import io.mockx.enums.AgentRunStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -34,11 +34,11 @@ public class AgentRunEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
-    private AgentRunStatus status;
+    private AgentRunStatusEnum status;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "mode", nullable = false, length = 16)
-    private AgentMode mode;
+    private AgentModeEnum mode;
 
     @Column(name = "mock_plan_id")
     private Long mockPlanId;

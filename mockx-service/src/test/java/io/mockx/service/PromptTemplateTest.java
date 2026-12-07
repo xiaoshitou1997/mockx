@@ -1,11 +1,11 @@
 package io.mockx.service;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import io.mockx.exception.PromptErrorCodeEnum;
 
 class PromptTemplateTest {
 
@@ -29,7 +29,7 @@ class PromptTemplateTest {
         assertThatThrownBy(() -> promptTemplate.get("../application"))
                 .isInstanceOf(ServiceException.class)
                 .extracting(ex -> ((ServiceException) ex).getErrorCode())
-                .isEqualTo(MockxErrorCodeEnum.PROMPT_NAME_INVALID);
+                .isEqualTo(PromptErrorCodeEnum.PROMPT_NAME_INVALID);
     }
 
     @Test
@@ -37,7 +37,7 @@ class PromptTemplateTest {
         assertThatThrownBy(() -> promptTemplate.get("  "))
                 .isInstanceOf(ServiceException.class)
                 .extracting(ex -> ((ServiceException) ex).getErrorCode())
-                .isEqualTo(MockxErrorCodeEnum.PROMPT_NAME_INVALID);
+                .isEqualTo(PromptErrorCodeEnum.PROMPT_NAME_INVALID);
     }
 
     @Test
@@ -45,6 +45,6 @@ class PromptTemplateTest {
         assertThatThrownBy(() -> promptTemplate.get("no-such-prompt"))
                 .isInstanceOf(ServiceException.class)
                 .extracting(ex -> ((ServiceException) ex).getErrorCode())
-                .isEqualTo(MockxErrorCodeEnum.PROMPT_NOT_FOUND);
+                .isEqualTo(PromptErrorCodeEnum.PROMPT_NOT_FOUND);
     }
 }

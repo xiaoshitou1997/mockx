@@ -2,7 +2,7 @@ package io.mockx.service;
 
 import org.apache.commons.lang3.StringUtils;
 import io.mockx.config.RequestLogProperties;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.util.PageUtils;
 import io.mockx.common.web.Page;
 import io.mockx.dto.requestlog.ListRequestLogsRequest;
@@ -14,7 +14,6 @@ import io.mockx.entity.SceneEntity;
 import io.mockx.entity.ServerEntity;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.log.RequestLogEvent;
 import io.mockx.protocol.log.RequestLogSink;
 import io.mockx.repository.EndpointRepository;
@@ -42,6 +41,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import io.mockx.exception.RequestLogErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @Service
 public class RequestLogService implements RequestLogSink {
@@ -85,7 +86,7 @@ public class RequestLogService implements RequestLogSink {
         if (serverService != null) {
             serverService.getOrThrow(query.serverId());
         }
-        PageRequest pageable = PageUtils.of(query.page(), query.size(),
+        PageRequest pageable = PageUtils.of(query.getPage(), query.getSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         var result = query.endpointId() != null
                 ? requestLogRepository.findByServerIdAndEndpointIdOrderByCreatedAtDesc(query.serverId(), query.endpointId(), pageable)
@@ -100,9 +101,7 @@ public class RequestLogService implements RequestLogSink {
     @Transactional(readOnly = true)
     public Page<ListRequestLogRow> page(Long workspaceId, ListRequestLogsRequest query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
-        int safeSize = (int) Math.min(Math.max(query.getSize(), 1), MAXIMUM_PAGE_SIZE);
-        long safePage = Math.max(query.getPage(), 1);
-        PageRequest pageable = PageRequest.of((int) (safePage - 1), safeSize,
+        PageRequest pageable = PageUtils.of(query.getPage(), query.getSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         Specification<RequestLogEntity> specification = (root, criteriaQuery, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -149,7 +148,7 @@ public class RequestLogService implements RequestLogSink {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(scopedWorkspaceId == null || Objects.equals(scopedWorkspaceId, entity.getWorkspaceId()),
-                MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
+                RequestLogErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
         return toResponse(entity, serverAvailable(entity.getServerId()));
     }
 
@@ -159,7 +158,7 @@ public class RequestLogService implements RequestLogSink {
             serverService.getOrThrow(serverId);
         }
         RequestLogEntity entity = getEntity(id);
-        Asserts.isTrue(Objects.equals(serverId, entity.getServerId()), MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
+        Asserts.isTrue(Objects.equals(serverId, entity.getServerId()), RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
         return toResponse(entity, true);
     }
 
@@ -250,14 +249,14 @@ public class RequestLogService implements RequestLogSink {
         if (SecurityUtils.isAdmin()) {
             return workspaceId;
         }
-        Asserts.isTrue(workspaceId != null, MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+        Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireRead(workspaceId);
         return workspaceId;
     }
 
     private RequestLogEntity getEntity(long id) {
         return Asserts.notNull(requestLogRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
+                RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
     private List<ListRequestLogRow> toRows(List<RequestLogEntity> entities) {

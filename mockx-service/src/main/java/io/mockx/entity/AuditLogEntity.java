@@ -1,7 +1,7 @@
 package io.mockx.entity;
 
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -32,11 +32,11 @@ public class AuditLogEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "action", nullable = false, length = 16)
-    private AuditAction action;
+    private AuditActionEnum action;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "resource_type", nullable = false, length = 16)
-    private AuditResourceType resourceType;
+    private AuditResourceTypeEnum resourceType;
 
     @Column(name = "resource_id", nullable = false)
     private Long resourceId;

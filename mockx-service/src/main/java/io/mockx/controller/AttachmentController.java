@@ -1,5 +1,6 @@
 package io.mockx.controller;
 
+import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 
 import io.mockx.dto.llm.CreateAttachmentRequest;
@@ -36,31 +37,31 @@ public class AttachmentController {
     @Operation(summary = "登记服务下的附件元数据")
     @PostMapping("/api/servers/{serverId}/attachments")
     @PreAuthorize("hasAuthority('conversation:list:chat')")
-    public CreateAttachmentResponse createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentRequest request) {
-        return new CreateAttachmentResponse(service.createAttachment(serverId, request));
+    public Result<CreateAttachmentResponse> createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentRequest request) {
+        return Result.success(new CreateAttachmentResponse(service.createAttachment(serverId, request)));
     }
 
     @Operation(summary = "上传附件文件")
     @PostMapping(value = "/api/servers/{serverId}/attachments/upload", consumes = "multipart/form-data")
     @PreAuthorize("hasAuthority('conversation:list:chat')")
-    public UploadAttachmentResponse uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
-        return new UploadAttachmentResponse(service.uploadAttachment(serverId, file));
+    public Result<UploadAttachmentResponse> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
+        return Result.success(new UploadAttachmentResponse(service.uploadAttachment(serverId, file)));
     }
 
     @Operation(summary = "查询服务下的附件列表")
     @GetMapping("/api/servers/{serverId}/attachments")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Page<ListAttachmentRow> listAttachments(@PathVariable Long serverId) {
+    public Result<Page<ListAttachmentRow>> listAttachments(@PathVariable Long serverId) {
         var rows = service.listAttachments(serverId);
-        return new Page<>(rows, rows.size());
+        return Result.success(new Page<>(rows, rows.size()));
     }
 
     @Operation(summary = "查询当前用户的全部附件列表")
     @GetMapping("/api/attachments")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Page<ListUserAttachmentRow> listUserAttachments() {
+    public Result<Page<ListUserAttachmentRow>> listUserAttachments() {
         var rows = service.listUserAttachments();
-        return new Page<>(rows, rows.size());
+        return Result.success(new Page<>(rows, rows.size()));
     }
 
     @Operation(summary = "下载当前用户附件的原始内容")

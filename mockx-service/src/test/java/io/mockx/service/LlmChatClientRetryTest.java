@@ -4,7 +4,6 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.config.LlmModel;
 import io.mockx.config.LlmProperties;
 import io.mockx.dto.llm.ChatMessage;
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -23,6 +22,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import io.mockx.exception.LlmErrorCodeEnum;
 
 class LlmChatClientRetryTest {
 
@@ -68,7 +68,7 @@ class LlmChatClientRetryTest {
         ServiceException ex = catchThrowableOfType(
                 () -> client().chat(List.of(userMessage())), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.LLM_UPSTREAM_RATE_LIMITED);
+        assertThat(ex.getErrorCode()).isEqualTo(LlmErrorCodeEnum.LLM_UPSTREAM_RATE_LIMITED);
         verify(chatModel, times(3)).call(any(Prompt.class));
     }
 
@@ -93,7 +93,7 @@ class LlmChatClientRetryTest {
         ServiceException ex = catchThrowableOfType(
                 () -> client().chat(List.of(userMessage())), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.LLM_UPSTREAM_AUTH_FAILED);
+        assertThat(ex.getErrorCode()).isEqualTo(LlmErrorCodeEnum.LLM_UPSTREAM_AUTH_FAILED);
         verify(chatModel, times(1)).call(any(Prompt.class));
     }
 
@@ -104,7 +104,7 @@ class LlmChatClientRetryTest {
         ServiceException ex = catchThrowableOfType(
                 () -> client().chat(List.of(userMessage())), ServiceException.class);
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
+        assertThat(ex.getErrorCode()).isEqualTo(LlmErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
         verify(chatModel, times(1)).call(any(Prompt.class));
     }
 

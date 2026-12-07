@@ -1,26 +1,47 @@
 package io.mockx.controller;
 
 import tools.jackson.databind.exc.InvalidFormatException;
-import io.mockx.common.web.Result;
+import io.mockx.common.error.CommonErrorCodeEnum;
+import io.mockx.common.error.ErrorCode;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
-import io.mockx.enums.Protocol;
-import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.enums.ProtocolEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static org.assertj.core.api.Assertions.assertThat;
+import io.mockx.exception.AdminErrorCodeEnum;
+import io.mockx.exception.AgentErrorCodeEnum;
+import io.mockx.exception.ApiKeyErrorCodeEnum;
+import io.mockx.exception.AttachmentErrorCodeEnum;
+import io.mockx.exception.ConversationErrorCodeEnum;
+import io.mockx.exception.DictErrorCodeEnum;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.LlmErrorCodeEnum;
+import io.mockx.exception.MessageErrorCodeEnum;
+import io.mockx.exception.MockPlanErrorCodeEnum;
+import io.mockx.exception.OssErrorCodeEnum;
+import io.mockx.exception.PromptErrorCodeEnum;
+import io.mockx.exception.RequestLogErrorCodeEnum;
+import io.mockx.exception.RoleErrorCodeEnum;
+import io.mockx.exception.SceneErrorCodeEnum;
+import io.mockx.exception.ScriptErrorCodeEnum;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.TemplateErrorCodeEnum;
+import io.mockx.exception.UserErrorCodeEnum;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 class GlobalExceptionHandlerTest {
+
+    private final MockHttpServletResponse response = new MockHttpServletResponse();
 
     @BeforeEach
     void pinLocale() {
@@ -34,16 +55,16 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void protocolBindingFailureMapsToProtocolNotSupported() {
-        InvalidFormatException cause = new InvalidFormatException(null, "MQTT", "MQTT", Protocol.class);
+        InvalidFormatException cause = new InvalidFormatException(null, "MQTT", "MQTT", ProtocolEnum.class);
         GlobalExceptionHandler handler = handlerWith(List.of(
                 ex -> ex.getCause() instanceof InvalidFormatException
-                        && ((InvalidFormatException) ex.getCause()).getTargetType() == Protocol.class
-                        ? MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED : null));
+                        && ((InvalidFormatException) ex.getCause()).getTargetType() == ProtocolEnum.class
+                        ? ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED : null));
 
-        ResponseEntity<Result<Void>> response = handler.handleUnreadableMessage(
-                new HttpMessageNotReadableException("JSON parse error", cause, null));
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody().getCode()).isEqualTo(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED.code());
+        io.mockx.common.web.Result<Void> body = handler.handleUnreadableMessage(
+                response, new HttpMessageNotReadableException("JSON parse error", cause, null));
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(body.code()).isEqualTo(ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED.getCode());
     }
 
     @Test
@@ -51,45 +72,46 @@ class GlobalExceptionHandlerTest {
         InvalidFormatException cause = new InvalidFormatException(null, "x", "x", Integer.class);
         GlobalExceptionHandler handler = handlerWith(List.of());
 
-        ResponseEntity<Result<Void>> response = handler.handleUnreadableMessage(
-                new HttpMessageNotReadableException("JSON parse error", cause, null));
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody().getCode()).isEqualTo("COMMON_PARAM_INVALID");
+        io.mockx.common.web.Result<Void> body = handler.handleUnreadableMessage(
+                response, new HttpMessageNotReadableException("JSON parse error", cause, null));
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(body.code()).isEqualTo(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode());
     }
 
     @Test
     void serviceExceptionRendersLocaleMessageFromKey() {
         StaticMessageSource messageSource = new StaticMessageSource();
-        messageSource.addMessage("error.WORKSPACE_REQUIRED", java.util.Locale.SIMPLIFIED_CHINESE, "缺少 Workspace 上下文");
+        messageSource.addMessage(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED.getMessage(),
+                java.util.Locale.SIMPLIFIED_CHINESE, "缺少 Workspace 上下文");
         GlobalExceptionHandler handler = handlerWith(messageSource, List.of());
-        org.springframework.context.i18n.LocaleContextHolder.setLocale(java.util.Locale.SIMPLIFIED_CHINESE);
 
-        try {
-            ResponseEntity<Result<Void>> response = handler.handleService(
-                    new io.mockx.common.error.ServiceException(MockxErrorCodeEnum.WORKSPACE_REQUIRED));
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-            assertThat(response.getBody().getCode()).isEqualTo("WORKSPACE_REQUIRED");
-            assertThat(response.getBody().getMessage()).isEqualTo("缺少 Workspace 上下文");
-        } finally {
-            org.springframework.context.i18n.LocaleContextHolder.resetLocaleContext();
-        }
+        io.mockx.common.web.Result<Void> body = handler.handleServiceException(
+                response, new io.mockx.common.error.ServiceException(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED));
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(body.code()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED.getCode());
+        assertThat(body.message()).isEqualTo("缺少 Workspace 上下文");
     }
 
     private GlobalExceptionHandler handlerWith(List<UnreadableBodyCodeResolver> resolvers) {
         StaticMessageSource messageSource = new StaticMessageSource();
-        for (io.mockx.common.error.CommonErrorCodeEnum code
-                : io.mockx.common.error.CommonErrorCodeEnum.values()) {
-            messageSource.addMessage(code.messageKey(), java.util.Locale.SIMPLIFIED_CHINESE, code.code());
-        }
-        for (MockxErrorCodeEnum code : MockxErrorCodeEnum.values()) {
-            messageSource.addMessage(code.messageKey(), java.util.Locale.SIMPLIFIED_CHINESE, code.code());
+        List<ErrorCode[]> families = List.of(
+                CommonErrorCodeEnum.values(), AdminErrorCodeEnum.values(), AgentErrorCodeEnum.values(),
+                ApiKeyErrorCodeEnum.values(), AttachmentErrorCodeEnum.values(), ConversationErrorCodeEnum.values(),
+                DictErrorCodeEnum.values(), EndpointErrorCodeEnum.values(), LlmErrorCodeEnum.values(),
+                MessageErrorCodeEnum.values(), MockPlanErrorCodeEnum.values(), OssErrorCodeEnum.values(),
+                PromptErrorCodeEnum.values(), RequestLogErrorCodeEnum.values(), RoleErrorCodeEnum.values(),
+                SceneErrorCodeEnum.values(), ScriptErrorCodeEnum.values(), ServerErrorCodeEnum.values(),
+                TemplateErrorCodeEnum.values(), UserErrorCodeEnum.values(), WorkspaceErrorCodeEnum.values());
+        for (ErrorCode[] family : families) {
+            for (ErrorCode code : family) {
+                messageSource.addMessage(code.getMessage(), java.util.Locale.SIMPLIFIED_CHINESE, "message:" + code.getCode());
+            }
         }
         return handlerWith(messageSource, resolvers);
     }
 
     private GlobalExceptionHandler handlerWith(StaticMessageSource messageSource,
                                                List<UnreadableBodyCodeResolver> resolvers) {
-        Result.bindMessageSource(messageSource);
         @SuppressWarnings("unchecked")
         org.springframework.beans.factory.ObjectProvider<UnreadableBodyCodeResolver> provider =
                 mock(org.springframework.beans.factory.ObjectProvider.class);

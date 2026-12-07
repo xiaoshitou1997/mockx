@@ -1,6 +1,6 @@
 package io.mockx.dto.dashboard;
 
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -11,7 +11,7 @@ import lombok.Data;
 public class ProtocolBreakdownResponse {
 
     @Schema(description = "协议，取值 HTTP/SNMP/DIAMETER/COAP/WEBSOCKET/SMPP/LDAP/RADIUS")
-    private Protocol protocol;
+    private ProtocolEnum protocol;
 
     @Schema(description = "该协议在统计时间窗内的请求数量")
     private long count;

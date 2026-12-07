@@ -1,8 +1,8 @@
 package io.mockx.entity;
 
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ServerEnvironment;
-import io.mockx.enums.ServerStatus;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ServerEnvironmentEnum;
+import io.mockx.enums.ServerStatusEnum;
 import io.mockx.persistence.StringListConverter;
 import lombok.Getter;
 import lombok.Setter;
@@ -35,7 +35,7 @@ public class ServerEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "environment", length = 16)
-    private ServerEnvironment environment;
+    private ServerEnvironmentEnum environment;
 
     @Column(name = "tags", length = 4096)
     @JdbcType(VarcharJdbcType.class)
@@ -44,7 +44,7 @@ public class ServerEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "protocol", nullable = false, length = 16)
-    private Protocol protocol;
+    private ProtocolEnum protocol;
 
     @Column(name = "host", length = 255)
     private String host;
@@ -65,7 +65,7 @@ public class ServerEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
-    private ServerStatus status;
+    private ServerStatusEnum status;
 
     @Column(name = "restart_required", nullable = false)
     private Boolean restartRequired = false;

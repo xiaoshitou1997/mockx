@@ -20,14 +20,13 @@ import io.mockx.entity.ServerEntity;
 import io.mockx.entity.TemplateEndpointEntity;
 import io.mockx.entity.TemplateEntity;
 import io.mockx.entity.TemplateSceneEntity;
-import io.mockx.enums.Protocol;
-import io.mockx.enums.ResponseMode;
-import io.mockx.enums.ServerStatus;
-import io.mockx.enums.TemplateScope;
-import io.mockx.enums.TemplateSource;
+import io.mockx.enums.ProtocolEnum;
+import io.mockx.enums.ResponseModeEnum;
+import io.mockx.enums.ServerStatusEnum;
+import io.mockx.enums.TemplateScopeEnum;
+import io.mockx.enums.TemplateSourceEnum;
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.SceneRepository;
 import io.mockx.repository.ServerRepository;
@@ -50,6 +49,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import java.util.ArrayList;
+import io.mockx.exception.EndpointErrorCodeEnum;
+import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.exception.TemplateErrorCodeEnum;
 @Service
 public class TemplateService {
 
@@ -91,21 +93,21 @@ public class TemplateService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListTemplateRow> page(long page, long size, String keyword, Protocol protocol,
-                                           String category, TemplateScope scope) {
+    public Page<ListTemplateRow> page(Integer page, Integer size, String keyword, ProtocolEnum protocol,
+                                           String category, TemplateScopeEnum scope) {
         return page(new TemplatePageQuery(page, size, keyword, protocol, category, scope));
     }
 
     @Transactional(readOnly = true)
     public Page<ListTemplateRow> page(TemplatePageQuery query) {
-        long normalizedPage = Math.max(1, query.page());
-        long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.size()));
+        long normalizedPage = Math.max(1, query.getPage());
+        long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.getSize()));
         Pageable pageable = PageRequest.of((int) (normalizedPage - 1), (int) normalizedSize,
                 Sort.by(Sort.Order.asc("category"), Sort.Order.asc("name"), Sort.Order.asc("id")));
-        Protocol protocolFilter = query.protocol();
-        TemplateScope scopeFilter = query.scope();
+        ProtocolEnum protocolFilter = query.protocol();
+        TemplateScopeEnum scopeFilter = query.scope();
         var result = templateRepository.findPage(
-                Collections.singletonList(TemplateScope.SYSTEM), TemplateScope.USER,
+                Collections.singletonList(TemplateScopeEnum.SYSTEM), TemplateScopeEnum.USER,
                 SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
                 StringUtils.trimToNull(query.keyword()), protocolFilter, StringUtils.trimToNull(query.category()),
                 scopeFilter, pageable);
@@ -119,17 +121,17 @@ public class TemplateService {
                 t.getHost(), t.getPort(), t.getScope() == null ? null : t.getScope().name(), t.getSource().name());
     }
 
-    private Protocol parseProtocol(String protocol) {
+    private ProtocolEnum parseProtocol(String protocol) {
         try {
-            return Protocol.valueOf(protocol.trim().toUpperCase());
+            return ProtocolEnum.valueOf(protocol.trim().toUpperCase());
         } catch (IllegalArgumentException exception) {
-            throw new ServiceException(MockxErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
+            throw new ServiceException(ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
         }
     }
 
     public TemplateEntity getOrThrow(Long id) {
         return Asserts.notNull(templateRepository.findById(id).orElse(null),
-                MockxErrorCodeEnum.TEMPLATE_NOT_FOUND);
+                TemplateErrorCodeEnum.TEMPLATE_NOT_FOUND);
     }
 
     @Transactional(readOnly = true)
@@ -258,7 +260,7 @@ public class TemplateService {
         server.setHost(template.getHost() != null ? template.getHost() : DEFAULT_HOST);
         server.setPort(port);
         server.setTlsEnabled(false);
-        server.setStatus(ServerStatus.STOPPED);
+        server.setStatus(ServerStatusEnum.STOPPED);
         server.setUserId(SecurityUtils.currentUserId());
         server.setWorkspaceId(workspaceId);
         server.setSourceTemplateId(template.getId());
@@ -273,10 +275,10 @@ public class TemplateService {
         endpoint.setRoute(te.getRoute());
         endpoint.setRequestSchema(te.getRequestSchema());
         endpoint.setResponseSchema(te.getResponseSchema());
-        ResponseMode mode = te.getResponseMode() == null ? ResponseMode.SCENE : te.getResponseMode();
+        ResponseModeEnum mode = te.getResponseMode() == null ? ResponseModeEnum.SCENE : te.getResponseMode();
         endpoint.setResponseMode(mode);
-        endpoint.setScriptLanguage(mode == ResponseMode.SCRIPT ? te.getScriptLanguage() : null);
-        endpoint.setScriptContent(mode == ResponseMode.SCRIPT ? te.getScriptContent() : null);
+        endpoint.setScriptLanguage(mode == ResponseModeEnum.SCRIPT ? te.getScriptLanguage() : null);
+        endpoint.setScriptContent(mode == ResponseModeEnum.SCRIPT ? te.getScriptContent() : null);
         return endpoint;
     }
 
@@ -293,7 +295,7 @@ public class TemplateService {
     @Transactional
     public Long importTemplate(ServerTemplate dto) {
         Long userId = SecurityUtils.currentUserId();
-        TemplateEntity existed = templateRepository.findByNameAndScope(dto.getName().trim(), TemplateScope.USER).orElse(null);
+        TemplateEntity existed = templateRepository.findByNameAndScope(dto.getName().trim(), TemplateScopeEnum.USER).orElse(null);
         TemplateEntity t = existed != null ? existed : new TemplateEntity();
         t.setName(dto.getName().trim());
         t.setDescription(dto.getDescription());
@@ -302,9 +304,9 @@ public class TemplateService {
         t.setVersion(dto.getVersion());
         t.setHost(dto.getHost());
         t.setPort(dto.getPort());
-        t.setScope(TemplateScope.USER);
+        t.setScope(TemplateScopeEnum.USER);
         t.setUserId(userId);
-        t.setSource(TemplateSource.IMPORTED);
+        t.setSource(TemplateSourceEnum.IMPORTED);
         t.setPanelsJson(serializePanels(dto));
         templateRepository.save(t);
         replaceEndpoints(t, dto);
@@ -314,7 +316,7 @@ public class TemplateService {
     @Transactional
     public Long createFromServer(Long serverId, CreateTemplateFromServerRequest request) {
         ServerEntity server = Asserts.notNull(serverRepository.findById(serverId).orElse(null),
-                MockxErrorCodeEnum.SERVER_NOT_FOUND);
+                ServerErrorCodeEnum.SERVER_NOT_FOUND);
         workspaceService.requireRead(server.getWorkspaceId());
         ServerTemplate template = new ServerTemplate();
         template.setName(request.getName().trim());
@@ -330,7 +332,7 @@ public class TemplateService {
         appendServerEndpoints(template, serverId);
         Long templateId = importTemplate(template);
         TemplateEntity saved = getOrThrow(templateId);
-        saved.setSource(TemplateSource.SERVER);
+        saved.setSource(TemplateSourceEnum.SERVER);
         templateRepository.save(saved);
         return templateId;
     }
@@ -372,9 +374,9 @@ public class TemplateService {
     @Transactional
     public void delete(Long id) {
         TemplateEntity t = getOrThrow(id);
-        Asserts.isTrue(t.getScope() != TemplateScope.SYSTEM, MockxErrorCodeEnum.SYSTEM_TEMPLATE_CANNOT_DELETE);
-        Asserts.isTrue(t.getScope() != TemplateScope.USER || SecurityUtils.currentUserId().equals(t.getUserId()),
-                MockxErrorCodeEnum.TEMPLATE_FORBIDDEN);
+        Asserts.isTrue(t.getScope() != TemplateScopeEnum.SYSTEM, TemplateErrorCodeEnum.SYSTEM_TEMPLATE_CANNOT_DELETE);
+        Asserts.isTrue(t.getScope() != TemplateScopeEnum.USER || SecurityUtils.currentUserId().equals(t.getUserId()),
+                TemplateErrorCodeEnum.TEMPLATE_FORBIDDEN);
         List<Long> endpointIds = templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(id).stream()
                 .map(TemplateEndpointEntity::getId).toList();
         if (!endpointIds.isEmpty()) {
@@ -386,7 +388,7 @@ public class TemplateService {
 
     @Transactional
     public void upsertBuiltin(ServerTemplate dto) {
-        TemplateEntity existed = templateRepository.findByNameAndScope(dto.getName(), TemplateScope.SYSTEM).orElse(null);
+        TemplateEntity existed = templateRepository.findByNameAndScope(dto.getName(), TemplateScopeEnum.SYSTEM).orElse(null);
         TemplateEntity t = existed != null ? existed : new TemplateEntity();
         t.setName(dto.getName());
         t.setDescription(dto.getDescription());
@@ -395,8 +397,8 @@ public class TemplateService {
         t.setVersion(dto.getVersion());
         t.setHost(dto.getHost());
         t.setPort(dto.getPort());
-        t.setScope(TemplateScope.SYSTEM);
-        t.setSource(TemplateSource.BUILTIN);
+        t.setScope(TemplateScopeEnum.SYSTEM);
+        t.setSource(TemplateSourceEnum.BUILTIN);
         t.setPanelsJson(serializePanels(dto));
         templateRepository.save(t);
         replaceEndpoints(t, dto);
@@ -418,10 +420,10 @@ public class TemplateService {
             e.setRoute(de.getRoute());
             e.setRequestSchema(de.getRequestSchema());
             e.setResponseSchema(de.getResponseSchema());
-            ResponseMode mode = parseResponseMode(de.getResponseMode());
+            ResponseModeEnum mode = parseResponseMode(de.getResponseMode());
             e.setResponseMode(mode);
-            e.setScriptLanguage(mode == ResponseMode.SCRIPT ? de.getScriptLanguage() : null);
-            e.setScriptContent(mode == ResponseMode.SCRIPT ? de.getScriptContent() : null);
+            e.setScriptLanguage(mode == ResponseModeEnum.SCRIPT ? de.getScriptLanguage() : null);
+            e.setScriptContent(mode == ResponseModeEnum.SCRIPT ? de.getScriptContent() : null);
             templateEndpointRepository.save(e);
             int sceneOrder = 0;
             for (SceneTemplate ds : de.getScenes() == null ? Collections.<SceneTemplate>emptyList() : de.getScenes()) {
@@ -437,14 +439,14 @@ public class TemplateService {
         }
     }
 
-    private ResponseMode parseResponseMode(String responseMode) {
+    private ResponseModeEnum parseResponseMode(String responseMode) {
         if (responseMode == null || responseMode.isBlank()) {
-            return ResponseMode.SCENE;
+            return ResponseModeEnum.SCENE;
         }
         try {
-            return ResponseMode.valueOf(responseMode);
+            return ResponseModeEnum.valueOf(responseMode);
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(MockxErrorCodeEnum.RESPONSE_MODE_INVALID);
+            throw new ServiceException(EndpointErrorCodeEnum.RESPONSE_MODE_INVALID);
         }
     }
 
@@ -474,7 +476,7 @@ public class TemplateService {
                 return p;
             }
         }
-        throw new ServiceException(MockxErrorCodeEnum.PORT_IN_USE);
+        throw new ServiceException(ServerErrorCodeEnum.PORT_IN_USE);
     }
 
     private String serializePanels(ServerTemplate dto) {

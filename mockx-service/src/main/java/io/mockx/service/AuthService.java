@@ -1,7 +1,7 @@
 package io.mockx.service;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.common.error.ServiceException;
 import io.mockx.dto.auth.LoginRequest;
 import io.mockx.dto.auth.LoginResponse;
@@ -74,7 +74,7 @@ public class AuthService {
         }
         failWindows.remove(throttleKey);
         failWindowStart.remove(throttleKey);
-        if (user.getStatus() == UserStatus.DISABLED) {
+        if (user.getStatus() == UserStatusEnum.DISABLED) {
             log.warn("Login rejected for a disabled account: username={}", request.getUsername());
             throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         }

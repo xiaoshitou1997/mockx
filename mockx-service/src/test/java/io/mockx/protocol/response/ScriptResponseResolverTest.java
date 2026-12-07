@@ -1,9 +1,9 @@
 package io.mockx.protocol.response;
 
 import io.mockx.entity.SceneEntity;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.entity.EndpointEntity;
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.service.ScriptEngineService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,7 +28,7 @@ class ScriptResponseResolverTest {
     @Test
     void sceneModeDelegatesToSceneOnly() {
         EndpointEntity endpoint = new EndpointEntity();
-        endpoint.setResponseMode(ResponseMode.SCENE);
+        endpoint.setResponseMode(ResponseModeEnum.SCENE);
         Map<String, Object> request = new LinkedHashMap<>();
         SceneEntity scene = new SceneEntity();
         scene.setId(9L);
@@ -36,7 +36,7 @@ class ScriptResponseResolverTest {
         List<SceneEntity> scenes = Collections.singletonList(scene);
 
         ScriptResponseResolver resolver = new ScriptResponseResolver(scriptEngineService);
-        ResponseResolution result = resolver.resolve(Protocol.HTTP, endpoint, scenes, request);
+        ResponseResolution result = resolver.resolve(ProtocolEnum.HTTP, endpoint, scenes, request);
 
         assertThat(result.getSceneId()).isEqualTo(9L);
         assertThat(result.getResponsePayload().get("body")).isEqualTo("from-scene");
@@ -49,7 +49,7 @@ class ScriptResponseResolverTest {
     @Test
     void scriptModeRunsScript() {
         EndpointEntity endpoint = new EndpointEntity();
-        endpoint.setResponseMode(ResponseMode.SCRIPT);
+        endpoint.setResponseMode(ResponseModeEnum.SCRIPT);
         endpoint.setScriptLanguage("js");
         endpoint.setScriptContent("response = {};");
         endpoint.setServerId(3L);
@@ -58,7 +58,7 @@ Map<String, Object> scriptResult = mapOf("status_code", 200, "body", "ran");
                 .thenReturn(scriptResult);
 
         ScriptResponseResolver resolver = new ScriptResponseResolver(scriptEngineService);
-        ResponseResolution result = resolver.resolve(Protocol.HTTP, endpoint, Collections.emptyList(), new LinkedHashMap<>());
+        ResponseResolution result = resolver.resolve(ProtocolEnum.HTTP, endpoint, Collections.emptyList(), new LinkedHashMap<>());
 
         assertThat(result.getSceneId()).isNull();
         assertThat(result.getResponsePayload()).isEqualTo(scriptResult);

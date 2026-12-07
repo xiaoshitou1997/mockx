@@ -10,10 +10,9 @@ import io.mockx.common.web.Page;
 import io.mockx.dto.requestlog.ListRequestLogsRequest;
 import io.mockx.dto.requestlog.ListRequestLogRow;
 import io.mockx.entity.RequestLogEntity;
-import io.mockx.enums.Protocol;
+import io.mockx.enums.ProtocolEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
-import io.mockx.protocol.log.RequestLogStatus;
+import io.mockx.protocol.log.RequestLogStatusEnum;
 import io.mockx.repository.EndpointRepository;
 import io.mockx.repository.RequestLogRepository;
 import io.mockx.repository.SceneRepository;
@@ -43,6 +42,7 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.RequestLogErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class RequestLogAuthorizationTest {
@@ -97,8 +97,8 @@ class RequestLogAuthorizationTest {
         Page<ListRequestLogRow> result = service.page(3L, new ListRequestLogsRequest());
 
         verify(workspaceService).requireRead(3L);
-        assertThat(result.getRows().get(0).getServerName()).isEqualTo("checkout-mock");
-        assertThat(result.getRows().get(0).isServerAvailable()).isFalse();
+        assertThat(result.rows().get(0).getServerName()).isEqualTo("checkout-mock");
+        assertThat(result.rows().get(0).isServerAvailable()).isFalse();
     }
 
     @Test
@@ -108,7 +108,7 @@ class RequestLogAuthorizationTest {
         ServiceException exception = catchThrowableOfType(() -> service.getInWorkspace(3L, 91L), ServiceException.class);
         assertThat(exception).isNotNull();
 
-        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
+        assertThat(exception.getErrorCode()).isEqualTo(RequestLogErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
     }
 
     @Test
@@ -119,7 +119,7 @@ class RequestLogAuthorizationTest {
         assertThat(exception).isNotNull();
 
         verify(serverService).getOrThrow(11L);
-        assertThat(exception.getErrorCode()).isEqualTo(MockxErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
+        assertThat(exception.getErrorCode()).isEqualTo(RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
     @SuppressWarnings("unchecked")
@@ -134,8 +134,8 @@ class RequestLogAuthorizationTest {
         entity.setServerId(serverId);
         entity.setServerName("checkout-mock");
         entity.setTraceId("trace-91");
-        entity.setProtocol(Protocol.HTTP);
-        entity.setStatus(RequestLogStatus.MATCHED);
+        entity.setProtocol(ProtocolEnum.HTTP);
+        entity.setStatus(RequestLogStatusEnum.MATCHED);
         entity.setDurationMs(12L);
         entity.setRequestPayload(Collections.singletonMap("path", "/orders"));
         entity.setCreatedAt(Instant.now());

@@ -2,14 +2,14 @@ package io.mockx.service;
 
 import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
-import io.mockx.enums.AgentMode;
-import io.mockx.enums.AgentRunStatus;
+import io.mockx.enums.AgentModeEnum;
+import io.mockx.enums.AgentRunStatusEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.ConversationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import io.mockx.exception.AgentErrorCodeEnum;
 
 @Service
 public class AgentRunService {
@@ -22,16 +22,16 @@ public class AgentRunService {
     }
 
     @Transactional
-    public AgentRunEntity create(ConversationEntity conversation, AgentMode mode, Long mockPlanId) {
+    public AgentRunEntity create(ConversationEntity conversation, AgentModeEnum mode, Long mockPlanId) {
         Asserts.notNull(conversationRepository.findByIdForUpdate(conversation.getId()).orElse(null),
-                MockxErrorCodeEnum.AGENT_RUN_NOT_FOUND);
-        Asserts.isTrue(!agentRunRepository.existsByConversationIdAndStatus(conversation.getId(), AgentRunStatus.RUNNING),
-                MockxErrorCodeEnum.AGENT_RUN_ACTIVE);
+                AgentErrorCodeEnum.AGENT_RUN_NOT_FOUND);
+        Asserts.isTrue(!agentRunRepository.existsByConversationIdAndStatus(conversation.getId(), AgentRunStatusEnum.RUNNING),
+                AgentErrorCodeEnum.AGENT_RUN_ACTIVE);
         AgentRunEntity run = new AgentRunEntity();
         run.setConversationId(conversation.getId());
         run.setUserId(conversation.getUserId());
         run.setServerId(conversation.getServerId());
-        run.setStatus(AgentRunStatus.RUNNING);
+        run.setStatus(AgentRunStatusEnum.RUNNING);
         run.setMode(mode);
         run.setMockPlanId(mockPlanId);
         run.setCompletedOperations(0);

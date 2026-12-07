@@ -29,7 +29,7 @@ class TestConversationUiRoundtrip:
             pr = api.req("POST", f"/api/conversations/{probe['id']}/messages",
                          json={"content": "ping"}, timeout=120)
             api.req("DELETE", f"/api/conversations/{probe['id']}")
-            if pr.status_code == 400 and pr.json().get("code") in (40030, 40005):
+            if pr.status_code == 400 and pr.json().get("code") in (112004, 112001):
                 pytest.skip("LLM 不可用（未配置/上游限流），跳过")
             page.goto(f"{WEB}/conversations/{conv['id']}", wait_until="networkidle")
             page.wait_for_timeout(1500)

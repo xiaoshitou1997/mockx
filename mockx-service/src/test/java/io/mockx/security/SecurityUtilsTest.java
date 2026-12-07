@@ -3,7 +3,6 @@ package io.mockx.security;
 import io.mockx.common.error.CommonErrorCodeEnum;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

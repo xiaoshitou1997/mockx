@@ -1,6 +1,6 @@
 package io.mockx.protocol.diameter.codec;
 
-import io.mockx.enums.AvpType;
+import io.mockx.enums.AvpTypeEnum;
 
 import java.util.Collections;
 import java.util.Map;
@@ -13,9 +13,9 @@ public final class AvpDictionary {
         private final String name;
         private final int code;
         private final long vendorId;
-        private final AvpType type;
+        private final AvpTypeEnum type;
 
-        public Def(String name, int code, long vendorId, AvpType type) {
+        public Def(String name, int code, long vendorId, AvpTypeEnum type) {
             this.name = name;
             this.code = code;
             this.vendorId = vendorId;
@@ -34,7 +34,7 @@ public final class AvpDictionary {
             return vendorId;
         }
 
-        public AvpType type() {
+        public AvpTypeEnum type() {
             return type;
         }
 

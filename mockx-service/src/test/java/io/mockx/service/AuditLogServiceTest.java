@@ -3,8 +3,8 @@ package io.mockx.service;
 import io.mockx.common.web.Page;
 import io.mockx.dto.audit.ListAuditLogRow;
 import io.mockx.entity.AuditLogEntity;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
 import io.mockx.repository.AuditLogRepository;
 import io.mockx.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
@@ -43,7 +43,7 @@ class AuditLogServiceTest {
         authenticate();
         AuditLogService service = new AuditLogService(auditLogRepository, workspaceService);
 
-        service.record(5L, AuditAction.DELETE, AuditResourceType.SERVER, 9L, "retired-api");
+        service.record(5L, AuditActionEnum.DELETE, AuditResourceTypeEnum.SERVER, 9L, "retired-api");
 
         ArgumentCaptor<AuditLogEntity> captor = ArgumentCaptor.forClass(AuditLogEntity.class);
         verify(auditLogRepository).save(captor.capture());
@@ -63,19 +63,19 @@ class AuditLogServiceTest {
         audit.setWorkspaceId(5L);
         audit.setActorId(2L);
         audit.setActorName("alice");
-        audit.setAction(AuditAction.UPDATE);
-        audit.setResourceType(AuditResourceType.ENDPOINT);
+        audit.setAction(AuditActionEnum.UPDATE);
+        audit.setResourceType(AuditResourceTypeEnum.ENDPOINT);
         audit.setResourceId(7L);
         audit.setResourceName("orders");
         audit.setCreatedAt(Instant.now());
-        when(auditLogRepository.findPage(5L, AuditAction.UPDATE, AuditResourceType.ENDPOINT,
+        when(auditLogRepository.findPage(5L, AuditActionEnum.UPDATE, AuditResourceTypeEnum.ENDPOINT,
                 "orders", pageable)).thenReturn(new PageImpl<>(Collections.singletonList(audit), pageable, 1));
 
-        Page<ListAuditLogRow> result = service.page(5L, 1, 20, AuditAction.UPDATE,
-                AuditResourceType.ENDPOINT, " orders ");
+        Page<ListAuditLogRow> result = service.page(5L, 1, 20, AuditActionEnum.UPDATE,
+                AuditResourceTypeEnum.ENDPOINT, " orders ");
 
         verify(workspaceService).requireRead(5L);
-        assertThat(result.getRows().get(0).getResourceName()).isEqualTo("orders");
+        assertThat(result.rows().get(0).getResourceName()).isEqualTo("orders");
     }
 
     private void authenticate() {

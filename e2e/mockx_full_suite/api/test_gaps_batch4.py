@@ -120,7 +120,7 @@ class TestTemplateInstantiateEdgeCases:
         r = e2e_api.req("POST", f"/api/templates/{items[0]['id']}/instantiate", json={"name": "x"})
         assert r.status_code == 400
         # workspaceId 属入口必填字段：Bean Validation 统一映射 COMMON_PARAM_INVALID
-        assert r.json()["code"] == "COMMON_PARAM_INVALID"
+        assert r.json()["code"] == 100002
 
     def test_occupied_port_falls_back_to_free(self, e2e_api, free_port):
         blocker = make_server(e2e_api, f"{PREFIX}k7blk-{free_port}", free_port)
@@ -196,7 +196,7 @@ class TestAttachmentEdgeCases:
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload",
                         files={"file": ("x.exe", b"MZ\x90\x00", "application/x-msdownload")})
         assert r.status_code == 400
-        assert r.json()["code"] == "ATTACHMENT_TYPE_UNDETECTABLE"
+        assert r.json()["code"] == 107006
 
     def test_png_image_accepted(self, e2e_api, free_port):
         # 1x1 PNG（最小合法头）

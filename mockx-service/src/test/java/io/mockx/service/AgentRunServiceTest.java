@@ -3,9 +3,8 @@ package io.mockx.service;
 import io.mockx.common.error.ServiceException;
 import io.mockx.entity.AgentRunEntity;
 import io.mockx.entity.ConversationEntity;
-import io.mockx.enums.AgentMode;
-import io.mockx.enums.AgentRunStatus;
-import io.mockx.exception.MockxErrorCodeEnum;
+import io.mockx.enums.AgentModeEnum;
+import io.mockx.enums.AgentRunStatusEnum;
 import io.mockx.repository.AgentRunRepository;
 import io.mockx.repository.ConversationRepository;
 import org.junit.jupiter.api.Test;
@@ -24,6 +23,7 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.exception.AgentErrorCodeEnum;
 
 @ExtendWith(MockitoExtension.class)
 class AgentRunServiceTest {
@@ -47,35 +47,35 @@ class AgentRunServiceTest {
     void createRejectsWhenConversationMissing() {
         when(conversationRepository.findByIdForUpdate(9L)).thenReturn(Optional.empty());
 
-        ServiceException ex = catchThrowableOfType(() -> service().create(conversation(9L, 1L, 2L), AgentMode.PLAN, null), ServiceException.class);
+        ServiceException ex = catchThrowableOfType(() -> service().create(conversation(9L, 1L, 2L), AgentModeEnum.PLAN, null), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.AGENT_RUN_NOT_FOUND);
+        assertThat(ex.getErrorCode()).isEqualTo(AgentErrorCodeEnum.AGENT_RUN_NOT_FOUND);
         verify(agentRunRepository, never()).save(any());
     }
 
     @Test
     void createRejectsConcurrentRunningRun() {
         when(conversationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(conversation(9L, 1L, 2L)));
-        when(agentRunRepository.existsByConversationIdAndStatus(eq(9L), eq(AgentRunStatus.RUNNING))).thenReturn(true);
+        when(agentRunRepository.existsByConversationIdAndStatus(eq(9L), eq(AgentRunStatusEnum.RUNNING))).thenReturn(true);
 
-        ServiceException ex = catchThrowableOfType(() -> service().create(conversation(9L, 1L, 2L), AgentMode.BUILD, null), ServiceException.class);
+        ServiceException ex = catchThrowableOfType(() -> service().create(conversation(9L, 1L, 2L), AgentModeEnum.BUILD, null), ServiceException.class);
         assertThat(ex).isNotNull();
 
-        assertThat(ex.getErrorCode()).isEqualTo(MockxErrorCodeEnum.AGENT_RUN_ACTIVE);
+        assertThat(ex.getErrorCode()).isEqualTo(AgentErrorCodeEnum.AGENT_RUN_ACTIVE);
         verify(agentRunRepository, never()).save(any());
     }
 
     @Test
     void createPersistsRunningRunWithModeAndPlan() {
         when(conversationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(conversation(9L, 1L, 2L)));
-        when(agentRunRepository.existsByConversationIdAndStatus(eq(9L), eq(AgentRunStatus.RUNNING))).thenReturn(false);
+        when(agentRunRepository.existsByConversationIdAndStatus(eq(9L), eq(AgentRunStatusEnum.RUNNING))).thenReturn(false);
         when(agentRunRepository.save(any(AgentRunEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        AgentRunEntity run = service().create(conversation(9L, 1L, 2L), AgentMode.BUILD, 77L);
+        AgentRunEntity run = service().create(conversation(9L, 1L, 2L), AgentModeEnum.BUILD, 77L);
 
-        assertThat(run.getStatus()).isEqualTo(AgentRunStatus.RUNNING);
-        assertThat(run.getMode()).isEqualTo(AgentMode.BUILD);
+        assertThat(run.getStatus()).isEqualTo(AgentRunStatusEnum.RUNNING);
+        assertThat(run.getMode()).isEqualTo(AgentModeEnum.BUILD);
         assertThat(run.getMockPlanId()).isEqualTo(77L);
         assertThat(run.getConversationId()).isEqualTo(9L);
         assertThat(run.getUserId()).isEqualTo(1L);
@@ -88,7 +88,7 @@ class AgentRunServiceTest {
         when(conversationRepository.findByIdForUpdate(anyLong())).thenReturn(Optional.of(conversation(9L, 1L, 2L)));
         when(agentRunRepository.save(any(AgentRunEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service().create(conversation(9L, 1L, 2L), AgentMode.PLAN, null);
+        service().create(conversation(9L, 1L, 2L), AgentModeEnum.PLAN, null);
 
         verify(conversationRepository).findByIdForUpdate(9L);
     }

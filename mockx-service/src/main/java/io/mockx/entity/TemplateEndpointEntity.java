@@ -1,6 +1,6 @@
 package io.mockx.entity;
 
-import io.mockx.enums.ResponseMode;
+import io.mockx.enums.ResponseModeEnum;
 import io.mockx.persistence.JsonMapConverter;
 import lombok.Getter;
 import lombok.Setter;
@@ -49,7 +49,7 @@ public class TemplateEndpointEntity extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "response_mode", length = 16, nullable = false)
-    private ResponseMode responseMode = ResponseMode.SCENE;
+    private ResponseModeEnum responseMode = ResponseModeEnum.SCENE;
 
     @Column(name = "script_language", length = 64)
     private String scriptLanguage;

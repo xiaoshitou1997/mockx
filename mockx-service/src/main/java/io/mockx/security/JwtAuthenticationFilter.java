@@ -3,7 +3,7 @@ package io.mockx.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.mockx.entity.UserEntity;
-import io.mockx.enums.UserStatus;
+import io.mockx.enums.UserStatusEnum;
 import io.mockx.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,7 +59,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 Long userId = Long.valueOf(claims.getSubject());
                 UserEntity user = userRepository.findById(userId).orElse(null);
-                if (user == null || user.getStatus() == UserStatus.DISABLED) {
+                if (user == null || user.getStatus() == UserStatusEnum.DISABLED) {
                     SecurityContextHolder.clearContext();
                     chain.doFilter(request, response);
                     return;

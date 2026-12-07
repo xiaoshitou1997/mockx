@@ -10,7 +10,6 @@ import io.mockx.dto.llm.ChatToolCall;
 import io.mockx.dto.llm.ChatToolCallFunction;
 import io.mockx.dto.llm.OpenAiToolDefinition;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.util.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -43,6 +42,7 @@ import java.net.http.HttpTimeoutException;
 import java.io.InterruptedIOException;
 
 import org.springframework.util.MimeType;
+import io.mockx.exception.LlmErrorCodeEnum;
 
 @Service
 public class LlmChatClient {
@@ -61,7 +61,7 @@ public class LlmChatClient {
         ChatCompletionResponse response = callApi(history, null);
         String content = extractContent(response);
         if (content == null) {
-            throw new ServiceException(MockxErrorCodeEnum.LLM_NO_CHAT_CONTENT);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_NO_CHAT_CONTENT);
         }
         return content;
     }
@@ -76,7 +76,7 @@ public class LlmChatClient {
 
     private ChatCompletionResponse callApi(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
         if (StringUtils.isBlank(properties.getApiKey())) {
-            throw new ServiceException(MockxErrorCodeEnum.LLM_API_KEY_MISSING);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_API_KEY_MISSING);
         }
         Prompt prompt = toPrompt(history, tools);
         int maxAttempts = Math.max(1, properties.getRetryMaxAttempts());
@@ -112,7 +112,7 @@ public class LlmChatClient {
             Thread.sleep(base + jitter);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ServiceException(MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
         }
     }
 
@@ -120,29 +120,29 @@ public class LlmChatClient {
         RestClientResponseException http = findCause(error, RestClientResponseException.class);
         if (http != null) {
             int status = http.getStatusCode().value();
-            MockxErrorCodeEnum code = httpErrorCode(status);
-            log.error("LLM upstream request failed: status={}, code={}", status, code.code());
+            LlmErrorCodeEnum code = httpErrorCode(status);
+            log.error("LLM upstream request failed: status={}, code={}", status, code.getCode());
             return new ServiceException(code);
         }
         ResourceAccessException transport = findCause(error, ResourceAccessException.class);
         if (transport != null) {
-            MockxErrorCodeEnum code = isTimeout(transport) ? MockxErrorCodeEnum.LLM_UPSTREAM_TIMEOUT
-                    : MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE;
-            log.error("LLM upstream transport failure: code={}, cause={}", code.code(), rootCauseName(transport));
+            LlmErrorCodeEnum code = isTimeout(transport) ? LlmErrorCodeEnum.LLM_UPSTREAM_TIMEOUT
+                    : LlmErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE;
+            log.error("LLM upstream transport failure: code={}, cause={}", code.getCode(), rootCauseName(transport));
             return new ServiceException(code);
         }
         log.error("LLM upstream call failed unexpectedly: cause={}", rootCauseName(error));
-        return new ServiceException(MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
+        return new ServiceException(LlmErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE);
     }
 
-    private MockxErrorCodeEnum httpErrorCode(int status) {
+    private LlmErrorCodeEnum httpErrorCode(int status) {
         if (status == 429) {
-            return MockxErrorCodeEnum.LLM_UPSTREAM_RATE_LIMITED;
+            return LlmErrorCodeEnum.LLM_UPSTREAM_RATE_LIMITED;
         }
         if (status == 401 || status == 403) {
-            return MockxErrorCodeEnum.LLM_UPSTREAM_AUTH_FAILED;
+            return LlmErrorCodeEnum.LLM_UPSTREAM_AUTH_FAILED;
         }
-        return MockxErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE;
+        return LlmErrorCodeEnum.LLM_UPSTREAM_UNAVAILABLE;
     }
 
     private <T extends Throwable> T findCause(Throwable error, Class<T> type) {
@@ -196,7 +196,7 @@ public class LlmChatClient {
                                 toolNamesById.getOrDefault(item.getToolCallId(), ""),
                                 textOf(item.getContent()))))
                         .build());
-                default -> throw new ServiceException(MockxErrorCodeEnum.LLM_NO_CHAT_CONTENT);
+                default -> throw new ServiceException(LlmErrorCodeEnum.LLM_NO_CHAT_CONTENT);
             }
         }
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
@@ -245,7 +245,7 @@ public class LlmChatClient {
         String header = comma > 0 ? dataUrl.substring(0, comma) : "";
         String payload = comma > 0 ? dataUrl.substring(comma + 1) : "";
         if (!header.contains(";base64") || payload.isEmpty()) {
-            throw new ServiceException(MockxErrorCodeEnum.LLM_IMAGE_PAYLOAD_INVALID);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_IMAGE_PAYLOAD_INVALID);
         }
         String mimeType = header.substring(5, header.indexOf(';'));
         byte[] bytes;
@@ -253,7 +253,7 @@ public class LlmChatClient {
             bytes = Base64.getDecoder().decode(payload);
         } catch (IllegalArgumentException e) {
             log.warn("LLM vision payload is not valid base64");
-            throw new ServiceException(MockxErrorCodeEnum.LLM_IMAGE_PAYLOAD_INVALID);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_IMAGE_PAYLOAD_INVALID);
         }
         return new Media(MimeType.valueOf(mimeType), new ByteArrayResource(bytes));
     }
@@ -301,12 +301,12 @@ public class LlmChatClient {
     private ChatCompletionResponse toProductResponse(ChatResponse response) {
         if (response == null || response.getResult() == null) {
             log.error("LLM upstream returned an empty response structure");
-            throw new ServiceException(MockxErrorCodeEnum.LLM_INVALID_RESPONSE);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_INVALID_RESPONSE);
         }
         AssistantMessage output = response.getResult().getOutput();
         if (output == null) {
             log.error("LLM upstream returned a response without an output message");
-            throw new ServiceException(MockxErrorCodeEnum.LLM_INVALID_RESPONSE);
+            throw new ServiceException(LlmErrorCodeEnum.LLM_INVALID_RESPONSE);
         }
         String content = output.getText();
         List<ChatToolCall> toolCalls = toProductToolCalls(output);

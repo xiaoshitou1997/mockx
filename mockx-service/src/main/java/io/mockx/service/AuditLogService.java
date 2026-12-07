@@ -4,10 +4,9 @@ import io.mockx.common.web.Page;
 import io.mockx.util.PageUtils;
 import io.mockx.dto.audit.ListAuditLogRow;
 import io.mockx.entity.AuditLogEntity;
-import io.mockx.enums.AuditAction;
-import io.mockx.enums.AuditResourceType;
+import io.mockx.enums.AuditActionEnum;
+import io.mockx.enums.AuditResourceTypeEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.repository.AuditLogRepository;
 import io.mockx.security.SecurityUtils;
 import io.mockx.security.UserPrincipal;
@@ -19,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import io.mockx.exception.WorkspaceErrorCodeEnum;
 
 @Service
 public class AuditLogService {
@@ -31,7 +31,7 @@ public class AuditLogService {
         this.workspaceService = workspaceService;
     }
 
-    public void record(Long workspaceId, AuditAction action, AuditResourceType resourceType,
+    public void record(Long workspaceId, AuditActionEnum action, AuditResourceTypeEnum resourceType,
                        Long resourceId, String resourceName) {
         UserPrincipal actor = SecurityUtils.current();
         AuditLogEntity audit = new AuditLogEntity();
@@ -46,9 +46,9 @@ public class AuditLogService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListAuditLogRow> page(Long workspaceId, long page, long size, AuditAction action,
-                                         AuditResourceType resourceType, String keyword) {
-        Asserts.isTrue(workspaceId != null || SecurityUtils.isAdmin(), MockxErrorCodeEnum.WORKSPACE_REQUIRED);
+    public Page<ListAuditLogRow> page(Long workspaceId, long page, long size, AuditActionEnum action,
+                                         AuditResourceTypeEnum resourceType, String keyword) {
+        Asserts.isTrue(workspaceId != null || SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         }

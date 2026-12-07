@@ -7,7 +7,6 @@ import io.mockx.dto.server.ServerSummaryResponse;
 import io.mockx.dto.requestlog.ListRequestLogRow;
 import io.mockx.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
-import io.mockx.exception.MockxErrorCodeEnum;
 import io.mockx.protocol.ProtocolServer;
 import io.mockx.repository.ServerRepository;
 import io.mockx.service.cache.ServerCacheRegistry;
@@ -24,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.context.MessageSource;
+import io.mockx.exception.ServerErrorCodeEnum;
 @Service
 public class ManagementService {
 
@@ -59,7 +59,7 @@ public class ManagementService {
 
     public GetServerManagementResponse overview(long serverId, int logLimit) {
         ServerEntity server = serverService == null
-                ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(MockxErrorCodeEnum.SERVER_NOT_FOUND))
+                ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(ServerErrorCodeEnum.SERVER_NOT_FOUND))
                 : serverService.getOrThrow(serverId);
 
         ServerSummaryResponse serverView = new ServerSummaryResponse(
@@ -111,7 +111,7 @@ public class ManagementService {
             });
         } catch (Exception e) {
             log.error("Server panel configuration could not be parsed", e);
-            throw new ServiceException(MockxErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
+            throw new ServiceException(ServerErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
         }
     }
 }
