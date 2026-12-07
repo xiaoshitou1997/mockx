@@ -279,9 +279,7 @@ public class SceneService {
     }
 
     private void audit(ServerEntity server, SceneEntity scene, AuditAction action) {
-        if (auditLogService != null) {
-            auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.SCENE,
-                    scene.getId(), scene.getName());
-        }
+        auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.SCENE,
+                scene.getId(), scene.getName());
     }
 }

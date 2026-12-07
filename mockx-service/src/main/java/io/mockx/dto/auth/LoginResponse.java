@@ -4,6 +4,7 @@ import io.mockx.dto.permission.GetNavigationEntryResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.ToString;
 
 import java.util.List;
 
@@ -12,6 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class LoginResponse {
     @Schema(description = "会话令牌，同时写入响应 Cookie")
+    @ToString.Exclude
     private String token;
     @Schema(description = "用户主键 ID")
     private Long userId;

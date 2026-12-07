@@ -83,5 +83,6 @@ public class ServerEntity extends BaseEntity {
     @Column(name = "panels_json")
     private String panelsJson;
     @Version
+    @Column(name = "version")
     private Long version;
 }

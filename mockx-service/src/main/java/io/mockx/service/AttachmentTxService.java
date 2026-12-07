@@ -15,7 +15,7 @@ public class AttachmentTxService {
     }
 
     @Transactional
-    public AttachmentEntity saveInNewTransaction(AttachmentEntity entity) {
+    public AttachmentEntity saveAttachment(AttachmentEntity entity) {
         return attachmentRepository.save(entity);
     }
 

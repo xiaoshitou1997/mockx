@@ -123,7 +123,7 @@ public class ConversationService {
         this.mockPlanService = mockPlanService;
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional
     public ListConversationRow createConversation(Long serverId, Long endpointId, CreateConversationRequest request) {
         Asserts.isTrue(!SecurityUtils.isAdmin(), MockxErrorCodeEnum.ADMIN_CANNOT_CREATE_CONVERSATION);
         Long resolvedServerId = serverId;

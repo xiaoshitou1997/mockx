@@ -34,7 +34,7 @@ public class RequestLogCleanupJob extends AbstractJob {
         int deleted = requestLogRepository.deleteOlderThan(before);
         if (deleted > 0) {
             log.info("Expired request logs cleaned: deleted {} rows (retention={}h)", deleted,
-                    requestLogProperties.getRetentionHours(), ChronoUnit.HOURS);
+                    requestLogProperties.getRetentionHours());
         }
     }
 }

@@ -4,14 +4,6 @@ server:
 spring:
   application:
     name: mockx-service
-  jackson:
-    # Jackson 3 全局定制统一走自动配置（业务代码不自建 mapper）：
-    # ISO-8601 字符串日期时间；未知字段宽容（Jackson 3 默认即 false，显式钉死契约）
-    datatype:
-      datetime:
-        write-dates-as-timestamps: false
-    deserialization:
-      fail-on-unknown-properties: false
   data:
     redis:
       host: ${MOCKX_REDIS_HOST:127.0.0.1}

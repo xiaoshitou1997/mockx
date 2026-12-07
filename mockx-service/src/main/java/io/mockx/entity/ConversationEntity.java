@@ -45,5 +45,6 @@ public class ConversationEntity extends BaseEntity {
     @Column(name = "context_summary_through_message_id")
     private Long contextSummaryThroughMessageId;
     @Version
+    @Column(name = "version")
     private Long version;
 }

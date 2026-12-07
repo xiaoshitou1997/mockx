@@ -184,9 +184,7 @@ public class EndpointService {
     }
 
     private void audit(ServerEntity server, EndpointEntity endpoint, AuditAction action) {
-        if (auditLogService != null) {
-            auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.ENDPOINT,
-                    endpoint.getId(), endpoint.getName());
-        }
+        auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.ENDPOINT,
+                endpoint.getId(), endpoint.getName());
     }
 }

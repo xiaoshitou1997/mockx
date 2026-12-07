@@ -100,7 +100,7 @@ public class AttachmentService {
             attachmentParserService.detect(contentType, name, bytes);
             s3CompatibleClient.put(objectKey, contentType, bytes);
             uploaded = true;
-            return toResponse(attachmentTxService.saveInNewTransaction(
+            return toResponse(attachmentTxService.saveAttachment(
                     newAttachment(request, name, contentType, objectKey, bytes)));
         } catch (ServiceException e) {
             if (uploaded) {

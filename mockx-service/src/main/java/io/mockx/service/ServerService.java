@@ -671,9 +671,7 @@ public class ServerService {
     }
 
     private void audit(ServerEntity server, AuditAction action) {
-        if (auditLogService != null) {
-            auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.SERVER,
-                    server.getId(), server.getName());
-        }
+        auditLogService.record(server.getWorkspaceId(), action, AuditResourceType.SERVER,
+                server.getId(), server.getName());
     }
 }

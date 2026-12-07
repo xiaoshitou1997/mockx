@@ -34,10 +34,6 @@ mockx:
     password-hash: $2a$10$93pgatLvFdFfneW6CmFbLOMYNTXv4PdMc2SqbjnKr9SkKp9j.X9EW
   request-log:
     retention-hours: 168
-  e2e:
-    enabled: true
-    username: system-e2e
-    password: system-e2e-password
   oss:
     endpoint: http://localhost:9000
     access-key: test-access-key

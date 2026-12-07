@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "mockx.server-runtime")
 public class ServerRuntimeProperties {
 
-    private int cacheTtlSeconds = 3600;
+    private int cacheTtlSeconds;
 
-    private int storeTtlHours = 24;
+    private int storeTtlHours;
 }

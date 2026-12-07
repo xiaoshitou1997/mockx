@@ -13,8 +13,3 @@ spring:
     # 连字符 key：宽松绑定会丢失词界（BASELINEONMIGRATE），环境变量须在此显式声明（与基础配置同一契约）
     baseline-on-migrate: ${SPRING_FLYWAY_BASELINE_ON_MIGRATE:true}
     locations: classpath:db/migration
-
-# 生产默认关闭 e2e 播种账号（凭据播种只允许显式开启）
-mockx:
-  e2e:
-    enabled: false

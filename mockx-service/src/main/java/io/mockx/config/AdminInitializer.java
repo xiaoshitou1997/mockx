@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 public class AdminInitializer implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminInitializer.class);
+    private static final String ADMIN_ROLE = "ADMIN";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -44,7 +45,7 @@ public class AdminInitializer implements ApplicationRunner {
             admin.setUsername(username);
             admin.setPassword(passwordHash);
             admin.setName("Administrator");
-            admin.setRole("ADMIN");
+            admin.setRole(ADMIN_ROLE);
             admin.setStatus(UserStatus.ENABLED);
             userRepository.save(admin);
             log.info("Initial admin account created: {}", username);

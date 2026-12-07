@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -17,5 +18,6 @@ public class LoginRequest {
     private String username;
     @Schema(description = "登录密码明文，必填")
     @NotBlank(message = "{validation.login.password.notBlank}")
+    @ToString.Exclude
     private String password;
 }

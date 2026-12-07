@@ -1,8 +1,8 @@
 package io.mockx.entity;
 
 import io.mockx.enums.AvpType;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,8 +11,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-@Data
-@EqualsAndHashCode(callSuper = true)
+@Getter
+@Setter
 @Entity
 @Table(name = "diameter_avp_definitions", uniqueConstraints = {
         @UniqueConstraint(name = "uk_diameter_avp_definitions_code_vendor", columnNames = {"code", "vendor_id"}),
