@@ -8,8 +8,6 @@ import io.mockx.dto.auth.LoginResponse;
 import io.mockx.dto.user.GetCurrentUserResponse;
 import io.mockx.entity.UserEntity;
 import io.mockx.config.AppProperties;
-import io.mockx.config.AdminProperties;
-import io.mockx.config.E2eProperties;
 import io.mockx.security.JwtService;
 import io.mockx.security.OidcSessionService;
 import io.mockx.security.PermissionResolver;
@@ -41,8 +39,6 @@ public class AuthService {
     private final TokenBlacklistService tokenBlacklistService;
     private final AppProperties appProperties;
     private final PermissionTreeService permissionTreeService;
-    private final AdminProperties adminProperties;
-    private final E2eProperties e2eProperties;
 
     private final Map<String, Integer> failWindows = new ConcurrentHashMap<>();
     private final Map<String, Long> failWindowStart = new ConcurrentHashMap<>();
@@ -54,9 +50,7 @@ public class AuthService {
                        OidcSessionService oidcSessionService,
                        TokenBlacklistService tokenBlacklistService,
                        AppProperties appProperties,
-                       PermissionTreeService permissionTreeService,
-                       AdminProperties adminProperties,
-                       E2eProperties e2eProperties) {
+                       PermissionTreeService permissionTreeService) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -65,18 +59,12 @@ public class AuthService {
         this.tokenBlacklistService = tokenBlacklistService;
         this.appProperties = appProperties;
         this.permissionTreeService = permissionTreeService;
-        this.adminProperties = adminProperties;
-        this.e2eProperties = e2eProperties;
     }
 
     public LoginResponse login(LoginRequest request) {
         String throttleKey = StringUtils.lowerCase(StringUtils.defaultString(request.getUsername()));
         if (isThrottled(throttleKey)) {
             log.warn("Login throttled: username={}", throttleKey);
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
-        }
-        if (!allowsLocalLogin(request.getUsername())) {
-            log.warn("Local password login rejected for a non-seeded account: username={}", request.getUsername());
             throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         }
         UserEntity user = userService.findByUsername(request.getUsername());
@@ -93,30 +81,8 @@ public class AuthService {
         return toLoginResponse(user);
     }
 
-    private boolean allowsLocalLogin(String username) {
-        if (username == null) {
-            return false;
-        }
-        if (username.equalsIgnoreCase(adminProperties.getUsername())) {
-            return true;
-        }
-        return e2eProperties.isEnabled() && username.equalsIgnoreCase(e2eProperties.getUsername());
-    }
-
     public LoginResponse completeOidcLogin(String jwt, UserEntity user) {
         return toLoginResponse(user, jwt);
-    }
-
-    public LoginResponse issueE2eToken(String channelPassword, String username) {
-        if (!e2eProperties.isEnabled() || StringUtils.isBlank(e2eProperties.getPassword())
-                || !e2eProperties.getPassword().equals(channelPassword)) {
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_UNAUTHORIZED);
-        }
-        UserEntity user = userService.findByUsername(username);
-        if (user == null || user.getStatus() == UserStatus.DISABLED) {
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
-        }
-        return toLoginResponse(user);
     }
 
     public LoginResponse exchangeOidcCode(String code) {

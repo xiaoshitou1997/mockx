@@ -18,20 +18,17 @@ public class AdminInitializer implements ApplicationRunner {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminProperties adminProperties;
-    private final E2eProperties e2eProperties;
 
     public AdminInitializer(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                            AdminProperties adminProperties, E2eProperties e2eProperties) {
+                            AdminProperties adminProperties) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminProperties = adminProperties;
-        this.e2eProperties = e2eProperties;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         upsertAdminAccount();
-        upsertE2eAccount();
     }
 
     private void upsertAdminAccount() {
@@ -61,30 +58,6 @@ public class AdminInitializer implements ApplicationRunner {
             return;
         }
         log.info("Initial admin account unchanged, seeding skipped: {}", username);
-    }
-
-    private void upsertE2eAccount() {
-        if (!e2eProperties.isEnabled()) {
-            return;
-        }
-        String username = e2eProperties.getUsername();
-        String e2ePassword = e2eProperties.getPassword();
-        if (e2ePassword == null || e2ePassword.isBlank()) {
-            throw new IllegalStateException("MOCKX_E2E_PASSWORD not configured: the E2E account password must be injected via environment variable when E2E seeding is enabled");
-        }
-        UserEntity existing = userRepository.findByUsername(username);
-        if (existing != null) {
-            log.info("E2E test account unchanged, seeding skipped: {}", username);
-            return;
-        }
-        UserEntity e2e = new UserEntity();
-        e2e.setUsername(username);
-        e2e.setPassword(passwordEncoder.encode(e2ePassword));
-        e2e.setName("E2E Test User");
-        e2e.setRole("USER");
-        e2e.setStatus(UserStatus.ENABLED);
-        userRepository.save(e2e);
-        log.info("E2E test account created: {}", username);
     }
 
     private void requireBcryptHash(String passwordHash) {

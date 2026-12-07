@@ -24,7 +24,7 @@ def rand(n=6):
 def mk_user(admin_api, username):
     admin_api.ok(admin_api.req("POST", "/api/users", json={
         "username": username, "password": "Passw0rd!", "name": username}), "create user")
-    # 本地口令登录只面向播种账号；新建账号经 e2e 专用通道签发令牌
+    # 管理员建号（带初始密码）后走正常口令登录签发令牌
     from conftest import e2e_token_for
     return e2e_token_for(username)
 

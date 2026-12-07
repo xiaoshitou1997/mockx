@@ -221,13 +221,7 @@ class MockxSystemIntegrationTest {
 
     private String registerAndGetToken(String username, String password) throws Exception {
         userService.register(username, password, username);
-        MvcResult result = mockMvc.perform(post("/api/auth/e2e/token")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"system-e2e-password\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(Result.SUCCESS_CODE))
-                .andReturn();
-        return response(result).path("data").path("token").asText();
+        return loginAndGetToken(username, password);
     }
 
     private String loginAndGetToken(String username, String password) throws Exception {

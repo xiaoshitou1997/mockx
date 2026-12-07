@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """MockX 全量测试套件 - 共享 fixtures。
 
-前置条件：后端 (9878) 与前端 (9879) 已启动；e2e/admin 账号可用。
+前置条件：后端 (9878) 与前端 (9879) 已启动；管理员账号可用（测试用户由管理员经系统建号功能幂等创建）。
 运行：python -m pytest e2e/mockx_full_suite -v
 可覆盖：MOCKX_API_BASE / MOCKX_WEB / MOCKX_E2E_USERNAME / MOCKX_E2E_PASSWORD /
         MOCKX_ADMIN_USERNAME / MOCKX_ADMIN_PASSWORD / MOCKX_E2E_HEADLESS
@@ -22,16 +22,34 @@ ADMIN_PASS = os.environ.get("MOCKX_ADMIN_PASSWORD", "changeme123")
 TIMEOUT = float(os.environ.get("MOCKX_TEST_TIMEOUT", "20"))
 HEADLESS = os.environ.get("MOCKX_E2E_HEADLESS", "1") != "0"
 
+# 管理员建号的统一初始密码约定（多用户隔离用例均以此口令建号，便于按名登录）
+USER_PASS = "Passw0rd!"
+
 # 协议服务器端口池：测试内自行动态分配，避免互相冲突
 PORT_RANGE = (18100, 18599)
 
 
-def e2e_token_for(username):
-    """多用户隔离用例的令牌通道：本地口令登录只面向播种账号（规范对齐），
-    管理员建号后经 e2e 专用通道（MOCKX_E2E_PASSWORD 门禁）为该账号签发令牌。"""
-    r = requests.post(f"{API_BASE}/api/auth/e2e/token",
-                      json={"password": E2E_PASS, "username": username}, timeout=30)
-    assert r.status_code == 200 and r.json()["code"] == "0",         f"e2e token for {username} failed: {r.text[:200]}"
+def ensure_user(admin_api, username, password=USER_PASS, name=None, role=None):
+    """管理员经系统建号功能创建用户（幂等）：用户名已存在（USERNAME_EXISTS）时跳过。"""
+    body = {"username": username, "password": password}
+    if name:
+        body["name"] = name
+    if role:
+        body["role"] = role
+    r = admin_api.req("POST", "/api/users", json=body)
+    if r.status_code == 200 and r.json().get("code") == Api.SUCCESS_CODE:
+        return
+    body_json = r.json() if r.content else {}
+    assert body_json.get("code") == "USERNAME_EXISTS", \
+        f"ensure_user {username} failed: http={r.status_code} body={r.text[:200]}"
+
+
+def e2e_token_for(username, password=USER_PASS):
+    """多用户隔离用例的令牌：管理员建号时已设初始密码，直接走正常口令登录签发会话令牌。"""
+    r = requests.post(f"{API_BASE}/api/auth/login",
+                      json={"username": username, "password": password}, timeout=30)
+    assert r.status_code == 200 and r.json()["code"] == "0", \
+        f"login as {username} failed: {r.text[:200]}"
     return r.json()["data"]["token"]
 
 MOCK_PROTOCOLS = ["HTTP", "WEBSOCKET", "COAP", "SNMP", "DIAMETER", "SMPP"]
@@ -306,8 +324,9 @@ def web_base():
 
 
 @pytest.fixture(scope="session")
-def e2e_api():
-    """已登录 e2e 用户的 API 客户端。"""
+def e2e_api(admin_api):
+    """已登录 e2e 用户的 API 客户端（账号由管理员经系统建号功能幂等创建）。"""
+    ensure_user(admin_api, E2E_USER, E2E_PASS, name="E2E Test User")
     a = Api()
     a.login(E2E_USER, E2E_PASS)
     a.cleanup()

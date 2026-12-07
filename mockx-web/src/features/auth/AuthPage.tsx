@@ -13,7 +13,7 @@ import { notify } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 
 /** 登录页：右侧表单卡（交互热区）+ 左侧动态品牌插画栏（流动渐变/浮动图标/特性清单）。
- * 本地登录仅面向 env 播种账号（初始管理员/e2e）；常规用户认证走 OIDC 联邦登录（SSO 链接）。 */
+ * 本地口令登录面向初始管理员及管理员建号用户；常规用户认证走 OIDC 联邦登录（SSO 链接）。 */
 export function AuthPage() {
   const { t } = useI18n();
   usePageTitle(t("Sign in"));

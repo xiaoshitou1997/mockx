@@ -160,7 +160,7 @@ class TestWorkspaceMemberRemoval:
             "username": oname, "password": "Passw0rd!", "name": oname}))
         admin_api.ok(admin_api.req("POST", "/api/users", json={
             "username": mname, "password": "Passw0rd!", "name": mname}))
-        # 本地口令登录只面向播种账号；新建账号经 e2e 专用通道签发令牌
+        # 管理员建号（带初始密码）后走正常口令登录签发令牌
         otok = e2e_token_for(oname)
         mtok = e2e_token_for(mname)
         ws = admin_api.ok(admin_api.req("POST", "/api/workspaces", token=otok,

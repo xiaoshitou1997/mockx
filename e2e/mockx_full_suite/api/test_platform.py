@@ -79,16 +79,11 @@ class TestUserManagement:
         r = admin_api.req("POST", "/api/auth/login",
                           json={"username": uname, "password": "Passw0rd!"})
         assert r.status_code in (400, 401, 403), "disabled user must not login"
-        from conftest import e2e_token_for
-        import requests as _rq
-        rr = _rq.post(f"{API_BASE}/api/auth/e2e/token",
-                      json={"password": os.environ.get("MOCKX_E2E_PASSWORD", "changeme123"), "username": uname}, timeout=30)
-        assert rr.status_code in (400, 401), "disabled user must not get an e2e token"
-        # 启用 → e2e 通道恢复签发
+        # 启用 → 口令登录恢复
         admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/enable"), "enable")
         tok = e2e_token_for(uname)
         assert tok
-        # 重置密码成功（口令登录仅播种账号，重置结果以接口成功码为准）
+        # 重置密码成功（口令登录面向管理员建号用户，重置结果以接口成功码为准）
         admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/reset-password",
                                    json={"newPassword": "Reset!234"}), "reset pw")
 

@@ -37,7 +37,7 @@ MOCKX_E2E_HEADLESS=0 python -m pytest e2e/mockx_full_suite/ui -q
 |------|--------|------|
 | `MOCKX_API_BASE` | `http://127.0.0.1:9878` | 后端地址 |
 | `MOCKX_WEB` | `http://127.0.0.1:9879` | 前端地址 |
-| `MOCKX_E2E_USERNAME/PASSWORD` | `e2e / changeme123` | 普通用户 |
+| `MOCKX_E2E_USERNAME/PASSWORD` | `e2e / changeme123` | 普通用户（测试用户由管理员经系统建号功能幂等创建） |
 | `MOCKX_ADMIN_USERNAME/PASSWORD` | `admin / changeme123` | 管理员 |
 | `MOCKX_E2E_HEADLESS` | `1` | UI 测试是否无头 |
 | `MOCKX_TEST_TIMEOUT` | `20` | API 超时秒数 |
@@ -171,8 +171,8 @@ AI 工作区测试依赖 `application.yml` 中的真实 LLM（agnes-2.5-flash）
 
 改任何前端表单/按钮后跑一遍门禁，它会精确报出哪个控件哪个尺寸偏离。像素级回归另见 `ui/visual_regression.py`（基准核准与纪律见 docs/HLD.md §交互与设计规范）。
 
-## 多用户令牌通道（2026-11-30 规范收口）
+## 多用户令牌获取
 
-本地口令登录仅面向 env 播种账号（管理员/e2e）。多用户隔离用例先由管理员 `POST /api/users` 建号，
-再经 `conftest.e2e_token_for(username)`（`POST /api/auth/e2e/token`，以 `MOCKX_E2E_PASSWORD` 为通道口令）
-为该账号签发令牌——该通道仅 `MOCKX_E2E_ENABLED=true` 时提供，生产默认关闭。
+本地口令登录面向初始管理员及管理员建号用户。多用户隔离用例由管理员 `POST /api/users` 建号
+（统一初始密码约定见 `conftest.USER_PASS`），再经 `conftest.e2e_token_for(username)`
+走正常 `POST /api/auth/login` 获取该账号令牌。

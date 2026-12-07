@@ -1,6 +1,5 @@
 package io.mockx.controller;
 
-import io.mockx.dto.auth.IssueE2eTokenRequest;
 import io.mockx.dto.auth.LoginRequest;
 import io.mockx.dto.auth.LoginResponse;
 import io.mockx.dto.auth.LogoutResponse;
@@ -39,12 +38,6 @@ public class AuthController {
         LoginResponse data = authService.login(request);
         sessionCookieService.set(response, data.getToken());
         return data;
-    }
-
-    @Operation(summary = "e2e 专用：按通道口令为指定账号签发会话令牌（仅测试环境开启）")
-    @PostMapping("/e2e/token")
-    public LoginResponse issueE2eToken(@Valid @RequestBody IssueE2eTokenRequest request) {
-        return authService.issueE2eToken(request.getPassword(), request.getUsername());
     }
 
     @Operation(summary = "用 OIDC 授权码换取会话令牌")

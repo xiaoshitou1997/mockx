@@ -92,11 +92,6 @@ mockx:
     username: ${MOCKX_ADMIN_USERNAME:admin}
     # 初始管理员口令以 BCrypt 哈希形态经环境变量注入（改密 = 改 env 重启）；管理员缺失且未配置时拒绝启动（AdminInitializer）
     password-hash: ${MOCKX_ADMIN_PASSWORD_HASH:}
-  e2e:
-    # 测试账号播种开关，默认关闭；本地/e2e 环境显式设 MOCKX_E2E_ENABLED=true，口令经环境变量注入
-    enabled: ${MOCKX_E2E_ENABLED:false}
-    username: ${MOCKX_E2E_USERNAME:e2e}
-    password: ${MOCKX_E2E_PASSWORD:}
   llm:
     # api-key 仅用于「未配置」前置检查（40005 LLM_API_KEY_MISSING）；实际请求由 spring.ai.openai 承载，
     # 同一环境变量两处绑定。read-timeout 经 OpenAiHttpClientBuilderCustomizer 注入模型客户端。
