@@ -1,6 +1,7 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.endpoint.ListEndpointRow;
+import io.mockx.service.response.endpoint.GetEndpointResponse;
+import io.mockx.service.response.endpoint.ListEndpointResponseItem;
 import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.MockPlanEndpoint;
 import io.mockx.service.response.llm.MockPlanScene;
@@ -78,7 +79,7 @@ public class MockPlanValidator {
             return new MockPlanValidation(NOT_RUN, Collections.<MockPlanSceneValidation>emptyList());
         }
         List<MockPlanSceneValidation> results = new ArrayList<>();
-        ListEndpointRow scopedEndpoint = endpointId == null ? null : endpointService.get(endpointId);
+        GetEndpointResponse scopedEndpoint = endpointId == null ? null : endpointService.get(endpointId);
         for (MockPlanEndpoint endpoint : plan.getEndpoints()) {
             Map<String, Object> route = scopedEndpoint == null ? route(endpoint) : scopedEndpoint.getRoute();
             for (MockPlanScene scene : endpoint.getScenes()) {

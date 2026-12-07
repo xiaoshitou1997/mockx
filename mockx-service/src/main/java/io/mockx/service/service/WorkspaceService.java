@@ -1,7 +1,11 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.workspace.ListWorkspaceRow;
-import io.mockx.service.response.workspace.ListWorkspaceMemberRow;
+import io.mockx.service.response.workspace.RenameWorkspaceResponse;
+import io.mockx.service.response.workspace.ListWorkspaceResponse;
+import io.mockx.service.response.workspace.ListWorkspaceMemberResponse;
+import io.mockx.service.response.workspace.CreateWorkspaceResponse;
+import io.mockx.service.response.workspace.ListWorkspaceResponseItem;
+import io.mockx.service.response.workspace.ListWorkspaceMemberResponseItem;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.entity.UserEntity;
@@ -68,24 +72,24 @@ public class WorkspaceService {
     }
 
     @Transactional
-    public ListWorkspaceRow create(String name) {
+    public CreateWorkspaceResponse create(String name) {
         Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_WORKSPACE);
         WorkspaceEntity workspace = new WorkspaceEntity();
         workspace.setName(StringUtils.trim(name));
         workspace.setUserId(SecurityUtils.currentUserId());
         workspaceRepository.save(workspace);
-        return new ListWorkspaceRow(workspace.getId(), workspace.getName(), "OWNER");
+        return new CreateWorkspaceResponse(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), "OWNER"));
     }
 
     @Transactional(readOnly = true)
-    public List<ListWorkspaceRow> mine() {
-        List<ListWorkspaceRow> views = new ArrayList<>();
+    public ListWorkspaceResponse listMine() {
+        List<ListWorkspaceResponseItem> views = new ArrayList<>();
         for (WorkspaceEntity workspace : workspaceRepository.findTop200ByUserId(SecurityUtils.currentUserId())) {
-            views.add(new ListWorkspaceRow(workspace.getId(), workspace.getName(), "OWNER"));
+            views.add(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), "OWNER"));
         }
         List<WorkspaceMemberEntity> memberships = memberRepository.findTop200ByUserId(SecurityUtils.currentUserId());
         if (memberships.isEmpty()) {
-            return views;
+            return new ListWorkspaceResponse(views);
         }
         Set<Long> workspaceIds = memberships.stream().map(WorkspaceMemberEntity::getWorkspaceId)
                 .filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
@@ -98,9 +102,9 @@ public class WorkspaceService {
             if (workspace == null) {
                 continue;
             }
-            views.add(new ListWorkspaceRow(workspace.getId(), workspace.getName(), member.getRole().name()));
+            views.add(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), member.getRole().name()));
         }
-        return views;
+        return new ListWorkspaceResponse(views);
     }
 
     public void requireRead(Long workspaceId) {
@@ -133,17 +137,17 @@ public class WorkspaceService {
     }
 
     @Transactional
-    public ListWorkspaceRow rename(Long workspaceId, String name) {
+    public RenameWorkspaceResponse rename(Long workspaceId, String name) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         workspace.setName(StringUtils.trim(name));
         workspaceRepository.save(workspace);
-        return new ListWorkspaceRow(workspace.getId(), workspace.getName(), "OWNER");
+        return new RenameWorkspaceResponse(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), "OWNER"));
     }
 
     @Transactional(readOnly = true)
-    public List<ListWorkspaceMemberRow> listMembers(Long workspaceId) {
+    public ListWorkspaceMemberResponse listMembers(Long workspaceId) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
@@ -155,7 +159,7 @@ public class WorkspaceService {
         for (UserEntity u : userRepository.findAllById(userIds)) {
             usersById.put(u.getId(), u);
         }
-        List<ListWorkspaceMemberRow> views = new ArrayList<>();
+        List<ListWorkspaceMemberResponseItem> views = new ArrayList<>();
         UserEntity owner = Asserts.notNull(usersById.get(workspace.getUserId()),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         views.add(memberView(owner.getId(), owner.getUsername(), owner.getName(), "OWNER"));
@@ -166,7 +170,7 @@ public class WorkspaceService {
             }
             views.add(memberView(u.getId(), u.getUsername(), u.getName(), m.getRole().name()));
         }
-        return views;
+        return new ListWorkspaceMemberResponse(views);
     }
 
     @Transactional
@@ -258,8 +262,8 @@ public class WorkspaceService {
         });
     }
 
-    private ListWorkspaceMemberRow memberView(Long userId, String username, String name, String role) {
-        return new ListWorkspaceMemberRow(userId, username, name, role);
+    private ListWorkspaceMemberResponseItem memberView(Long userId, String username, String name, String role) {
+        return new ListWorkspaceMemberResponseItem(userId, username, name, role);
     }
 
     private void requireRole(Long workspaceId, WorkspaceMemberRoleEnum required, boolean adminReadBypass) {

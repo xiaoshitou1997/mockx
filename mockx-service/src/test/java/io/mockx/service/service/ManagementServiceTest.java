@@ -64,7 +64,7 @@ class ManagementServiceTest {
     @Test
     void overviewThrowsWhenServerMissing() {
         when(serverRepository.findById(9L)).thenReturn(Optional.empty());
-        ServiceException e = catchThrowableOfType(() -> service().overview(9L, 10), ServiceException.class);
+        ServiceException e = catchThrowableOfType(() -> service().getOverview(9L, 10), ServiceException.class);
         assertThat(e).isNotNull();
         assertThat(e.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_NOT_FOUND);
     }
@@ -76,7 +76,7 @@ class ManagementServiceTest {
         when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.singletonList(new CacheSnapshotItem("k", "v", 100L)));
         when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.singletonMap("logs", Collections.emptyList()));
 
-        GetServerManagementResponse result = service().overview(5L, 10);
+        GetServerManagementResponse result = service().getOverview(5L, 10);
 
         assertThat(result.getServer().getName()).isEqualTo("svc");
         assertThat(((List<?>) result.getPanels()).size()).isEqualTo(1);
@@ -88,7 +88,7 @@ class ManagementServiceTest {
         when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.emptyList());
         when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
 
-        GetServerManagementResponse result = service().overview(5L, 10);
+        GetServerManagementResponse result = service().getOverview(5L, 10);
 
         assertThat(result.getPanels()).isEqualTo(Collections.emptyList());
     }
@@ -98,7 +98,7 @@ class ManagementServiceTest {
         when(serverRepository.findById(5L)).thenReturn(Optional.of(server("not-json{")));
 
         io.mockx.common.error.ServiceException exception =
-                org.assertj.core.api.Assertions.catchThrowableOfType(() -> service().overview(5L, 10),
+                org.assertj.core.api.Assertions.catchThrowableOfType(() -> service().getOverview(5L, 10),
                         io.mockx.common.error.ServiceException.class);
 
         assertThat(exception).isNotNull();
@@ -114,7 +114,7 @@ class ManagementServiceTest {
         when(protocolServer.sessionsSnapshot()).thenReturn(Collections.singletonList(
                 new LinkedHashMap<String, Object>(Collections.singletonMap("client_id", "c1"))));
 
-        GetServerManagementResponse result = service().overview(5L, 10);
+        GetServerManagementResponse result = service().getOverview(5L, 10);
 
         assertThat(result.getSessions().size()).isEqualTo(1);
         assertThat(result.getPanels().size()).isEqualTo(1);
@@ -131,7 +131,7 @@ class ManagementServiceTest {
         when(serverManager.get(5L)).thenReturn(protocolServer);
         when(protocolServer.sessionsSnapshot()).thenReturn(Collections.emptyList());
 
-        GetServerManagementResponse result = service().overview(5L, 10);
+        GetServerManagementResponse result = service().getOverview(5L, 10);
 
         assertThat(result.getPanels()).isEqualTo(Collections.emptyList());
         assertThat(result.getSessions()).isEqualTo(Collections.emptyList());

@@ -1,6 +1,7 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.diameter.AvpDefinitionResponse;
+import io.mockx.service.response.diameter.GetDiameterDictionaryResponse;
+import io.mockx.service.response.diameter.AvpDefinition;
 import io.mockx.service.entity.DiameterAvpDefinitionEntity;
 import io.mockx.service.repository.DiameterAvpDefinitionRepository;
 import org.springframework.stereotype.Service;
@@ -19,13 +20,13 @@ public class DiameterService {
     }
 
     @Transactional(readOnly = true)
-    public List<AvpDefinitionResponse> dictionary() {
-        return definitionRepository.findAllByOrderByCodeAscVendorIdAsc().stream()
+    public GetDiameterDictionaryResponse getDictionary() {
+        return new GetDiameterDictionaryResponse(definitionRepository.findAllByOrderByCodeAscVendorIdAsc().stream()
                 .map(this::toResponse)
-                .toList();
+                .toList());
     }
 
-    private AvpDefinitionResponse toResponse(DiameterAvpDefinitionEntity entity) {
-        return new AvpDefinitionResponse(entity.getName(), entity.getCode(), entity.getType().name(), entity.getVendorId());
+    private AvpDefinition toResponse(DiameterAvpDefinitionEntity entity) {
+        return new AvpDefinition(entity.getName(), entity.getCode(), entity.getType().name(), entity.getVendorId());
     }
 }

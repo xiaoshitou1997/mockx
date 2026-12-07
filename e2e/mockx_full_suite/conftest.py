@@ -158,7 +158,7 @@ class Api:
         self.workspace_id = None
         try:
             wr = self.req("GET", "/api/workspaces")
-            wdata = wr.json().get("data", {}).get("rows") or []
+            wdata = wr.json().get("data", {}).get("items") or []
             if wdata:
                 self.workspace_id = wdata[0]["id"]
             else:
@@ -195,7 +195,7 @@ class Api:
         try:
             r = self.req("GET", "/api/servers", params={"size": 100}, token=token)
             data = r.json().get("data") or {}
-            items = data.get("rows") if isinstance(data, dict) else data
+            items = data.get("items") if isinstance(data, dict) else data
             for sv in items or []:
                 name = sv.get("name") or ""
                 if name.startswith("E2E-"):
@@ -350,7 +350,7 @@ def used_ports(e2e_api):
     used = set()
     try:
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 200}))
-        for sv in (d.get("rows") or []):
+        for sv in (d.get("items") or []):
             if sv.get("port"):
                 used.add(sv["port"])
     except Exception:

@@ -1,6 +1,6 @@
 package io.mockx.service.protocol.http;
 
-import io.mockx.service.protocol.TlsSupport;
+import io.mockx.service.protocol.TlsUtils;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.protocol.AbstractProtocolServer;
 import io.netty.bootstrap.ServerBootstrap;
@@ -78,6 +78,6 @@ public class HttpProtocolServer extends AbstractProtocolServer {
     }
 
     private SslContext buildSslContext() throws Exception {
-        return TlsSupport.sslContext(server);
+        return TlsUtils.buildSslContext(server);
     }
 }

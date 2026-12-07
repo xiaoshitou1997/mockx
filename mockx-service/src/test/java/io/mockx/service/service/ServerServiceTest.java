@@ -1,4 +1,6 @@
 package io.mockx.service.service;
+import io.mockx.service.response.server.CloneServerResponse;
+import io.mockx.service.response.server.CreateServerResponse;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -18,7 +20,7 @@ import io.mockx.service.response.server.EndpointExportResponse;
 import io.mockx.service.response.server.SceneExportResponse;
 import io.mockx.service.response.server.ExportedServerConfig;
 import io.mockx.service.response.server.ExportServerResponse;
-import io.mockx.service.response.server.ListServerRow;
+import io.mockx.service.response.server.ListServerResponseItem;
 import io.mockx.service.response.server.GetServerHealthResponse;
 import io.mockx.service.request.server.UpdateServerRequest;
 import io.mockx.service.entity.ServerEntity;
@@ -214,7 +216,7 @@ class ServerServiceTest {
             ServerEntity s = inv.getArgument(0); s.setId(7L); return s;
         });
 
-        ListServerRow view = service().create(5L, new CreateServerRequest("s", " demo ", null,
+        CreateServerResponse view = service().create(5L, new CreateServerRequest("s", " demo ", null,
                 Arrays.asList("api", " api "), ProtocolEnum.HTTP, "  ", 9000, false, null, null));
 
         assertThat(view.getHost()).isEqualTo("0.0.0.0");
@@ -349,7 +351,7 @@ class ServerServiceTest {
         s.setHost("0.0.0.0"); s.setPort(8080); s.setTlsEnabled(false);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(s));
 
-        GetServerConnectionResponse info = service().connectionInfo(1L);
+        GetServerConnectionResponse info = service().getConnectionInfo(1L);
 
         assertThat(info.getExample()).isEqualTo("http://127.0.0.1:8080/");
         assertThat(info.getHost()).isEqualTo("127.0.0.1");
@@ -363,19 +365,19 @@ class ServerServiceTest {
 
         ServerEntity https = server(1L, 1L, null, ServerStatusEnum.RUNNING); https.setProtocol(ProtocolEnum.HTTP); https.setTlsEnabled(true);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(https));
-        assertThat(svc.connectionInfo(1L).getExample().startsWith("https://")).isTrue();
+        assertThat(svc.getConnectionInfo(1L).getExample().startsWith("https://")).isTrue();
 
         ServerEntity snmp = server(1L, 1L, null, ServerStatusEnum.RUNNING); snmp.setProtocol(ProtocolEnum.SNMP);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(snmp));
-        assertThat(svc.connectionInfo(1L).getExample().startsWith("snmpget")).isTrue();
+        assertThat(svc.getConnectionInfo(1L).getExample().startsWith("snmpget")).isTrue();
 
         ServerEntity coap = server(1L, 1L, null, ServerStatusEnum.RUNNING); coap.setProtocol(ProtocolEnum.COAP);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(coap));
-        assertThat(svc.connectionInfo(1L).getExample().startsWith("coap://")).isTrue();
+        assertThat(svc.getConnectionInfo(1L).getExample().startsWith("coap://")).isTrue();
 
         ServerEntity ws = server(1L, 1L, null, ServerStatusEnum.RUNNING); ws.setProtocol(ProtocolEnum.WEBSOCKET);
         when(serverRepository.findById(1L)).thenReturn(Optional.of(ws));
-        assertThat(svc.connectionInfo(1L).getExample().startsWith("ws://")).isTrue();
+        assertThat(svc.getConnectionInfo(1L).getExample().startsWith("ws://")).isTrue();
 
     }
 
@@ -390,7 +392,7 @@ class ServerServiceTest {
         when(endpointRepository.countByServerId(1L)).thenReturn(2L);
         when(sceneRepository.countByServerId(1L)).thenReturn(3L);
 
-        GetServerHealthResponse health = service().health(1L);
+        GetServerHealthResponse health = service().getHealth(1L);
 
         assertThat(health.getConfiguredStatus()).isEqualTo(ServerStatusEnum.RUNNING);
         assertThat(health.getRuntimeStatus()).isEqualTo(RuntimeServerStatusEnum.STOPPED);
@@ -431,10 +433,10 @@ class ServerServiceTest {
         UserEntity u = new UserEntity(); u.setId(2L); u.setName("alice");
         when(userRepository.findByIdIn(Collections.singletonList(2L))).thenReturn(Collections.singletonList(u));
 
-        Page<ListServerRow> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc"));
+        Page<ListServerResponseItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc"));
 
-        assertThat(result.rows().size()).isEqualTo(1);
-        assertThat(result.rows().get(0).getUserName()).isEqualTo("alice");
+        assertThat(result.items().size()).isEqualTo(1);
+        assertThat(result.items().get(0).getUserName()).isEqualTo("alice");
     }
 
     @Test
@@ -466,7 +468,7 @@ class ServerServiceTest {
         when(sceneRepository.findByEndpointIdInOrderByIdAsc(Collections.singletonList(10L)))
                 .thenReturn(Collections.singletonList(scene));
 
-        ListServerRow clone = service().clone(1L, null);
+        CloneServerResponse clone = service().clone(1L, null);
 
         assertThat(clone.getPort()).isEqualTo(8081);
         ArgumentCaptor<SceneEntity> sceneCaptor = ArgumentCaptor.forClass(SceneEntity.class);

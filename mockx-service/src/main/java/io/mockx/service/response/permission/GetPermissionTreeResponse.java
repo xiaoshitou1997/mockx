@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-import io.mockx.service.response.permission.PermissionNode;
 
 @Schema(description = "权限点树响应载体")
 public record GetPermissionTreeResponse(

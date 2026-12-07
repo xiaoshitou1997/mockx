@@ -23,7 +23,7 @@ public class DiameterController {
     @Operation(summary = "查询 Diameter AVP 字典全部定义")
     @GetMapping("/dictionary")
     @PreAuthorize("hasAuthority('platform:diameter_dict')")
-    public Result<GetDiameterDictionaryResponse> dictionary() {
-        return Result.success(new GetDiameterDictionaryResponse(diameterService.dictionary()));
+    public Result<GetDiameterDictionaryResponse> getDictionary() {
+        return Result.success(diameterService.getDictionary());
     }
 }

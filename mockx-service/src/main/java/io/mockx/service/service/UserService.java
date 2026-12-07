@@ -1,12 +1,16 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.user.UpdateUserResponse;
+import io.mockx.service.response.user.EnableUserResponse;
+import io.mockx.service.response.user.DisableUserResponse;
+import io.mockx.service.response.user.CreateUserResponse;
 import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.UserStatusEnum;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.user.CreateUserRequest;
 import io.mockx.service.request.user.UpdateUserRequest;
-import io.mockx.service.response.user.ListUserRow;
+import io.mockx.service.response.user.ListUserResponseItem;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.repository.UserRepository;
@@ -90,13 +94,13 @@ public class UserService {
     }
 
     @Transactional
-    public ListUserRow create(CreateUserRequest request) {
+    public CreateUserResponse create(CreateUserRequest request) {
         UserEntity user = register(request.getUsername(), request.getPassword(), request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
-        return toResponse(user);
+        return new CreateUserResponse(toResponse(user));
     }
 
     private void applyRole(UserEntity user, String roleName) {
@@ -107,7 +111,7 @@ public class UserService {
     }
 
     @Transactional
-    public ListUserRow update(Long id, UpdateUserRequest request) {
+    public UpdateUserResponse update(Long id, UpdateUserRequest request) {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
@@ -115,7 +119,7 @@ public class UserService {
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
-        return toResponse(user);
+        return new UpdateUserResponse(toResponse(user));
     }
 
     @Transactional
@@ -127,7 +131,15 @@ public class UserService {
     }
 
     @Transactional
-    public ListUserRow setStatus(Long id, boolean enabled) {
+
+    public EnableUserResponse enable(Long id) {
+        return new EnableUserResponse(setStatus(id, true));
+    }
+
+    public DisableUserResponse disable(Long id) {
+        return new DisableUserResponse(setStatus(id, false));
+    }
+    private ListUserResponseItem setStatus(Long id, boolean enabled) {
         UserEntity user = getByIdOrThrow(id);
         Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_CANNOT_DISABLE);
         user.setStatus(enabled ? UserStatusEnum.ENABLED : UserStatusEnum.DISABLED);
@@ -152,11 +164,11 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListUserRow> page(long page, long size, UserStatusEnum status) {
+    public Page<ListUserResponseItem> page(long page, long size, UserStatusEnum status) {
         return page(page, size, status, null);
     }
 
-    public Page<ListUserRow> page(long page, long size, UserStatusEnum status, String keyword) {
+    public Page<ListUserResponseItem> page(long page, long size, UserStatusEnum status, String keyword) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         UserStatusEnum statusFilter = status;
         String keywordFilter = StringUtils.trimToNull(keyword);
@@ -165,7 +177,7 @@ public class UserService {
                 : statusFilter == null
                         ? userRepository.findAll(pageable)
                         : userRepository.findByStatus(statusFilter, pageable);
-        List<ListUserRow> views = result.getContent().stream().map(this::toResponse).collect(Collectors.toList());
+        List<ListUserResponseItem> views = result.getContent().stream().map(this::toResponse).collect(Collectors.toList());
         return new Page<>(views, result.getTotalElements());
     }
 
@@ -173,8 +185,8 @@ public class UserService {
         Asserts.isTrue(userRepository.countByUsername(username) == 0, UserErrorCodeEnum.USERNAME_EXISTS);
     }
 
-    public ListUserRow toResponse(UserEntity user) {
-        return new ListUserRow(user.getId(), user.getUsername(), user.getName(),
+    public ListUserResponseItem toResponse(UserEntity user) {
+        return new ListUserResponseItem(user.getId(), user.getUsername(), user.getName(),
                 user.getRole(), user.getStatus().name(), user.getCreatedAt(), null);
     }
 }

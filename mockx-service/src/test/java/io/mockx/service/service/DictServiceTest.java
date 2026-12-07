@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
+import io.mockx.common.i18n.Option;
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.response.dict.DictItem;
 import io.mockx.service.exception.DictErrorCodeEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,24 +41,24 @@ class DictServiceTest {
 
     @Test
     void protocolDictionaryCarriesTheContractValues() {
-        List<DictItem> items = service.values("protocol");
+        List<Option> items = service.render("protocol").options();
 
-        assertThat(items).extracting(DictItem::getValue).contains("HTTP", "WEBSOCKET");
-        assertThat(items).allSatisfy(item -> assertThat(item.getLabel()).isNotBlank());
+        assertThat(items).extracting(Option::value).contains("HTTP", "WEBSOCKET");
+        assertThat(items).allSatisfy(item -> assertThat(item.label()).isNotBlank());
     }
 
     @Test
     void labelsAreRenderedForTheRequestLocale() {
         LocaleContextHolder.setLocale(Locale.US);
-        List<DictItem> items = service.values("audit_action");
+        List<Option> items = service.render("audit_action").options();
 
-        assertThat(items).extracting(DictItem::getValue).containsExactly("CREATE", "UPDATE", "START", "STOP", "RESTART", "DELETE");
-        assertThat(items.get(0).getLabel()).isEqualTo("Create");
+        assertThat(items).extracting(Option::value).containsExactly("CREATE", "UPDATE", "START", "STOP", "RESTART", "DELETE");
+        assertThat(items.get(0).label()).isEqualTo("Create");
     }
 
     @Test
     void unknownDictionaryIsRejected() {
-        ServiceException exception = catchThrowableOfType(() -> service.values("not_a_domain"), ServiceException.class);
+        ServiceException exception = catchThrowableOfType(() -> service.render("not_a_domain"), ServiceException.class);
 
         assertThat(exception).isNotNull();
         assertThat(exception.getErrorCode()).isEqualTo(DictErrorCodeEnum.DICT_NOT_FOUND);

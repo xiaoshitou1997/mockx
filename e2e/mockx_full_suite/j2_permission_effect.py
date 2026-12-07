@@ -61,7 +61,7 @@ with sync_playwright() as p:
         # 落库断言：PUT 异步提交，轮询等待可见（最多 5s）
         removed = False
         for _ in range(10):
-            roles_now = requests.get(f"{API}/api/roles", headers=admin_headers(), timeout=10).json()["data"]["rows"]
+            roles_now = requests.get(f"{API}/api/roles", headers=admin_headers(), timeout=10).json()["data"]["items"]
             user_role = next(r2 for r2 in roles_now if r2["name"] == "USER")
             if "conversation:list:chat" not in user_role["permissions"]:
                 removed = True

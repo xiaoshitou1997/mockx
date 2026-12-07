@@ -87,7 +87,7 @@ class ApiKeyServiceTest {
     void listOnlyReturnsCurrentUserKeys() {
         when(apiKeyRepository.findTop100ByUserId(21L)).thenReturn(Collections.singletonList(key(1L, 21L, true)));
 
-        assertThat(service().list().size()).isEqualTo(1);
+        assertThat(service().list().getItems().size()).isEqualTo(1);
         verify(apiKeyRepository).findTop100ByUserId(21L);
     }
 

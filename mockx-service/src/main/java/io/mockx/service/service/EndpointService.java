@@ -1,5 +1,9 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.endpoint.UpdateEndpointResponse;
+import io.mockx.service.response.endpoint.ListEndpointResponse;
+import io.mockx.service.response.endpoint.GetEndpointResponse;
+import io.mockx.service.response.endpoint.CreateEndpointResponse;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.AuditActionEnum;
@@ -8,7 +12,7 @@ import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.common.web.Page;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
-import io.mockx.service.response.endpoint.ListEndpointRow;
+import io.mockx.service.response.endpoint.ListEndpointResponseItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -74,7 +78,7 @@ public class EndpointService {
     }
 
     @Transactional
-    public ListEndpointRow create(Long serverId, CreateEndpointRequest request) {
+    public CreateEndpointResponse create(Long serverId, CreateEndpointRequest request) {
         ServerEntity server = serverService.getWritableOrThrow(serverId);
         ensureRouteAvailable(serverId, server.getProtocol(), request.getRoute(), null);
         ResponseModeEnum responseMode = request.getResponseMode() == null ? ResponseModeEnum.SCENE : request.getResponseMode();
@@ -93,11 +97,11 @@ public class EndpointService {
         audit(server, endpoint, AuditActionEnum.CREATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
-        return toResponse(endpoint);
+        return new CreateEndpointResponse(toResponse(endpoint));
     }
 
     @Transactional
-    public ListEndpointRow update(Long id, UpdateEndpointRequest request) {
+    public UpdateEndpointResponse update(Long id, UpdateEndpointRequest request) {
         EndpointEntity endpoint = getWritableOrThrow(id);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
         ensureRouteAvailable(endpoint.getServerId(), server.getProtocol(), request.getRoute(), id);
@@ -115,7 +119,7 @@ public class EndpointService {
         audit(server, endpoint, AuditActionEnum.UPDATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
-        return toResponse(endpoint);
+        return new UpdateEndpointResponse(toResponse(endpoint));
     }
 
     @Transactional
@@ -130,14 +134,14 @@ public class EndpointService {
     }
 
     @Transactional(readOnly = true)
-    public List<ListEndpointRow> listByServer(Long serverId) {
+    public ListEndpointResponse listByServer(Long serverId) {
         serverService.getOrThrow(serverId);
-        return endpointRepository.findTop200ByServerIdOrderByIdDesc(serverId)
-                .stream().map(this::toResponse).collect(Collectors.toList());
+        return new ListEndpointResponse(endpointRepository.findTop200ByServerIdOrderByIdDesc(serverId)
+                .stream().map(this::toResponse).collect(Collectors.toList()));
     }
 
     @Transactional(readOnly = true)
-    public Page<ListEndpointRow> pageByServer(Long serverId, long page, long size) {
+    public Page<ListEndpointResponseItem> pageByServer(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = endpointRepository.findByServerId(serverId, pageable);
@@ -145,9 +149,9 @@ public class EndpointService {
     }
 
     @Transactional(readOnly = true)
-    public ListEndpointRow get(Long id) {
+    public GetEndpointResponse get(Long id) {
         EndpointEntity endpoint = getOrThrow(id);
-        return toResponse(endpoint);
+        return new GetEndpointResponse(toResponse(endpoint));
     }
 
     private void ensureRouteAvailable(Long serverId, ProtocolEnum protocol, Map<String, Object> route, Long excludeId) {
@@ -159,8 +163,8 @@ public class EndpointService {
         }
     }
 
-    public ListEndpointRow toResponse(EndpointEntity endpoint) {
-        return new ListEndpointRow(endpoint.getId(), endpoint.getServerId(), endpoint.getName(),
+    public ListEndpointResponseItem toResponse(EndpointEntity endpoint) {
+        return new ListEndpointResponseItem(endpoint.getId(), endpoint.getServerId(), endpoint.getName(),
                 endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(),
                 endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(),
                 endpoint.getCreatedAt());
@@ -172,7 +176,7 @@ public class EndpointService {
         }
         Asserts.isTrue(StringUtils.isNotBlank(scriptLanguage) && StringUtils.isNotBlank(scriptContent),
                 ScriptErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
-        Asserts.isTrue(scriptEngineService.supportedLanguages().contains(scriptLanguage),
+        Asserts.isTrue(scriptEngineService.listSupportedLanguages().getLanguages().contains(scriptLanguage),
                 ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, scriptLanguage);
     }
 

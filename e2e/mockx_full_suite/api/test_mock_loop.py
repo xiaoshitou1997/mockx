@@ -52,7 +52,7 @@ def teardown_server(api, sid):
 
 def as_list(d):
     if isinstance(d, dict):
-        for key in ("rows", "records", "items", "content"):
+        for key in ("items", "records", "content"):
             if key in d:
                 return d[key] or []
         return []
@@ -147,7 +147,7 @@ class TestHttpMockLoop:
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}/requests",
                                        params={"size": 10}))
-            logs = d.get("rows") or []
+            logs = d.get("items") or []
             if logs:
                 break
         assert logs, "request log should be recorded"

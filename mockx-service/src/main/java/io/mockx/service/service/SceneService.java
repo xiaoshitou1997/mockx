@@ -1,12 +1,16 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.scene.UpdateSceneResponse;
+import io.mockx.service.response.scene.ListSceneResponse;
+import io.mockx.service.response.scene.GetSceneResponse;
+import io.mockx.service.response.scene.CreateSceneResponse;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.scene.CreateSceneRequest;
-import io.mockx.service.response.scene.ListSceneRow;
+import io.mockx.service.response.scene.ListSceneResponseItem;
 import io.mockx.service.request.scene.UpdateSceneRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -72,7 +76,7 @@ public class SceneService {
     }
 
     @Transactional
-    public ListSceneRow create(Long endpointId, CreateSceneRequest request) {
+    public CreateSceneResponse create(Long endpointId, CreateSceneRequest request) {
         EndpointEntity endpoint = endpointService.getWritableOrThrow(endpointId);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
         validateSchemaFields(endpoint, request.getCondition(), request.getResponsePayload());
@@ -87,11 +91,11 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditActionEnum.CREATE);
         afterCommit(() -> serverManager.apply(server));
-        return toResponse(scene);
+        return new CreateSceneResponse(toResponse(scene));
     }
 
     @Transactional
-    public ListSceneRow update(Long id, UpdateSceneRequest request) {
+    public UpdateSceneResponse update(Long id, UpdateSceneRequest request) {
         SceneEntity scene = getWritableOrThrow(id);
         EndpointEntity endpoint = endpointService.getWritableOrThrow(scene.getEndpointId());
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
@@ -105,7 +109,7 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditActionEnum.UPDATE);
         afterCommit(() -> serverManager.apply(server));
-        return toResponse(scene);
+        return new UpdateSceneResponse(toResponse(scene));
     }
 
     @Transactional
@@ -119,24 +123,24 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public ListSceneRow get(Long id) {
+    public GetSceneResponse get(Long id) {
         SceneEntity scene = getOrThrow(id);
-        return toResponse(scene);
+        return new GetSceneResponse(toResponse(scene));
     }
 
     @Transactional(readOnly = true)
-    public List<ListSceneRow> listByEndpoint(Long endpointId) {
+    public ListSceneResponse listByEndpoint(Long endpointId) {
         endpointService.getOrThrow(endpointId);
-        return sceneRepository.findTop200ByEndpointIdOrderByIdAsc(endpointId)
-                .stream().map(this::toResponse).collect(Collectors.toList());
+        return new ListSceneResponse(sceneRepository.findTop200ByEndpointIdOrderByIdAsc(endpointId)
+                .stream().map(this::toResponse).collect(Collectors.toList()));
     }
 
     @Transactional(readOnly = true)
-    public Map<Long, List<ListSceneRow>> listByEndpoints(Collection<Long> endpointIds) {
+    public Map<Long, List<ListSceneResponseItem>> listByEndpoints(Collection<Long> endpointIds) {
         if (endpointIds == null || endpointIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        Map<Long, List<ListSceneRow>> result = new HashMap<>();
+        Map<Long, List<ListSceneResponseItem>> result = new HashMap<>();
         for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
             result.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(toResponse(scene));
         }
@@ -144,7 +148,7 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListSceneRow> pageByEndpoint(Long endpointId, long page, long size) {
+    public Page<ListSceneResponseItem> pageByEndpoint(Long endpointId, long page, long size) {
         endpointService.getOrThrow(endpointId);
         Pageable pageable = PageUtils.of(page, size,
                 Sort.by(Sort.Direction.DESC, "priority").and(Sort.by(Sort.Direction.ASC, "id")));
@@ -265,8 +269,8 @@ public class SceneService {
         return value instanceof Map ? (Map<String, Object>) value : Collections.emptyMap();
     }
 
-    public ListSceneRow toResponse(SceneEntity scene) {
-        return new ListSceneRow(scene.getId(), scene.getEndpointId(), scene.getName(),
+    public ListSceneResponseItem toResponse(SceneEntity scene) {
+        return new ListSceneResponseItem(scene.getId(), scene.getEndpointId(), scene.getName(),
                 scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 

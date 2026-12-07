@@ -41,7 +41,7 @@ class TestTemplateScopeFilter:
             # SYSTEM：内置模板全部命中且 scope 一致
             sys_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
                              params={"scope": "SYSTEM", "size": 100}, timeout=60))
-            sys_recs = sys_list["rows"]
+            sys_recs = sys_list["items"]
             assert len(sys_recs) >= 10, f"内置模板应 >=10, got {len(sys_recs)}"
             assert all(r["scope"] == "SYSTEM" for r in sys_recs)
 
@@ -62,8 +62,8 @@ class TestTemplateScopeFilter:
 
                 user_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
                                   params={"scope": "USER", "size": 100}, timeout=60))
-                assert all(r["scope"] == "USER" for r in user_list["rows"])
-                assert any(r["id"] == tpl_id for r in user_list["rows"]), \
+                assert all(r["scope"] == "USER" for r in user_list["items"])
+                assert any(r["id"] == tpl_id for r in user_list["items"]), \
                     "from-server 创建的 USER 模板应被 scope=USER 筛出"
 
                 # SYSTEM 筛选下不应出现该 USER 模板（互斥）

@@ -44,7 +44,7 @@ public class RadiusRequestHandler {
         this.sharedSecret = sharedSecret;
     }
 
-    public byte[] handle(DatagramPacket datagram) {
+    public byte[] handleRequest(DatagramPacket datagram) {
         String runId = UUID.randomUUID().toString();
         RequestContext.beginTrace(runId);
         try {

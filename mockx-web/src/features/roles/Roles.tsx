@@ -121,7 +121,7 @@ export function Roles() {
   // 权限文案：中文优先，代码只作辅助说明（不再裸露给用户）
   const permLabel = (code: string) => t(PERMISSION_LABELS[code] || code);
   const load = () => notify(Promise.all([roleApi.list(), roleApi.permissions()]).then(([nextRoles, nextPermissions]) => {
-    setRoles(nextRoles.rows);
+    setRoles(nextRoles.items);
     setPermissions(nextPermissions);
   }), () => {}, notifyError);
   useEffect(() => { load(); }, []);

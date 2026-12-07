@@ -23,7 +23,7 @@ class RequestLogCleanupJobTest {
         properties.setRetentionHours(168);
         RequestLogCleanupJob job = new RequestLogCleanupJob(repository, properties);
 
-        job.trigger();
+        job.cleanupExpiredLogs();
 
         verify(repository).deleteOlderThan(any(Instant.class));
         assertThat(job.failureCount()).isZero();
@@ -38,7 +38,7 @@ class RequestLogCleanupJobTest {
         properties.setRetentionHours(168);
         RequestLogCleanupJob job = new RequestLogCleanupJob(repository, properties);
 
-        job.trigger();
+        job.cleanupExpiredLogs();
 
         assertThat(job.failureCount()).isEqualTo(1);
     }

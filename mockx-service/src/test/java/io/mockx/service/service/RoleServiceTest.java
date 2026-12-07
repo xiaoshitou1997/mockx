@@ -1,8 +1,9 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.role.ListRoleResponse;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.role.CreateRoleRequest;
-import io.mockx.service.response.role.ListRoleRow;
+import io.mockx.service.response.role.ListRoleResponseItem;
 import io.mockx.service.request.role.UpdateRolePermissionsRequest;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.entity.RoleEntity;
@@ -211,7 +212,7 @@ class RoleServiceTest {
         when(permissionRepository.findAllByOrderBySortOrderAscIdAsc(any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(List.of(directory, page, action));
 
-        List<String> codes = service().permissions();
+        List<String> codes = service().listPermissions().getPermissions();
 
         assertThat(codes).containsExactlyInAnyOrder(SERVER_LIST, ROLE_UPDATE);
     }
@@ -223,9 +224,9 @@ class RoleServiceTest {
         when(roleRepository.findByOrderByIdAsc(org.springframework.data.domain.PageRequest.of(0, io.mockx.service.repository.RoleRepository.MAX_ROLE_COUNT)))
                 .thenReturn(Collections.singletonList(r));
 
-        List<ListRoleRow> views = service().list();
+        ListRoleResponse views = service().list();
 
-        assertThat(views).hasSize(1);
-        assertThat(views.get(0).getName()).isEqualTo("OPS");
+        assertThat(views.getItems()).hasSize(1);
+        assertThat(views.getItems().get(0).getName()).isEqualTo("OPS");
     }
 }

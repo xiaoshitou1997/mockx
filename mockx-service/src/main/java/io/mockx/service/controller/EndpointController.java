@@ -1,11 +1,12 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.response.endpoint.ListEndpointResponse;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
 import io.mockx.service.response.endpoint.CreateEndpointResponse;
 import io.mockx.service.response.endpoint.GetEndpointResponse;
-import io.mockx.service.response.endpoint.ListEndpointRow;
+import io.mockx.service.response.endpoint.ListEndpointResponseItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.response.endpoint.UpdateEndpointResponse;
 import io.mockx.service.service.EndpointService;
@@ -42,21 +43,20 @@ public class EndpointController {
     @PreAuthorize("hasAuthority('endpoint:page:create')")
     public Result<CreateEndpointResponse> create(@PathVariable Long serverId,
                                          @Valid @RequestBody CreateEndpointRequest request) {
-        return Result.success(new CreateEndpointResponse(endpointService.create(serverId, request)));
+        return Result.success(endpointService.create(serverId, request));
     }
 
     @Operation(summary = "查询 Server 下的全部 Endpoint")
     @GetMapping("/api/servers/{serverId}/endpoints")
     @PreAuthorize("hasAuthority('endpoint:page')")
-    public Result<Page<ListEndpointRow>> list(@PathVariable Long serverId) {
-        var rows = endpointService.listByServer(serverId);
-        return Result.success(new Page<>(rows, rows.size()));
+    public Result<ListEndpointResponse> list(@PathVariable Long serverId) {
+        return Result.success(endpointService.listByServer(serverId));
     }
 
     @Operation(summary = "分页查询 Server 下的 Endpoint")
     @GetMapping("/api/servers/{serverId}/endpoints/page")
     @PreAuthorize("hasAuthority('endpoint:page')")
-    public Result<Page<ListEndpointRow>> page(@PathVariable Long serverId,
+    public Result<Page<ListEndpointResponseItem>> page(@PathVariable Long serverId,
                                                       @Valid @ModelAttribute ListEndpointsRequest request) {
         return Result.success(endpointService.pageByServer(serverId, request.getPage(), request.getSize()));
     }
@@ -65,7 +65,7 @@ public class EndpointController {
     @GetMapping("/api/endpoints/{id}")
     @PreAuthorize("hasAuthority('endpoint:page')")
     public Result<GetEndpointResponse> get(@PathVariable Long id) {
-        return Result.success(new GetEndpointResponse(endpointService.get(id)));
+        return Result.success(endpointService.get(id));
     }
 
     @Operation(summary = "更新 Endpoint")
@@ -73,7 +73,7 @@ public class EndpointController {
     @PreAuthorize("hasAuthority('endpoint:page:update')")
     public Result<UpdateEndpointResponse> update(@PathVariable Long id,
                                          @Valid @RequestBody UpdateEndpointRequest request) {
-        return Result.success(new UpdateEndpointResponse(endpointService.update(id, request)));
+        return Result.success(endpointService.update(id, request));
     }
 
     @Operation(summary = "删除 Endpoint")

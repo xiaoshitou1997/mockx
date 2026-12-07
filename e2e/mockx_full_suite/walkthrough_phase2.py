@@ -34,7 +34,7 @@ def shot(pg, name):
 
 def pg_e2e_headers():
     tok = rq_module.post(f"{API}/api/auth/login", json={"username": "e2e", "password": "changeme123"}, timeout=10).json()["data"]["token"]
-    wss = rq_module.get(f"{API}/api/workspaces", headers={"Authorization": f"Bearer {tok}"}, timeout=10).json()["data"]["rows"] or []
+    wss = rq_module.get(f"{API}/api/workspaces", headers={"Authorization": f"Bearer {tok}"}, timeout=10).json()["data"]["items"] or []
     return {"Authorization": f"Bearer {tok}", "X-Workspace-Id": str(wss[0]["id"])}
 
 
@@ -59,7 +59,7 @@ def run():
         login("e2e", "changeme123")
 
         # 幂等清理：删除上轮走查遗留服务器（先停后删）
-        olds = requests.get(f"{API}/api/servers", headers=pg_e2e_headers(), params={"size": 100}, timeout=10).json()["data"]["rows"]
+        olds = requests.get(f"{API}/api/servers", headers=pg_e2e_headers(), params={"size": 100}, timeout=10).json()["data"]["items"]
         for leftover in olds:
             if leftover["name"].startswith(("走查-全周期", "走查-TLS", "走查-对话", "走查-重命名", "走查-TLS服务器")):
                 if leftover["status"] == "RUNNING":

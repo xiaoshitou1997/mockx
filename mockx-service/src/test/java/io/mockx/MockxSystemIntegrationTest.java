@@ -168,7 +168,7 @@ class MockxSystemIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validServer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.server.name").value("system-server-one"));
+                .andExpect(jsonPath("$.data.name").value("system-server-one"));
 
         mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
@@ -202,7 +202,7 @@ class MockxSystemIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(reducedRequest)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.role.permissions").value(org.hamcrest.Matchers.not(
+                    .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.hasItem(SERVER_CREATE))));
 
             mockMvc.perform(post(API_SERVERS)
@@ -243,7 +243,7 @@ class MockxSystemIntegrationTest {
                         .content("{\"name\":\"system-workspace-" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        return response(result).path("data").path("workspace").path("id").asLong();
+        return response(result).path("data").path("id").asLong();
     }
 
     private JsonNode response(MvcResult result) throws Exception {

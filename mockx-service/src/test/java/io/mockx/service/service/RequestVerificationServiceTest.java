@@ -39,7 +39,7 @@ class RequestVerificationServiceTest {
                 log("GET", "/api/other")));
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        VerifyServerRequestsResponse result = svc.verify(1L, req);
+        VerifyServerRequestsResponse result = svc.verifyRequest(1L, req);
 
         assertThat(result.getMatchedCount()).isEqualTo(2);
         assertThat(result.isMatches()).isTrue();
@@ -53,10 +53,10 @@ class RequestVerificationServiceTest {
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        assertThat(svc.verify(1L, req).isMatches()).isTrue();
+        assertThat(svc.verifyRequest(1L, req).isMatches()).isTrue();
 
         req.setExactly(3L);
-        assertThat(svc.verify(1L, req).isMatches()).isFalse();
+        assertThat(svc.verifyRequest(1L, req).isMatches()).isFalse();
     }
 
     @Test
@@ -68,10 +68,10 @@ class RequestVerificationServiceTest {
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        assertThat(svc.verify(1L, req).isMatches()).isTrue();
+        assertThat(svc.verifyRequest(1L, req).isMatches()).isTrue();
 
         req.setMaxCount(1L);
-        assertThat(svc.verify(1L, req).isMatches()).isFalse();
+        assertThat(svc.verifyRequest(1L, req).isMatches()).isFalse();
     }
 
     @Test
@@ -80,7 +80,7 @@ class RequestVerificationServiceTest {
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        VerifyServerRequestsResponse result = svc.verify(1L, req);
+        VerifyServerRequestsResponse result = svc.verifyRequest(1L, req);
         assertThat(result.getMatchedCount()).isEqualTo(3);
         assertThat(result.isMatches()).isTrue();
     }

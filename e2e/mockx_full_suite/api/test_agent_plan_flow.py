@@ -85,7 +85,7 @@ class TestAgentMockPlanFlow:
             # 5. 端点真实生成（apply 创建资源的强验证；MockPlanView 无 applyResult 字段）
             eps = data_of(s.get(f"{API_BASE}/api/servers/{sv['id']}/endpoints", headers=h,
                         timeout=60))
-            recs = eps.get("rows", eps) if isinstance(eps, dict) else eps
+            recs = eps.get("items", eps) if isinstance(eps, dict) else eps
             assert any(e["route"].get("path") == "/health" for e in (recs or [])), \
                 f"endpoint /health must exist, got {[(e['name'], e['route']) for e in (recs or [])]}"
         finally:

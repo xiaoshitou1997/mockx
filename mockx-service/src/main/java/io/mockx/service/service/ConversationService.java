@@ -1,12 +1,23 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.llm.RestoreConversationResponse;
+import io.mockx.service.response.llm.RenameConversationResponse;
+import io.mockx.service.response.llm.ListUserConversationResponse;
+import io.mockx.service.response.llm.ListMessageResponse;
+import io.mockx.service.response.llm.ListConversationResponse;
+import io.mockx.service.response.llm.GetUserConversationResponse;
+import io.mockx.service.response.llm.ExecuteMockPlanResponse;
+import io.mockx.service.response.llm.CreateConversationResponse;
+import io.mockx.service.response.llm.ContinueChatResponse;
+import io.mockx.service.response.llm.ChatResponse;
+import io.mockx.service.response.llm.ArchiveConversationResponse;
 import org.springframework.util.CollectionUtils;
 import io.mockx.common.web.Page;
 import io.mockx.service.integration.llm.AgentResult;
 import io.mockx.service.response.llm.GetAgentRunResponse;
 import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.GetMockPlanResponse;
-import io.mockx.service.response.llm.AgentRunOperationResponse;
+import io.mockx.service.response.llm.AgentRunOperation;
 import io.mockx.service.integration.llm.ChatCompletionMessage;
 import io.mockx.service.integration.llm.ChatCompletionResponse;
 import io.mockx.service.integration.llm.ChatContentPart;
@@ -15,15 +26,15 @@ import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.integration.llm.ChatToolCall;
 import io.mockx.service.integration.llm.ChatToolCallFunction;
 import io.mockx.service.request.llm.ChatRequest;
-import io.mockx.service.response.llm.ListConversationRow;
+import io.mockx.service.response.llm.ListConversationResponseItem;
 import io.mockx.service.request.llm.CreateConversationRequest;
-import io.mockx.service.response.llm.ListMessageRow;
+import io.mockx.service.response.llm.ListMessageResponseItem;
 import io.mockx.service.response.llm.MessageAttachmentResponse;
 import io.mockx.service.response.llm.ToolCallResponse;
 import io.mockx.service.response.llm.ToolResultResponse;
 import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.llm.UpdateConversationRequest;
-import io.mockx.service.response.llm.ListUserConversationRow;
+import io.mockx.service.response.llm.ListUserConversationResponseItem;
 import io.mockx.service.config.LlmProperties;
 import io.mockx.service.entity.ConversationEntity;
 import io.mockx.service.entity.AgentRunEntity;
@@ -86,7 +97,7 @@ import io.mockx.service.service.ChatWithAttachmentsRequest;
 
 import io.mockx.service.service.EndpointService;
 import io.mockx.service.service.MockPlanService;
-import io.mockx.service.service.MockxAgentTools;
+import io.mockx.service.service.AgentToolHandler;
 import io.mockx.service.service.PromptTemplate;
 import io.mockx.service.service.PromptVariable;
 import io.mockx.service.service.ServerService;
@@ -103,7 +114,7 @@ public class ConversationService {
     private final EndpointService endpointService;
     private final AttachmentService attachmentService;
     private final LlmProperties llmProperties;
-    private final MockxAgentTools agentTools;
+    private final AgentToolHandler agentTools;
     private final AgentRunRepository agentRunRepository;
     private final AgentRunService agentRunService;
     private final AgentRunOperationRepository agentRunOperationRepository;
@@ -119,7 +130,7 @@ public class ConversationService {
                                EndpointService endpointService,
                                AttachmentService attachmentService,
                                LlmProperties llmProperties,
-                               MockxAgentTools agentTools,
+                               AgentToolHandler agentTools,
                                AgentRunRepository agentRunRepository,
                                AgentRunService agentRunService,
                                AgentRunOperationRepository agentRunOperationRepository,
@@ -143,7 +154,7 @@ public class ConversationService {
     }
 
     @Transactional
-    public ListConversationRow createConversation(Long serverId, Long endpointId, CreateConversationRequest request) {
+    public CreateConversationResponse createConversation(Long serverId, Long endpointId, CreateConversationRequest request) {
         Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_CONVERSATION);
         Long resolvedServerId = serverId;
         Long resolvedEndpointId = endpointId != null ? endpointId : request.getEndpointId();
@@ -161,7 +172,7 @@ public class ConversationService {
         entity.setServerId(resolvedServerId);
         entity.setEndpointId(resolvedEndpointId);
         entity.setTitle(request.getTitle());
-        return toResponse(conversationRepository.save(entity));
+        return new CreateConversationResponse(toResponse(conversationRepository.save(entity)));
     }
 
     private static final int LIST_LIMIT = 200;
@@ -169,16 +180,16 @@ public class ConversationService {
     private static final int MAX_AGENT_TOOL_ROUNDS = 24;
 
     @Transactional(readOnly = true)
-    public List<ListConversationRow> listConversations(Long serverId) {
+    public ListConversationResponse listConversations(Long serverId) {
         serverService.getOrThrow(serverId);
         Long userId = SecurityUtils.currentUserId();
-        return conversationRepository
+        return new ListConversationResponse(conversationRepository
                 .findByServerIdAndUserId(serverId, userId, PageRequest.of(0, LIST_LIMIT))
-                .getContent().stream().map(this::toResponse).collect(Collectors.toList());
+                .getContent().stream().map(this::toResponse).collect(Collectors.toList()));
     }
 
     @Transactional(readOnly = true)
-    public Page<ListConversationRow> pageConversations(Long serverId, long page, long size) {
+    public Page<ListConversationResponseItem> pageConversations(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = conversationRepository
@@ -187,36 +198,40 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ListUserConversationRow> listUserConversations() {
+    public ListUserConversationResponse listUserConversations() {
         List<ConversationEntity> conversations = conversationRepository
                 .findByUserId(SecurityUtils.currentUserId(), PageRequest.of(0, LIST_LIMIT))
                 .getContent();
         List<Long> endpointIds = conversations.stream().map(ConversationEntity::getEndpointId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
         Map<Long, String> endpointNames = endpointIds.isEmpty() ? Collections.<Long, String>emptyMap()
                 : endpointRepository.findAllById(endpointIds).stream().collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
-        Map<Long, String> serverNames = serverService.namesByIds(conversations.stream()
+        Map<Long, String> serverNames = serverService.resolveNamesByIds(conversations.stream()
                 .map(ConversationEntity::getServerId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        return conversations.stream()
+        return new ListUserConversationResponse(conversations.stream()
                 .map(conversation -> userConversationView(conversation, endpointNames, serverNames))
                 .filter(Objects::nonNull)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     @Transactional(readOnly = true)
-    public ListUserConversationRow getUserConversation(Long conversationId) {
+    public GetUserConversationResponse getUserConversation(Long conversationId) {
+        return new GetUserConversationResponse(currentUserConversationItem(conversationId));
+    }
+
+    private ListUserConversationResponseItem currentUserConversationItem(Long conversationId) {
         ConversationEntity conversation = conversationForCurrentUser(conversationId);
         Map<Long, String> endpointNames = conversation.getEndpointId() == null ? Collections.<Long, String>emptyMap()
                 : endpointRepository.findById(conversation.getEndpointId())
                 .map(endpoint -> Collections.singletonMap(endpoint.getId(), endpoint.getName()))
                 .orElse(Collections.<Long, String>emptyMap());
         Map<Long, String> serverNames = conversation.getServerId() == null ? Collections.<Long, String>emptyMap()
-                : serverService.namesByIds(Set.of(conversation.getServerId()));
+                : serverService.resolveNamesByIds(Set.of(conversation.getServerId()));
         return Asserts.notNull(userConversationView(conversation, endpointNames, serverNames),
                 ConversationErrorCodeEnum.CONVERSATION_SERVER_NOT_FOUND);
     }
 
     @Transactional(readOnly = true)
-    public Page<ListUserConversationRow> pageUserConversations(long page, long size, String keyword,
+    public Page<ListUserConversationResponseItem> pageUserConversations(long page, long size, String keyword,
                                                                    ConversationStatusEnum status) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = conversationRepository
@@ -226,30 +241,30 @@ public class ConversationService {
         Map<Long, String> endpointNames = endpointIds.isEmpty() ? Collections.<Long, String>emptyMap()
                 : endpointRepository.findAllById(endpointIds).stream()
                 .collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
-        Map<Long, String> serverNames = serverService.namesByIds(result.getContent().stream()
+        Map<Long, String> serverNames = serverService.resolveNamesByIds(result.getContent().stream()
                 .map(ConversationEntity::getServerId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        List<ListUserConversationRow> views = result.getContent().stream()
+        List<ListUserConversationResponseItem> views = result.getContent().stream()
                 .map(conversation -> userConversationView(conversation, endpointNames, serverNames))
                 .filter(Objects::nonNull).collect(Collectors.toList());
         return new Page<>(views, result.getTotalElements());
     }
 
     @Transactional
-    public ListUserConversationRow rename(Long conversationId, UpdateConversationRequest request) {
+    public RenameConversationResponse rename(Long conversationId, UpdateConversationRequest request) {
         ConversationEntity conversation = conversationForCurrentUser(conversationId);
         conversation.setTitle(request.getTitle().trim());
         conversationRepository.save(conversation);
-        return getUserConversation(conversationId);
+        return new RenameConversationResponse(currentUserConversationItem(conversationId));
     }
 
     @Transactional
-    public ListUserConversationRow archive(Long conversationId) {
-        return updateStatus(conversationId, ConversationStatusEnum.ARCHIVED);
+    public ArchiveConversationResponse archive(Long conversationId) {
+        return new ArchiveConversationResponse(updateStatus(conversationId, ConversationStatusEnum.ARCHIVED));
     }
 
     @Transactional
-    public ListUserConversationRow restore(Long conversationId) {
-        return updateStatus(conversationId, ConversationStatusEnum.ACTIVE);
+    public RestoreConversationResponse restore(Long conversationId) {
+        return new RestoreConversationResponse(updateStatus(conversationId, ConversationStatusEnum.ACTIVE));
     }
 
     @Transactional
@@ -268,36 +283,36 @@ public class ConversationService {
         conversationRepository.delete(conversation);
     }
 
-    private ListUserConversationRow updateStatus(Long conversationId, ConversationStatusEnum status) {
+    private ListUserConversationResponseItem updateStatus(Long conversationId, ConversationStatusEnum status) {
         ConversationEntity conversation = conversationForCurrentUser(conversationId);
         conversation.setStatus(status);
         conversationRepository.save(conversation);
-        return getUserConversation(conversationId);
+        return currentUserConversationItem(conversationId);
     }
 
-    private ListUserConversationRow userConversationView(ConversationEntity conversation, Map<Long, String> endpointNames,
+    private ListUserConversationResponseItem userConversationView(ConversationEntity conversation, Map<Long, String> endpointNames,
                                                        Map<Long, String> serverNames) {
         String serverName = serverNames.get(conversation.getServerId());
         if (serverName == null) {
             return null;
         }
-        return new ListUserConversationRow(conversation.getId(), conversation.getServerId(),
+        return new ListUserConversationResponseItem(conversation.getId(), conversation.getServerId(),
                 serverName, conversation.getEndpointId(),
                 conversation.getEndpointId() == null ? null : endpointNames.get(conversation.getEndpointId()),
                 conversation.getTitle(), conversation.getStatus(), conversation.getCreatedAt(), conversation.getUpdatedAt());
     }
 
-    public ListMessageRow chat(Long conversationId, ChatRequest request) {
+    public ChatResponse chat(Long conversationId, ChatRequest request) {
         ConversationEntity conversation = activeConversationForCurrentUser(conversationId);
         saveMessage(conversation, MessageRoleEnum.USER, request.getContent());
-        return completeChat(conversation, request.getMode());
+        return new ChatResponse(completeChat(conversation, request.getMode()));
     }
 
-    public ListMessageRow chatWithAttachments(Long conversationId, String content, List<MultipartFile> files, AgentModeEnum mode) {
+    public ChatResponse chatWithAttachments(Long conversationId, String content, List<MultipartFile> files, AgentModeEnum mode) {
         return chatWithAttachments(new ChatWithAttachmentsRequest(conversationId, content, files, mode));
     }
 
-    public ListMessageRow chatWithAttachments(ChatWithAttachmentsRequest request) {
+    public ChatResponse chatWithAttachments(ChatWithAttachmentsRequest request) {
         Asserts.isTrue(StringUtils.isNotBlank(request.content()) || !CollectionUtils.isEmpty(request.files()),
                 MessageErrorCodeEnum.MESSAGE_OR_ATTACHMENT_REQUIRED);
         ConversationEntity conversation = activeConversationForCurrentUser(request.conversationId());
@@ -307,12 +322,12 @@ public class ConversationService {
             attachmentService.uploadConversationAttachments(new AttachmentUploadRequest(conversation.getServerId(),
                     conversation.getId(), message.getId(), request.files()));
         }
-        return completeChat(conversation, request.mode());
+        return new ChatResponse(completeChat(conversation, request.mode()));
     }
 
-    public ListMessageRow continueChat(Long conversationId) {
-        return completeChat(activeConversationForCurrentUser(conversationId),
-                promptTemplate.get(PromptTemplate.AGENT_CONTINUE_INSTRUCTION));
+    public ContinueChatResponse continueChat(Long conversationId) {
+        return new ContinueChatResponse(completeChat(activeConversationForCurrentUser(conversationId),
+                promptTemplate.get(PromptTemplate.AGENT_CONTINUE_INSTRUCTION)));
     }
 
     @Transactional(readOnly = true)
@@ -332,12 +347,12 @@ public class ConversationService {
         return mockPlanService.validate(activeConversationForCurrentUser(conversationId), planId);
     }
 
-    public ListMessageRow executeMockPlan(Long conversationId, Long planId) {
+    public ExecuteMockPlanResponse executeMockPlan(Long conversationId, Long planId) {
         ConversationEntity conversation = activeConversationForCurrentUser(conversationId);
         GetMockPlanResponse plan = mockPlanService.getOwned(conversation, planId);
         String instruction = promptTemplate.render(PromptTemplate.AGENT_APPROVED_PLAN,
                 new PromptVariable("PLAN", JsonUtils.write(plan.getPlan())));
-        return completeChat(conversation, AgentModeEnum.BUILD, instruction, plan.getId());
+        return new ExecuteMockPlanResponse(completeChat(conversation, AgentModeEnum.BUILD, instruction, plan.getId()));
     }
 
     @Transactional
@@ -350,15 +365,15 @@ public class ConversationService {
         agentRunRepository.save(run);
     }
 
-    private ListMessageRow completeChat(ConversationEntity conversation, AgentModeEnum mode) {
+    private ListMessageResponseItem completeChat(ConversationEntity conversation, AgentModeEnum mode) {
         return completeChat(conversation, mode, null, null);
     }
 
-    private ListMessageRow completeChat(ConversationEntity conversation, String continuationInstruction) {
+    private ListMessageResponseItem completeChat(ConversationEntity conversation, String continuationInstruction) {
         return completeChat(conversation, AgentModeEnum.PLAN, continuationInstruction, null);
     }
 
-    private ListMessageRow completeChat(ConversationEntity conversation, AgentModeEnum mode, String continuationInstruction,
+    private ListMessageResponseItem completeChat(ConversationEntity conversation, AgentModeEnum mode, String continuationInstruction,
                                      Long mockPlanId) {
         AgentRunEntity run = createRun(conversation, mode == null ? AgentModeEnum.PLAN : mode, mockPlanId);
         AgentResult result;
@@ -387,7 +402,7 @@ public class ConversationService {
         return finishRun(conversation, run, result);
     }
 
-    private ListMessageRow finishRun(ConversationEntity conversation, AgentRunEntity run, AgentResult result) {
+    private ListMessageResponseItem finishRun(ConversationEntity conversation, AgentRunEntity run, AgentResult result) {
         run.setCompletedOperations(run.getCompletedOperations() + result.getToolCalls().size());
         run.setSummary(result.getReply());
         if (!result.isCancelled()) {
@@ -458,7 +473,7 @@ public class ConversationService {
         String fnName = toolCall.getFunction().getName();
         String fnArgs = toolCall.getFunction().getArguments();
         AgentRunOperationEntity operation = startOperation(run, result.getToolCalls().size() + 1, fnName, toolCallId, fnArgs);
-        if (MockxAgentTools.SUBMIT_MOCK_PLAN.equals(fnName)) {
+        if (AgentToolHandler.SUBMIT_MOCK_PLAN.equals(fnName)) {
             return new ToolOutcome(operation, fnName, submitMockPlanResult(conversation, fnArgs));
         }
         if (run.getMode() != AgentModeEnum.BUILD) {
@@ -524,7 +539,7 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ListMessageRow> listMessages(Long conversationId) {
+    public ListMessageResponse listMessages(Long conversationId) {
         conversationForCurrentUser(conversationId);
         List<ConversationMessageEntity> messages = messageRepository.findTop200ByConversationIdOrderByIdAsc(conversationId);
         Long userId = SecurityUtils.currentUserId();
@@ -534,9 +549,9 @@ public class ConversationService {
                 .collect(Collectors.groupingBy(AttachmentEntity::getMessageId,
                         Collectors.mapping(attachment -> new MessageAttachmentResponse(attachment.getId(), attachment.getName(),
                                 attachment.getContentType(), attachment.getSizeBytes()), Collectors.toList())));
-        return messages.stream()
+        return new ListMessageResponse(messages.stream()
                 .map(message -> toResponse(message, attachmentsByMessage.getOrDefault(message.getId(), List.of())))
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentModeEnum mode) {
@@ -831,8 +846,8 @@ public class ConversationService {
         return agentRunService.create(conversation, mode, mockPlanId);
     }
 
-    private ListConversationRow toResponse(ConversationEntity e) {
-        return new ListConversationRow(e.getId(), e.getServerId(), e.getEndpointId(), e.getTitle(), e.getStatus());
+    private ListConversationResponseItem toResponse(ConversationEntity e) {
+        return new ListConversationResponseItem(e.getId(), e.getServerId(), e.getEndpointId(), e.getTitle(), e.getStatus());
     }
 
     private GetAgentRunResponse toResponse(AgentRunEntity run) {
@@ -890,13 +905,13 @@ public class ConversationService {
                 MockPlanErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID));
     }
 
-    private AgentRunOperationResponse toResponse(AgentRunOperationEntity operation) {
-        return new AgentRunOperationResponse(operation.getId(), operation.getSequence(), operation.getTool(), operation.getToolCallId(),
+    private AgentRunOperation toResponse(AgentRunOperationEntity operation) {
+        return new AgentRunOperation(operation.getId(), operation.getSequence(), operation.getTool(), operation.getToolCallId(),
                 operation.getArguments(), operation.getStatus().name(), operation.getResult(), operation.getStartedAt(),
                 operation.getCompletedAt(), operation.getErrorCode(), operation.getErrorMessage());
     }
 
-    private ListMessageRow toResponse(ConversationMessageEntity e) {
+    private ListMessageResponseItem toResponse(ConversationMessageEntity e) {
         List<MessageAttachmentResponse> attachments = attachmentRepository.findByMessageIdOrderByIdAsc(e.getId()).stream()
                 .filter(attachment -> SecurityUtils.currentUserId().equals(attachment.getUserId()))
                 .map(attachment -> new MessageAttachmentResponse(attachment.getId(), attachment.getName(),
@@ -905,8 +920,8 @@ public class ConversationService {
         return toResponse(e, attachments);
     }
 
-    private ListMessageRow toResponse(ConversationMessageEntity e, List<MessageAttachmentResponse> attachments) {
-        return new ListMessageRow(e.getId(), e.getAgentRunId(), e.getRole().wireValue(), e.getContent(), attachments);
+    private ListMessageResponseItem toResponse(ConversationMessageEntity e, List<MessageAttachmentResponse> attachments) {
+        return new ListMessageResponseItem(e.getId(), e.getAgentRunId(), e.getRole().wireValue(), e.getContent(), attachments);
     }
 
 }

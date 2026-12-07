@@ -208,7 +208,7 @@ export function Conversations() {
     setLoadFailed(false);
     notify(conversationApi.page(query).then((data) => {
       if (sequence !== requestSequence.current) return;
-      setRows(data.rows);
+      setRows(data.items);
       setTotal(data.total);
     }), () => {}, (message) => { if (sequence === requestSequence.current) notifyError(message); }, () => { if (sequence === requestSequence.current) setLoadFailed(true); });
   };
@@ -230,12 +230,12 @@ export function Conversations() {
   }, [location.search]);
   useEffect(() => {
     if (creating) {
-      notify(serverApi.page({ page: 1, size: 50 }).then((data) => setServers(data.rows)), () => {}, notifyError);
+      notify(serverApi.page({ page: 1, size: 50 }).then((data) => setServers(data.items)), () => {}, notifyError);
     }
   }, [creating]);
   useEffect(() => {
     if (form.target === "scene" && form.serverId) {
-      notify(endpointApi.page(Number(form.serverId), { page: 1, size: 50 }).then((data) => setEndpoints(data.rows)), () => {}, notifyError);
+      notify(endpointApi.page(Number(form.serverId), { page: 1, size: 50 }).then((data) => setEndpoints(data.items)), () => {}, notifyError);
     } else {
       setEndpoints([]);
     }
@@ -379,7 +379,7 @@ export function ConversationDetail() {
     notify(
       Promise.all([conversationApi.get(id), conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedConversation, loadedMessages, loadedRun, loadedPlan]) => {
         setConversation(loadedConversation);
-        setMessages(loadedMessages.rows);
+        setMessages(loadedMessages.items);
         setAgentRun(loadedRun);
         setMockPlan(loadedPlan);
       }),
@@ -416,7 +416,7 @@ export function ConversationDetail() {
     notify(
       conversationApi
         .chat(id, message.content, message.files, agentMode)
-        .then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.rows); setAgentRun(loadedRun); setMockPlan(loadedPlan); }))
+        .then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.items); setAgentRun(loadedRun); setMockPlan(loadedPlan); }))
         .catch((error) => {
           setMessages((current) => current.map((currentMessage) => currentMessage.id === message.id ? { ...currentMessage, failed: true } : currentMessage));
           throw error;
@@ -429,12 +429,12 @@ export function ConversationDetail() {
   const continueChat = () => {
     if (sending) return;
     setSending(true);
-    notify(conversationApi.continue(id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.rows); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+    notify(conversationApi.continue(id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.items); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
   };
   const executeMockPlan = () => {
     if (!mockPlan || sending) return;
     setSending(true);
-    notify(conversationApi.executeMockPlan(id, mockPlan.id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.rows); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+    notify(conversationApi.executeMockPlan(id, mockPlan.id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.items); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
   };
   const cancelAgentRun = () => {
     if (!agentRun || sending) return;

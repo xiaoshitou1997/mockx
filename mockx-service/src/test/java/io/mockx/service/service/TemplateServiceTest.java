@@ -9,7 +9,7 @@ import io.mockx.common.web.Page;
 import io.mockx.service.response.template.EndpointTemplate;
 import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
-import io.mockx.service.response.template.ListTemplateRow;
+import io.mockx.service.response.template.ListTemplateResponseItem;
 import io.mockx.service.response.template.GetTemplateResponse;
 import io.mockx.service.entity.TemplateEndpointEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -108,7 +108,7 @@ class TemplateServiceTest {
                 eq(TemplateScopeEnum.USER), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(mine)));
 
-        Page<ListTemplateRow> result = service().page(
+        Page<ListTemplateResponseItem> result = service().page(
                 2, 25, " billing ", ProtocolEnum.HTTP, " web ", TemplateScopeEnum.USER);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -116,8 +116,8 @@ class TemplateServiceTest {
                 eq(TemplateScopeEnum.USER), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP), eq("web"),
                 eq(TemplateScopeEnum.USER), pageable.capture());
         assertThat(result.total()).isEqualTo(1);
-        assertThat(result.rows().get(0).getId()).isEqualTo(mine.getId());
-        assertThat(result.rows().get(0).getName()).isEqualTo(mine.getName());
+        assertThat(result.items().get(0).getId()).isEqualTo(mine.getId());
+        assertThat(result.items().get(0).getName()).isEqualTo(mine.getName());
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
         assertThat(pageable.getValue().getPageSize()).isEqualTo(25);
     }
@@ -130,9 +130,9 @@ class TemplateServiceTest {
                 eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
-        Page<ListTemplateRow> result = service().page(0, 0, null, null, null, null);
+        Page<ListTemplateResponseItem> result = service().page(0, 0, null, null, null, null);
 
-        assertThat(result.rows().size()).isEqualTo(1);
+        assertThat(result.items().size()).isEqualTo(1);
         ArgumentCaptor<Pageable> normalized = ArgumentCaptor.forClass(Pageable.class);
         verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
                 eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
@@ -180,7 +180,7 @@ class TemplateServiceTest {
         when(templateEndpointRepository.findTop200ByTemplateIdOrderBySortOrderAscIdAsc(1L)).thenReturn(Collections.singletonList(ep));
         when(templateSceneRepository.findByTemplateEndpointIdInOrderBySortOrderAscIdAsc(Collections.singletonList(10L))).thenReturn(Collections.singletonList(sc));
 
-        ServerTemplate exported = service().exportTemplate(1L);
+        ServerTemplate exported = service().exportTemplate(1L).getTemplate();
 
         assertThat(exported.getName()).isEqualTo("t");
         assertThat(exported.getProtocol()).isEqualTo("HTTP");
@@ -210,7 +210,7 @@ class TemplateServiceTest {
         when(endpointRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(sceneRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        Long serverId = service().instantiate(1L, 5L, "svc", null);
+        Long serverId = service().instantiate(1L, 5L, "svc", null).getServerId();
 
         assertThat(serverId).isEqualTo(99L);
         verify(workspaceService).requireWrite(5L);
@@ -231,7 +231,7 @@ class TemplateServiceTest {
             ServerEntity s = inv.getArgument(0); s.setId(99L); return s;
         });
 
-        Long serverId = service().instantiate(1L, 5L, null, null);
+        Long serverId = service().instantiate(1L, 5L, null, null).getServerId();
 
         assertThat(serverId).isEqualTo(99L);
     }
@@ -281,7 +281,7 @@ class TemplateServiceTest {
         });
         when(templateSceneRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        Long id = service().importTemplate(dto);
+        Long id = service().importTemplate(dto).getTemplateId();
 
         assertThat(id).isEqualTo(8L);
         verify(templateEndpointRepository).save(any());
@@ -298,7 +298,7 @@ class TemplateServiceTest {
         when(templateRepository.findByNameAndScope("imp", TemplateScopeEnum.USER)).thenReturn(Optional.of(existed));
         when(templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(8L)).thenReturn(Collections.emptyList());
 
-        Long id = service().importTemplate(dto);
+        Long id = service().importTemplate(dto).getTemplateId();
 
         assertThat(id).isEqualTo(8L);
         assertThat(existed.getProtocol()).isEqualTo(ProtocolEnum.COAP);

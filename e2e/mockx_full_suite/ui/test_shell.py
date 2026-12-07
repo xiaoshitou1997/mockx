@@ -139,7 +139,7 @@ class TestShell:
         page = ui
         # 工作区选择器显示当前工作区名（不写死名字，适配重建后的默认工作区）
         name = str(e2e_api.workspace_id)
-        ws_list = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["rows"]
+        ws_list = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["items"]
         ws_name = next((w["name"] for w in ws_list if w["id"] == e2e_api.workspace_id), None)
         assert ws_name, "session workspace must exist"
         assert page.get_by_text(ws_name).first.is_visible()

@@ -1,12 +1,11 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.response.llm.ListUserAttachmentResponse;
+import io.mockx.service.response.llm.ListAttachmentResponse;
 import io.mockx.common.web.Result;
-import io.mockx.common.web.Page;
 
 import io.mockx.service.request.llm.CreateAttachmentRequest;
 import io.mockx.service.response.llm.CreateAttachmentResponse;
-import io.mockx.service.response.llm.ListAttachmentRow;
-import io.mockx.service.response.llm.ListUserAttachmentRow;
 import io.mockx.service.response.llm.UploadAttachmentResponse;
 import io.mockx.service.service.AttachmentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,47 +28,45 @@ import java.nio.charset.StandardCharsets;
 
 @RestController
 public class AttachmentController {
-    private final AttachmentService service;
+    private final AttachmentService attachmentService;
 
-    public AttachmentController(AttachmentService service) {
-        this.service = service;
+    public AttachmentController(AttachmentService attachmentService) {
+        this.attachmentService = attachmentService;
     }
 
     @Operation(summary = "登记服务下的附件元数据")
     @PostMapping("/api/servers/{serverId}/attachments")
     @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<CreateAttachmentResponse> createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentRequest request) {
-        return Result.success(new CreateAttachmentResponse(service.createAttachment(serverId, request)));
+        return Result.success(attachmentService.createAttachment(serverId, request));
     }
 
     @Operation(summary = "上传附件文件")
     @PostMapping(value = "/api/servers/{serverId}/attachments/upload", consumes = "multipart/form-data")
     @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<UploadAttachmentResponse> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
-        return Result.success(new UploadAttachmentResponse(service.uploadAttachment(serverId, file)));
+        return Result.success(attachmentService.uploadAttachment(serverId, file));
     }
 
     @Operation(summary = "查询服务下的附件列表")
     @GetMapping("/api/servers/{serverId}/attachments")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<Page<ListAttachmentRow>> listAttachments(@PathVariable Long serverId) {
-        var rows = service.listAttachments(serverId);
-        return Result.success(new Page<>(rows, rows.size()));
+    public Result<ListAttachmentResponse> listAttachments(@PathVariable Long serverId) {
+        return Result.success(attachmentService.listAttachments(serverId));
     }
 
     @Operation(summary = "查询当前用户的全部附件列表")
     @GetMapping("/api/attachments")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<Page<ListUserAttachmentRow>> listUserAttachments() {
-        var rows = service.listUserAttachments();
-        return Result.success(new Page<>(rows, rows.size()));
+    public Result<ListUserAttachmentResponse> listUserAttachments() {
+        return Result.success(attachmentService.listUserAttachments());
     }
 
     @Operation(summary = "下载当前用户附件的原始内容")
     @GetMapping("/api/attachments/{id}/content")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public ResponseEntity<byte[]> attachmentContent(@PathVariable Long id) {
-        var content = service.currentUserAttachmentContent(id);
+    public ResponseEntity<byte[]> getAttachmentContent(@PathVariable Long id) {
+        var content = attachmentService.getCurrentUserAttachmentContent(id);
         MediaType contentType;
         try {
             contentType = MediaType.parseMediaType(content.contentType());

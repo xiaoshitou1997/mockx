@@ -88,7 +88,7 @@ export function Templates() {
     setLoadFailed(false);
     notify(templateApi.page(query).then((result) => {
       if (sequence !== requestSequence.current) return;
-      setRows(result.rows);
+      setRows(result.items);
       setTotal(result.total);
     }), () => {}, (message) => {
       if (sequence === requestSequence.current) notifyError(message);

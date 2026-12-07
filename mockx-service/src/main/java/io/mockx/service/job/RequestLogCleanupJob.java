@@ -26,7 +26,7 @@ public class RequestLogCleanupJob extends AbstractJob {
     }
 
     @Scheduled(fixedRateString = "${mockx.request-log.cleanup-interval-ms}")
-    public void trigger() {
+    public void cleanupExpiredLogs() {
         execute();
     }
 

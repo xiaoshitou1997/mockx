@@ -76,12 +76,12 @@ class TestListEdges:
         sv = make_server(e2e_api, f"{PREFIX}filt-st-{free_port}", free_port)
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers",
                                    params={"status": "STOPPED", "size": 50}))
-        assert all(s["status"] == "STOPPED" for s in d["rows"])
+        assert all(s["status"] == "STOPPED" for s in d["items"])
         drop_server(e2e_api, sv["id"])
 
     def test_pagination_size_1(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"page": 1, "size": 1}))
-        assert len(d["rows"]) <= 1
+        assert len(d["items"]) <= 1
 
     def test_pagination_page_below_one_rejected(self, e2e_api):
         # 列表载体以约束注解声明分页下界（page>=1）：越界入参在入口即被拒，
@@ -105,7 +105,7 @@ class TestListEdges:
     def test_sort_direction_asc(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers",
                                    params={"size": 10, "sort": "id", "direction": "asc"}))
-        ids = [s["id"] for s in d["rows"]]
+        ids = [s["id"] for s in d["items"]]
         assert ids == sorted(ids)
 
     def test_long_name_and_emoji_accepted(self, e2e_api, free_port):
@@ -123,7 +123,7 @@ class TestLogFilters:
     def test_filter_by_status(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
                                    params={"status": "MATCHED", "size": 3}))
-        assert all(l["status"] == "MATCHED" for l in d["rows"])
+        assert all(l["status"] == "MATCHED" for l in d["items"])
 
     def test_filter_by_endpoint(self, e2e_api, free_port):
         sv = make_server(e2e_api, f"{PREFIX}logf-{free_port}", free_port)
@@ -138,11 +138,11 @@ class TestLogFilters:
         time.sleep(1.5)
         d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests",
                                    params={"endpointId": ep["id"], "size": 10}))
-        recs = d.get("rows") or []
+        recs = d.get("items") or []
         assert recs and all(l.get("endpointId") == ep["id"] for l in recs)
         d2 = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests",
                                     params={"status": "SCENE_MISS", "size": 10}))
-        assert all(l["status"] == "SCENE_MISS" for l in (d2.get("rows") or []))
+        assert all(l["status"] == "SCENE_MISS" for l in (d2.get("items") or []))
 
 
 class TestTemplateManagement:
@@ -156,17 +156,17 @@ class TestTemplateManagement:
                                    json={"name": f"{PREFIX}模板-{free_port}"}))
         tid = d["templateId"]
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"size": 100}))
-        items = lst.get("rows") if isinstance(lst, dict) else lst
+        items = lst.get("items") if isinstance(lst, dict) else lst
         assert any(t["id"] == tid for t in items)
         e2e_api.ok(e2e_api.req("DELETE", f"/api/templates/{tid}"), "delete template")
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"size": 100}))
-        items = lst.get("rows") if isinstance(lst, dict) else lst
+        items = lst.get("items") if isinstance(lst, dict) else lst
         assert not any(t["id"] == tid for t in items)
         drop_server(e2e_api, sv["id"])
 
     def test_import_builtin_template_round_trip(self, e2e_api):
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
-        items = lst.get("rows") if isinstance(lst, dict) else lst
+        items = lst.get("items") if isinstance(lst, dict) else lst
         builtin_id = items[0]["id"]
         exp = e2e_api.ok(e2e_api.req("GET", f"/api/templates/{builtin_id}/export"))
         d = e2e_api.ok(e2e_api.req("POST", "/api/templates/import", json={"template": exp}))

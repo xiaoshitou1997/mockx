@@ -1,8 +1,12 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.llm.ListAttachmentRow;
+import io.mockx.service.response.llm.UploadAttachmentResponse;
+import io.mockx.service.response.llm.ListUserAttachmentResponse;
+import io.mockx.service.response.llm.ListAttachmentResponse;
+import io.mockx.service.response.llm.CreateAttachmentResponse;
+import io.mockx.service.response.llm.ListAttachmentResponseItem;
 import io.mockx.service.request.llm.CreateAttachmentRequest;
-import io.mockx.service.response.llm.ListUserAttachmentRow;
+import io.mockx.service.response.llm.ListUserAttachmentResponseItem;
 import io.mockx.service.entity.AttachmentEntity;
 import io.mockx.service.enums.AttachmentParseStatusEnum;
 import io.mockx.common.error.Asserts;
@@ -64,7 +68,7 @@ public class AttachmentService {
     }
 
     @Transactional
-    public ListAttachmentRow createAttachment(Long serverId, CreateAttachmentRequest request) {
+    public CreateAttachmentResponse createAttachment(Long serverId, CreateAttachmentRequest request) {
         serverService.getWritableOrThrow(serverId);
         AttachmentEntity entity = new AttachmentEntity();
         entity.setUserId(SecurityUtils.currentUserId());
@@ -73,15 +77,15 @@ public class AttachmentService {
         entity.setObjectKey(objectKey(serverId, request.getName()));
         entity.setContentType(request.getContentType());
         entity.setSizeBytes(request.getSizeBytes());
-        return toResponse(attachmentRepository.save(entity));
+        return new CreateAttachmentResponse(toResponse(attachmentRepository.save(entity)));
     }
 
-    public ListAttachmentRow uploadAttachment(Long serverId, MultipartFile file) {
+    public UploadAttachmentResponse uploadAttachment(Long serverId, MultipartFile file) {
         serverService.getWritableOrThrow(serverId);
-        return upload(new AttachmentUploadRequest(serverId, null, null, List.of(file)));
+        return new UploadAttachmentResponse(upload(new AttachmentUploadRequest(serverId, null, null, List.of(file))));
     }
 
-    public List<ListAttachmentRow> uploadConversationAttachments(AttachmentUploadRequest request) {
+    public List<ListAttachmentResponseItem> uploadConversationAttachments(AttachmentUploadRequest request) {
         serverService.getWritableOrThrow(request.serverId());
         return request.files().stream()
                 .map(file -> upload(new AttachmentUploadRequest(request.serverId(), request.conversationId(),
@@ -89,12 +93,12 @@ public class AttachmentService {
                 .collect(Collectors.toList());
     }
 
-    public List<ListAttachmentRow> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
+    public List<ListAttachmentResponseItem> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
                                                               List<MultipartFile> files) {
         return uploadConversationAttachments(new AttachmentUploadRequest(serverId, conversationId, messageId, files));
     }
 
-    private ListAttachmentRow upload(AttachmentUploadRequest request) {
+    private ListAttachmentResponseItem upload(AttachmentUploadRequest request) {
         MultipartFile file = request.files().get(0);
         Asserts.isTrue(file != null && !file.isEmpty() && file.getSize() <= MAX_UPLOAD_BYTES,
                 AttachmentErrorCodeEnum.ATTACHMENT_SIZE_LIMIT);
@@ -146,34 +150,34 @@ public class AttachmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<ListAttachmentRow> listAttachments(Long serverId) {
+    public ListAttachmentResponse listAttachments(Long serverId) {
         serverService.getOrThrow(serverId);
         Long userId = SecurityUtils.currentUserId();
-        return attachmentRepository.findTop200ByServerIdAndUserIdOrderByIdDesc(serverId, userId).stream()
+        return new ListAttachmentResponse(attachmentRepository.findTop200ByServerIdAndUserIdOrderByIdDesc(serverId, userId).stream()
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     @Transactional(readOnly = true)
-    public List<ListUserAttachmentRow> listUserAttachments() {
+    public ListUserAttachmentResponse listUserAttachments() {
         List<AttachmentEntity> attachments = attachmentRepository.findTop200ByUserIdOrderByIdDesc(SecurityUtils.currentUserId());
         Set<Long> serverIds = attachments.stream().map(AttachmentEntity::getServerId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
-        Map<Long, String> serverNames = serverService.namesByIds(serverIds);
-        return attachments.stream()
-                .map(attachment -> new ListUserAttachmentRow(attachment.getId(), attachment.getServerId(),
+        Map<Long, String> serverNames = serverService.resolveNamesByIds(serverIds);
+        return new ListUserAttachmentResponse(attachments.stream()
+                .map(attachment -> new ListUserAttachmentResponseItem(attachment.getId(), attachment.getServerId(),
                         serverNames.get(attachment.getServerId()), attachment.getName(),
                         attachment.getContentType(), attachment.getSizeBytes(), attachment.getParseStatus(),
                         attachment.getCreatedAt(), attachment.getUpdatedAt()))
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     public byte[] readOriginalBytes(AttachmentEntity attachment) {
         return s3CompatibleClient.get(attachment.getObjectKey());
     }
 
-    public AttachmentContent currentUserAttachmentContent(Long id) {
-        AttachmentEntity attachment = currentUserAttachment(id);
+    public AttachmentContent getCurrentUserAttachmentContent(Long id) {
+        AttachmentEntity attachment = getCurrentUserAttachment(id);
         return new AttachmentContent(attachment.getId(), attachment.getName(),
                 attachment.getContentType(), readOriginalBytes(attachment));
     }
@@ -199,7 +203,7 @@ public class AttachmentService {
     }
 
     @Transactional(readOnly = true)
-    public AttachmentEntity currentUserAttachment(Long id) {
+    public AttachmentEntity getCurrentUserAttachment(Long id) {
         AttachmentEntity attachment = Asserts.notNull(attachmentRepository.findById(id).orElse(null),
                 AttachmentErrorCodeEnum.ATTACHMENT_NOT_FOUND);
         Asserts.isTrue(SecurityUtils.currentUserId().equals(attachment.getUserId()),
@@ -207,7 +211,7 @@ public class AttachmentService {
         return attachment;
     }
 
-    private ListAttachmentRow toResponse(AttachmentEntity e) {
-        return new ListAttachmentRow(e.getId(), e.getServerId(), e.getName(), e.getObjectKey(), e.getContentType(), e.getSizeBytes());
+    private ListAttachmentResponseItem toResponse(AttachmentEntity e) {
+        return new ListAttachmentResponseItem(e.getId(), e.getServerId(), e.getName(), e.getObjectKey(), e.getContentType(), e.getSizeBytes());
     }
 }

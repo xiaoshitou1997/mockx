@@ -8,7 +8,7 @@ import io.mockx.common.util.MatchUtils;
 import io.mockx.service.config.RequestLogProperties;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.requestlog.ListRequestLogsRequest;
-import io.mockx.service.response.requestlog.ListRequestLogRow;
+import io.mockx.service.response.requestlog.ListRequestLogResponseItem;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.common.error.ServiceException;
@@ -97,11 +97,11 @@ class RequestLogAuthorizationTest {
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity)));
         when(serverRepository.findAllById(Collections.singletonList(11L))).thenReturn(Collections.emptyList());
 
-        Page<ListRequestLogRow> result = service.page(3L, new ListRequestLogsRequest());
+        Page<ListRequestLogResponseItem> result = service.page(3L, new ListRequestLogsRequest());
 
         verify(workspaceService).requireRead(3L);
-        assertThat(result.rows().get(0).getServerName()).isEqualTo("checkout-mock");
-        assertThat(result.rows().get(0).isServerAvailable()).isFalse();
+        assertThat(result.items().get(0).getServerName()).isEqualTo("checkout-mock");
+        assertThat(result.items().get(0).isServerAvailable()).isFalse();
     }
 
     @Test

@@ -115,25 +115,25 @@ public class CoapProtocolServer extends AbstractProtocolServer {
 
         @Override
         public void handleGET(CoapExchange exchange) {
-            handle(exchange, "GET");
+            dispatch(exchange, "GET");
         }
 
         @Override
         public void handlePOST(CoapExchange exchange) {
-            handle(exchange, "POST");
+            dispatch(exchange, "POST");
         }
 
         @Override
         public void handlePUT(CoapExchange exchange) {
-            handle(exchange, "PUT");
+            dispatch(exchange, "PUT");
         }
 
         @Override
         public void handleDELETE(CoapExchange exchange) {
-            handle(exchange, "DELETE");
+            dispatch(exchange, "DELETE");
         }
 
-        private void handle(CoapExchange exchange, String method) {
+        private void dispatch(CoapExchange exchange, String method) {
         String runId = UUID.randomUUID().toString();
         RequestContext.beginTrace(runId);
         try {

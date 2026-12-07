@@ -1,9 +1,11 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.user.CreateUserResponse;
+import io.mockx.service.response.user.DisableUserResponse;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.user.CreateUserRequest;
 import io.mockx.service.request.user.UpdateUserRequest;
-import io.mockx.service.response.user.ListUserRow;
+import io.mockx.service.response.user.ListUserResponseItem;
 import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.enums.UserStatusEnum;
@@ -110,7 +112,7 @@ class UserServiceTest {
         when(roleRepository.findByName("OPS")).thenReturn(Optional.of(role));
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ListUserRow view = service().create(new CreateUserRequest("bob", "secret123", "Bob", "OPS"));
+        CreateUserResponse view = service().create(new CreateUserRequest("bob", "secret123", "Bob", "OPS"));
 
         assertThat(view.getRole()).isEqualTo("OPS");
         assertThat(view.getUsername()).isEqualTo("bob");
@@ -166,7 +168,7 @@ class UserServiceTest {
     void setStatusRejectsDisablingAdmin() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
 
-        ServiceException ex = catchThrowableOfType(() -> service().setStatus(1L, false), ServiceException.class);
+        ServiceException ex = catchThrowableOfType(() -> service().disable(1L), ServiceException.class);
         assertThat(ex).isNotNull();
 
         assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_CANNOT_DISABLE);
@@ -178,7 +180,7 @@ class UserServiceTest {
         when(userRepository.findById(8L)).thenReturn(Optional.of(user(8L, "USER", UserStatusEnum.ENABLED)));
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ListUserRow view = service().setStatus(8L, false);
+        DisableUserResponse view = service().disable(8L);
 
         assertThat(view.getStatus()).isEqualTo("DISABLED");
         verify(serverManager).stopAllOfUser(8L);

@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import io.mockx.service.enums.AgentModeEnum;
 import io.mockx.service.enums.AgentRunStatusEnum;
-import io.mockx.service.response.llm.AgentRunOperationResponse;
+import io.mockx.service.response.llm.AgentRunOperation;
 
 
 @Data
@@ -36,5 +36,5 @@ public class GetAgentRunResponse {
     @Schema(description = "运行最近更新时间")
     private Instant updatedAt;
     @Schema(description = "本次运行内的工具调用操作列表，按执行顺序排列")
-    private List<AgentRunOperationResponse> operations;
+    private List<AgentRunOperation> operations;
 }

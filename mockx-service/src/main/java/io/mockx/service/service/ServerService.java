@@ -1,6 +1,11 @@
 package io.mockx.service.service;
 
 
+import io.mockx.service.response.server.ImportServerResponse;
+import io.mockx.service.response.server.CloneServerResponse;
+import io.mockx.service.response.server.GetServerResponse;
+import io.mockx.service.response.server.UpdateServerResponse;
+import io.mockx.service.response.server.CreateServerResponse;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.AuditActionEnum;
@@ -23,7 +28,7 @@ import io.mockx.service.response.server.SceneExportResponse;
 import io.mockx.common.web.Page;
 import io.mockx.service.response.server.GetServerConnectionResponse;
 import io.mockx.service.request.server.CreateServerRequest;
-import io.mockx.service.response.server.ListServerRow;
+import io.mockx.service.response.server.ListServerResponseItem;
 import io.mockx.service.request.server.UpdateServerRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -133,7 +138,7 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public Map<Long, String> namesByIds(Collection<Long> ids) {
+    public Map<Long, String> resolveNamesByIds(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -145,7 +150,7 @@ public class ServerService {
     }
 
     @Transactional
-    public ListServerRow create(Long workspaceId, CreateServerRequest request) {
+    public CreateServerResponse create(Long workspaceId, CreateServerRequest request) {
         Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
         long userId = SecurityUtils.currentUserId();
@@ -170,11 +175,11 @@ public class ServerService {
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
         audit(server, AuditActionEnum.CREATE);
-        return toResponse(server);
+        return new CreateServerResponse(toResponse(server));
     }
 
     @Transactional
-    public ListServerRow update(Long id, UpdateServerRequest request) {
+    public UpdateServerResponse update(Long id, UpdateServerRequest request) {
         ServerEntity server = getWritableOrThrow(id);
         boolean running = server.getStatus() == ServerStatusEnum.RUNNING;
         boolean restartRequired = false;
@@ -207,7 +212,7 @@ public class ServerService {
         if (restartRequired) {
             afterCommit(() -> serverManager.restart(server));
         }
-        return toResponse(server);
+        return new UpdateServerResponse(toResponse(server));
     }
 
     private boolean applyTlsChanges(ServerEntity server, UpdateServerRequest request, boolean running) {
@@ -281,13 +286,13 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public ListServerRow get(Long id) {
+    public GetServerResponse get(Long id) {
         ServerEntity server = getOrThrow(id);
-        return toResponse(server);
+        return new GetServerResponse(toResponse(server));
     }
 
     @Transactional(readOnly = true)
-    public GetServerConnectionResponse connectionInfo(Long id) {
+    public GetServerConnectionResponse getConnectionInfo(Long id) {
         ServerEntity server = getOrThrow(id);
         String host = publicHost(server.getHost());
         ProtocolEnum protocol = server.getProtocol();
@@ -297,7 +302,7 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public GetServerHealthResponse health(Long id) {
+    public GetServerHealthResponse getHealth(Long id) {
         ServerEntity server = getOrThrow(id);
         boolean runtimeRunning = serverManager.isRunning(id);
         RuntimeServerStatusEnum runtimeStatus = runtimeRunning ? RuntimeServerStatusEnum.RUNNING : RuntimeServerStatusEnum.STOPPED;
@@ -338,7 +343,7 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListServerRow> page(ServerPageQuery query) {
+    public Page<ListServerResponseItem> page(ServerPageQuery query) {
         Long workspaceId = query.workspaceId();
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
@@ -359,7 +364,7 @@ public class ServerService {
                 StringUtils.trimToNull(query.tag()), SecurityUtils.isAdmin() ? null : workspaceId,
                 StringUtils.trimToNull(query.keyword()), pageable);
         Map<Long, String> userNames = resolveUserNames(result.getContent());
-        List<ListServerRow> views = result.getContent().stream()
+        List<ListServerResponseItem> views = result.getContent().stream()
                 .map(s -> toResponse(s, userNames.get(s.getUserId())))
                 .collect(Collectors.toList());
         return new Page<>(views, result.getTotalElements());
@@ -446,12 +451,12 @@ public class ServerService {
         });
     }
 
-    public ListServerRow toResponse(ServerEntity server) {
+    public ListServerResponseItem toResponse(ServerEntity server) {
         return toResponse(server, null);
     }
 
-    private ListServerRow toResponse(ServerEntity server, String userName) {
-        return new ListServerRow(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
+    private ListServerResponseItem toResponse(ServerEntity server, String userName) {
+        return new ListServerResponseItem(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
                 server.getTags(), server.getProtocol(), server.getHost(), server.getPort(),
                 Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()),
                 server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()),
@@ -459,7 +464,7 @@ public class ServerService {
     }
 
     @Transactional
-    public ListServerRow clone(Long sourceId, String newName) {
+    public CloneServerResponse clone(Long sourceId, String newName) {
         ServerEntity source = getOrThrow(sourceId);
         Long workspaceId = source.getWorkspaceId();
         if (workspaceId != null) {
@@ -486,7 +491,7 @@ public class ServerService {
         serverRepository.save(clone);
         audit(clone, AuditActionEnum.CREATE);
         cloneEndpoints(clone, endpointRepository.findByServerIdOrderByIdDesc(sourceId));
-        return toResponse(clone);
+        return new CloneServerResponse(toResponse(clone));
     }
 
     private void cloneEndpoints(ServerEntity clone, List<EndpointEntity> sourceEndpoints) {
@@ -565,7 +570,7 @@ public class ServerService {
     }
 
     @Transactional
-    public ListServerRow importConfig(Long workspaceId, ExportServerResponse config) {
+    public ImportServerResponse importConfig(Long workspaceId, ExportServerResponse config) {
         Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
         ExportedServerConfig serverConfig = config.getServer();
@@ -590,7 +595,7 @@ public class ServerService {
         audit(server, AuditActionEnum.CREATE);
 
         importEndpoints(server, config.getEndpoints());
-        return toResponse(server);
+        return new ImportServerResponse(toResponse(server));
     }
 
     private void importEndpoints(ServerEntity server, List<EndpointExportResponse> endpoints) {

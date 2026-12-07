@@ -1,6 +1,6 @@
 package io.mockx.service.protocol.websocket;
 
-import io.mockx.service.protocol.TlsSupport;
+import io.mockx.service.protocol.TlsUtils;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.protocol.AbstractProtocolServer;
 import io.netty.bootstrap.ServerBootstrap;
@@ -101,6 +101,6 @@ public class WebSocketProtocolServer extends AbstractProtocolServer {
     }
 
     private SslContext sslContext() throws Exception {
-        return TlsSupport.sslContext(server);
+        return TlsUtils.buildSslContext(server);
     }
 }

@@ -112,7 +112,7 @@ class DashboardServiceTest {
                 .thenReturn(9L);
         when(requestLogRepository.findLatestByEndpointId(20L)).thenReturn(lastRequestAt);
 
-        GetDashboardResponse view = service.endpoint(20L);
+        GetDashboardResponse view = service.getEndpointDashboard(20L);
 
         assertThat(view.getUsers()).isEqualTo(0L);
         assertThat(view.getServers()).isEqualTo(1L);
@@ -130,7 +130,7 @@ class DashboardServiceTest {
     void adminCanViewEndpointDashboard() {
         authenticate(99L, "ADMIN");
 
-        GetDashboardResponse view = service.endpoint(20L);
+        GetDashboardResponse view = service.getEndpointDashboard(20L);
 
         assertThat(view.getServers()).isEqualTo(1L);
         assertThat(view.getEndpoints()).isEqualTo(1L);
@@ -140,7 +140,7 @@ class DashboardServiceTest {
     void otherUserCannotViewEndpointDashboard() {
         authenticate(2L, "USER");
 
-        ServiceException exception = catchThrowableOfType(() -> service.endpoint(20L), ServiceException.class);
+        ServiceException exception = catchThrowableOfType(() -> service.getEndpointDashboard(20L), ServiceException.class);
         assertThat(exception).isNotNull();
 
         assertThat(exception.getErrorCode()).isEqualTo(ServerErrorCodeEnum.SERVER_FORBIDDEN);
@@ -169,7 +169,7 @@ class DashboardServiceTest {
         when(serverRepository.findByUserAndStatus(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.isNull(), any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(Collections.singletonList(workspaceServer)));
 
-        GetDashboardResponse view = service.mine(7L, 24);
+        GetDashboardResponse view = service.getMyDashboard(7L, 24);
 
         verify(workspaceService).requireRead(7L);
         assertThat(view.getServers()).isEqualTo(2L);
@@ -186,7 +186,7 @@ class DashboardServiceTest {
     void mineRequiresWorkspaceContext() {
         authenticate(2L, "USER");
 
-        ServiceException exception = catchThrowableOfType(() -> service.mine(null, 168), ServiceException.class);
+        ServiceException exception = catchThrowableOfType(() -> service.getMyDashboard(null, 168), ServiceException.class);
         assertThat(exception).isNotNull();
 
         assertThat(exception.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
@@ -207,7 +207,7 @@ class DashboardServiceTest {
                 .thenReturn(Collections.emptyList());
         when(serverRepository.findAllNames(any(org.springframework.data.domain.Pageable.class))).thenReturn(Collections.emptyList());
 
-        GetDashboardResponse view = service.admin(168);
+        GetDashboardResponse view = service.getAdminDashboard(168);
 
         assertThat(view.getUsers()).isEqualTo(12L);
         assertThat(view.getServers()).isEqualTo(9L);

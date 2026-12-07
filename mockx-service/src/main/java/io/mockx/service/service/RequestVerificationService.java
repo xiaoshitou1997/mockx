@@ -30,7 +30,7 @@ public class RequestVerificationService {
     private static final int MAX_CANDIDATES = 5000;
 
     @Transactional(readOnly = true)
-    public VerifyServerRequestsResponse verify(long serverId, VerifyServerRequestsRequest request) {
+    public VerifyServerRequestsResponse verifyRequest(long serverId, VerifyServerRequestsRequest request) {
         serverService.getOrThrow(serverId);
         Pageable limit = PageRequest.of(0, MAX_CANDIDATES);
         List<RequestLogEntity> candidates;

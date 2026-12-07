@@ -49,7 +49,7 @@ def wait_status(api, sid, want, tries=30, delay=0.5):
 
 def list_items(api, **params):
     d = api.ok(api.req("GET", "/api/servers", params=params or None), "list servers")
-    items = d.get("rows") if isinstance(d, dict) else d
+    items = d.get("items") if isinstance(d, dict) else d
     return items or []
 
 

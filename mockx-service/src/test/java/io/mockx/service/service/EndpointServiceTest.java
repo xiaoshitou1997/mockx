@@ -1,4 +1,7 @@
 package io.mockx.service.service;
+import io.mockx.service.response.endpoint.CreateEndpointResponse;
+import io.mockx.service.response.script.ListScriptLanguagesResponse;
+import io.mockx.service.response.endpoint.ListEndpointResponse;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -9,7 +12,7 @@ import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
-import io.mockx.service.response.endpoint.ListEndpointRow;
+import io.mockx.service.response.endpoint.ListEndpointResponseItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.common.error.ServiceException;
@@ -93,7 +96,7 @@ class EndpointServiceTest {
             EndpointEntity e = inv.getArgument(0); e.setId(4L); return e;
         });
 
-        ListEndpointRow view = service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a")));
+        CreateEndpointResponse view = service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a")));
 
         assertThat(view.getId()).isEqualTo(4L);
         assertThat(view.getResponseMode()).isEqualTo(ResponseModeEnum.SCENE);
@@ -133,7 +136,7 @@ class EndpointServiceTest {
         ServerEntity server = httpServer();
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
-        when(scriptEngineService.supportedLanguages()).thenReturn(Collections.singletonList("js"));
+        when(scriptEngineService.listSupportedLanguages()).thenReturn(new ListScriptLanguagesResponse(Collections.singletonList("js")));
 
         CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "x");
         ServiceException e = catchThrowableOfType(() -> service().create(1L, r), ServiceException.class);
@@ -146,11 +149,11 @@ class EndpointServiceTest {
         ServerEntity server = httpServer();
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
-        when(scriptEngineService.supportedLanguages()).thenReturn(Arrays.asList("js", "python"));
+        when(scriptEngineService.listSupportedLanguages()).thenReturn(new ListScriptLanguagesResponse(Arrays.asList("js", "python")));
         when(endpointRepository.save(any(EndpointEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "print(1)");
-        ListEndpointRow view = service().create(1L, r);
+        CreateEndpointResponse view = service().create(1L, r);
 
         assertThat(view.getScriptLanguage()).isEqualTo("python");
         assertThat(view.getScriptContent()).isEqualTo("print(1)");
@@ -172,10 +175,10 @@ class EndpointServiceTest {
         e.setResponseMode(ResponseModeEnum.SCENE);
         when(endpointRepository.findTop200ByServerIdOrderByIdDesc(1L)).thenReturn(Collections.singletonList(e));
 
-        List<ListEndpointRow> views = service().listByServer(1L);
+        ListEndpointResponse views = service().listByServer(1L);
 
-        assertThat(views.size()).isEqualTo(1);
-        assertThat(views.get(0).getName()).isEqualTo("ep");
+        assertThat(views.getItems().size()).isEqualTo(1);
+        assertThat(views.getItems().get(0).getName()).isEqualTo("ep");
     }
 
     @Test

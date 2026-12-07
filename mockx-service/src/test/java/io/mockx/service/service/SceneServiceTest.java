@@ -1,4 +1,5 @@
 package io.mockx.service.service;
+import io.mockx.service.response.scene.CreateSceneResponse;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -11,7 +12,7 @@ import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.request.scene.CreateSceneRequest;
-import io.mockx.service.response.scene.ListSceneRow;
+import io.mockx.service.response.scene.ListSceneResponseItem;
 import io.mockx.common.web.Page;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.entity.SceneEntity;
@@ -100,7 +101,7 @@ class SceneServiceTest {
 
         CreateSceneRequest request = new CreateSceneRequest();
         request.setName("sc"); request.setCondition(mapOf("env", "dev")); request.setResponsePayload(mapOf("payload", "x"));
-        ListSceneRow view = service().create(1L, request);
+        CreateSceneResponse view = service().create(1L, request);
 
         assertThat(view.getId()).isEqualTo(5L);
         assertThat(view.getName()).isEqualTo("sc");
@@ -155,7 +156,7 @@ class SceneServiceTest {
 
         CreateSceneRequest req = new CreateSceneRequest();
         req.setName("ok"); req.setCondition(mapOf("body", mapOf("name", "alice"))); req.setResponsePayload(mapOf("payload", 1));
-        ListSceneRow view = service().create(1L, req);
+        CreateSceneResponse view = service().create(1L, req);
         assertThat(view.getName()).isEqualTo("ok");
         verify(serverManager).apply(server);
     }
@@ -215,9 +216,9 @@ class SceneServiceTest {
         when(sceneRepository.findByEndpointId(1L, pageable))
                 .thenReturn(new PageImpl<>(Collections.singletonList(scene), pageable, 1));
 
-        Page<ListSceneRow> result = service().pageByEndpoint(1L, 1, 10);
+        Page<ListSceneResponseItem> result = service().pageByEndpoint(1L, 1, 10);
 
-        assertThat(result.rows().get(0).getPriority()).isEqualTo(50);
+        assertThat(result.items().get(0).getPriority()).isEqualTo(50);
         verify(sceneRepository).findByEndpointId(1L, pageable);
     }
 

@@ -1,8 +1,9 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.permission.GetNavigationEntryResponse;
-import io.mockx.service.response.permission.GetPermissionTreeResponse;
+import io.mockx.service.response.permission.ListNavigationResponse;
+import io.mockx.service.response.permission.NavigationEntry;
 import io.mockx.service.response.permission.PermissionNode;
+import io.mockx.service.response.permission.GetPermissionTreeResponse;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.enums.PermissionNodeTypeEnum;
 import io.mockx.service.repository.PermissionRepository;
@@ -31,7 +32,7 @@ public class PermissionTreeService {
     }
 
     @Transactional(readOnly = true)
-    public GetPermissionTreeResponse tree() {
+    public GetPermissionTreeResponse getTree() {
         List<PermissionEntity> points = permissionRepository.findAllByOrderBySortOrderAscIdAsc(PageRequest.of(0, PermissionRepository.MAX_PERMISSION_COUNT));
         Map<String, List<PermissionEntity>> byParent = new LinkedHashMap<>();
         for (PermissionEntity point : points) {
@@ -44,19 +45,19 @@ public class PermissionTreeService {
     }
 
     @Transactional(readOnly = true)
-    public List<GetNavigationEntryResponse> navigation() {
-        return navigation(SecurityUtils.current().getRole());
+    public ListNavigationResponse listNavigation() {
+        return new ListNavigationResponse(listNavigation(SecurityUtils.current().getRole()));
     }
 
     @Transactional(readOnly = true)
-    public List<GetNavigationEntryResponse> navigation(String roleName) {
+    public List<NavigationEntry> listNavigation(String roleName) {
         Set<String> granted = permissionResolver.resolveGlobal(roleName);
         List<PermissionEntity> points = permissionRepository.findAllByOrderBySortOrderAscIdAsc(PageRequest.of(0, PermissionRepository.MAX_PERMISSION_COUNT));
         Map<String, List<PermissionEntity>> byParent = new LinkedHashMap<>();
         for (PermissionEntity point : points) {
             byParent.computeIfAbsent(point.getParentCode(), key -> new ArrayList<>()).add(point);
         }
-        List<GetNavigationEntryResponse> entries = new ArrayList<>();
+        List<NavigationEntry> entries = new ArrayList<>();
         for (PermissionEntity directory : byParent.getOrDefault(null, List.of())) {
             for (PermissionEntity page : byParent.getOrDefault(directory.getCode(), List.of())) {
                 if (page.getNodeType() != PermissionNodeTypeEnum.PAGE
@@ -66,7 +67,7 @@ public class PermissionTreeService {
                 if (!granted.contains(page.getCode())) {
                     continue;
                 }
-                entries.add(new GetNavigationEntryResponse(page.getCode(), page.getRoutePath(),
+                entries.add(new NavigationEntry(page.getCode(), page.getRoutePath(),
                         page.getLabelKey(), page.getIconKey()));
             }
         }

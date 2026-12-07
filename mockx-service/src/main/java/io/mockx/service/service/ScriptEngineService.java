@@ -1,5 +1,6 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.script.ListScriptLanguagesResponse;
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.web.RequestContext;
 import io.mockx.service.cache.ServerCache;
@@ -65,7 +66,7 @@ public class ScriptEngineService {
         this.engineFactories = new ArrayList<>(new ScriptEngineManager().getEngineFactories());
     }
 
-    public List<String> supportedLanguages() {
+    public ListScriptLanguagesResponse listSupportedLanguages() {
         List<String> languages = new ArrayList<>();
         for (ScriptEngineFactory factory : engineFactories) {
             for (String name : factory.getNames()) {
@@ -75,20 +76,20 @@ public class ScriptEngineService {
             }
         }
         Collections.sort(languages);
-        return languages;
+        return new ListScriptLanguagesResponse(languages);
     }
 
-    public Map<String, Object> execute(String language, String script, String protocol,
+    public Map<String, Object> executeScript(String language, String script, String protocol,
                                        Map<String, Object> requestPayload) {
-        return execute(new ScriptExecutionRequest(language, script, protocol, requestPayload, null));
+        return executeScript(new ScriptExecutionRequest(language, script, protocol, requestPayload, null));
     }
 
-    public Map<String, Object> execute(String language, String script, String protocol,
+    public Map<String, Object> executeScript(String language, String script, String protocol,
                                        Map<String, Object> requestPayload, Long serverId) {
-        return execute(new ScriptExecutionRequest(language, script, protocol, requestPayload, serverId));
+        return executeScript(new ScriptExecutionRequest(language, script, protocol, requestPayload, serverId));
     }
 
-    public Map<String, Object> execute(ScriptExecutionRequest request) {
+    public Map<String, Object> executeScript(ScriptExecutionRequest request) {
         Map<String, String> context = RequestContext.capture();
         Future<Map<String, Object>> task = executor.submit(() -> {
             RequestContext.restore(context);

@@ -43,7 +43,7 @@ export function ServerDetail() {
       Promise.all([serverApi.get(id), endpointApi.page(id, endpointQuery), serverApi.dashboard(id), serverApi.connection(id), serverApi.health(id)]).then(([s, e, metrics, connectionInfo, healthInfo]) => {
         if (sequence !== requestSequence.current) return;
         setServer(s);
-        setEnds(e.rows);
+        setEnds(e.items);
         setEndpointTotal(e.total);
         setServerMetrics(metrics);
         setConnection(connectionInfo);
@@ -307,7 +307,7 @@ export function EndpointDetail() {
       if (sequence !== requestSequence.current) return;
       setEndpoint(loadedEndpoint);
       setServer(loadedServer);
-       setScenes(loadedScenes.rows);
+       setScenes(loadedScenes.items);
        setSceneTotal(loadedScenes.total);
       setMetrics(loadedMetrics);
     }),

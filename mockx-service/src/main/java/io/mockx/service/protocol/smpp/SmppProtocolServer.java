@@ -2,7 +2,7 @@ package io.mockx.service.protocol.smpp;
 
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.protocol.AbstractProtocolServer;
-import io.mockx.service.protocol.TlsSupport;
+import io.mockx.service.protocol.TlsUtils;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelOption;
@@ -40,7 +40,7 @@ public class SmppProtocolServer extends AbstractProtocolServer {
 
     @Override
     public void start() throws Exception {
-        SslContext sslContext = TlsSupport.sslContext(server);
+        SslContext sslContext = TlsUtils.buildSslContext(server);
         boss = new NioEventLoopGroup(1);
         worker = new NioEventLoopGroup();
         try {

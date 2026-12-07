@@ -38,7 +38,7 @@ def uid_of(admin_api, username):
     import time as _t
     for _ in range(10):
         d = admin_api.ok(admin_api.req("GET", "/api/users", params={"size": 100, "page": 1}))
-        recs = d.get("rows") or []
+        recs = d.get("items") or []
         hit = next((u["id"] for u in recs if u["username"] == username), None)
         if hit:
             return hit
@@ -48,7 +48,7 @@ def uid_of(admin_api, username):
             for pg in range(1, pages + 1):
                 dd = admin_api.ok(admin_api.req("GET", "/api/users",
                                                 params={"size": 100, "page": pg}))
-                hit = next((u["id"] for u in dd.get("rows") or []
+                hit = next((u["id"] for u in dd.get("items") or []
                             if u["username"] == username), None)
                 if hit:
                     return hit
@@ -228,7 +228,7 @@ class TestRequestVerificationAndRecording:
         for _ in range(20):
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
-            recs = d.get("rows") or []
+            recs = d.get("items") or []
             if recs:
                 log = recs[0]
                 break
@@ -256,7 +256,7 @@ class TestRequestVerificationAndRecording:
         assert r1.status_code == 200
         time.sleep(1.5)
         logs = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
-        log = (logs.get("rows") or [])[0]
+        log = (logs.get("items") or [])[0]
         d = e2e_api.ok(e2e_api.req(
             "POST", f"/api/servers/{sv['id']}/requests/{log['id']}/record"))
         assert d["endpointId"] == ep["id"]
@@ -264,7 +264,7 @@ class TestRequestVerificationAndRecording:
         # 新场景已存在（scenes/page 返回分页结构）
         scs = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes/page",
                                      params={"page": 1, "size": 10}))
-        names = [s["name"] for s in (scs.get("rows") or [])]
+        names = [s["name"] for s in (scs.get("items") or [])]
         assert any(n.startswith("recorded-") for n in names)
 
     def test_record_all_counts(self, e2e_api, free_port):
@@ -288,8 +288,8 @@ class TestRequestVerificationAndRecording:
         assert st["maximumPageSize"] > 0
         lst = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
                                      params={"page": 1, "size": 5}))
-        assert "rows" in lst and lst["rows"]
-        det = e2e_api.ok(e2e_api.req("GET", f"/api/request-logs/{lst['rows'][0]['id']}"))
+        assert "items" in lst and lst["items"]
+        det = e2e_api.ok(e2e_api.req("GET", f"/api/request-logs/{lst['items'][0]['id']}"))
         assert det["traceId"]
 
 
@@ -340,7 +340,7 @@ class TestWorkspaceCollaboration:
             # VIEWER 只读可列表；启动被拒
             lst = rq.get(f"{API_BASE}/api/servers", headers=vh, timeout=10)
             assert lst.status_code == 200
-            assert any(s["id"] == sv["id"] for s in lst.json()["data"]["rows"])
+            assert any(s["id"] == sv["id"] for s in lst.json()["data"]["items"])
             st = rq.post(f"{API_BASE}/api/servers/{sv['id']}/start", headers=vh, timeout=10)
             assert st.status_code == 403
             # EDITOR 可启动
@@ -442,7 +442,7 @@ class TestQuickWins:
         2026-09 裁决后 admin 兼具普通用户身份（含 SERVER_CREATE），被拒断言改用 e2e（USER）。"""
         # 找 USER 角色与 e2e 用户
         roles = admin_api.ok(admin_api.req("GET", "/api/roles"))
-        role_list = roles if isinstance(roles, list) else roles.get("rows", [])
+        role_list = roles if isinstance(roles, list) else roles.get("items", [])
         user_role = next(r for r in role_list if str(r.get("name", "")).upper() == "USER")
         perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"))
         all_ids = [p["id"] if isinstance(p, dict) else p for p in perms] \

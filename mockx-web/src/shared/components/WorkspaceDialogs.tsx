@@ -143,12 +143,12 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
       setName(workspace.name);
       setDeleteConfirm("");
       setTransferUser("");
-      workspaceApi.members(workspace.id).then(setMembers).catch(() => setMembers([]));
+      workspaceApi.members(workspace.id).then((page) => setMembers(page.items)).catch(() => setMembers([]));
     }
   }, [open, workspace]);
 
   if (!workspace) return null;
-  const reloadMembers = () => workspaceApi.members(workspace.id).then(setMembers);
+  const reloadMembers = () => workspaceApi.members(workspace.id).then((page) => setMembers(page.items));
   const changeRole = (userId: number, role: WorkspaceMemberRole) => {
     notify(workspaceApi.updateMemberRole(workspace.id, userId, role).then(() => {
       notifySuccess(t("Role updated."));

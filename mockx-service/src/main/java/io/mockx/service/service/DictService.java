@@ -2,7 +2,8 @@ package io.mockx.service.service;
 
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.Localizable;
-import io.mockx.service.response.dict.DictItem;
+import io.mockx.common.i18n.GetDictResponse;
+import io.mockx.common.i18n.Option;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.service.enums.AvpTypeEnum;
@@ -52,16 +53,13 @@ public class DictService {
         this.messageSource = messageSource;
     }
 
-    public List<String> domains() {
-        return List.copyOf(DOMAINS.keySet());
-    }
-
-    public List<DictItem> values(String domain) {
+    public GetDictResponse render(String domain) {
         Class<? extends Enum<?>> type = Asserts.notNull(DOMAINS.get(domain), DictErrorCodeEnum.DICT_NOT_FOUND);
         Locale locale = LocaleContextHolder.getLocale();
-        return Arrays.stream(type.getEnumConstants())
-                .map(value -> new DictItem(value.name(), label(value, locale)))
+        List<Option> options = Arrays.stream(type.getEnumConstants())
+                .map(value -> new Option(value.name(), label(value, locale)))
                 .toList();
+        return new GetDictResponse(options);
     }
 
     private String label(Enum<?> value, Locale locale) {

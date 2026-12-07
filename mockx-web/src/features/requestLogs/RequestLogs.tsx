@@ -77,7 +77,7 @@ export function RequestLogs() {
     requestLogApi.page({ page, size, ...filters, serverId: filters.serverId || undefined, from: toInstant(filters.from), to: toInstant(filters.to) })
       .then((result) => {
         if (sequence !== requestSequence.current) return;
-        setLogs(result.rows);
+        setLogs(result.items);
         setTotal(result.total);
       })
       .catch((error) => {
@@ -96,7 +96,7 @@ export function RequestLogs() {
     return () => window.clearTimeout(timer);
   }, [filters]);
   useEffect(() => {
-    serverApi.page({ page: 1, size: 100 }).then((result) => setServers(result.rows)).catch(() => setServers([]));
+    serverApi.page({ page: 1, size: 100 }).then((result) => setServers(result.items)).catch(() => setServers([]));
     requestLogApi.settings().then((value) => setRetention(value.retentionHours)).catch(() => {});
   }, [workspace?.id]);
 

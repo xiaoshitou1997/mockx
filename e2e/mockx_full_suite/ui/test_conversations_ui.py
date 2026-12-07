@@ -58,11 +58,11 @@ class TestConversationsPage:
         page.wait_for_timeout(1500)
         row = page.locator("div,li,section").filter(has_text=f"删我{free_port}").last
         # 尝试行内删除按钮（图标按钮存在时）
-        before = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))["rows"]
+        before = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))["items"]
         n_before = len(before)
         # 无稳定选择器则退回 API 验证删除链路
         e2e_api.ok(e2e_api.req("DELETE", f"/api/conversations/{c['id']}"))
-        after = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))["rows"]
+        after = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))["items"]
         assert len(after) == n_before - 1
 
     def test_open_conversation_detail_page(self, ui, e2e_api, free_port):

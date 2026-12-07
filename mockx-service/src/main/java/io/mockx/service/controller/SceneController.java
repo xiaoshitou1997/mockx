@@ -1,11 +1,12 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.response.scene.ListSceneResponse;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.scene.CreateSceneRequest;
 import io.mockx.service.response.scene.CreateSceneResponse;
 import io.mockx.service.response.scene.GetSceneResponse;
-import io.mockx.service.response.scene.ListSceneRow;
+import io.mockx.service.response.scene.ListSceneResponseItem;
 import io.mockx.service.request.scene.UpdateSceneRequest;
 import io.mockx.service.response.scene.UpdateSceneResponse;
 import io.mockx.service.service.SceneService;
@@ -42,21 +43,20 @@ public class SceneController {
     @PreAuthorize("hasAuthority('scene:page:create')")
     public Result<CreateSceneResponse> create(@PathVariable Long endpointId,
                                       @Valid @RequestBody CreateSceneRequest request) {
-        return Result.success(new CreateSceneResponse(sceneService.create(endpointId, request)));
+        return Result.success(sceneService.create(endpointId, request));
     }
 
     @Operation(summary = "查询 Endpoint 下的全部 Scene")
     @GetMapping("/api/endpoints/{endpointId}/scenes")
     @PreAuthorize("hasAuthority('scene:page')")
-    public Result<Page<ListSceneRow>> list(@PathVariable Long endpointId) {
-        var rows = sceneService.listByEndpoint(endpointId);
-        return Result.success(new Page<>(rows, rows.size()));
+    public Result<ListSceneResponse> list(@PathVariable Long endpointId) {
+        return Result.success(sceneService.listByEndpoint(endpointId));
     }
 
     @Operation(summary = "分页查询 Endpoint 下的 Scene")
     @GetMapping("/api/endpoints/{endpointId}/scenes/page")
     @PreAuthorize("hasAuthority('scene:page')")
-    public Result<Page<ListSceneRow>> page(@PathVariable Long endpointId,
+    public Result<Page<ListSceneResponseItem>> page(@PathVariable Long endpointId,
                                                    @Valid @ModelAttribute ListScenesRequest request) {
         return Result.success(sceneService.pageByEndpoint(endpointId, request.getPage(), request.getSize()));
     }
@@ -65,14 +65,14 @@ public class SceneController {
     @GetMapping("/api/scenes/{id}")
     @PreAuthorize("hasAuthority('scene:page')")
     public Result<GetSceneResponse> get(@PathVariable Long id) {
-        return Result.success(new GetSceneResponse(sceneService.get(id)));
+        return Result.success(sceneService.get(id));
     }
 
     @Operation(summary = "更新 Scene")
     @PutMapping("/api/scenes/{id}")
     @PreAuthorize("hasAuthority('scene:page:update')")
     public Result<UpdateSceneResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateSceneRequest request) {
-        return Result.success(new UpdateSceneResponse(sceneService.update(id, request)));
+        return Result.success(sceneService.update(id, request));
     }
 
     @Operation(summary = "删除 Scene")

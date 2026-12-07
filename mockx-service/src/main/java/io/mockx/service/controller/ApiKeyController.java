@@ -1,10 +1,9 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.response.apikey.ListApiKeyResponse;
 import io.mockx.common.web.Result;
-import io.mockx.common.web.Page;
 
 import io.mockx.service.response.apikey.CreateApiKeyResponse;
-import io.mockx.service.response.apikey.ListApiKeyRow;
 import io.mockx.service.request.apikey.CreateApiKeyRequest;
 import io.mockx.service.service.ApiKeyService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,9 +40,8 @@ public class ApiKeyController {
     @Operation(summary = "分页查询当前用户的 API Key 列表")
     @GetMapping
     @PreAuthorize("hasAuthority('api_key:list')")
-    public Result<Page<ListApiKeyRow>> list() {
-        var rows = apiKeyService.list();
-        return Result.success(new Page<>(rows, rows.size()));
+    public Result<ListApiKeyResponse> list() {
+        return Result.success(apiKeyService.list());
     }
 
     @Operation(summary = "吊销指定的 API Key")

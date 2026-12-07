@@ -82,7 +82,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse admin(int requestedRangeHours) {
+    public GetDashboardResponse getAdminDashboard(int requestedRangeHours) {
         Asserts.isTrue(SecurityUtils.isAdmin(), AdminErrorCodeEnum.DASHBOARD_FORBIDDEN);
         int rangeHours = normalizeRange(requestedRangeHours);
         Instant rangeStart = rangeStart(rangeHours);
@@ -95,7 +95,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse mine(Long workspaceId, int requestedRangeHours) {
+    public GetDashboardResponse getMyDashboard(Long workspaceId, int requestedRangeHours) {
         Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireRead(workspaceId);
         int rangeHours = normalizeRange(requestedRangeHours);
@@ -122,7 +122,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse server(Long serverId) {
+    public GetDashboardResponse getServerDashboard(Long serverId) {
         ServerEntity server = serverService.getOrThrow(serverId);
         long requests = requestLogRepository.countByServerId(serverId);
         long matched = requestLogRepository.countByServerIdAndStatus(serverId, RequestLogStatusEnum.MATCHED);
@@ -132,7 +132,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse endpoint(Long endpointId) {
+    public GetDashboardResponse getEndpointDashboard(Long endpointId) {
         EndpointEntity endpoint = Asserts.notNull(endpointRepository.findById(endpointId).orElse(null),
                 EndpointErrorCodeEnum.ENDPOINT_NOT_FOUND);
         ServerEntity server = serverService.getOrThrow(endpoint.getServerId());

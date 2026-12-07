@@ -49,7 +49,7 @@ export function Users() {
     const sequence = ++requestSequence.current;
     notify(userApi.page(query), (d) => {
       if (sequence !== requestSequence.current) return;
-      setRows(d.rows);
+      setRows(d.items);
       setTotal(d.total);
     }, (message) => {
       if (sequence === requestSequence.current) notifyError(message);
@@ -67,7 +67,7 @@ export function Users() {
     return () => window.clearTimeout(timer);
   }, [search]);
   // RBAC：角色列表供创建/编辑用户时分配（系统内置 + 自定义角色）
-  useEffect(() => { roleApi.list().then((d) => setRoles(d.rows)).catch(() => setRoles([])); }, []);
+  useEffect(() => { roleApi.list().then((d) => setRoles(d.items)).catch(() => setRoles([])); }, []);
   const save = () =>
     notify((form.id
       ? userApi.update(form.id, { name: form.name, role: form.role })

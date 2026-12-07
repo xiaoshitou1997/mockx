@@ -1,10 +1,11 @@
 package io.mockx.service.response.auth;
 
-import io.mockx.service.response.permission.GetNavigationEntryResponse;
+import io.mockx.service.response.permission.NavigationEntry;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.ToString;
+
 
 import java.util.List;
 
@@ -28,5 +29,5 @@ public class LoginResponse {
     private List<String> permissions;
 
     @Schema(description = "该角色可见的导航入口列表")
-    private List<GetNavigationEntryResponse> navigation;
+    private List<NavigationEntry> navigation;
 }

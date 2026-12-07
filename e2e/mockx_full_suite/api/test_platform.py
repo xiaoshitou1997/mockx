@@ -15,7 +15,7 @@ def rand(n=6):
 
 def records(d):
     if isinstance(d, dict):
-        for k in ("rows", "records", "items", "content", "list"):
+        for k in ("items", "records", "content", "list"):
             if k in d:
                 return d[k] or []
         return []
@@ -33,10 +33,10 @@ class TestWorkspace:
         wid = ws["id"] if isinstance(ws, dict) else ws
         e2e_api.ok(e2e_api.req("PUT", f"/api/workspaces/{wid}",
                                json={"name": name + "-r"}), "rename")
-        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["rows"]
+        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["items"]
         assert any(x["id"] == wid for x in items)
         e2e_api.ok(e2e_api.req("DELETE", f"/api/workspaces/{wid}"), "delete ws")
-        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["rows"]
+        items = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"))["items"]
         assert not any(x["id"] == wid for x in items)
 
     def test_create_workspace_missing_name_rejected(self, e2e_api):
@@ -140,7 +140,7 @@ class TestUserManagement:
 class TestDict:
     def test_dict_returns_value_set_with_localized_label(self, e2e_api):
         # 枚举字典端点是筛选下拉取值全集的唯一来源：value 为契约标识，label 按请求 locale 渲染
-        items = e2e_api.ok(e2e_api.req("GET", "/api/dicts/protocol"), "dict protocol")
+        items = e2e_api.ok(e2e_api.req("GET", "/api/dicts/protocol"), "dict protocol")["options"]
         values = [item["value"] for item in items]
         assert "HTTP" in values and "WEBSOCKET" in values, values
         assert all(item.get("label") for item in items), items
@@ -152,7 +152,7 @@ class TestDict:
 
 class TestRoles:
     def test_admin_lists_roles_and_permissions(self, admin_api):
-        d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["rows"]
+        d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["items"]
         assert len(records(d) if isinstance(d, list) is False else d) >= 2
         perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"), "permissions")
         assert perms  # 非空
@@ -189,7 +189,7 @@ class TestApiKey:
         d = e2e_api.ok(e2e_api.req("POST", "/api/api-keys", json={"name": f"{PREFIX}key-{rand()}"}))
         kid = d["id"]
         assert d.get("key", "").startswith("mk_"), "plaintext key shown once"
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/api-keys"))["rows"]
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/api-keys"))["items"]
         assert any(x["id"] == kid for x in lst)
         assert all(not x.get("key") for x in lst), "list must not leak keys"
         # 删除是软删除：仍 200，但 active 状态不再可用（列表仍可见）

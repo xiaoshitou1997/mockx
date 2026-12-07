@@ -1,5 +1,6 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.requestlog.GetRequestLogResponse;
 import org.apache.commons.lang3.StringUtils;
 import io.mockx.service.config.RequestLogProperties;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
@@ -7,7 +8,7 @@ import io.mockx.common.util.PageUtils;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.requestlog.ListRequestLogsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
-import io.mockx.service.response.requestlog.ListRequestLogRow;
+import io.mockx.service.response.requestlog.ListRequestLogResponseItem;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -86,7 +87,7 @@ public class RequestLogService implements RequestLogSink {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListRequestLogRow> pageByServer(RequestLogPageQuery query) {
+    public Page<ListRequestLogResponseItem> pageByServer(RequestLogPageQuery query) {
         if (serverService != null) {
             serverService.getOrThrow(query.serverId());
         }
@@ -98,12 +99,12 @@ public class RequestLogService implements RequestLogSink {
                         ? requestLogRepository.findByServerIdAndStatusOrderByCreatedAtDesc(query.serverId(),
                                 query.status(), pageable)
                         : requestLogRepository.findByServerIdOrderByCreatedAtDesc(query.serverId(), pageable);
-        List<ListRequestLogRow> rows = toRows(result.getContent());
+        List<ListRequestLogResponseItem> rows = toRows(result.getContent());
         return new Page<>(rows, result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
-    public Page<ListRequestLogRow> page(Long workspaceId, ListRequestLogsRequest query) {
+    public Page<ListRequestLogResponseItem> page(Long workspaceId, ListRequestLogsRequest query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         PageRequest pageable = PageUtils.of(query.getPage(), query.getSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
@@ -148,37 +149,37 @@ public class RequestLogService implements RequestLogSink {
     }
 
     @Transactional(readOnly = true)
-    public ListRequestLogRow getInWorkspace(Long workspaceId, long id) {
+    public GetRequestLogResponse getInWorkspace(Long workspaceId, long id) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(scopedWorkspaceId == null || Objects.equals(scopedWorkspaceId, entity.getWorkspaceId()),
                 RequestLogErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
-        return toResponse(entity, serverAvailable(entity.getServerId()));
+        return new GetRequestLogResponse(toResponse(entity, isServerAvailable(entity.getServerId())));
     }
 
     @Transactional(readOnly = true)
-    public ListRequestLogRow getForServer(long serverId, long id) {
+    public GetRequestLogResponse getForServer(long serverId, long id) {
         if (serverService != null) {
             serverService.getOrThrow(serverId);
         }
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(Objects.equals(serverId, entity.getServerId()), RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
-        return toResponse(entity, true);
+        return new GetRequestLogResponse(toResponse(entity, true));
     }
 
-    public GetRequestLogSettingsResponse settings() {
+    public GetRequestLogSettingsResponse getSettings() {
         return new GetRequestLogSettingsResponse(requestLogProperties.getRetentionHours(), MAXIMUM_PAGE_SIZE);
     }
 
     @Transactional(readOnly = true)
-    public ListRequestLogRow find(long id) {
+    public ListRequestLogResponseItem find(long id) {
         return requestLogRepository.findById(id)
-                .map(entity -> toResponse(entity, serverAvailable(entity.getServerId())))
+                .map(entity -> toResponse(entity, isServerAvailable(entity.getServerId())))
                 .orElse(null);
     }
 
     @Transactional(readOnly = true)
-    public List<ListRequestLogRow> recent(long serverId, int limit) {
+    public List<ListRequestLogResponseItem> listRecent(long serverId, int limit) {
         if (serverService != null) {
             serverService.getOrThrow(serverId);
         }
@@ -189,8 +190,8 @@ public class RequestLogService implements RequestLogSink {
                 .stream().map(entity -> toResponse(entity, true)).collect(Collectors.toList());
     }
 
-    private ListRequestLogRow toResponse(RequestLogEntity entity, boolean serverAvailable) {
-        return new ListRequestLogRow(entity.getId(), entity.getTraceId(), entity.getServerId(),
+    private ListRequestLogResponseItem toResponse(RequestLogEntity entity, boolean serverAvailable) {
+        return new ListRequestLogResponseItem(entity.getId(), entity.getTraceId(), entity.getServerId(),
                 entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(),
                 entity.getSceneId(), entity.getSceneName(), serverAvailable, entity.getProtocol().name(),
                 entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(),
@@ -263,7 +264,7 @@ public class RequestLogService implements RequestLogSink {
                 RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
-    private List<ListRequestLogRow> toRows(List<RequestLogEntity> entities) {
+    private List<ListRequestLogResponseItem> toRows(List<RequestLogEntity> entities) {
         Set<Long> availableServerIds = new HashSet<>();
         if (serverRepository != null) {
             List<Long> serverIds = entities.stream().map(RequestLogEntity::getServerId)
@@ -275,7 +276,7 @@ public class RequestLogService implements RequestLogSink {
                 .collect(Collectors.toList());
     }
 
-    private boolean serverAvailable(Long serverId) {
+    private boolean isServerAvailable(Long serverId) {
         return serverRepository == null || serverRepository.existsById(serverId);
     }
 
@@ -289,7 +290,7 @@ public class RequestLogService implements RequestLogSink {
         }
         Map<String, Object> result = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : payload.entrySet()) {
-            result.put(entry.getKey(), sensitive(entry.getKey()) ? REDACTED : sanitize(entry.getValue()));
+            result.put(entry.getKey(), isSensitive(entry.getKey()) ? REDACTED : sanitize(entry.getValue()));
         }
         return result;
     }
@@ -299,7 +300,7 @@ public class RequestLogService implements RequestLogSink {
             Map<String, Object> result = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
                 String key = String.valueOf(entry.getKey());
-                result.put(key, sensitive(key) ? REDACTED : sanitize(entry.getValue()));
+                result.put(key, isSensitive(key) ? REDACTED : sanitize(entry.getValue()));
             }
             return result;
         }
@@ -313,7 +314,7 @@ public class RequestLogService implements RequestLogSink {
         return value;
     }
 
-    private boolean sensitive(String key) {
+    private boolean isSensitive(String key) {
         String normalized = key.toLowerCase(Locale.ROOT).replace("-", "_");
         return normalized.contains("password") || normalized.contains("secret")
                 || normalized.contains("token") || normalized.contains("authorization")

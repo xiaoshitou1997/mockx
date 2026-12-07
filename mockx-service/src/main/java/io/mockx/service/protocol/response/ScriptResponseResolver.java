@@ -28,7 +28,7 @@ public class ScriptResponseResolver implements EndpointResponseResolver {
         if (endpoint.getResponseMode() == ResponseModeEnum.SCENE) {
             return EndpointResponseResolver.SCENE_ONLY.resolve(protocol, endpoint, scenes, requestPayload);
         }
-        return new ResponseResolution(null, scriptEngineService.execute(endpoint.getScriptLanguage(),
+        return new ResponseResolution(null, scriptEngineService.executeScript(endpoint.getScriptLanguage(),
                 endpoint.getScriptContent(), protocol.name(), requestPayload, endpoint.getServerId()));
     }
 }

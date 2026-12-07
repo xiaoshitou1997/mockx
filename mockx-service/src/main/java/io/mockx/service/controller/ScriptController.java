@@ -23,7 +23,7 @@ public class ScriptController {
     @Operation(summary = "查询脚本引擎支持的脚本语言")
     @GetMapping("/languages")
     @PreAuthorize("hasAuthority('platform:script')")
-    public Result<ListScriptLanguagesResponse> languages() {
-        return Result.success(new ListScriptLanguagesResponse(scriptEngineService.supportedLanguages()));
+    public Result<ListScriptLanguagesResponse> listSupportedLanguages() {
+        return Result.success(scriptEngineService.listSupportedLanguages());
     }
 }

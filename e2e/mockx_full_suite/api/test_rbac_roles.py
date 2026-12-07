@@ -35,7 +35,7 @@ def user_h():
 @pytest.fixture(scope="module", autouse=True)
 def purge_stale_e2e_roles(admin_h):
     """持久化库下清理历史运行残留的非系统 E2E-* 角色，保证重复运行幂等。"""
-    roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json().get("data", {}).get("rows") or []
+    roles = rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30).json().get("data", {}).get("items") or []
     for role in roles:
         if not role.get("system") and str(role.get("name", "")).startswith("E2E-"):
             rq.delete(f"{API_BASE}/api/roles/{role['id']}", headers=admin_h, timeout=30)
@@ -44,7 +44,7 @@ def purge_stale_e2e_roles(admin_h):
 
 class TestRoleCrud:
     def test_list_contains_builtin_roles(self, admin_h):
-        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["rows"]
+        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
         names = {r["name"] for r in roles}
         assert "ADMIN" in names and "USER" in names
         for r in roles:
@@ -79,12 +79,12 @@ class TestRoleCrud:
             # 删除（无引用，应成功）
             r3 = rq.delete(f"{API_BASE}/api/roles/{rid}", headers=admin_h, timeout=30)
             assert r3.status_code == 200, r3.text[:200]
-        names = {x["name"] for x in data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["rows"]}
+        names = {x["name"] for x in data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]}
         assert VIEWER_ROLE_RENAMED not in names
 
     def test_delete_role_in_use_rejected(self, admin_h):
         """删除保护双语义：系统内置角色删除 → 403 锁；非系统角色被用户引用 → 400。"""
-        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["rows"]
+        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
         user_role = next(r for r in roles if r["name"] == "USER")
         r = rq.delete(f"{API_BASE}/api/roles/{user_role['id']}", headers=admin_h, timeout=30)
         assert r.status_code == 403, f"系统内置角色删除应 403，实际 {r.status_code}"
@@ -92,7 +92,7 @@ class TestRoleCrud:
         rid = data_of(rq.post(f"{API_BASE}/api/roles", headers=admin_h,
                       json={"name": INUSE_ROLE, "permissions": ["server:detail"]}, timeout=30))["id"]
         try:
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["rows"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                    json={"name": e2e_user.get("name") or "e2e", "role": INUSE_ROLE}, timeout=30)
@@ -100,7 +100,7 @@ class TestRoleCrud:
             assert r2.status_code == 400, f"被引用角色删除应 400，实际 {r2.status_code}"
         finally:
             # 恢复 e2e 为 USER 后该角色即可删除（验证保护解除）
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["rows"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                    json={"name": e2e_user.get("name") or "e2e", "role": "USER"}, timeout=30)
@@ -109,7 +109,7 @@ class TestRoleCrud:
 
     def test_admin_role_permission_lock(self, admin_h):
         """ADMIN 系统角色权限锁定：updatePermissions/rename/delete 都 403。"""
-        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["rows"]
+        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
         admin_role = next(r for r in roles if r["name"] == "ADMIN")
         r1 = rq.put(f"{API_BASE}/api/roles/{admin_role['id']}/permissions", headers=admin_h,
                     json={"permissions": ["DASHBOARD_VIEW"]}, timeout=30)
@@ -119,7 +119,7 @@ class TestRoleCrud:
         r3 = rq.delete(f"{API_BASE}/api/roles/{admin_role['id']}", headers=admin_h, timeout=30)
         assert r3.status_code == 403, f"ADMIN 删除应 403，实际 {r3.status_code}"
         # 锁后 ADMIN 权限未被破坏（与列表口径一致：20 个节点）
-        roles_after = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["rows"]
+        roles_after = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
         admin_after = next(r for r in roles_after if r["name"] == "ADMIN")
         assert len(admin_after["permissions"]) == 20
 
@@ -129,7 +129,7 @@ class TestRoleCrud:
                     json={"name": TEMP_ROLE, "permissions": ["server:detail"]}, timeout=30)
         rid = data_of(r)["id"]
         try:
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["rows"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             upd = rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                          json={"name": e2e_user.get("name") or "e2e", "role": TEMP_ROLE}, timeout=30)
@@ -137,7 +137,7 @@ class TestRoleCrud:
             me = data_of(rq.get(f"{API_BASE}/api/auth/me", headers=_login("e2e", "changeme123"), timeout=30))
             assert me["role"] == TEMP_ROLE, f"角色应已切换，实际 {me['role']}"
         finally:
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["rows"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                    json={"name": e2e_user.get("name") or "e2e", "role": "USER"}, timeout=30)

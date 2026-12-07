@@ -1,8 +1,10 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.workspace.RenameWorkspaceResponse;
+import io.mockx.service.response.workspace.CreateWorkspaceResponse;
 import io.mockx.service.request.workspace.CreateWorkspaceRequest;
 import io.mockx.service.request.workspace.RenameWorkspaceRequest;
-import io.mockx.service.response.workspace.ListWorkspaceRow;
+import io.mockx.service.response.workspace.ListWorkspaceResponseItem;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
 import io.mockx.service.entity.WorkspaceMemberEntity;
@@ -107,7 +109,7 @@ class WorkspaceServiceTest {
         authenticate(2L, false);
         when(workspaceRepository.save(any(WorkspaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ListWorkspaceRow w = service().create("  my-ws  ");
+        CreateWorkspaceResponse w = service().create("  my-ws  ");
 
         assertThat(w.getName()).isEqualTo("my-ws");
         assertThat(w.getRole()).isEqualTo("OWNER");
@@ -230,7 +232,7 @@ class WorkspaceServiceTest {
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
         when(workspaceRepository.save(any(WorkspaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ListWorkspaceRow w = service().rename(5L, "  new-name  ");
+        RenameWorkspaceResponse w = service().rename(5L, "  new-name  ");
 
         assertThat(w.getName()).isEqualTo("new-name");
         assertThat(w.getRole()).isEqualTo("OWNER");
@@ -343,7 +345,7 @@ class WorkspaceServiceTest {
         when(workspaceRepository.findAllById(Set.of(6L)))
                 .thenReturn(Collections.singletonList(ownedWorkspace(6L, 2L)));
 
-        List<ListWorkspaceRow> views = service().mine();
+        List<ListWorkspaceResponseItem> views = service().listMine().getItems();
 
         assertThat(views.size()).isEqualTo(2);
     }

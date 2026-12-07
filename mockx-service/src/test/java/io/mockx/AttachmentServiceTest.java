@@ -45,12 +45,12 @@ class AttachmentServiceTest {
         attachment.setName("reference.pdf");
         attachment.setParseStatus(AttachmentParseStatusEnum.READY);
         when(attachmentRepository.findTop200ByUserIdOrderByIdDesc(3L)).thenReturn(Collections.singletonList(attachment));
-        when(serverService.namesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
+        when(serverService.resolveNamesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
         AttachmentService service = new AttachmentService(attachmentRepository, serverService,
                 mock(S3CompatibleClient.class), mock(AttachmentParserService.class), txService(attachmentRepository));
 
-        assertThat(service.listUserAttachments().get(0).getParseStatus()).isEqualTo(AttachmentParseStatusEnum.READY);
+        assertThat(service.listUserAttachments().getItems().get(0).getParseStatus()).isEqualTo(AttachmentParseStatusEnum.READY);
         verify(attachmentRepository).findTop200ByUserIdOrderByIdDesc(3L);
     }
 

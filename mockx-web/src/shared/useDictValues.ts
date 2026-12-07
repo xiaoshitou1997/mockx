@@ -36,8 +36,8 @@ export function useDictValues(domain: string): string[] {
       // The call is wrapped so that a synchronous failure (for example a missing client in a test double)
       // becomes a rejection instead of escaping the effect.
       request = Promise.resolve()
-        .then(() => dictApi.values(domain))
-        .then((items) => items.map((item) => item.value))
+        .then(() => dictApi.get(domain))
+        .then((page) => page.options.map((item) => item.value))
         .catch((error) => {
           notifyError(error instanceof Error ? error.message : t("Request failed"));
           return [] as string[];

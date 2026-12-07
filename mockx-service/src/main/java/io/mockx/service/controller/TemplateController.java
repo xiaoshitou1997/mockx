@@ -10,7 +10,7 @@ import io.mockx.service.request.template.ImportTemplateRequest;
 import io.mockx.service.response.template.ImportTemplateResponse;
 import io.mockx.service.request.template.InstantiateTemplateRequest;
 import io.mockx.service.response.template.InstantiateTemplateResponse;
-import io.mockx.service.response.template.ListTemplateRow;
+import io.mockx.service.response.template.ListTemplateResponseItem;
 import io.mockx.service.service.TemplateInstantiationRequest;
 import io.mockx.service.service.TemplateService;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,7 +44,7 @@ public class TemplateController {
     @Operation(summary = "分页查询模板列表")
     @GetMapping
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<Page<ListTemplateRow>> list(@Valid @ModelAttribute ListTemplatesRequest request) {
+    public Result<Page<ListTemplateResponseItem>> list(@Valid @ModelAttribute ListTemplatesRequest request) {
         return Result.success(templateService.page(new TemplatePageQuery(request.getPage(), request.getSize(), request.getKeyword(),
                 request.getProtocol(), request.getCategory(), request.getScope())));
     }
@@ -52,7 +52,7 @@ public class TemplateController {
     @Operation(summary = "查询模板详情")
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<GetTemplateResponse> detail(@PathVariable Long id) {
+    public Result<GetTemplateResponse> getTemplate(@PathVariable Long id) {
         return Result.success(templateService.detail(id));
     }
 
@@ -60,7 +60,7 @@ public class TemplateController {
     @GetMapping("/{id}/export")
     @PreAuthorize("hasAuthority('template:list')")
     public Result<ExportTemplateResponse> exportTemplate(@PathVariable Long id) {
-        return Result.success(new ExportTemplateResponse(templateService.exportTemplate(id)));
+        return Result.success(templateService.exportTemplate(id));
     }
 
     @Operation(summary = "从模板实例化新 Server")
@@ -68,17 +68,15 @@ public class TemplateController {
     @PreAuthorize("hasAuthority('template:list:instantiate')")
     public Result<InstantiateTemplateResponse> instantiate(@PathVariable Long id,
                                                    @Valid @RequestBody InstantiateTemplateRequest request) {
-        Long serverId = templateService.instantiate(new TemplateInstantiationRequest(
-                id, request.getWorkspaceId(), request.getServerName(), request.getPort()));
-        return Result.success(new InstantiateTemplateResponse(serverId));
+        return Result.success(templateService.instantiate(new TemplateInstantiationRequest(
+                id, request.getWorkspaceId(), request.getServerName(), request.getPort())));
     }
 
     @Operation(summary = "导入模板定义")
     @PostMapping("/import")
     @PreAuthorize("hasAuthority('template:list:import')")
     public Result<ImportTemplateResponse> importTemplate(@Valid @RequestBody ImportTemplateRequest request) {
-        Long id = templateService.importTemplate(request.getTemplate());
-        return Result.success(new ImportTemplateResponse(id));
+        return Result.success(templateService.importTemplate(request.getTemplate()));
     }
 
     @Operation(summary = "由现有 Server 创建模板")
@@ -87,7 +85,7 @@ public class TemplateController {
     public Result<CreateTemplateFromServerResponse> createFromServer(
             @PathVariable Long serverId,
             @Valid @RequestBody CreateTemplateFromServerRequest request) {
-        return Result.success(new CreateTemplateFromServerResponse(templateService.createFromServer(serverId, request)));
+        return Result.success(templateService.createFromServer(serverId, request));
     }
 
     @Operation(summary = "删除模板")

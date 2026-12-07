@@ -102,7 +102,7 @@ export function NotificationsPopover() {
     auditApi.page({ page: 1, size: 5 })
       .then((page) => {
         if (sequence !== requestSequence.current) return;
-        setRows(page.rows);
+        setRows(page.items);
       })
       .catch(() => { if (sequence === requestSequence.current) setRows([]); });
   };

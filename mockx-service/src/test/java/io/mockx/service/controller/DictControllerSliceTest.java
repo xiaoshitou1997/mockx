@@ -1,9 +1,10 @@
 package io.mockx.service.controller;
 
+import io.mockx.common.i18n.Option;
+import io.mockx.common.i18n.GetDictResponse;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
-import io.mockx.service.response.dict.DictItem;
 import io.mockx.service.exception.DictErrorCodeEnum;
 import io.mockx.service.service.DictService;
 import org.junit.jupiter.api.AfterEach;
@@ -58,21 +59,21 @@ class DictControllerSliceTest {
 
     @Test
     void dictionaryReturnsValueAndLabelPairs() throws Exception {
-        when(dictService.values("protocol")).thenReturn(List.of(
-                new DictItem("HTTP", "HTTP"),
-                new DictItem("WEBSOCKET", "WebSocket")));
+        when(dictService.render("protocol")).thenReturn(new GetDictResponse(List.of(
+                new Option("HTTP", "HTTP"),
+                new Option("WEBSOCKET", "WebSocket"))));
 
         mvc.perform(get("/api/dicts/protocol").locale(Locale.SIMPLIFIED_CHINESE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
-                .andExpect(jsonPath("$.data[0].value").value("HTTP"))
-                .andExpect(jsonPath("$.data[0].label").value("HTTP"))
-                .andExpect(jsonPath("$.data[1].value").value("WEBSOCKET"));
+                .andExpect(jsonPath("$.data.options[0].value").value("HTTP"))
+                .andExpect(jsonPath("$.data.options[0].label").value("HTTP"))
+                .andExpect(jsonPath("$.data.options[1].value").value("WEBSOCKET"));
     }
 
     @Test
     void unknownDictionaryMapsToItsErrorCode() throws Exception {
-        when(dictService.values(any())).thenThrow(
+        when(dictService.render(any())).thenThrow(
                 new io.mockx.common.error.ServiceException(DictErrorCodeEnum.DICT_NOT_FOUND));
 
         mvc.perform(get("/api/dicts/not_a_domain").locale(Locale.SIMPLIFIED_CHINESE))
@@ -84,7 +85,7 @@ class DictControllerSliceTest {
     void accessDeniedUsesTheCommonForbiddenCode() throws Exception {
         org.springframework.security.access.AccessDeniedException denied =
                 new org.springframework.security.access.AccessDeniedException("denied");
-        when(dictService.values(any())).thenThrow(denied);
+        when(dictService.render(any())).thenThrow(denied);
 
         mvc.perform(get("/api/dicts/protocol").locale(Locale.SIMPLIFIED_CHINESE))
                 .andExpect(status().isForbidden())

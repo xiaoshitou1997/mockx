@@ -56,7 +56,7 @@ class TestConversationCrud:
         lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))
         assert any(x["id"] == cid for x in lst)
         pg = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 5}))
-        assert "rows" in pg and "total" in pg
+        assert "items" in pg and "total" in pg
         # 空消息列表 / 无 agent-run / 无 mock-plan
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/messages")) == []
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/agent-runs/latest")) is None

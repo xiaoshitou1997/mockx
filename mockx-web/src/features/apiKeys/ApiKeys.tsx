@@ -30,7 +30,7 @@ export default function ApiKeys() {
   const [revoking, setRevoking] = useState(false);
 
   const load = useCallback(() => {
-    apiKeyApi.list().then((d) => setRows(d.rows)).catch((e) => notifyError(String(e?.message ?? e)));
+    apiKeyApi.list().then((d) => setRows(d.items)).catch((e) => notifyError(String(e?.message ?? e)));
   }, []);
   useEffect(() => { load(); }, [load]);
 

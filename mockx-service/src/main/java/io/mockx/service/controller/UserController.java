@@ -9,7 +9,7 @@ import io.mockx.service.response.user.EnableUserResponse;
 import io.mockx.service.request.user.ResetPasswordRequest;
 import io.mockx.service.request.user.UpdateUserRequest;
 import io.mockx.service.response.user.UpdateUserResponse;
-import io.mockx.service.response.user.ListUserRow;
+import io.mockx.service.response.user.ListUserResponseItem;
 import io.mockx.service.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 
@@ -43,14 +43,14 @@ public class UserController {
     @PostMapping
     @PreAuthorize("hasAuthority('user:list:create')")
     public Result<CreateUserResponse> create(@Valid @RequestBody CreateUserRequest request) {
-        return Result.success(new CreateUserResponse(userService.create(request)));
+        return Result.success(userService.create(request));
     }
 
     @Operation(summary = "修改指定用户的姓名与角色")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('user:list:update')")
     public Result<UpdateUserResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
-        return Result.success(new UpdateUserResponse(userService.update(id, request)));
+        return Result.success(userService.update(id, request));
     }
 
     @Operation(summary = "重置指定用户的登录密码")
@@ -65,20 +65,20 @@ public class UserController {
     @PostMapping("/{id}/enable")
     @PreAuthorize("hasAuthority('user:list:enable')")
     public Result<EnableUserResponse> enable(@PathVariable Long id) {
-        return Result.success(new EnableUserResponse(userService.setStatus(id, true)));
+        return Result.success(userService.enable(id));
     }
 
     @Operation(summary = "禁用指定用户账号")
     @PostMapping("/{id}/disable")
     @PreAuthorize("hasAuthority('user:list:disable')")
     public Result<DisableUserResponse> disable(@PathVariable Long id) {
-        return Result.success(new DisableUserResponse(userService.setStatus(id, false)));
+        return Result.success(userService.disable(id));
     }
 
     @Operation(summary = "分页查询用户列表")
     @GetMapping
     @PreAuthorize("hasAuthority('user:list')")
-    public Result<Page<ListUserRow>> page(@Valid @ModelAttribute ListUsersRequest request) {
+    public Result<Page<ListUserResponseItem>> page(@Valid @ModelAttribute ListUsersRequest request) {
         return Result.success(userService.page(request.getPage(), request.getSize(), request.getStatus(), request.getKeyword()));
     }
 }

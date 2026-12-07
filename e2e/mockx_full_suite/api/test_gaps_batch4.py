@@ -106,7 +106,7 @@ class TestWorkspaceDeletionCascade:
             assert not any(x["id"] == ws["id"] for x in w2)
         finally:
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"size": 100}))["rows"]
+                admin_api.req("GET", "/api/users", params={"size": 100}))["items"]
                 if u["username"] == uname)
             admin_api.req("POST", f"/api/users/{uid}/disable")
 
@@ -116,7 +116,7 @@ class TestTemplateInstantiateEdgeCases:
 
     def test_missing_workspace_id_rejected(self, e2e_api):
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
-        items = lst.get("rows") if isinstance(lst, dict) else lst
+        items = lst.get("items") if isinstance(lst, dict) else lst
         r = e2e_api.req("POST", f"/api/templates/{items[0]['id']}/instantiate", json={"name": "x"})
         assert r.status_code == 400
         # workspaceId 属入口必填字段：Bean Validation 统一映射 COMMON_PARAM_INVALID
@@ -126,7 +126,7 @@ class TestTemplateInstantiateEdgeCases:
         blocker = make_server(e2e_api, f"{PREFIX}k7blk-{free_port}", free_port)
         try:
             lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
-            items = lst.get("rows") if isinstance(lst, dict) else lst
+            items = lst.get("items") if isinstance(lst, dict) else lst
             d = e2e_api.ok(e2e_api.req(
                 "POST", f"/api/templates/{items[0]['id']}/instantiate",
                 json={"workspaceId": e2e_api.workspace_id,
@@ -149,11 +149,11 @@ class TestAuditFilters:
                                params={"resourceType": "SERVER", "size": 3}))
         d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
                                    params={"action": "CREATE", "size": 3}))
-        recs = d.get("rows") if isinstance(d, dict) else d
+        recs = d.get("items") if isinstance(d, dict) else d
         assert recs, "CREATE audit records must exist"
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
                                     params={"action": "DELETE", "size": 3}))
-        recs2 = d2.get("rows") if isinstance(d2, dict) else d2
+        recs2 = d2.get("items") if isinstance(d2, dict) else d2
         assert all(r["action"] == "DELETE" for r in (recs2 or []))
 
 
@@ -175,7 +175,7 @@ class TestLogSnapshotAfterServerDelete:
         for _ in range(20):
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
-            recs = d.get("rows") or []
+            recs = d.get("items") or []
             if recs:
                 log = recs[0]
                 break
@@ -184,7 +184,7 @@ class TestLogSnapshotAfterServerDelete:
         # 跨服务器日志列表仍可查到该记录（serverName 快照）
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
                                     params={"traceId": log["traceId"], "size": 5}))
-        recs = d2["rows"]
+        recs = d2["items"]
         assert recs and recs[0]["serverName"], "snapshot must keep server name"
 
 

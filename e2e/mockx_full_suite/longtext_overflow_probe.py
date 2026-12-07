@@ -20,7 +20,7 @@ ISSUES = []
 
 def headers():
     tok = requests.post(f"{API}/api/auth/login", json={"username": "e2e", "password": "changeme123"}, timeout=10).json()["data"]["token"]
-    wss = requests.get(f"{API}/api/workspaces", headers={"Authorization": f"Bearer {tok}"}, timeout=10).json()["data"]["rows"]
+    wss = requests.get(f"{API}/api/workspaces", headers={"Authorization": f"Bearer {tok}"}, timeout=10).json()["data"]["items"]
     return {"Authorization": f"Bearer {tok}", "X-Workspace-Id": str(wss[0]["id"])}
 
 
@@ -35,7 +35,7 @@ def check_overflow(page, label):
 
 
 def cleanup(h):
-    svs = requests.get(f"{API}/api/servers", headers=h, params={"size": 100}, timeout=10).json()["data"]["rows"]
+    svs = requests.get(f"{API}/api/servers", headers=h, params={"size": 100}, timeout=10).json()["data"]["items"]
     for s in svs:
         if s["name"].startswith("超长名称压测"):
             if s["status"] == "RUNNING":

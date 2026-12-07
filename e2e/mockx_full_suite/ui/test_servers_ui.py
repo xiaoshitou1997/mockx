@@ -58,7 +58,7 @@ class TestServersListPage:
         assert page.get_by_text(name).count() >= 1
         # 通过 API 按名清理，避免响应对象误用
         lst = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"keyword": name, "size": 10}))
-        for row in (lst.get("rows") or []):
+        for row in (lst.get("items") or []):
             drop_server(e2e_api, row["id"])
 
     def test_create_dialog_save_disabled_without_name(self, ui):

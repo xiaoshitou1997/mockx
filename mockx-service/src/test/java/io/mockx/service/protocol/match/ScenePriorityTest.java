@@ -9,7 +9,7 @@ import java.util.Collections;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import io.mockx.service.protocol.match.SceneSelection;
-import io.mockx.service.protocol.match.SceneSelector;
+import io.mockx.service.protocol.match.SceneResolver;
 
 class ScenePriorityTest {
 
@@ -17,7 +17,7 @@ class ScenePriorityTest {
     void higherPriorityWinsOverIdOrder() {
         SceneEntity low = scene(1L, 0, Collections.emptyMap());
         SceneEntity high = scene(2L, 10, Collections.emptyMap());
-        SceneSelection result = SceneSelector.select(Arrays.asList(low, high), Collections.emptyMap());
+        SceneSelection result = SceneResolver.resolve(Arrays.asList(low, high), Collections.emptyMap());
         assertThat(result.getScene().getId()).as("priority=10 should win over priority=0").isEqualTo(2L);
     }
 
@@ -25,7 +25,7 @@ class ScenePriorityTest {
     void samePriorityFallsBackToIdAsc() {
         SceneEntity first = scene(1L, 5, Collections.emptyMap());
         SceneEntity second = scene(2L, 5, Collections.emptyMap());
-        SceneSelection result = SceneSelector.select(Arrays.asList(second, first), Collections.emptyMap());
+        SceneSelection result = SceneResolver.resolve(Arrays.asList(second, first), Collections.emptyMap());
         assertThat(result.getScene().getId()).as("same priority falls back to id ASC").isEqualTo(1L);
     }
 
@@ -33,7 +33,7 @@ class ScenePriorityTest {
     void nullPriorityTreatedAsZero() {
         SceneEntity nullPrio = scene(1L, null, Collections.emptyMap());
         SceneEntity zero = scene(2L, 0, Collections.emptyMap());
-        SceneSelection result = SceneSelector.select(Arrays.asList(nullPrio, zero), Collections.emptyMap());
+        SceneSelection result = SceneResolver.resolve(Arrays.asList(nullPrio, zero), Collections.emptyMap());
         assertThat(result.getScene().getId()).as("null priority is treated as 0, id ASC").isEqualTo(1L);
     }
 

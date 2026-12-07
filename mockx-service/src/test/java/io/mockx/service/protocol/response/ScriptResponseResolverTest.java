@@ -42,7 +42,7 @@ class ScriptResponseResolverTest {
 
         assertThat(result.getSceneId()).isEqualTo(9L);
         assertThat(result.getResponsePayload().get("body")).isEqualTo("from-scene");
-        verify(scriptEngineService, never()).execute(
+        verify(scriptEngineService, never() ).executeScript(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any());
@@ -56,7 +56,7 @@ class ScriptResponseResolverTest {
         endpoint.setScriptContent("response = {};");
         endpoint.setServerId(3L);
 Map<String, Object> scriptResult = mapOf("status_code", 200, "body", "ran");
-        when(scriptEngineService.execute("js", "response = {};", "HTTP", new LinkedHashMap<>(), endpoint.getServerId()))
+        when(scriptEngineService.executeScript("js", "response = {};", "HTTP", new LinkedHashMap<>(), endpoint.getServerId()))
                 .thenReturn(scriptResult);
 
         ScriptResponseResolver resolver = new ScriptResponseResolver(scriptEngineService);

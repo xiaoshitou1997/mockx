@@ -68,7 +68,7 @@ public class RadiusProtocolServer extends AbstractProtocolServer {
             try {
                 DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
                 socket.receive(packet);
-                byte[] response = handler.handle(packet);
+                byte[] response = handler.handleRequest(packet);
                 if (response != null) {
                     socket.send(new DatagramPacket(response, response.length,
                             packet.getAddress(), packet.getPort()));

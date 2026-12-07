@@ -2,10 +2,10 @@ package io.mockx.common.web;
 
 import java.util.List;
 
-public record Page<T>(List<T> rows, long total) {
+public record Page<T>(List<T> items, long total) {
 
     public Page {
-        rows = rows == null ? List.of() : List.copyOf(rows);
+        items = items == null ? List.of() : List.copyOf(items);
     }
 
     public static <T> Page<T> empty() {

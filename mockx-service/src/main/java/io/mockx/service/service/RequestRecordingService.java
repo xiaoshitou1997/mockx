@@ -1,5 +1,6 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.server.RecordAllRequestsResponse;
 import io.mockx.service.response.requestlog.RecordRequestResponse;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;
@@ -68,7 +69,7 @@ public class RequestRecordingService {
     }
 
     @Transactional
-    public int recordAll(long serverId, int maxScenes) {
+    public RecordAllRequestsResponse recordAll(long serverId, int maxScenes) {
         serverService.getWritableOrThrow(serverId);
         List<RequestLogEntity> logs = requestLogRepository
                 .findByServerIdOrderByCreatedAtDesc(serverId,
@@ -102,7 +103,7 @@ public class RequestRecordingService {
         if (created > 0) {
             applyAfterCommit(serverId);
         }
-        return created;
+        return new RecordAllRequestsResponse(created);
     }
 
     private void applyAfterCommit(long serverId) {

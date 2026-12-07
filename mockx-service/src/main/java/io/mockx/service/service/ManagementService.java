@@ -4,7 +4,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import io.mockx.service.response.server.GetServerManagementResponse;
 import io.mockx.service.response.server.ServerSummaryResponse;
-import io.mockx.service.response.requestlog.ListRequestLogRow;
+import io.mockx.service.response.requestlog.ListRequestLogResponseItem;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.protocol.ProtocolServer;
@@ -63,7 +63,7 @@ public class ManagementService {
         this.mapper = jsonMapper;
     }
 
-    public GetServerManagementResponse overview(long serverId, int logLimit) {
+    public GetServerManagementResponse getOverview(long serverId, int logLimit) {
         ServerEntity server = serverService == null
                 ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(ServerErrorCodeEnum.SERVER_NOT_FOUND))
                 : serverService.getOrThrow(serverId);
@@ -73,7 +73,7 @@ public class ManagementService {
                 server.getHost(), server.getPort(), server.getStatus().name(),
                 server.getSourceTemplateId());
 
-        List<ListRequestLogRow> recent = requestLogService.recent(serverId, logLimit);
+        List<ListRequestLogResponseItem> recent = requestLogService.listRecent(serverId, logLimit);
         List<Map<String, Object>> sessions = sessionsSnapshot(serverId);
         List<Map<String, Object>> panels = parsePanels(server.getPanelsJson());
         if (panels.isEmpty() && !sessions.isEmpty()) {

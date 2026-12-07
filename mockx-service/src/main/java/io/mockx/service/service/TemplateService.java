@@ -1,5 +1,9 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.template.CreateTemplateFromServerResponse;
+import io.mockx.service.response.template.InstantiateTemplateResponse;
+import io.mockx.service.response.template.ImportTemplateResponse;
+import io.mockx.service.response.template.ExportTemplateResponse;
 import io.mockx.common.util.PageUtils;
 
 
@@ -12,7 +16,7 @@ import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.response.template.TemplateDetailEndpointResponse;
 import io.mockx.service.response.template.TemplateDetailSceneResponse;
-import io.mockx.service.response.template.ListTemplateRow;
+import io.mockx.service.response.template.ListTemplateResponseItem;
 import io.mockx.service.response.template.GetTemplateResponse;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -97,13 +101,13 @@ public class TemplateService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListTemplateRow> page(Integer page, Integer size, String keyword, ProtocolEnum protocol,
+    public Page<ListTemplateResponseItem> page(Integer page, Integer size, String keyword, ProtocolEnum protocol,
                                            String category, TemplateScopeEnum scope) {
         return page(new TemplatePageQuery(page, size, keyword, protocol, category, scope));
     }
 
     @Transactional(readOnly = true)
-    public Page<ListTemplateRow> page(TemplatePageQuery query) {
+    public Page<ListTemplateResponseItem> page(TemplatePageQuery query) {
         long normalizedPage = Math.max(1, query.getPage());
         long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.getSize()));
         Pageable pageable = PageRequest.of((int) (normalizedPage - 1), (int) normalizedSize,
@@ -115,12 +119,12 @@ public class TemplateService {
                 SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
                 StringUtils.trimToNull(query.keyword()), protocolFilter, StringUtils.trimToNull(query.category()),
                 scopeFilter, pageable);
-        List<ListTemplateRow> rows = result.getContent().stream().map(this::toSummary).toList();
+        List<ListTemplateResponseItem> rows = result.getContent().stream().map(this::toSummary).toList();
         return new Page<>(rows, result.getTotalElements());
     }
 
-    ListTemplateRow toSummary(TemplateEntity t) {
-        return new ListTemplateRow(t.getId(), t.getName(), t.getDescription(),
+    ListTemplateResponseItem toSummary(TemplateEntity t) {
+        return new ListTemplateResponseItem(t.getId(), t.getName(), t.getDescription(),
                 t.getProtocol() == null ? null : t.getProtocol().name(), t.getCategory(), t.getVersion(),
                 t.getHost(), t.getPort(), t.getScope() == null ? null : t.getScope().name(), t.getSource().name());
     }
@@ -161,14 +165,14 @@ public class TemplateService {
                     e.getResponseMode() == null ? null : e.getResponseMode().name(),
                     e.getScriptLanguage(), e.getScriptContent(), sceneViews));
         }
-        ListTemplateRow summary = toSummary(t);
+        ListTemplateResponseItem summary = toSummary(t);
         return new GetTemplateResponse(summary.getId(), summary.getName(), summary.getDescription(),
                 summary.getProtocol(), summary.getCategory(), summary.getVersion(), summary.getHost(),
                 summary.getPort(), summary.getScope(), summary.getSource(), endpointViews);
     }
 
     @Transactional(readOnly = true)
-    public ServerTemplate exportTemplate(Long id) {
+    public ExportTemplateResponse exportTemplate(Long id) {
         TemplateEntity template = getOrThrow(id);
         List<TemplateEndpointEntity> endpoints = templateEndpointRepository.findTop200ByTemplateIdOrderBySortOrderAscIdAsc(id);
         Map<Long, List<TemplateSceneEntity>> scenesByEndpoint = new HashMap<>();
@@ -210,16 +214,16 @@ public class TemplateService {
         List<PanelTemplate> panels = JsonUtils.read(template.getPanelsJson(),
                 new TypeReference<List<PanelTemplate>>() { });
         result.setPanels(panels == null ? Collections.emptyList() : panels);
-        return result;
+        return new ExportTemplateResponse(result);
     }
 
     @Transactional
-    public Long instantiate(Long templateId, Long workspaceId, String serverName, Integer portHint) {
+    public InstantiateTemplateResponse instantiate(Long templateId, Long workspaceId, String serverName, Integer portHint) {
         return instantiate(new TemplateInstantiationRequest(templateId, workspaceId, serverName, portHint));
     }
 
     @Transactional
-    public Long instantiate(TemplateInstantiationRequest request) {
+    public InstantiateTemplateResponse instantiate(TemplateInstantiationRequest request) {
         workspaceService.requireWrite(request.workspaceId());
         TemplateEntity template = getOrThrow(request.templateId());
         List<TemplateEndpointEntity> tmplEndpoints = templateEndpointRepository
@@ -242,7 +246,7 @@ public class TemplateService {
                 sceneRepository.save(newSceneFromTemplate(endpoint, ts));
             }
         }
-        return server.getId();
+        return new InstantiateTemplateResponse(server.getId());
     }
 
     private Map<Long, List<TemplateSceneEntity>> templateScenesByEndpoint(List<TemplateEndpointEntity> endpoints) {
@@ -297,7 +301,11 @@ public class TemplateService {
     }
 
     @Transactional
-    public Long importTemplate(ServerTemplate dto) {
+    public ImportTemplateResponse importTemplate(ServerTemplate dto) {
+        return new ImportTemplateResponse(doImportTemplate(dto));
+    }
+
+    private Long doImportTemplate(ServerTemplate dto) {
         Long userId = SecurityUtils.currentUserId();
         TemplateEntity existed = templateRepository.findByNameAndScope(dto.getName().trim(), TemplateScopeEnum.USER).orElse(null);
         TemplateEntity t = existed != null ? existed : new TemplateEntity();
@@ -318,7 +326,7 @@ public class TemplateService {
     }
 
     @Transactional
-    public Long createFromServer(Long serverId, CreateTemplateFromServerRequest request) {
+    public CreateTemplateFromServerResponse createFromServer(Long serverId, CreateTemplateFromServerRequest request) {
         ServerEntity server = Asserts.notNull(serverRepository.findById(serverId).orElse(null),
                 ServerErrorCodeEnum.SERVER_NOT_FOUND);
         workspaceService.requireRead(server.getWorkspaceId());
@@ -334,11 +342,11 @@ public class TemplateService {
                 new TypeReference<List<PanelTemplate>>() { });
         template.setPanels(panels == null ? Collections.emptyList() : panels);
         appendServerEndpoints(template, serverId);
-        Long templateId = importTemplate(template);
+        Long templateId = doImportTemplate(template);
         TemplateEntity saved = getOrThrow(templateId);
         saved.setSource(TemplateSourceEnum.SERVER);
         templateRepository.save(saved);
-        return templateId;
+        return new CreateTemplateFromServerResponse(templateId);
     }
 
     private void appendServerEndpoints(ServerTemplate template, long serverId) {

@@ -134,7 +134,7 @@ export function Servers() {
     notify(
       serverApi.page(query).then((data) => {
         if (sequence !== requestSequence.current) return;
-        setRows(data.rows);
+        setRows(data.items);
         setTotal(data.total);
       }),
       () => {},

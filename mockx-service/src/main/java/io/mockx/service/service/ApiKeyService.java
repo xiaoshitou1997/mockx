@@ -1,7 +1,8 @@
 package io.mockx.service.service;
 
+import io.mockx.service.response.apikey.ListApiKeyResponse;
 import io.mockx.service.response.apikey.CreateApiKeyResponse;
-import io.mockx.service.response.apikey.ListApiKeyRow;
+import io.mockx.service.response.apikey.ListApiKeyResponseItem;
 import io.mockx.service.entity.ApiKeyEntity;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.repository.ApiKeyRepository;
@@ -62,12 +63,12 @@ public class ApiKeyService {
     }
 
     @Transactional(readOnly = true)
-    public List<ListApiKeyRow> list() {
+    public ListApiKeyResponse list() {
         Long userId = SecurityUtils.currentUserId();
-        return apiKeyRepository.findTop100ByUserId(userId).stream()
-                .map(entity -> new ListApiKeyRow(entity.getId(), entity.getName(), entity.getKeyPrefix(),
+        return new ListApiKeyResponse(apiKeyRepository.findTop100ByUserId(userId).stream()
+                .map(entity -> new ListApiKeyResponseItem(entity.getId(), entity.getName(), entity.getKeyPrefix(),
                         entity.getActive(), entity.getCreatedAt()))
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
     }
 
     @Transactional

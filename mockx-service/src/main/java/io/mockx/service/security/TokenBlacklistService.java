@@ -59,7 +59,7 @@ public class TokenBlacklistService {
                 }
             } catch (Exception e) {
                 if (redisEverReachable.get()) {
-                    return failClosedAfterRedisOutage(fingerprint, e);
+                    return isFailClosed(fingerprint, e);
                 }
                 log.warn("Token blacklist Redis unreachable since startup, using in-process blacklist: {}", e.getMessage());
             }
@@ -75,7 +75,7 @@ public class TokenBlacklistService {
         return true;
     }
 
-    private boolean failClosedAfterRedisOutage(String fingerprint, Exception e) {
+    private boolean isFailClosed(String fingerprint, Exception e) {
         log.warn("Token blacklist Redis check failed after prior connectivity, failing closed: {}", e.getMessage());
         Long until = local.get(fingerprint);
         return until == null || until >= System.currentTimeMillis();

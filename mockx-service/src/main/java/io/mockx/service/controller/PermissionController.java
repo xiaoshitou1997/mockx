@@ -24,13 +24,13 @@ public class PermissionController {
     @Operation(summary = "查询完整权限点树")
     @GetMapping("/tree")
     @PreAuthorize("hasAuthority('role:list')")
-    public Result<GetPermissionTreeResponse> tree() {
-        return Result.success(permissionTreeService.tree());
+    public Result<GetPermissionTreeResponse> getTree() {
+        return Result.success(permissionTreeService.getTree());
     }
 
     @Operation(summary = "查询当前用户可见的导航入口")
     @GetMapping("/navigation")
-    public Result<ListNavigationResponse> navigation() {
-        return Result.success(new ListNavigationResponse(permissionTreeService.navigation()));
+    public Result<ListNavigationResponse> listNavigation() {
+        return Result.success(permissionTreeService.listNavigation());
     }
 }

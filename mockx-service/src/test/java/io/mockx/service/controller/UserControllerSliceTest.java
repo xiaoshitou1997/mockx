@@ -1,11 +1,12 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.response.user.CreateUserResponse;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
 import io.mockx.service.request.user.CreateUserRequest;
-import io.mockx.service.response.user.ListUserRow;
+import io.mockx.service.response.user.ListUserResponseItem;
 import io.mockx.service.security.ApiKeyAuthenticationFilter;
 import io.mockx.service.security.CsrfOriginGuardFilter;
 import io.mockx.service.security.JwtAuthenticationFilter;
@@ -169,7 +170,7 @@ class UserControllerSliceTest {
     @Test
     void validPayloadReturnsEnvelopeWithOkCode() throws Exception {
         when(userService.create(any(CreateUserRequest.class)))
-                .thenReturn(new ListUserRow(7L, "bob", "Bob", "USER", "ENABLED", Instant.now(), null));
+                .thenReturn(new CreateUserResponse(new ListUserResponseItem(7L, "bob", "Bob", "USER", "ENABLED", Instant.now(), null)));
 
         mvc().perform(post("/api/users").with(withAuthorities(USER_CREATE))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -177,7 +178,7 @@ class UserControllerSliceTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
                 .andExpect(jsonPath("$.message").isNotEmpty())
-                .andExpect(jsonPath("$.data.user.username").value("bob"));
+                .andExpect(jsonPath("$.data.username").value("bob"));
     }
 
     @Test

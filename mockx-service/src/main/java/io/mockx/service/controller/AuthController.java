@@ -53,15 +53,15 @@ public class AuthController {
     @Operation(summary = "退出登录并吊销当前会话")
     @PostMapping("/logout")
     public Result<LogoutResponse> logout(HttpServletRequest request, HttpServletResponse response) {
-        String endSessionUrl = authService.logout(resolveSessionToken(request));
+        LogoutResponse data = authService.logout(resolveSessionToken(request));
         sessionCookieService.clear(response);
-        return Result.success(new LogoutResponse(endSessionUrl));
+        return Result.success(data);
     }
 
     @Operation(summary = "查询当前登录用户的身份、权限与导航")
     @GetMapping("/me")
     public Result<GetCurrentUserResponse> me() {
-        return Result.success(authService.currentUser());
+        return Result.success(authService.getCurrentUser());
     }
 
     private String resolveSessionToken(HttpServletRequest request) {
