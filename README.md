@@ -49,7 +49,7 @@ docker compose -f docker-compose.infra.yml up -d postgres
 mvn -pl mockx-service -am spring-boot:run
 ```
 
-后端 API：`http://localhost:9878`，存活探测 `GET /api/health`。账号由环境变量决定：`MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（初始管理员口令以 BCrypt 哈希注入，管理员缺失且未配置哈希时拒绝启动；哈希生成 `htpasswd -bnBC 10 "" '<明文口令>' | tr -d ':\n'`）；本地 e2e 设 `MOCKX_E2E_ENABLED=true` 并配 `MOCKX_E2E_PASSWORD` 播种测试账号；`MOCKX_JWT_SECRET` 未配置时同样拒绝启动。本地密码登录仅面向播种账号，常规用户走 OIDC 联邦登录（SSO）。
+后端 API：`http://localhost:9878`，存活探测 `GET /api/health`。账号由环境变量决定：`MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（初始管理员口令以 BCrypt 哈希注入，管理员缺失且未配置哈希时拒绝启动；哈希生成 `htpasswd -bnBC 10 "" '<明文口令>' | tr -d ':\n'`）`MOCKX_JWT_SECRET` 未配置时同样拒绝启动。本地口令登录面向初始管理员与管理员建号用户，常规用户走 OIDC 联邦登录（SSO）。
 
 ### 3. 启动前端
 
@@ -63,7 +63,7 @@ npx vite --port 9879 --host 127.0.0.1
 
 ### 配置
 
-所有外部依赖与敏感信息全部通过 `MOCKX_*` 环境变量注入，默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`MOCKX_DATASOURCE_URL/USERNAME/PASSWORD`、`MOCKX_DDL_AUTO`、`MOCKX_REDIS_HOST/PORT/PASSWORD`、`MOCKX_OSS_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET`、`MOCKX_LLM_BASE_URL/API_KEY/MODEL_ID/MODEL_INPUT/MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD_HASH`（BCrypt 哈希）、`MOCKX_E2E_ENABLED/USERNAME/PASSWORD`（默认关闭，本地 e2e 显式开启）、`MOCKX_CORS_ALLOWED_ORIGINS`（默认空=不注册 CORS 映射，跨域部署显式配白名单）。
+所有外部依赖与敏感信息全部通过 `MOCKX_*` 环境变量注入，默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`MOCKX_DATASOURCE_URL/USERNAME/PASSWORD`、`MOCKX_DDL_AUTO`、`MOCKX_REDIS_HOST/PORT/PASSWORD`、`MOCKX_OSS_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET`、`MOCKX_LLM_BASE_URL/API_KEY/MODEL_ID/MODEL_INPUT/MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD_HASH`（BCrypt 哈希）、`MOCKX_CORS_ALLOWED_ORIGINS`（默认空=不注册 CORS 映射，跨域部署显式配白名单）。
 
 数据库为 PostgreSQL 16+（数据源经 `MOCKX_DATASOURCE_*` 覆盖）。e2e 直连数据库的用例默认 `MOCKX_DB_VENDOR=postgres`，并配合 `MOCKX_DB_HOST/PORT/USER/PASSWORD` 指定连接。
 

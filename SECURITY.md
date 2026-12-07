@@ -26,7 +26,6 @@
 - 本地注册通道已移除（`POST /api/auth/register` 已下线）：多用户认证只走 OIDC 联邦登录，本地登录仅面向 env 播种的初始管理员与 e2e 账号
 - `GET /api/health` 是公开存活探测接口，仅返回 `status`，不探测数据库等外部依赖
 - 生产环境不要使用 `MOCKX_CORS_ALLOWED_ORIGINS=*`，应配置明确的来源
-- 容器化部署默认不播种测试账号（`MOCKX_E2E_ENABLED=false`）；本地联调按需开启
 - Mock Server 会监听用户配置的端口；仅在有边界控制的网络中暴露这些端口
 - 脚本响应模式（SCRIPT）会执行用户提供的 JavaScript，请仅向可信用户授予相应权限
 - LLM/OSS/数据库凭据通过环境变量注入，不要写入仓库或镜像
