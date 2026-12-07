@@ -32,7 +32,7 @@ const zhCN: Record<string, string> = {
   "Request failed": "请求失败",
   "Cannot reach the server. It may be temporarily unavailable — please retry.": "无法连接服务器，服务可能暂时不可用，请稍后重试",
   "Request timed out. The operation may still be processing — confirm the result later.": "请求超时，操作可能仍在处理中，请稍后确认结果",
-  "LLM is not configured: set MOCKX_LLM_API_KEY (or a local LiteLLM gateway) on the server, then retry.": "LLM 未配置：请在服务端配置 MOCKX_LLM_API_KEY 环境变量（或接入本地 LiteLLM 网关）后重试",
+  "LLM is not configured: set SPRING_AI_OPENAI_API_KEY (or a local LiteLLM gateway) on the server, then retry.": "LLM 未配置：请在服务端配置 SPRING_AI_OPENAI_API_KEY 环境变量（或接入本地 LiteLLM 网关）后重试",
   "Missing authorization code parameter.": "缺少授权码参数",
   "SSO sign-in failed: {reason}": "SSO 登录失败：{reason}",
   "SSO sign-in failed": "SSO 登录失败",

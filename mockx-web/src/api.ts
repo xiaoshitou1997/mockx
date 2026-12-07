@@ -88,7 +88,7 @@ http.interceptors.response.use(
       // 仅 LLM API key 未配置追加前端生成的配置指引
       const base = body.message || translate('Request failed')
       const message = body.code === ErrorCode.LLM_API_KEY_MISSING
-        ? `${base} · ${translate('LLM is not configured: set MOCKX_LLM_API_KEY (or a local LiteLLM gateway) on the server, then retry.')}`
+        ? `${base} · ${translate('LLM is not configured: set SPRING_AI_OPENAI_API_KEY (or a local LiteLLM gateway) on the server, then retry.')}`
         : base
       return Promise.reject(new Error(message))
     }

@@ -4,7 +4,7 @@ spring:
     enabled: false
   ai:
     openai:
-      # 占位配置：默认 mvn test 不触达 LLM（40005 前置检查依赖 mockx.llm.api-key 为空）；
+      # 占位配置：默认 mvn test 不触达 LLM（LlmClient 按 spring.ai.openai.api-key 空值做未配置检查）
       # MOCKX_LIVE_AGENT_TEST=true 的真机用例经环境覆盖指向真实网关
       api-key: test-key
       base-url: http://127.0.0.1:1

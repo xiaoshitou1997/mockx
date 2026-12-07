@@ -6,20 +6,20 @@ spring:
     name: mockx-service
   data:
     redis:
-      host: ${MOCKX_REDIS_HOST:127.0.0.1}
-      port: ${MOCKX_REDIS_PORT:6379}
-      password: ${MOCKX_REDIS_PASSWORD:}
+      host: 127.0.0.1
+      port: 6379
+      password:
       database: 0
   datasource:
     # PostgreSQL（团队基线库）；本机公共 infra 默认 127.0.0.1:15432，或 docker-compose.infra.yml 拉起
-    url: ${MOCKX_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:15432/mockx}
-    username: ${MOCKX_DATASOURCE_USERNAME:infra}
-    password: ${MOCKX_DATASOURCE_PASSWORD:}
+    url: jdbc:postgresql://127.0.0.1:15432/mockx
+    username: infra
+    password:
   jpa:
     hibernate:
-      # 默认 update：重启保留业务数据。一次性开发/测试环境可设 MOCKX_DDL_AUTO=create-drop 清库。
-      # 过渡安排：Flyway V1 基线接管建表后，生产环境应切换 MOCKX_DDL_AUTO=validate（待真实库验证后落实）。
-      ddl-auto: ${MOCKX_DDL_AUTO:update}
+      # 默认 update：重启保留业务数据。一次性开发/测试环境可设 SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop 清库。
+      # 过渡安排：Flyway V1 基线接管建表后，生产环境切 validate（生产 profile 已固定 validate 并由监听器守卫）。
+      ddl-auto: update
     properties:
       hibernate:
         # LONGVARCHAR → text 的 PG 方言定制（与 Flyway V1 基线一致）
@@ -27,86 +27,85 @@ spring:
     open-in-view: false
   flyway:
     # schema 全量版本化：V1__baseline.sql 为基线；存量库首启自动建立基线（baseline-on-migrate）
-    # 连字符 key：宽松绑定会丢失词界（BASELINEONMIGRATE），环境变量须在此显式声明
-    baseline-on-migrate: ${SPRING_FLYWAY_BASELINE_ON_MIGRATE:true}
+    baseline-on-migrate: true
     locations: classpath:db/migration
   security:
     oauth2:
       client:
         registration:
           logto:
-            client-id: ${MOCKX_OIDC_CLIENT_ID:unset}
-            client-secret: ${MOCKX_OIDC_CLIENT_SECRET:unset}
+            # OIDC 凭据经环境注入（SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_LOGTO_CLIENT_ID / _CLIENT_SECRET）；
+            # 缺省值 unset 为惰性占位语义：OIDC 通道不可用但不妨碍启动
+            client-id: unset
+            client-secret: unset
             scope: openid,profile
             client-name: Logto
         provider:
           logto:
-            issuer-uri: ${MOCKX_OIDC_ISSUER_URI:https://auth.gaodehao.cn/oidc}
+            issuer-uri: https://auth.gaodehao.cn/oidc
   ai:
     openai:
       # Spring AI OpenAI 兼容接入（LiteLLM 网关或任意兼容端点）；Spring AI 在 base-url 后拼 /v1/chat/completions，
-      # 因此 MOCKX_LLM_BASE_URL 需为网关根地址（不含 /v1，例：http://127.0.0.1:4000）
-      api-key: ${MOCKX_LLM_API_KEY:}
-      base-url: ${MOCKX_LLM_BASE_URL:http://127.0.0.1:4000}
+      # 网关地址需为根地址（不含 /v1，例：http://127.0.0.1:4000）。凭据缺省为空：AI 功能降级，其余不受影响
+      api-key:
+      base-url: http://127.0.0.1:4000
       chat:
         options:
-          model: ${MOCKX_LLM_MODEL_ID:agnes-3.0-flash}
+          model: agnes-3.0-flash
   servlet:
     multipart:
-      # 连字符 key：宽松绑定会丢失词界（MAXFILESIZE），环境变量须在此显式声明
-      max-file-size: ${SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE:20MB}
-      max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:20MB}
+      max-file-size: 20MB
+      max-request-size: 20MB
 
 mockx:
   app:
-    base-url: ${MOCKX_APP_BASE_URL:https://mockx.cn}
+    base-url: https://mockx.cn
   request-log:
-    # 日志保留时长（小时）；环境变量覆盖走占位符显式声明
-    retention-hours: ${MOCKX_REQUEST_LOG_RETENTION_HOURS:168}
+    # 日志保留时长（小时）
+    retention-hours: 168
     # 过期日志定时清理周期（毫秒）；清理任务读本项，不在代码里写死周期
-    cleanup-interval-ms: ${MOCKX_REQUEST_LOG_CLEANUP_INTERVAL_MS:3600000}
+    cleanup-interval-ms: 3600000
     executor:
-      # 请求日志落库线程池参数（连字符 key：环境变量须显式声明）
-      core-pool-size: ${MOCKX_REQUEST_LOG_EXECUTOR_CORE_POOL_SIZE:1}
-      max-pool-size: ${MOCKX_REQUEST_LOG_EXECUTOR_MAX_POOL_SIZE:4}
-      queue-capacity: ${MOCKX_REQUEST_LOG_EXECUTOR_QUEUE_CAPACITY:1000}
+      # 请求日志落库线程池参数
+      core-pool-size: 1
+      max-pool-size: 4
+      queue-capacity: 1000
   server-runtime:
-    cache-ttl-seconds: ${MOCKX_SERVER_CACHE_TTL_SECONDS:3600}
-    store-ttl-hours: ${MOCKX_SERVER_STORE_TTL_HOURS:24}
+    cache-ttl-seconds: 3600
+    store-ttl-hours: 24
   cors:
     # 跨域来源白名单，仅显式配置时放行；默认空=不注册 CORS 映射（同源部署经 nginx/dev proxy）。禁止 * 与凭据并用
-    allowed-origins: ${MOCKX_CORS_ALLOWED_ORIGINS:}
+    allowed-origins:
   jwt:
     # 签名密钥必须经环境变量注入；未配置时启动失败（JwtService fail-fast），无仓库内默认值
-    secret: ${MOCKX_JWT_SECRET:}
-    expire-minutes: ${MOCKX_JWT_EXPIRE_MINUTES:720}
+    secret:
+    expire-minutes: 720
   admin:
-    username: ${MOCKX_ADMIN_USERNAME:admin}
+    username: admin
     # 初始管理员口令以 BCrypt 哈希形态经环境变量注入（改密 = 改 env 重启）；管理员缺失且未配置时拒绝启动（AdminInitializer）
-    password-hash: ${MOCKX_ADMIN_PASSWORD_HASH:}
+    password-hash:
   llm:
-    read-timeout-ms: ${MOCKX_LLM_READ_TIMEOUT_MS:300000}
+    read-timeout-ms: 300000
     # 瞬时故障重试（429/503/传输失败）：指数退避 + 抖动 + 次数上限；参数错误/鉴权失败不重试
-    retry-max-attempts: ${MOCKX_LLM_RETRY_MAX_ATTEMPTS:3}
-    retry-backoff-ms: ${MOCKX_LLM_RETRY_BACKOFF_MS:500}
-    context-summary-message-limit: ${MOCKX_LLM_CONTEXT_SUMMARY_MESSAGE_LIMIT:20}
-    context-summary-recent-messages: ${MOCKX_LLM_CONTEXT_SUMMARY_RECENT_MESSAGES:8}
+    retry-max-attempts: 3
+    retry-backoff-ms: 500
+    context-summary-message-limit: 20
+    context-summary-recent-messages: 8
     model:
-      # 模型标识/凭据以 spring.ai.openai.* 为单一事实源；此处只承载上下文窗口（提示词字符预算换算）
-      context: ${MOCKX_LLM_MODEL_CONTEXT:512000}
+      # 上下文窗口（提示词字符预算换算）；模型标识/凭据以 spring.ai.openai.* 为单一事实源
+      context: 512000
   oss:
     # 凭据必须经环境变量注入；本地开发用 .env 配 docker-compose.infra.yml 的 MinIO 默认值
-    endpoint: ${MOCKX_OSS_ENDPOINT:http://127.0.0.1:9000}
-    access-key: ${MOCKX_OSS_ACCESS_KEY:}
-    secret-key: ${MOCKX_OSS_SECRET_KEY:}
-    bucket: ${MOCKX_OSS_BUCKET:mockx}
-    region: ${MOCKX_OSS_REGION:us-east-1}
+    endpoint: http://127.0.0.1:9000
+    access-key:
+    secret-key:
+    bucket: mockx
+    region: us-east-1
 
 springdoc:
   api-docs:
     # Machine-readable contract at /v3/api-docs; the UI is not exposed (no consumer)
-    # 连字符 key：宽松绑定会丢失词界（APIDOCS），环境变量须在此显式声明
-    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
+    enabled: true
 
 logging:
   level:
@@ -117,13 +116,12 @@ logging:
 management:
   endpoints:
     web:
-      # 显式声明管理端点基路径：统一包络装配器据此豁免 actuator 端点（探针载荷保持框架原生形态）
+      # 显式声明管理端点基路径：探针载荷保持框架原生形态
       base-path: /actuator
       exposure:
         # 最小化放开：health（探针/交付门禁探活消费方：k8s/Compose healthcheck 与 FF_HEALTH_URL）
         # 与 api-docs（springdoc 机器可读契约，前端类型同步消费方：mockx-web 契约生成）；
-        # prometheus（Micrometer 指标消费方：运维监控台 Prometheus 抓取；需引入 micrometer-registry-prometheus 依赖）；
-        # 每多开一个端点须写明消费方，默认不开（info 未接入监控台，不暴露）
+        # prometheus（Micrometer 指标消费方：运维监控台 Prometheus 抓取）；每多开一个端点须写明消费方，默认不开
         include: health,api-docs,prometheus
   endpoint:
     health:

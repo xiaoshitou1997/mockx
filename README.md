@@ -41,7 +41,7 @@ PostgreSQL 16+（团队基线库）。最快的本地方式：
 docker compose -f docker-compose.infra.yml up -d postgres
 ```
 
-自动建 `mockx` 库（默认用户 `infra`，密码经 `POSTGRES_PASSWORD` 覆盖；本机已有公共 infra PostgreSQL 占用 `15432` 时直接复用，无需重复启动）。表结构由 Hibernate 在启动时自动创建/补齐，业务数据默认**持久保留**（`spring.jpa.hibernate.ddl-auto=update`，可用 `MOCKX_DDL_AUTO` 覆盖；一次性开发/测试环境可设 `create-drop` 让每次重启清库）。内置模板与 Diameter AVP 字典由 Flyway 版本化迁移幂等播种（V15/V16），重复执行不会重复写入。
+自动建 `mockx` 库（默认用户 `infra`，密码经 `POSTGRES_PASSWORD` 覆盖；本机已有公共 infra PostgreSQL 占用 `15432` 时直接复用，无需重复启动）。表结构由 Hibernate 在启动时自动创建/补齐，业务数据默认**持久保留**（`spring.jpa.hibernate.ddl-auto=update`，可用 `SPRING_JPA_HIBERNATE_DDL_AUTO` 覆盖；一次性开发/测试环境可设 `create-drop` 让每次重启清库）。内置模板与 Diameter AVP 字典由 Flyway 版本化迁移幂等播种（V15/V16），重复执行不会重复写入。
 
 ### 2. 启动后端
 
@@ -63,11 +63,11 @@ npx vite --port 9879 --host 127.0.0.1
 
 ### 配置
 
-所有外部依赖与敏感信息全部通过 `MOCKX_*` 环境变量注入，默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`MOCKX_DATASOURCE_URL/USERNAME/PASSWORD`、`MOCKX_DDL_AUTO`、`MOCKX_REDIS_HOST/PORT/PASSWORD`、`MOCKX_OSS_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET`、`MOCKX_LLM_BASE_URL/API_KEY/MODEL_ID/MODEL_INPUT/MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD_HASH`（BCrypt 哈希）、`MOCKX_CORS_ALLOWED_ORIGINS`（默认空=不注册 CORS 映射，跨域部署显式配白名单）。
+所有外部依赖与敏感信息全部通过环境变量注入，变量名由配置 key 机械可导（点与连字符都转下划线、整体转大写），默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`SPRING_DATASOURCE_URL/USERNAME/PASSWORD`、`SPRING_DATA_REDIS_HOST/PORT/PASSWORD`、`SPRING_AI_OPENAI_BASE_URL/API_KEY/CHAT_OPTIONS_MODEL`、`MOCKX_OSS_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET`、`MOCKX_LLM_MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD_HASH`（BCrypt 哈希）、`MOCKX_CORS_ALLOWED_ORIGINS`（默认空=不注册 CORS 映射，跨域部署显式配白名单）。
 
-数据库为 PostgreSQL 16+（数据源经 `MOCKX_DATASOURCE_*` 覆盖）。e2e 直连数据库的用例默认 `MOCKX_DB_VENDOR=postgres`，并配合 `MOCKX_DB_HOST/PORT/USER/PASSWORD` 指定连接。
+数据库为 PostgreSQL 16+（数据源经 `SPRING_DATASOURCE_*` 覆盖）。e2e 直连数据库的用例默认 `MOCKX_DB_VENDOR=postgres`，并配合 `MOCKX_DB_HOST/PORT/USER/PASSWORD` 指定连接。
 
-LLM 和 OSS 是平台基础设施，不向用户提供 Provider 管理。LLM 经 Spring AI（OpenAI 兼容协议）接入 LiteLLM 网关或任意兼容端点，用于 AI 对话 / Mock 计划，缺省时仅 AI 功能不可用；`MOCKX_LLM_BASE_URL` 为网关根地址（不含 `/v1`，Spring AI 自动拼接 `/v1/chat/completions`）；默认模型 `agnes-3.0-flash` 自带 vision，换非 vision 模型需同步 `MOCKX_LLM_MODEL_INPUT=text`。OSS 为 MinIO（S3 兼容 API），启动自动建 bucket。
+LLM 和 OSS 是平台基础设施，不向用户提供 Provider 管理。LLM 经 Spring AI（OpenAI 兼容协议）接入 LiteLLM 网关或任意兼容端点，用于 AI 对话 / Mock 计划，缺省时仅 AI 功能不可用；`SPRING_AI_OPENAI_BASE_URL` 为网关根地址（不含 `/v1`，Spring AI 自动拼接 `/v1/chat/completions`）；模型标识与凭据以 `spring.ai.openai.*` 为单一事实源（`SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL` / `SPRING_AI_OPENAI_API_KEY`）。图片输入是模型默认能力，不做应用侧能力声明；上游模型不支持时按上游错误暴露。OSS 为 MinIO（S3 兼容 API），启动自动建 bucket。
 
 ### 一键本地设施（Docker）
 
@@ -80,11 +80,11 @@ docker compose -f docker-compose.infra.yml up -d
 ```bash
 MOCKX_JWT_SECRET='<长随机串>' \
 MOCKX_ADMIN_PASSWORD_HASH='<BCrypt 哈希（生成命令见上节）>' \
-MOCKX_DATASOURCE_PASSWORD='change-me' \
-MOCKX_REDIS_PASSWORD='mockx-redis' \
+SPRING_DATASOURCE_PASSWORD='change-me' \
+SPRING_DATA_REDIS_PASSWORD='mockx-redis' \
 MOCKX_OSS_ACCESS_KEY='minioadmin' \
 MOCKX_OSS_SECRET_KEY='minioadmin' \
-MOCKX_LLM_API_KEY='<你的LLM密钥>' \
+SPRING_AI_OPENAI_API_KEY='<你的LLM密钥>' \
 mvn -pl mockx-service -am spring-boot:run -Dspring-boot.run.jvmArguments='-XX:+HeapDumpOnOutOfMemoryError'
 ```
 
@@ -101,7 +101,7 @@ docker compose -f docker-compose.infra.yml up -d
 docker compose up -d --build
 ```
 
-生产部署请用 `MOCKX_DATASOURCE_URL/USERNAME/PASSWORD`（或等价的 `SPRING_DATASOURCE_*`）、`MOCKX_REDIS_*`、`MOCKX_OSS_*`、`MOCKX_LLM_*` 指向真实设施，并修改默认密码与 JWT 密钥。访问 `http://localhost:9879`。可复制 `.env.example` 为本地 `.env` 后填写；不要提交真实密码。
+生产部署请用 `SPRING_DATASOURCE_*`、`SPRING_DATA_REDIS_*`、`SPRING_AI_OPENAI_*`、`MOCKX_OSS_*`、`MOCKX_JWT_SECRET` 等指向真实设施，并修改默认密码与 JWT 密钥。访问 `http://localhost:9879`。可复制 `.env.example` 为本地 `.env` 后填写；不要提交真实密码。
 
 Mock Server 监听端口需与宿主机映射一致：Compose 默认映射 `8081-8090`，使用其他端口时在 `docker-compose.yml` 的 `ports` 中补充映射（例如 `"9000-9099:9000-9099"`）。
 
@@ -153,7 +153,7 @@ node e2e/native_verify/run.mjs
 ## 已知坑
 
 1. 后端连续跑 20+ 分钟可能静默死亡（疑似内存压力）——长跑分段执行，已加 `-XX:+HeapDumpOnOutOfMemoryError` 抓现场。
-2. 默认 `ddl-auto=update`，重启保留数据；若显式设置 `MOCKX_DDL_AUTO=create-drop`（旧行为），每次重启清库，只剩种子账号 + 内置模板。
+2. 默认 `ddl-auto=update`，重启保留数据；若显式设置 `SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop`（旧行为），每次重启清库，只剩种子账号 + 内置模板。
 3. 后端异常退出后 Netty 监听残留占用 e2e 端口池（18100-18599）——重启后端即可释放。
 4. LLM 免费额度限流：AI 相关测试 429 时自动 skip；连续跑多轮会耗尽额度。
 5. UI 测试会注册临时用户（`euireg_*` 等）累积，必要时 SQL 清理（仅保留 admin/e2e）。

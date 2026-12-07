@@ -2,7 +2,7 @@
 
 - 日期：2026-10-04
 - 环境：Windows 原生（**无 WSL / 无 Docker**）。后端 `mvn spring-boot:run`（:9878），前端 `npx vite`（:9879），依赖数据设施为 `application.yml` 默认远端（MySQL :13306 / Redis :16379 / MinIO :19000，已测连通），LiteLLM 网关 :4000。
-- 说明：本轮执行时后端为 `create-drop`，每次重启清库、自动播种 `admin/e2e` 账号与内置模板。（V2.8 后默认改为 `update`，保留数据；一次性环境仍可设 `MOCKX_DDL_AUTO=create-drop`。）
+- 说明：本轮执行时后端为 `create-drop`，每次重启清库、自动播种 `admin/e2e` 账号与内置模板。（V2.8 后默认改为 `update`，保留数据；一次性环境仍可设 `SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop`。）
 - 执行器：Node 原生零依赖（`node --test` 风格自研 runner + 内置 fetch / net / http），放在 `e2e/native_verify/`，**不改动**既有 pytest 套件。原因：本机 Windows 侧无 Python，且不允许 WSL/Docker。
 - 资源隔离：测试专用注册用户 `nv_<rand>`；Server 名一律 `NV-` 前缀；mock 端口取 18300-18499 随机；结束后 best-effort 清理（stop + delete）。
 - 已知协议级深测由 `mockx-service` Java 套件（`mvn test`，8 协议 wire 回环）覆盖；本套件对 HTTP 做 wire 深测，WS 做连接级冒烟。（V2.8 起 MQTT 移出协议范围，相关用例随之移除。）
@@ -232,7 +232,7 @@
 
 ### 环境备注
 
-- 依赖设施全部通过 `MOCKX_DATASOURCE_*` / `MOCKX_REDIS_*` / `MOCKX_OSS_*` / `MOCKX_LLM_*` 环境变量注入（见仓库根 `.env.example`；本地一键设施可用 `docker-compose.infra.yml`）。
+- 依赖设施全部通过 `SPRING_DATASOURCE_*` / `SPRING_DATA_REDIS_*` / `SPRING_AI_OPENAI_*` / `MOCKX_OSS_*` / `MOCKX_LLM_*` 环境变量注入（见仓库根 `.env.example`；本地一键设施可用 `docker-compose.infra.yml`）。
 - Java 8 协议 wire 全量套件（`mvn test`，438 用例）与常驻后端共用同一 create-drop 库，须停后端独占执行；本轮已跑并产出 JaCoCo 基线。
 
 ## PostgreSQL 运行时复验（2026-10-19）
@@ -258,7 +258,7 @@
 
 ## LLM 直连复验（2026-10-20）
 
-后端直连 DeepSeek 官方 API（`MOCKX_LLM_BASE_URL=https://api.deepseek.com/v1`、`MOCKX_LLM_MODEL_ID=deepseek-flash`、`MOCKX_LLM_MODEL_INPUT=text,image`、`MOCKX_LLM_MODEL_CONTEXT=1048576`），在同一 PostgreSQL 库上复跑 LLM 相关套件：
+后端直连 DeepSeek 官方 API（`SPRING_AI_OPENAI_BASE_URL=https://api.deepseek.com/v1`、`SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=deepseek-flash`、`MOCKX_LLM_MODEL_CONTEXT=1048576`；当时另传 `MOCKX_LLM_MODEL_INPUT=text,image`，该载体已随应用侧能力声明移除），在同一 PostgreSQL 库上复跑 LLM 相关套件：
 
 - **e2e api：192 通过 / 1 跳过**（跳过为缺少 `e2e_cert.pem`/`e2e_key.pem`，与 LLM 无关）
 - **e2e ui：91 通过 / 0 跳过**

@@ -64,20 +64,20 @@ mockx
 
 ## 4. 环境依赖与集成
 
-`application.yml` 默认指向本机（`127.0.0.1`），实际地址与凭据全部通过 `MOCKX_*` 环境变量注入（见 `.env.example`）：
+`application.yml` 默认指向本机（`127.0.0.1`），实际地址与凭据全部通过环境变量注入（变量名由配置 key 机械可导：点与连字符都转下划线、整体转大写；见 `.env.example`）：
 
 | 服务 | 默认地址 | 说明 |
 |------|------|------|
-| PostgreSQL | `127.0.0.1:15432/mockx（示例）` | `ddl-auto: update`（`MOCKX_DDL_AUTO` 可覆盖），业务数据重启保留 |
+| PostgreSQL | `127.0.0.1:15432/mockx（示例）` | `ddl-auto: update`（`SPRING_JPA_HIBERNATE_DDL_AUTO` 可覆盖），业务数据重启保留 |
 | Redis | `127.0.0.1:6379（示例）` | token 黑名单、Server 缓存 |
 | OSS/MinIO | `http://127.0.0.1:9000（示例）` | 附件上传；`S3CompatibleClient` 为 RestClient + 自封装 SigV4（无 MinIO SDK），首次写入前 ensureBucket，上传后回读长度确认 |
-| LLM | 默认本地 LiteLLM 网关 `http://127.0.0.1:4000`（根地址，Spring AI 自动拼 `/v1/chat/completions`） | 兼容 OpenAI 协议；`MOCKX_LLM_BASE_URL` / `MOCKX_LLM_API_KEY` / `MOCKX_LLM_MODEL` 覆盖 |
+| LLM | 默认本地 LiteLLM 网关 `http://127.0.0.1:4000`（根地址，Spring AI 自动拼 `/v1/chat/completions`） | 兼容 OpenAI 协议；`SPRING_AI_OPENAI_BASE_URL` / `SPRING_AI_OPENAI_API_KEY` / `SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL` 覆盖 |
 
 **LLM 语义**：默认模型 `agnes-3.0-flash`（文本+图像双模态，vision 开箱即用）；图片输入是默认能力，应用侧不再维护模型能力声明，上游不支持时按 `LLM_UPSTREAM_*` 业务码暴露。上游瞬时故障（429/5xx/传输失败）按指数退避+抖动重试，上限 `MOCKX_LLM_RETRY_MAX_ATTEMPTS`（默认 3）、基距 `MOCKX_LLM_RETRY_BACKOFF_MS`（默认 500ms）；参数错误与鉴权失败不重试；耗尽后按场景码返回（`LLM_UPSTREAM_RATE_LIMITED/UNAVAILABLE/TIMEOUT/AUTH_FAILED`），不落 500。
 
-**数据库选型**：统一 PostgreSQL 16+（团队基线库，数据源由 `MOCKX_DATASOURCE_URL/USERNAME/PASSWORD` 覆盖；本机公共 infra 默认 `127.0.0.1:15432`，或经 `docker-compose.infra.yml` 拉起）。长文本与 Map 型 JSON 字段统一映射 `LONGVARCHAR`（PostgreSQL=`text`），不使用 `@Lob`（避免 PostgreSQL `oid` 的事务内读取约束）；运行态快照热刷 `ServerManager.apply` 由 Service 的 `afterCommit` 回调触发，本身无活动事务，故以 `REQUIRES_NEW` 独立只读事务读取 Endpoint/Scene。e2e 直连数据库默认 `MOCKX_DB_VENDOR=postgres`。
+**数据库选型**：统一 PostgreSQL 16+（团队基线库，数据源由 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 覆盖；本机公共 infra 默认 `127.0.0.1:15432`，或经 `docker-compose.infra.yml` 拉起）。长文本与 Map 型 JSON 字段统一映射 `LONGVARCHAR`（PostgreSQL=`text`），不使用 `@Lob`（避免 PostgreSQL `oid` 的事务内读取约束）；运行态快照热刷 `ServerManager.apply` 由 Service 的 `afterCommit` 回调触发，本身无活动事务，故以 `REQUIRES_NEW` 独立只读事务读取 Endpoint/Scene。e2e 直连数据库默认 `MOCKX_DB_VENDOR=postgres`。
 
-**数据生命周期**：默认 `ddl-auto=update`，重启后业务数据保留；初始管理员账号经 `MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（BCrypt 哈希）环境变量注入（管理员缺失且未配置哈希时拒绝启动，`AdminInitializer` 幂等播种）；e2e 测试账号由测试套件经管理员建号功能幂等创建，后端无任何 e2e 专属配置；内置模板（V15）与 Diameter AVP 字典（V16）为版本化迁移种子，幂等播种、不覆盖已有行。一次性开发/测试环境可设 `MOCKX_DDL_AUTO=create-drop` 恢复清库语义。e2e conftest 在无工作区时自动创建 `E2E-默认`。
+**数据生命周期**：默认 `ddl-auto=update`，重启后业务数据保留；初始管理员账号经 `MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（BCrypt 哈希）环境变量注入（管理员缺失且未配置哈希时拒绝启动，`AdminInitializer` 幂等播种）；e2e 测试账号由测试套件经管理员建号功能幂等创建，后端无任何 e2e 专属配置；内置模板（V15）与 Diameter AVP 字典（V16）为版本化迁移种子，幂等播种、不覆盖已有行。一次性开发/测试环境可设 `SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop` 恢复清库语义。e2e conftest 在无工作区时自动创建 `E2E-默认`。
 
 **协议范围迁移**：MQTT 服务端 Mock 移出范围后，其存量资源由版本化迁移 `V4__delete_mqtt_servers.sql` 幂等清除：servers/endpoints/scenes/request_logs/attachments（DB 行，OSS 对象不清，与既有删除行为一致）及关联 conversations/conversation_messages/agent_runs/agent_run_operations/mock_plans，并删除 `protocol='MQTT'` 的 templates。AI 域各表 `server_id` 为 NOT NULL、无引用可置空，故随级联删除。白名单外协议（含 MQTT）的拒绝语义统一为 400/`PROTOCOL_NOT_SUPPORTED`(40029)：创建/更新走协议枚举 JSON 绑定失败映射（`GlobalExceptionHandler`），导入/列表筛选/模板导入为显式校验。
 

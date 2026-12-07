@@ -91,11 +91,11 @@ jobs:
       # 启动真实后端：E2E 必须连接实际服务（全 Mock 不算真实 E2E）
       - name: start mockx-service
         env:
-          MOCKX_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:15432/mockx
-          MOCKX_DATASOURCE_USERNAME: infra
-          MOCKX_DATASOURCE_PASSWORD: infra
-          MOCKX_REDIS_HOST: 127.0.0.1
-          MOCKX_REDIS_PORT: '6379'
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:15432/mockx
+          SPRING_DATASOURCE_USERNAME: infra
+          SPRING_DATASOURCE_PASSWORD: infra
+          SPRING_DATA_REDIS_HOST: 127.0.0.1
+          SPRING_DATA_REDIS_PORT: '6379'
           MOCKX_JWT_SECRET: ${{ env.CI_JWT_SECRET }}
           MOCKX_ADMIN_USERNAME: admin
           MOCKX_ADMIN_PASSWORD_HASH: ${{ env.CI_ADMIN_PASSWORD_HASH }}

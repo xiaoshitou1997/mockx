@@ -154,7 +154,7 @@ class Api:
         data = r.json()["data"]
         self.token = data["token"]
         # 自动解析默认工作区（多数接口要求 X-Workspace-Id）；
-        # 空库（首次启动或 MOCKX_DDL_AUTO=create-drop）→ 自动补建一个
+        # 空库（首次启动或 SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop）→ 自动补建一个
         self.workspace_id = None
         try:
             wr = self.req("GET", "/api/workspaces")

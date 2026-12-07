@@ -24,11 +24,11 @@
 ## 阶段 0 环境观察（2026-09-10）
 
 1. 本地 infra：MySQL 5.7.44 / Redis 7.2.8 / MinIO @ `127.0.0.1:13306|16379|19000`（WSL Docker）；LLM 走本地 LiteLLM 网关 `:4000/v1`。详见 `README.md` 本地运行一节。
-2. 全新库首次启动日志出现 `Table 'mockx.xxx' doesn't exist` 堆栈：create-drop 先 drop 后 create 的预期噪音，功能无影响（✅ 已确认）。V2.8 后默认改为 `update`，仅显式设置 `MOCKX_DDL_AUTO=create-drop` 时适用。
+2. 全新库首次启动日志出现 `Table 'mockx.xxx' doesn't exist` 堆栈：create-drop 先 drop 后 create 的预期噪音，功能无影响（✅ 已确认）。V2.8 后默认改为 `update`，仅显式设置 `SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop` 时适用。
 3. **ADMIN 权限**：验证时发现 admin 无 WORKSPACE_CREATE（40300）且服务层有显式阻断（40303/40304/40305/ADMIN_ONLY_VIEW）→ 提交裁决后**已变更**：admin 兼具普通用户身份（见总览裁决③）。
 4. ⚠️ MySQL 5.7.44 vs Hibernate `Utf8mb4MySQL8Dialect`：建表与全部功能正常，未见方言问题。
 5. `AgentMode` 枚举 PLAN/BUILD；`ServerEnvironment` DEVELOPMENT/TEST/STAGING/PRODUCTION。
-6. **vision 能力声明与上游不符**：`/llm/capabilities` 报 visionSupported=true，但 agnes 上游实际拒绝 image_url 输入（litellm 500）。后端已按修复 #3 支持标准形状；切换 `MOCKX_LLM_MODEL_ID=deepseek-v4-flash-vision-exp` 后 vision 全链路验证通过。
+6. **vision 能力声明与上游不符**：`/llm/capabilities` 报 visionSupported=true，但 agnes 上游实际拒绝 image_url 输入（litellm 500）。后端已按修复 #3 支持标准形状；切换 `SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=deepseek-v4-flash-vision-exp` 后 vision 全链路验证通过。（2026-12 起能力声明层整体移除：图片输入为模型默认能力，`/llm/capabilities` 不再返回 visionSupported/input。）
 
 ---
 

@@ -80,7 +80,7 @@ class TestMultipartAndMultimodal:
     def test_vision_chat_with_image_attachment(self, e2e_api, free_port):
         L11：图片附件 vision 对话。注意：agnes 上游不支持 image_url（litellm 500），        """L11：图片附件 vision 对话（capabilities.visionSupported=true）。
         注意：agnes 上游不支持 image_url（litellm 500），需切 vision 模型
-        （MOCKX_LLM_MODEL_ID=deepseek-v4-flash-vision-exp）。"""
+        （SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=deepseek-v4-flash-vision-exp）。"""
         s, h, sv, conv = self._setup(e2e_api, free_port)
         try:
             r = s.post(f"{API_BASE}/api/conversations/{conv['id']}/messages", headers=h,
