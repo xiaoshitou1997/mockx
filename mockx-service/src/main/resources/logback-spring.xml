@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Logging layout: console for interactive use plus a rolling file for delivery/ops.
-  traceId and requestId are written to the MDC by the HTTP entry filter (io.mockx.config.RequestTraceContextFilter)
+  traceId and requestId are written to the MDC by the HTTP entry filter (io.mockx.service.config.RequestTraceContextFilter)
   and rendered here, so log lines are never stitched together by hand.
 -->
 <configuration>

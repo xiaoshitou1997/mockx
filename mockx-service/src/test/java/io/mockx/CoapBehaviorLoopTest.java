@@ -1,10 +1,10 @@
 package io.mockx;
 
-import io.mockx.entity.EndpointEntity;
-import io.mockx.entity.SceneEntity;
-import io.mockx.entity.ServerEntity;
-import io.mockx.protocol.coap.CoapProtocolServer;
-import io.mockx.protocol.log.RequestLogEvent;
+import io.mockx.service.entity.EndpointEntity;
+import io.mockx.service.entity.SceneEntity;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.protocol.coap.CoapProtocolServer;
+import io.mockx.service.protocol.log.RequestLogEvent;
 import org.eclipse.californium.core.CoapClient;
 import org.eclipse.californium.core.CoapResponse;
 import org.eclipse.californium.core.coap.CoAP;

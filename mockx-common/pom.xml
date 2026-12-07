@@ -59,6 +59,19 @@
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
+        <!-- util/ 纯工具：PageUtils（分页归一）/ JsonUtils / MatchUtils（JSONPath 匹配） -->
+        <dependency>
+            <groupId>org.springframework.data</groupId>
+            <artifactId>spring-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.jayway.jsonpath</groupId>
+            <artifactId>json-path</artifactId>
+        </dependency>
         <!-- 包络契约（Result/Page/ParamErrorDetail）携带 OpenAPI 注解 -->
         <dependency>
             <groupId>io.swagger.core.v3</groupId>

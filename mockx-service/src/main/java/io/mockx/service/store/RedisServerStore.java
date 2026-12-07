@@ -1,7 +1,7 @@
 package io.mockx.service.store;
 
-import io.mockx.util.JsonUtils;
-import io.mockx.util.MatchUtils;
+import io.mockx.common.util.JsonUtils;
+import io.mockx.common.util.MatchUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import io.mockx.service.store.ServerStore;
 
 public class RedisServerStore implements ServerStore {
 

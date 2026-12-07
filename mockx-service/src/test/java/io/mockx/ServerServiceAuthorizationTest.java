@@ -2,22 +2,22 @@ package io.mockx;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
-import io.mockx.util.JsonUtils;
-import io.mockx.util.MatchUtils;
+import io.mockx.common.util.JsonUtils;
+import io.mockx.common.util.MatchUtils;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
 
 import io.mockx.common.error.ErrorCode;
 
-import io.mockx.entity.ServerEntity;
+import io.mockx.service.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
-import io.mockx.repository.EndpointRepository;
-import io.mockx.repository.SceneRepository;
-import io.mockx.repository.ServerRepository;
-import io.mockx.repository.UserRepository;
-import io.mockx.security.UserPrincipal;
-import io.mockx.service.ServerManager;
-import io.mockx.service.ServerService;
+import io.mockx.service.repository.EndpointRepository;
+import io.mockx.service.repository.SceneRepository;
+import io.mockx.service.repository.ServerRepository;
+import io.mockx.service.repository.UserRepository;
+import io.mockx.service.security.UserPrincipal;
+import io.mockx.service.service.ServerManager;
+import io.mockx.service.service.ServerService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +35,8 @@ import static org.mockito.Mockito.lenient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
-import io.mockx.exception.ServerErrorCodeEnum;
+import io.mockx.service.exception.ServerErrorCodeEnum;
+import io.mockx.service.service.WorkspaceService;
 
 @ExtendWith(MockitoExtension.class)
 class ServerServiceAuthorizationTest {
@@ -98,8 +99,8 @@ class ServerServiceAuthorizationTest {
     @Test
     void adminCannotWriteOthersServer() {
         authenticate(99L, "ADMIN");
-        io.mockx.service.WorkspaceService workspaceService =
-                org.mockito.Mockito.mock(io.mockx.service.WorkspaceService.class);
+        io.mockx.service.service.WorkspaceService workspaceService =
+                org.mockito.Mockito.mock(io.mockx.service.service.WorkspaceService.class);
         org.mockito.Mockito.doThrow(new ServiceException(ServerErrorCodeEnum.SERVER_FORBIDDEN))
                 .when(workspaceService).requireWrite(5L);
         ServerEntity wsServer = new ServerEntity();

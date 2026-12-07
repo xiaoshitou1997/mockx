@@ -1,9 +1,9 @@
 package io.mockx;
 
-import io.mockx.entity.EndpointEntity;
-import io.mockx.entity.SceneEntity;
-import io.mockx.entity.ServerEntity;
-import io.mockx.protocol.websocket.WebSocketProtocolServer;
+import io.mockx.service.entity.EndpointEntity;
+import io.mockx.service.entity.SceneEntity;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.protocol.websocket.WebSocketProtocolServer;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;

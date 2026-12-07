@@ -3,13 +3,13 @@ package io.mockx;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import io.mockx.common.web.Result;
-import io.mockx.entity.PermissionEntity;
-import io.mockx.entity.RoleEntity;
-import io.mockx.dto.role.UpdateRolePermissionsRequest;
-import io.mockx.enums.PermissionNodeTypeEnum;
-import io.mockx.repository.PermissionRepository;
-import io.mockx.repository.RoleRepository;
-import io.mockx.service.UserService;
+import io.mockx.service.entity.PermissionEntity;
+import io.mockx.service.entity.RoleEntity;
+import io.mockx.service.request.role.UpdateRolePermissionsRequest;
+import io.mockx.service.enums.PermissionNodeTypeEnum;
+import io.mockx.service.repository.PermissionRepository;
+import io.mockx.service.repository.RoleRepository;
+import io.mockx.service.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,8 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThat;
 import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.exception.ServerErrorCodeEnum;
-import io.mockx.exception.WorkspaceErrorCodeEnum;
+import io.mockx.service.exception.ServerErrorCodeEnum;
+import io.mockx.service.exception.WorkspaceErrorCodeEnum;
 
 @ActiveProfiles("test")
 @SpringBootTest

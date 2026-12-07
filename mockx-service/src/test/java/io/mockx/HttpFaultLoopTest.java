@@ -1,10 +1,10 @@
 package io.mockx;
 
 import java.nio.charset.StandardCharsets;
-import io.mockx.entity.EndpointEntity;
-import io.mockx.entity.SceneEntity;
-import io.mockx.entity.ServerEntity;
-import io.mockx.protocol.http.HttpProtocolServer;
+import io.mockx.service.entity.EndpointEntity;
+import io.mockx.service.entity.SceneEntity;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.protocol.http.HttpProtocolServer;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;

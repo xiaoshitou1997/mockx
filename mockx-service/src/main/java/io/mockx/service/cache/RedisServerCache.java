@@ -3,12 +3,14 @@ package io.mockx.service.cache;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.util.CollectionUtils;
-import io.mockx.util.JsonUtils;
+import io.mockx.common.util.JsonUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+
+import io.mockx.service.cache.ServerCache;
 
 public class RedisServerCache implements ServerCache {
 

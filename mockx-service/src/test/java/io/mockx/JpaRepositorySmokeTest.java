@@ -1,12 +1,12 @@
 package io.mockx;
 
-import io.mockx.config.JpaAuditingConfig;
+import io.mockx.service.config.JpaAuditingConfig;
 
-import io.mockx.repository.EndpointRepository;
-import io.mockx.repository.SceneRepository;
-import io.mockx.repository.ServerRepository;
-import io.mockx.repository.UserRepository;
-import io.mockx.repository.RequestLogRepository;
+import io.mockx.service.repository.EndpointRepository;
+import io.mockx.service.repository.SceneRepository;
+import io.mockx.service.repository.ServerRepository;
+import io.mockx.service.repository.UserRepository;
+import io.mockx.service.repository.RequestLogRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;

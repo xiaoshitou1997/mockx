@@ -1,7 +1,7 @@
 package io.mockx.service.cache;
 
-import io.mockx.dto.cache.CacheSnapshotItem;
-import io.mockx.util.JsonUtils;
+import io.mockx.service.response.cache.CacheSnapshotItem;
+import io.mockx.common.util.JsonUtils;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -13,6 +13,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import io.mockx.service.cache.RedisServerCache;
+import io.mockx.service.cache.ServerCache;
+
+import io.mockx.service.config.ServerRuntimeProperties;
 
 @Component
 public class ServerCacheRegistry {
@@ -20,9 +24,9 @@ public class ServerCacheRegistry {
     private static final long SCAN_BATCH_SIZE = 500;
 
     private final StringRedisTemplate redis;
-    private final io.mockx.config.ServerRuntimeProperties properties;
+    private final io.mockx.service.config.ServerRuntimeProperties properties;
 
-    public ServerCacheRegistry(StringRedisTemplate redis, io.mockx.config.ServerRuntimeProperties properties) {
+    public ServerCacheRegistry(StringRedisTemplate redis, io.mockx.service.config.ServerRuntimeProperties properties) {
         this.redis = redis;
         this.properties = properties;
     }

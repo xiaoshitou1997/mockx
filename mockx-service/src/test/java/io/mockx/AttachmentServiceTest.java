@@ -1,14 +1,14 @@
 package io.mockx;
 
-import io.mockx.entity.AttachmentEntity;
-import io.mockx.enums.AttachmentParseStatusEnum;
-import io.mockx.repository.AttachmentRepository;
-import io.mockx.security.UserPrincipal;
-import io.mockx.service.AttachmentParserService;
-import io.mockx.service.AttachmentService;
-import io.mockx.service.AttachmentTxService;
-import io.mockx.service.S3CompatibleClient;
-import io.mockx.service.ServerService;
+import io.mockx.service.entity.AttachmentEntity;
+import io.mockx.service.enums.AttachmentParseStatusEnum;
+import io.mockx.service.repository.AttachmentRepository;
+import io.mockx.service.security.UserPrincipal;
+import io.mockx.service.service.AttachmentParserService;
+import io.mockx.service.service.AttachmentService;
+import io.mockx.service.service.AttachmentTxService;
+import io.mockx.service.integration.oss.S3CompatibleClient;
+import io.mockx.service.service.ServerService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.mockito.ArgumentCaptor;
+import io.mockx.service.integration.oss.S3CompatibleClient;
 
 class AttachmentServiceTest {
 

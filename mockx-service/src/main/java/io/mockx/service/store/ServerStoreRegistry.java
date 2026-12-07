@@ -1,6 +1,6 @@
 package io.mockx.service.store;
 
-import io.mockx.util.JsonUtils;
+import io.mockx.common.util.JsonUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -10,6 +10,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import io.mockx.service.config.ServerRuntimeProperties;
+import io.mockx.service.store.RedisServerStore;
+import io.mockx.service.store.ServerStore;
+
 
 @Component
 public class ServerStoreRegistry {
@@ -17,9 +21,9 @@ public class ServerStoreRegistry {
     private static final long SCAN_BATCH_SIZE = 500;
 
     private final StringRedisTemplate redis;
-    private final io.mockx.config.ServerRuntimeProperties properties;
+    private final io.mockx.service.config.ServerRuntimeProperties properties;
 
-    public ServerStoreRegistry(StringRedisTemplate redis, io.mockx.config.ServerRuntimeProperties properties) {
+    public ServerStoreRegistry(StringRedisTemplate redis, io.mockx.service.config.ServerRuntimeProperties properties) {
         this.redis = redis;
         this.properties = properties;
     }

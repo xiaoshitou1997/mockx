@@ -1,0 +1,82 @@
+package io.mockx.service.controller;
+
+import io.mockx.common.web.Result;
+import io.mockx.service.request.auth.LoginRequest;
+import io.mockx.service.response.auth.LoginResponse;
+import io.mockx.service.response.auth.LogoutResponse;
+import io.mockx.service.request.auth.OidcExchangeRequest;
+import io.mockx.service.response.user.GetCurrentUserResponse;
+import io.mockx.service.security.SessionCookieService;
+import io.mockx.service.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+    private final SessionCookieService sessionCookieService;
+
+    public AuthController(AuthService authService, SessionCookieService sessionCookieService) {
+        this.authService = authService;
+        this.sessionCookieService = sessionCookieService;
+    }
+
+    @Operation(summary = "账号密码登录并下发会话令牌")
+    @PostMapping("/login")
+    public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+        LoginResponse data = authService.login(request);
+        sessionCookieService.set(response, data.getToken());
+        return Result.success(data);
+    }
+
+    @Operation(summary = "用 OIDC 授权码换取会话令牌")
+    @PostMapping("/oidc/exchange")
+    public Result<LoginResponse> exchangeOidc(@Valid @RequestBody OidcExchangeRequest request, HttpServletResponse response) {
+        LoginResponse data = authService.exchangeOidcCode(request.getCode());
+        sessionCookieService.set(response, data.getToken());
+        return Result.success(data);
+    }
+
+    @Operation(summary = "退出登录并吊销当前会话")
+    @PostMapping("/logout")
+    public Result<LogoutResponse> logout(HttpServletRequest request, HttpServletResponse response) {
+        String endSessionUrl = authService.logout(resolveSessionToken(request));
+        sessionCookieService.clear(response);
+        return Result.success(new LogoutResponse(endSessionUrl));
+    }
+
+    @Operation(summary = "查询当前登录用户的身份、权限与导航")
+    @GetMapping("/me")
+    public Result<GetCurrentUserResponse> me() {
+        return Result.success(authService.currentUser());
+    }
+
+    private String resolveSessionToken(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7);
+        }
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (SessionCookieService.COOKIE_NAME.equals(cookie.getName())) {
+                    return cookie.getValue();
+                }
+            }
+        }
+        return null;
+    }
+}

@@ -1,13 +1,13 @@
 package io.mockx;
 
-import io.mockx.entity.EndpointEntity;
-import io.mockx.entity.SceneEntity;
-import io.mockx.entity.ServerEntity;
-import io.mockx.protocol.diameter.DiameterPeerHandler;
-import io.mockx.protocol.diameter.DiameterProtocolServer;
-import io.mockx.protocol.diameter.codec.DiameterCodec;
-import io.mockx.protocol.diameter.codec.TestAvpDefinitions;
-import io.mockx.protocol.diameter.codec.DiameterMessage;
+import io.mockx.service.entity.EndpointEntity;
+import io.mockx.service.entity.SceneEntity;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.protocol.diameter.DiameterPeerHandler;
+import io.mockx.service.protocol.diameter.DiameterProtocolServer;
+import io.mockx.service.protocol.diameter.codec.DiameterCodec;
+import io.mockx.service.protocol.diameter.codec.TestAvpDefinitions;
+import io.mockx.service.protocol.diameter.codec.DiameterMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.AfterEach;

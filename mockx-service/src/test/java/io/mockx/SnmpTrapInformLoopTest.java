@@ -1,11 +1,11 @@
 package io.mockx;
 
-import io.mockx.entity.EndpointEntity;
-import io.mockx.entity.SceneEntity;
-import io.mockx.entity.ServerEntity;
-import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogSink;
-import io.mockx.protocol.snmp.SnmpProtocolServer;
+import io.mockx.service.entity.EndpointEntity;
+import io.mockx.service.entity.SceneEntity;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.protocol.log.RequestLogEvent;
+import io.mockx.service.protocol.log.RequestLogSink;
+import io.mockx.service.protocol.snmp.SnmpProtocolServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +31,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.assertj.core.api.Assertions.assertThat;
+import io.mockx.service.protocol.log.RequestLogStatusEnum;
 
 class SnmpTrapInformLoopTest {
 
@@ -165,8 +166,8 @@ class SnmpTrapInformLoopTest {
     }
 
     private static final class RequestLogStatusMatcher {
-        static final Object MATCHED = io.mockx.protocol.log.RequestLogStatusEnum.MATCHED;
-        static final Object ENDPOINT_MISS = io.mockx.protocol.log.RequestLogStatusEnum.ENDPOINT_MISS;
+        static final Object MATCHED = io.mockx.service.protocol.log.RequestLogStatusEnum.MATCHED;
+        static final Object ENDPOINT_MISS = io.mockx.service.protocol.log.RequestLogStatusEnum.ENDPOINT_MISS;
     }
 
     private static ServerEntity serverEntity(long id, String name, int port) {

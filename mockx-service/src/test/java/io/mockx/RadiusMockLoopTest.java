@@ -1,15 +1,15 @@
 package io.mockx;
 
-import io.mockx.entity.EndpointEntity;
-import io.mockx.entity.SceneEntity;
-import io.mockx.entity.ServerEntity;
-import io.mockx.protocol.log.RequestLogEvent;
-import io.mockx.protocol.log.RequestLogStatusEnum;
-import io.mockx.protocol.radius.RadiusProtocol;
-import io.mockx.protocol.radius.RadiusPacket;
-import io.mockx.protocol.radius.RadiusPacketCodec;
-import io.mockx.protocol.radius.RadiusAttribute;
-import io.mockx.protocol.radius.RadiusProtocolServer;
+import io.mockx.service.entity.EndpointEntity;
+import io.mockx.service.entity.SceneEntity;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.protocol.log.RequestLogEvent;
+import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.protocol.radius.RadiusProtocol;
+import io.mockx.service.protocol.radius.RadiusPacket;
+import io.mockx.service.protocol.radius.RadiusPacketCodec;
+import io.mockx.service.protocol.radius.RadiusAttribute;
+import io.mockx.service.protocol.radius.RadiusProtocolServer;
 import org.junit.jupiter.api.Test;
 
 import java.net.DatagramPacket;

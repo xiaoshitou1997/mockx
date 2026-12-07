@@ -3,6 +3,7 @@ package io.mockx.service.store;
 import java.util.List;
 import java.util.Map;
 
+
 public interface ServerStore {
 
     String insert(String collection, Map<String, Object> doc);

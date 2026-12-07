@@ -23,7 +23,7 @@ spring:
     properties:
       hibernate:
         # LONGVARCHAR → text 的 PG 方言定制（与 Flyway V1 基线一致）
-        dialect: io.mockx.config.MockxPostgreSQLDialect
+        dialect: io.mockx.service.config.MockxPostgreSQLDialect
     open-in-view: false
   flyway:
     # schema 全量版本化：V1__baseline.sql 为基线；存量库首启自动建立基线（baseline-on-migrate）

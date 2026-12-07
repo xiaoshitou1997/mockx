@@ -2,6 +2,7 @@ package io.mockx.service.cache;
 
 import java.util.Set;
 
+
 public interface ServerCache {
 
     Object get(String key);
