@@ -8,7 +8,7 @@ import lombok.Data;
 @Schema(description = "管理总览中的 Server 摘要")
 @Data
 @AllArgsConstructor
-public class ServerSummaryResponse {
+public class ServerSummary {
     @Schema(description = "Server 主键 ID")
     private Long id;
     @Schema(description = "Server 名称")

@@ -9,7 +9,7 @@ import lombok.Data;
 @Schema(description = "按请求状态聚合的数量分布项")
 @Data
 @AllArgsConstructor
-public class RequestStatusBreakdownResponse {
+public class RequestStatusBreakdown {
 
     @Schema(description = "请求状态，取值 MATCHED/ENDPOINT_MISS/SCENE_MISS/ERROR")
     private RequestLogStatusEnum status;

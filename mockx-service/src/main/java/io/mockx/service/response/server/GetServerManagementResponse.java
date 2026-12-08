@@ -8,14 +8,14 @@ import lombok.Data;
 import java.util.List;
 import java.util.Map;
 
-import io.mockx.service.response.server.ServerSummaryResponse;
+import io.mockx.service.response.server.ServerSummary;
 
 @Schema(description = "Server 运行管理总览：基础信息、缓存、业务存储、面板声明、最近请求与会话快照")
 @Data
 @AllArgsConstructor
 public class GetServerManagementResponse {
     @Schema(description = "Server 摘要信息")
-    private ServerSummaryResponse server;
+    private ServerSummary server;
     @Schema(description = "该 Server 的缓存条目快照")
     private List<CacheSnapshotItem> cache;
     @Schema(description = "业务存储数据，键为集合名，值为该集合的文档列表")

@@ -10,7 +10,7 @@ import java.time.Instant;
 @Schema(description = "请求趋势的单个时间桶统计")
 @Data
 @AllArgsConstructor
-public class RequestTrendResponse {
+public class RequestTrend {
 
     @Schema(description = "时间桶起始时间，按小时或按天对齐取决于统计时间窗长度")
     private Instant bucketStart;

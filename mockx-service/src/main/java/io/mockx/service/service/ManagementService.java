@@ -3,7 +3,7 @@ package io.mockx.service.service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import io.mockx.service.response.server.GetServerManagementResponse;
-import io.mockx.service.response.server.ServerSummaryResponse;
+import io.mockx.service.response.server.ServerSummary;
 import io.mockx.service.response.requestlog.ListRequestLogResponseItem;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
@@ -68,7 +68,7 @@ public class ManagementService {
                 ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(ServerErrorCodeEnum.SERVER_NOT_FOUND))
                 : serverService.getOrThrow(serverId);
 
-        ServerSummaryResponse serverView = new ServerSummaryResponse(
+        ServerSummary serverView = new ServerSummary(
                 server.getId(), server.getName(), server.getProtocol().name(),
                 server.getHost(), server.getPort(), server.getStatus().name(),
                 server.getSourceTemplateId());

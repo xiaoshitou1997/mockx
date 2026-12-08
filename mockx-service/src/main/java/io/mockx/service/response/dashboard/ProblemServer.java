@@ -8,7 +8,7 @@ import lombok.Data;
 @Schema(description = "存在失败请求的问题服务器统计项")
 @Data
 @AllArgsConstructor
-public class ProblemServerResponse {
+public class ProblemServer {
 
     @Schema(description = "服务器 ID")
     private Long serverId;

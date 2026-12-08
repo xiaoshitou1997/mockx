@@ -10,7 +10,7 @@ import java.util.Map;
 @Schema(description = "单个服务器的协议维度概览")
 @Data
 @AllArgsConstructor
-public class ProtocolOverviewResponse {
+public class ProtocolOverview {
 
     @Schema(description = "协议名称，取值 HTTP/SNMP/DIAMETER/COAP/WEBSOCKET/SMPP/LDAP/RADIUS", example = "HTTP")
     private String protocol;

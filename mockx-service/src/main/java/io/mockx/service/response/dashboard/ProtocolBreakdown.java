@@ -9,7 +9,7 @@ import lombok.Data;
 @Schema(description = "按协议聚合的请求数量分布项")
 @Data
 @AllArgsConstructor
-public class ProtocolBreakdownResponse {
+public class ProtocolBreakdown {
 
     @Schema(description = "协议，取值 HTTP/SNMP/DIAMETER/COAP/WEBSOCKET/SMPP/LDAP/RADIUS")
     private ProtocolEnum protocol;

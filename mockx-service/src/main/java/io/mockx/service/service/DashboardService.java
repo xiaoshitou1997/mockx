@@ -2,12 +2,12 @@ package io.mockx.service.service;
 
 import io.mockx.service.response.dashboard.DashboardLogItem;
 import io.mockx.service.response.dashboard.GetDashboardResponse;
-import io.mockx.service.response.dashboard.ProblemServerResponse;
-import io.mockx.service.response.dashboard.ProtocolBreakdownResponse;
-import io.mockx.service.response.dashboard.ProtocolOverviewResponse;
-import io.mockx.service.response.dashboard.RecentRequestResponse;
-import io.mockx.service.response.dashboard.RequestStatusBreakdownResponse;
-import io.mockx.service.response.dashboard.RequestTrendResponse;
+import io.mockx.service.response.dashboard.ProblemServer;
+import io.mockx.service.response.dashboard.ProtocolBreakdown;
+import io.mockx.service.response.dashboard.ProtocolOverview;
+import io.mockx.service.response.dashboard.RecentRequest;
+import io.mockx.service.response.dashboard.RequestStatusBreakdown;
+import io.mockx.service.response.dashboard.RequestTrend;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.enums.ProtocolEnum;
@@ -148,7 +148,7 @@ public class DashboardService {
     }
 
     private GetDashboardResponse basicView(DashboardCounters counters, Instant lastRequestAt,
-                                        ProtocolOverviewResponse protocolOverview) {
+                                        ProtocolOverview protocolOverview) {
         return new GetDashboardResponse(counters.users(), counters.servers(), counters.runningServers(),
                 counters.endpoints(), counters.scenes(), counters.requests(),
                 counters.matchedRequests(), counters.requests() - counters.matchedRequests(), lastRequestAt,
@@ -158,7 +158,7 @@ public class DashboardService {
     }
 
     private GetDashboardResponse view(DashboardCounters counters, Instant lastRequestAt,
-                                   ProtocolOverviewResponse protocolOverview, int rangeHours, Instant rangeStart,
+                                   ProtocolOverview protocolOverview, int rangeHours, Instant rangeStart,
                                    List<DashboardLogItem> rangeLogs, Map<Long, String> serverNames) {
         return new GetDashboardResponse(counters.users(), counters.servers(), counters.runningServers(),
                 counters.endpoints(), counters.scenes(), counters.requests(),
@@ -168,19 +168,19 @@ public class DashboardService {
                 problemServers(rangeLogs, serverNames), recentRequests(rangeLogs, serverNames));
     }
 
-    private List<RequestTrendResponse> trend(int rangeHours, Instant rangeStart, List<DashboardLogItem> logs) {
+    private List<RequestTrend> trend(int rangeHours, Instant rangeStart, List<DashboardLogItem> logs) {
         int bucketCount = rangeHours == DAY_RANGE_HOURS ? DAY_RANGE_HOURS
                 : rangeHours == MONTH_RANGE_HOURS ? 30 : 7;
         boolean hourly = rangeHours == DAY_RANGE_HOURS;
-        Map<Instant, RequestTrendResponse> buckets = new LinkedHashMap<>();
+        Map<Instant, RequestTrend> buckets = new LinkedHashMap<>();
         for (int i = 0; i < bucketCount; i++) {
             Instant bucketStart = hourly ? rangeStart.plus(i, ChronoUnit.HOURS)
                     : rangeStart.atZone(ZoneId.systemDefault()).plusDays(i).toInstant();
-            buckets.put(bucketStart, new RequestTrendResponse(bucketStart, 0, 0, 0));
+            buckets.put(bucketStart, new RequestTrend(bucketStart, 0, 0, 0));
         }
         for (DashboardLogItem log : logs) {
             Instant bucketStart = normalizeBucket(log.getCreatedAt(), hourly);
-            RequestTrendResponse bucket = buckets.get(bucketStart);
+            RequestTrend bucket = buckets.get(bucketStart);
             if (bucket == null) {
                 continue;
             }
@@ -194,7 +194,7 @@ public class DashboardService {
         return new ArrayList<>(buckets.values());
     }
 
-    private List<RequestStatusBreakdownResponse> statusBreakdown(List<DashboardLogItem> logs) {
+    private List<RequestStatusBreakdown> statusBreakdown(List<DashboardLogItem> logs) {
         Map<RequestLogStatusEnum, Long> counts = new EnumMap<>(RequestLogStatusEnum.class);
         for (RequestLogStatusEnum status : RequestLogStatusEnum.values()) {
             counts.put(status, 0L);
@@ -203,29 +203,29 @@ public class DashboardService {
             counts.put(log.getStatus(), counts.get(log.getStatus()) + 1);
         }
         return counts.entrySet().stream()
-                .map(entry -> new RequestStatusBreakdownResponse(entry.getKey(), entry.getValue()))
+                .map(entry -> new RequestStatusBreakdown(entry.getKey(), entry.getValue()))
                 .collect(Collectors.toList());
     }
 
-    private List<ProtocolBreakdownResponse> protocolBreakdown(List<DashboardLogItem> logs) {
+    private List<ProtocolBreakdown> protocolBreakdown(List<DashboardLogItem> logs) {
         Map<ProtocolEnum, Long> counts = new EnumMap<>(ProtocolEnum.class);
         for (DashboardLogItem log : logs) {
             counts.put(log.getProtocol(), counts.getOrDefault(log.getProtocol(), 0L) + 1);
         }
         return counts.entrySet().stream()
-                .map(entry -> new ProtocolBreakdownResponse(entry.getKey(), entry.getValue()))
-                .sorted(Comparator.comparingLong(ProtocolBreakdownResponse::getCount).reversed())
+                .map(entry -> new ProtocolBreakdown(entry.getKey(), entry.getValue()))
+                .sorted(Comparator.comparingLong(ProtocolBreakdown::getCount).reversed())
                 .collect(Collectors.toList());
     }
 
-    private List<ProblemServerResponse> problemServers(List<DashboardLogItem> logs, Map<Long, String> serverNames) {
-        Map<Long, ProblemServerResponse> problems = new HashMap<>();
+    private List<ProblemServer> problemServers(List<DashboardLogItem> logs, Map<Long, String> serverNames) {
+        Map<Long, ProblemServer> problems = new HashMap<>();
         for (DashboardLogItem log : logs) {
             if (!serverNames.containsKey(log.getServerId())) {
                 continue;
             }
-            ProblemServerResponse problem = problems.computeIfAbsent(log.getServerId(), serverId ->
-                    new ProblemServerResponse(serverId, serverNames.get(serverId), 0, 0));
+            ProblemServer problem = problems.computeIfAbsent(log.getServerId(), serverId ->
+                    new ProblemServer(serverId, serverNames.get(serverId), 0, 0));
             problem.setRequests(problem.getRequests() + 1);
             if (log.getStatus() != RequestLogStatusEnum.MATCHED) {
                 problem.setFailedRequests(problem.getFailedRequests() + 1);
@@ -233,15 +233,15 @@ public class DashboardService {
         }
         return problems.values().stream()
                 .filter(problem -> problem.getFailedRequests() > 0)
-                .sorted(Comparator.comparingLong(ProblemServerResponse::getFailedRequests).reversed()
-                        .thenComparing(ProblemServerResponse::getServerId))
+                .sorted(Comparator.comparingLong(ProblemServer::getFailedRequests).reversed()
+                        .thenComparing(ProblemServer::getServerId))
                 .limit(PROBLEM_SERVER_LIMIT)
                 .collect(Collectors.toList());
     }
 
-    private List<RecentRequestResponse> recentRequests(List<DashboardLogItem> logs, Map<Long, String> serverNames) {
+    private List<RecentRequest> recentRequests(List<DashboardLogItem> logs, Map<Long, String> serverNames) {
         return logs.stream().limit(RECENT_REQUEST_LIMIT)
-                .map(log -> new RecentRequestResponse(log.getId(), log.getServerId(),
+                .map(log -> new RecentRequest(log.getId(), log.getServerId(),
                         serverNames.getOrDefault(log.getServerId(), log.getServerName()),
                         log.getProtocol(), log.getStatus(), log.getDurationMs(), log.getCreatedAt()))
                 .collect(Collectors.toList());
@@ -276,7 +276,7 @@ public class DashboardService {
         return local.toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant();
     }
 
-    private ProtocolOverviewResponse protocolOverview(ServerEntity server) {
+    private ProtocolOverview protocolOverview(ServerEntity server) {
         List<EndpointEntity> endpoints = endpointRegistry(server);
         Map<String, Long> groups = new LinkedHashMap<>();
         ProtocolEnum protocol = server.getProtocol();
@@ -288,7 +288,7 @@ public class DashboardService {
         }
         int runningClients = 0;
         int subscriptions = 0;
-        return new ProtocolOverviewResponse(protocol.name(), endpoints.size(), runningClients, subscriptions, groups);
+        return new ProtocolOverview(protocol.name(), endpoints.size(), runningClients, subscriptions, groups);
     }
 
     private List<EndpointEntity> endpointRegistry(ServerEntity server) {

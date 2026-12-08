@@ -7,12 +7,12 @@ import lombok.Data;
 import java.time.Instant;
 import java.util.List;
 
-import io.mockx.service.response.dashboard.ProblemServerResponse;
-import io.mockx.service.response.dashboard.ProtocolBreakdownResponse;
-import io.mockx.service.response.dashboard.ProtocolOverviewResponse;
-import io.mockx.service.response.dashboard.RecentRequestResponse;
-import io.mockx.service.response.dashboard.RequestStatusBreakdownResponse;
-import io.mockx.service.response.dashboard.RequestTrendResponse;
+import io.mockx.service.response.dashboard.ProblemServer;
+import io.mockx.service.response.dashboard.ProtocolBreakdown;
+import io.mockx.service.response.dashboard.ProtocolOverview;
+import io.mockx.service.response.dashboard.RecentRequest;
+import io.mockx.service.response.dashboard.RequestStatusBreakdown;
+import io.mockx.service.response.dashboard.RequestTrend;
 
 @Schema(description = "总览统计响应，包含平台或工作区的资源计数、请求量指标与趋势分布")
 @Data
@@ -47,23 +47,23 @@ public class GetDashboardResponse {
     private Instant lastRequestAt;
 
     @Schema(description = "协议维度概览，仅服务器与端点视图返回，其余视图为空")
-    private ProtocolOverviewResponse protocolOverview;
+    private ProtocolOverview protocolOverview;
 
     @Schema(description = "趋势统计的时间窗长度（小时），取值 24/168/720，超出取值范围的入参回退为 168；非趋势视图为 0")
     private int rangeHours;
 
     @Schema(description = "时间窗内按时间桶聚合的请求趋势，非趋势视图为空列表")
-    private List<RequestTrendResponse> requestTrend;
+    private List<RequestTrend> requestTrend;
 
     @Schema(description = "时间窗内按请求状态聚合的数量分布，非趋势视图为空列表")
-    private List<RequestStatusBreakdownResponse> statusBreakdown;
+    private List<RequestStatusBreakdown> statusBreakdown;
 
     @Schema(description = "时间窗内按协议聚合的请求数量分布，按数量倒序，非趋势视图为空列表")
-    private List<ProtocolBreakdownResponse> protocolBreakdown;
+    private List<ProtocolBreakdown> protocolBreakdown;
 
     @Schema(description = "时间窗内存在失败请求的问题服务器列表，按失败数倒序并限量返回，非趋势视图为空列表")
-    private List<ProblemServerResponse> problemServers;
+    private List<ProblemServer> problemServers;
 
     @Schema(description = "时间窗内最近的请求记录，按时间倒序限量返回，非趋势视图为空列表")
-    private List<RecentRequestResponse> recentRequests;
+    private List<RecentRequest> recentRequests;
 }
