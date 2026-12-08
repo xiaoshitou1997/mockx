@@ -22,9 +22,9 @@ import io.mockx.service.exception.OssErrorCodeEnum;
 import io.mockx.service.service.S3SigV4Signer;
 
 @Service
-public class S3CompatibleClient {
+public class OssClient {
 
-    private static final Logger log = LoggerFactory.getLogger(S3CompatibleClient.class);
+    private static final Logger log = LoggerFactory.getLogger(OssClient.class);
 
     private static final long CONNECT_TIMEOUT_MILLIS = 5_000L;
     private static final long READ_TIMEOUT_MILLIS = 30_000L;
@@ -35,11 +35,11 @@ public class S3CompatibleClient {
     private final AtomicBoolean bucketEnsured = new AtomicBoolean(false);
 
     @org.springframework.beans.factory.annotation.Autowired
-    public S3CompatibleClient(OssProperties properties) {
+    public OssClient(OssProperties properties) {
         this(buildRestClient(), properties);
     }
 
-    S3CompatibleClient(RestClient restClient, OssProperties properties) {
+    OssClient(RestClient restClient, OssProperties properties) {
         this.properties = properties;
         this.restClient = restClient;
         this.signer = StringUtils.isAnyBlank(properties.getAccessKey(), properties.getSecretKey())

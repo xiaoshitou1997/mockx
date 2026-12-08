@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import io.mockx.service.exception.AttachmentErrorCodeEnum;
-import io.mockx.service.integration.oss.S3CompatibleClient;
+import io.mockx.service.integration.oss.OssClient;
 import io.mockx.service.service.AttachmentContent;
 import io.mockx.service.service.AttachmentParserService;
 
@@ -51,18 +51,18 @@ public class AttachmentService {
 
     private final AttachmentRepository attachmentRepository;
     private final ServerService serverService;
-    private final S3CompatibleClient s3CompatibleClient;
+    private final OssClient ossClient;
     private final AttachmentParserService attachmentParserService;
     private final AttachmentTxService attachmentTxService;
 
     public AttachmentService(AttachmentRepository attachmentRepository,
                              ServerService serverService,
-                             S3CompatibleClient s3CompatibleClient,
+                             OssClient ossClient,
                              AttachmentParserService attachmentParserService,
                              AttachmentTxService attachmentTxService) {
         this.attachmentRepository = attachmentRepository;
         this.serverService = serverService;
-        this.s3CompatibleClient = s3CompatibleClient;
+        this.ossClient = ossClient;
         this.attachmentParserService = attachmentParserService;
         this.attachmentTxService = attachmentTxService;
     }
@@ -112,18 +112,18 @@ public class AttachmentService {
         try {
             byte[] bytes = file.getBytes();
             attachmentParserService.detect(contentType, name, bytes);
-            s3CompatibleClient.put(objectKey, contentType, bytes);
+            ossClient.put(objectKey, contentType, bytes);
             uploaded = true;
             return attachmentTxService.saveAttachment(
                     newAttachment(request, name, contentType, objectKey, bytes));
         } catch (ServiceException e) {
             if (uploaded) {
-                s3CompatibleClient.remove(objectKey);
+                ossClient.remove(objectKey);
             }
             throw e;
         } catch (Exception e) {
             if (uploaded) {
-                s3CompatibleClient.remove(objectKey);
+                ossClient.remove(objectKey);
             }
             log.error("Attachment upload failed: name={}, objectKey={}", name, objectKey, e);
             throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_UPLOAD_FAILED, objectKey);
@@ -176,7 +176,7 @@ public class AttachmentService {
     }
 
     public byte[] readOriginalBytes(AttachmentEntity attachment) {
-        return s3CompatibleClient.get(attachment.getObjectKey());
+        return ossClient.get(attachment.getObjectKey());
     }
 
     public AttachmentContent getCurrentUserAttachmentContent(Long id) {
@@ -189,7 +189,7 @@ public class AttachmentService {
         List<AttachmentEntity> attachments = attachmentRepository.findByConversationId(conversationId);
         attachmentTxService.deleteByIds(attachments);
         List<String> objectKeys = attachments.stream().map(AttachmentEntity::getObjectKey).toList();
-        afterCommit(() -> objectKeys.forEach(s3CompatibleClient::remove));
+        afterCommit(() -> objectKeys.forEach(ossClient::remove));
     }
 
     private void afterCommit(Runnable action) {

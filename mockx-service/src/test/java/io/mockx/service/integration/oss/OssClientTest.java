@@ -20,9 +20,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.mockx.service.exception.OssErrorCodeEnum;
-import io.mockx.service.integration.oss.S3CompatibleClient;
+import io.mockx.service.integration.oss.OssClient;
 
-class S3CompatibleClientTest {
+class OssClientTest {
 
     private static final String BUCKET = "mockx";
 
@@ -105,15 +105,15 @@ class S3CompatibleClientTest {
         properties.setBucket(null);
 
         ServiceException ex = catchThrowableOfType(
-                () -> new S3CompatibleClient(properties).put("uploads/file.txt", "text/plain", new byte[]{1}),
+                () -> new OssClient(properties).put("uploads/file.txt", "text/plain", new byte[]{1}),
                 ServiceException.class);
 
         assertThat(ex).isNotNull();
         assertThat(ex.getErrorCode()).isEqualTo(OssErrorCodeEnum.OSS_NOT_CONFIGURED);
     }
 
-    private S3CompatibleClient client() {
-        return new S3CompatibleClient(properties());
+    private OssClient client() {
+        return new OssClient(properties());
     }
 
     private OssProperties properties() {

@@ -7,7 +7,7 @@ import io.mockx.service.security.UserPrincipal;
 import io.mockx.service.service.AttachmentParserService;
 import io.mockx.service.service.AttachmentService;
 import io.mockx.service.service.AttachmentTxService;
-import io.mockx.service.integration.oss.S3CompatibleClient;
+import io.mockx.service.integration.oss.OssClient;
 import io.mockx.service.service.ServerService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +23,6 @@ import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.mockito.ArgumentCaptor;
-import io.mockx.service.integration.oss.S3CompatibleClient;
 
 class AttachmentServiceTest {
 
@@ -48,7 +47,7 @@ class AttachmentServiceTest {
         when(serverService.resolveNamesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
         AttachmentService service = new AttachmentService(attachmentRepository, serverService,
-                mock(S3CompatibleClient.class), mock(AttachmentParserService.class), txService(attachmentRepository));
+                mock(OssClient.class), mock(AttachmentParserService.class), txService(attachmentRepository));
 
         assertThat(service.listUserAttachments().getItems().get(0).getParseStatus()).isEqualTo(AttachmentParseStatusEnum.READY);
         verify(attachmentRepository).findTop200ByUserIdOrderByIdDesc(3L);
@@ -64,7 +63,7 @@ class AttachmentServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
         AttachmentService service = new AttachmentService(attachmentRepository, serverService,
-                mock(S3CompatibleClient.class), parser, txService(attachmentRepository));
+                mock(OssClient.class), parser, txService(attachmentRepository));
 
         service.uploadConversationAttachments(4L, 6L, 20L,
                 Collections.singletonList(new MockMultipartFile("files", "contract.txt", "text/plain", "GET /health".getBytes("UTF-8"))));
