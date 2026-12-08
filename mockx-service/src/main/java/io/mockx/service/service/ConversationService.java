@@ -275,17 +275,29 @@ public class ConversationService {
 
     @Transactional
     public void delete(Long conversationId) {
-        ConversationEntity conversation = conversationForCurrentUser(conversationId);
-        attachmentService.deleteConversationAttachments(conversationId);
-        messageRepository.deleteByConversationId(conversationId);
-        mockPlanService.deleteByConversationId(conversationId);
-        List<Long> runIds = agentRunRepository.findByConversationId(conversationId).stream()
+        deleteCascade(conversationForCurrentUser(conversationId));
+    }
+
+    /** 服务器删除的会话域级联入口：归属由调用方校验，此处不再逐会话做用户守卫 */
+    @Transactional
+    public void deleteByServer(Long serverId) {
+        for (ConversationEntity conversation : conversationRepository.findByServerId(serverId)) {
+            deleteCascade(conversation);
+        }
+    }
+
+    /** 删除会话及其从属数据：附件（含 S3 afterCommit）、消息、Mock 计划、Agent 运行与操作 */
+    private void deleteCascade(ConversationEntity conversation) {
+        attachmentService.deleteConversationAttachments(conversation.getId());
+        messageRepository.deleteByConversationId(conversation.getId());
+        mockPlanService.deleteByConversationId(conversation.getId());
+        List<Long> runIds = agentRunRepository.findByConversationId(conversation.getId()).stream()
                 .map(AgentRunEntity::getId)
                 .collect(Collectors.toList());
         if (!runIds.isEmpty()) {
             agentRunOperationRepository.deleteByAgentRunIdIn(runIds);
         }
-        agentRunRepository.deleteByConversationId(conversationId);
+        agentRunRepository.deleteByConversationId(conversation.getId());
         conversationRepository.delete(conversation);
     }
 

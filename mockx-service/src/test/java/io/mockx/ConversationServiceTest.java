@@ -434,6 +434,63 @@ class ConversationServiceTest {
         verify(conversationRepository).delete(conversation);
     }
 
+    @Test
+    void deleteByServerCascadesEveryConversation() {
+        ConversationRepository conversationRepository = mock(ConversationRepository.class);
+        ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
+        AttachmentService attachmentService = mock(AttachmentService.class);
+        AgentRunRepository agentRunRepository = mock(AgentRunRepository.class);
+        AgentRunOperationRepository operationRepository = mock(AgentRunOperationRepository.class);
+        MockPlanService mockPlanService = mock(MockPlanService.class);
+        ConversationEntity first = new ConversationEntity();
+        first.setId(10L);
+        ConversationEntity second = new ConversationEntity();
+        second.setId(11L);
+        AgentRunEntity run = new AgentRunEntity();
+        run.setId(9L);
+        when(conversationRepository.findByServerId(5L)).thenReturn(List.of(first, second));
+        when(agentRunRepository.findByConversationId(10L)).thenReturn(Collections.singletonList(run));
+        when(agentRunRepository.findByConversationId(11L)).thenReturn(Collections.emptyList());
+        ConversationService service = new ConversationService(conversationRepository, messageRepository,
+                mock(AttachmentRepository.class), mock(EndpointRepository.class), mock(ServerService.class),
+                mock(LlmClient.class), mock(EndpointService.class), attachmentService,
+                llmProperties(), mock(AgentToolHandler.class), agentRunRepository, mock(AgentRunService.class), operationRepository,
+                new PromptTemplate(), mockPlanService);
+
+        service.deleteByServer(5L);
+
+        verify(attachmentService).deleteConversationAttachments(10L);
+        verify(attachmentService).deleteConversationAttachments(11L);
+        verify(messageRepository).deleteByConversationId(10L);
+        verify(messageRepository).deleteByConversationId(11L);
+        verify(mockPlanService).deleteByConversationId(10L);
+        verify(mockPlanService).deleteByConversationId(11L);
+        verify(operationRepository).deleteByAgentRunIdIn(Collections.singletonList(9L));
+        verify(agentRunRepository).deleteByConversationId(10L);
+        verify(agentRunRepository).deleteByConversationId(11L);
+        verify(conversationRepository).delete(first);
+        verify(conversationRepository).delete(second);
+    }
+
+    @Test
+    void deleteByServerWithoutConversationsTouchesNothing() {
+        ConversationRepository conversationRepository = mock(ConversationRepository.class);
+        ConversationMessageRepository messageRepository = mock(ConversationMessageRepository.class);
+        AttachmentService attachmentService = mock(AttachmentService.class);
+        when(conversationRepository.findByServerId(5L)).thenReturn(Collections.emptyList());
+        ConversationService service = new ConversationService(conversationRepository, messageRepository,
+                mock(AttachmentRepository.class), mock(EndpointRepository.class), mock(ServerService.class),
+                mock(LlmClient.class), mock(EndpointService.class), attachmentService,
+                llmProperties(), mock(AgentToolHandler.class), mock(AgentRunRepository.class), mock(AgentRunService.class),
+                mock(AgentRunOperationRepository.class), new PromptTemplate(), mock(MockPlanService.class));
+
+        service.deleteByServer(5L);
+
+        verify(attachmentService, never()).deleteConversationAttachments(org.mockito.ArgumentMatchers.anyLong());
+        verify(messageRepository, never()).deleteByConversationId(org.mockito.ArgumentMatchers.anyLong());
+        verify(conversationRepository, never()).delete(org.mockito.ArgumentMatchers.any(ConversationEntity.class));
+    }
+
     private static ConversationService service(ConversationRepository conversationRepository,
                                                ConversationMessageRepository messageRepository,
                                                 AttachmentRepository attachmentRepository,

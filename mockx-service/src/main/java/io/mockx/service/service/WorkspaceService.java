@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
-import io.mockx.service.service.AiDataCleanupService;
+import io.mockx.service.service.ConversationService;
 import io.mockx.service.service.ServerManager;
 
 
@@ -51,7 +51,7 @@ public class WorkspaceService {
     private final EndpointRepository endpointRepository;
     private final SceneRepository sceneRepository;
     private final ServerManager serverManager;
-    private final AiDataCleanupService aiDataCleanupService;
+    private final ConversationService conversationService;
 
     public WorkspaceService(WorkspaceRepository workspaceRepository,
                             WorkspaceMemberRepository memberRepository,
@@ -60,7 +60,7 @@ public class WorkspaceService {
                             EndpointRepository endpointRepository,
                             SceneRepository sceneRepository,
                             @Lazy ServerManager serverManager,
-                            AiDataCleanupService aiDataCleanupService) {
+                            @Lazy ConversationService conversationService) {
         this.workspaceRepository = workspaceRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
@@ -68,7 +68,7 @@ public class WorkspaceService {
         this.endpointRepository = endpointRepository;
         this.sceneRepository = sceneRepository;
         this.serverManager = serverManager;
-        this.aiDataCleanupService = aiDataCleanupService;
+        this.conversationService = conversationService;
     }
 
     @Transactional
@@ -234,7 +234,7 @@ public class WorkspaceService {
                 sceneRepository.deleteByEndpointIdIn(endpointIds);
             }
             endpointRepository.deleteByServerId(server.getId());
-            aiDataCleanupService.deleteByServerId(server.getId());
+            conversationService.deleteByServer(server.getId());
             serverRepository.deleteById(server.getId());
         }
         for (WorkspaceMemberEntity m : memberRepository.findByWorkspaceId(workspaceId)) {

@@ -64,7 +64,7 @@ import java.util.stream.Collectors;
 import io.mockx.service.exception.EndpointErrorCodeEnum;
 import io.mockx.service.exception.ServerErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
-import io.mockx.service.service.AiDataCleanupService;
+import io.mockx.service.service.ConversationService;
 import io.mockx.service.service.AuditLogService;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.ServerPageQuery;
@@ -93,7 +93,7 @@ public class ServerService {
     private final WorkspaceService workspaceService;
     private final AuditLogService auditLogService;
     private final AttachmentRepository attachmentRepository;
-    private final AiDataCleanupService aiDataCleanupService;
+    private final ConversationService conversationService;
 
     public ServerService(ServerRepository serverRepository,
                          EndpointRepository endpointRepository,
@@ -103,7 +103,7 @@ public class ServerService {
                          @Lazy WorkspaceService workspaceService,
                          @Lazy AuditLogService auditLogService,
                          @Lazy AttachmentRepository attachmentRepository,
-                         AiDataCleanupService aiDataCleanupService) {
+                         @Lazy ConversationService conversationService) {
         this.serverRepository = serverRepository;
         this.endpointRepository = endpointRepository;
         this.sceneRepository = sceneRepository;
@@ -112,7 +112,7 @@ public class ServerService {
         this.workspaceService = workspaceService;
         this.auditLogService = auditLogService;
         this.attachmentRepository = attachmentRepository;
-        this.aiDataCleanupService = aiDataCleanupService;
+        this.conversationService = conversationService;
     }
 
     @Transactional(readOnly = true)
@@ -273,9 +273,7 @@ public class ServerService {
         if (attachmentRepository != null) {
             attachmentRepository.deleteByServerId(id);
         }
-        if (aiDataCleanupService != null) {
-            aiDataCleanupService.deleteByServerId(id);
-        }
+        conversationService.deleteByServer(id);
         serverRepository.deleteById(id);
         afterCommit(() -> {
             if (wasRunning) {

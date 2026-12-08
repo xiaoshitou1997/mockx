@@ -47,7 +47,7 @@ import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.service.AiDataCleanupService;
+import io.mockx.service.service.ConversationService;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.WorkspaceService;
 
@@ -63,11 +63,11 @@ class WorkspaceServiceTest {
     @Mock EndpointRepository endpointRepository;
     @Mock SceneRepository sceneRepository;
     @Mock ServerManager serverManager;
-    @Mock AiDataCleanupService aiDataCleanupService;
+    @Mock ConversationService conversationService;
 
     private WorkspaceService service() {
         return new WorkspaceService(workspaceRepository, memberRepository, userRepository,
-                serverRepository, endpointRepository, sceneRepository, serverManager, aiDataCleanupService);
+                serverRepository, endpointRepository, sceneRepository, serverManager, conversationService);
     }
 
     @AfterEach
@@ -315,7 +315,7 @@ class WorkspaceServiceTest {
 
         verify(sceneRepository).deleteByEndpointIdIn(java.util.List.of(11L));
         verify(endpointRepository).deleteByServerId(9L);
-        verify(aiDataCleanupService).deleteByServerId(9L);
+        verify(conversationService).deleteByServer(9L);
         verify(serverRepository).deleteById(9L);
         verify(memberRepository).delete(member);
         verify(workspaceRepository).delete(workspace);

@@ -66,7 +66,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.mockx.service.exception.ServerErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
 import io.mockx.service.repository.AttachmentRepository;
-import io.mockx.service.service.AiDataCleanupService;
+import io.mockx.service.service.ConversationService;
 import io.mockx.service.service.AuditLogService;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.ServerPageQuery;
@@ -91,13 +91,13 @@ class ServerServiceTest {
     @Mock ServerManager serverManager;
     @Mock WorkspaceService workspaceService;
     @Mock AuditLogService auditLogService;
-    @Mock AiDataCleanupService aiDataCleanupService;
+    @Mock ConversationService conversationService;
 
     private ServerService service() {
         return new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository,
                 serverManager, workspaceService, auditLogService,
                 org.mockito.Mockito.mock(io.mockx.service.repository.AttachmentRepository.class),
-                aiDataCleanupService);
+                conversationService);
     }
 
     @AfterEach
@@ -325,7 +325,7 @@ class ServerServiceTest {
         verify(serverManager).stop(s);
         verify(sceneRepository).deleteByEndpointIdIn(java.util.List.of(3L));
         verify(endpointRepository).deleteByServerId(1L);
-        verify(aiDataCleanupService).deleteByServerId(1L);
+        verify(conversationService).deleteByServer(1L);
         verify(serverRepository).deleteById(1L);
         verify(serverManager).destroyCache(1L);
     }

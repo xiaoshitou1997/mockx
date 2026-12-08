@@ -26,6 +26,8 @@ public interface ConversationRepository extends JpaRepository<ConversationEntity
 
     List<ConversationEntity> findByServerIdOrderByIdDesc(Long serverId);
 
+    List<ConversationEntity> findByServerId(Long serverId);
+
     List<ConversationEntity> findTop200ByServerIdOrderByIdDesc(Long serverId);
 
     List<ConversationEntity> findByEndpointIdOrderByIdDesc(Long endpointId);
