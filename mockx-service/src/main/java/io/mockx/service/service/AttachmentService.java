@@ -192,6 +192,14 @@ public class AttachmentService {
         afterCommit(() -> objectKeys.forEach(ossClient::remove));
     }
 
+    /** 服务器删除的附件清理：会话级联之后的剩余附件（服务器直传件），行删 + S3 对象 afterCommit 移除 */
+    public void deleteServerAttachments(Long serverId) {
+        List<AttachmentEntity> attachments = attachmentRepository.findByServerId(serverId);
+        attachmentTxService.deleteByIds(attachments);
+        List<String> objectKeys = attachments.stream().map(AttachmentEntity::getObjectKey).toList();
+        afterCommit(() -> objectKeys.forEach(ossClient::remove));
+    }
+
     private void afterCommit(Runnable action) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             action.run();

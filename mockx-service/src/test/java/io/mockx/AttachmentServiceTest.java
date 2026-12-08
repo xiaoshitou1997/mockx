@@ -73,4 +73,24 @@ class AttachmentServiceTest {
         assertThat(attachmentCaptor.getValue().getMessageId()).isEqualTo(20L);
         assertThat(attachmentCaptor.getValue().getConversationId()).isEqualTo(6L);
     }
+
+    @Test
+    void deleteServerAttachmentsRemovesRowsAndObjects() {
+        AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
+        OssClient ossClient = mock(OssClient.class);
+        AttachmentTxService txService = mock(AttachmentTxService.class);
+        AttachmentEntity attachment = new AttachmentEntity();
+        attachment.setId(2L);
+        attachment.setServerId(4L);
+        attachment.setObjectKey("mockx/4/reference.pdf");
+        java.util.List<AttachmentEntity> attachments = Collections.singletonList(attachment);
+        when(attachmentRepository.findByServerId(4L)).thenReturn(attachments);
+        AttachmentService service = new AttachmentService(attachmentRepository, mock(ServerService.class),
+                ossClient, mock(AttachmentParserService.class), txService);
+
+        service.deleteServerAttachments(4L);
+
+        verify(txService).deleteByIds(attachments);
+        verify(ossClient).remove("mockx/4/reference.pdf");
+    }
 }

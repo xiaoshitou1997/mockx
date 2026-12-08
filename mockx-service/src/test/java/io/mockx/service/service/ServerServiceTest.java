@@ -91,13 +91,13 @@ class ServerServiceTest {
     @Mock ServerManager serverManager;
     @Mock WorkspaceService workspaceService;
     @Mock AuditLogService auditLogService;
+    @Mock AttachmentService attachmentService;
     @Mock ConversationService conversationService;
 
     private ServerService service() {
         return new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository,
                 serverManager, workspaceService, auditLogService,
-                org.mockito.Mockito.mock(io.mockx.service.repository.AttachmentRepository.class),
-                conversationService);
+                attachmentService, conversationService);
     }
 
     @AfterEach
@@ -326,6 +326,7 @@ class ServerServiceTest {
         verify(sceneRepository).deleteByEndpointIdIn(java.util.List.of(3L));
         verify(endpointRepository).deleteByServerId(1L);
         verify(conversationService).deleteByServer(1L);
+        verify(attachmentService).deleteServerAttachments(1L);
         verify(serverRepository).deleteById(1L);
         verify(serverManager).destroyCache(1L);
     }

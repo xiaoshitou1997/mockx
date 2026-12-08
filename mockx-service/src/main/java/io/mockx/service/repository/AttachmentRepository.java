@@ -29,7 +29,7 @@ public interface AttachmentRepository extends JpaRepository<AttachmentEntity, Lo
 
     List<AttachmentEntity> findTop200ByConversationId(Long conversationId);
 
-    List<AttachmentEntity> findByMessageIdInOrderByIdAsc(Collection<Long> messageIds);
+    List<AttachmentEntity> findByServerId(Long serverId);
 
-    void deleteByServerId(Long serverId);
+    List<AttachmentEntity> findByMessageIdInOrderByIdAsc(Collection<Long> messageIds);
 }

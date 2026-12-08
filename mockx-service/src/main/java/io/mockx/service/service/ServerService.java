@@ -35,7 +35,7 @@ import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.enums.ResponseModeEnum;
-import io.mockx.service.repository.AttachmentRepository;
+import io.mockx.service.service.AttachmentService;
 import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
@@ -92,7 +92,7 @@ public class ServerService {
     private final ServerManager serverManager;
     private final WorkspaceService workspaceService;
     private final AuditLogService auditLogService;
-    private final AttachmentRepository attachmentRepository;
+    private final AttachmentService attachmentService;
     private final ConversationService conversationService;
 
     public ServerService(ServerRepository serverRepository,
@@ -102,7 +102,7 @@ public class ServerService {
                          @Lazy ServerManager serverManager,
                          @Lazy WorkspaceService workspaceService,
                          @Lazy AuditLogService auditLogService,
-                         @Lazy AttachmentRepository attachmentRepository,
+                         @Lazy AttachmentService attachmentService,
                          @Lazy ConversationService conversationService) {
         this.serverRepository = serverRepository;
         this.endpointRepository = endpointRepository;
@@ -111,7 +111,7 @@ public class ServerService {
         this.serverManager = serverManager;
         this.workspaceService = workspaceService;
         this.auditLogService = auditLogService;
-        this.attachmentRepository = attachmentRepository;
+        this.attachmentService = attachmentService;
         this.conversationService = conversationService;
     }
 
@@ -270,10 +270,8 @@ public class ServerService {
             sceneRepository.deleteByEndpointIdIn(endpointIds);
         }
         endpointRepository.deleteByServerId(id);
-        if (attachmentRepository != null) {
-            attachmentRepository.deleteByServerId(id);
-        }
         conversationService.deleteByServer(id);
+        attachmentService.deleteServerAttachments(id);
         serverRepository.deleteById(id);
         afterCommit(() -> {
             if (wasRunning) {
