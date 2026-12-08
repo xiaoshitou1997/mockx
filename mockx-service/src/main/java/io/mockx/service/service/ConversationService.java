@@ -98,7 +98,7 @@ import io.mockx.service.service.ChatWithAttachmentsRequest;
 import io.mockx.service.service.EndpointService;
 import io.mockx.service.service.MockPlanService;
 import io.mockx.service.service.AgentToolHandler;
-import io.mockx.service.service.PromptTemplate;
+import io.mockx.service.service.PromptTemplateRegistry;
 import io.mockx.service.service.PromptVariable;
 import io.mockx.service.service.ServerService;
 @Service
@@ -118,7 +118,7 @@ public class ConversationService {
     private final AgentRunRepository agentRunRepository;
     private final AgentRunService agentRunService;
     private final AgentRunOperationRepository agentRunOperationRepository;
-    private final PromptTemplate promptTemplate;
+    private final PromptTemplateRegistry promptTemplateRegistry;
     private final MockPlanService mockPlanService;
 
     public ConversationService(ConversationRepository conversationRepository,
@@ -134,7 +134,7 @@ public class ConversationService {
                                AgentRunRepository agentRunRepository,
                                AgentRunService agentRunService,
                                AgentRunOperationRepository agentRunOperationRepository,
-                               PromptTemplate promptTemplate,
+                               PromptTemplateRegistry promptTemplateRegistry,
                                MockPlanService mockPlanService) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
@@ -149,7 +149,7 @@ public class ConversationService {
         this.agentRunRepository = agentRunRepository;
         this.agentRunService = agentRunService;
         this.agentRunOperationRepository = agentRunOperationRepository;
-        this.promptTemplate = promptTemplate;
+        this.promptTemplateRegistry = promptTemplateRegistry;
         this.mockPlanService = mockPlanService;
     }
 
@@ -358,7 +358,7 @@ public class ConversationService {
 
     public ContinueChatResponse continueChat(Long conversationId) {
         ConversationMessageEntity message = completeChat(activeConversationForCurrentUser(conversationId),
-                promptTemplate.get(PromptTemplate.AGENT_CONTINUE_INSTRUCTION));
+                promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_CONTINUE_INSTRUCTION));
         return new ContinueChatResponse(message.getId(), message.getAgentRunId(), message.getRole().wireValue(), message.getContent(), attachmentsOf(message));
     }
 
@@ -382,7 +382,7 @@ public class ConversationService {
     public ExecuteMockPlanResponse executeMockPlan(Long conversationId, Long planId) {
         ConversationEntity conversation = activeConversationForCurrentUser(conversationId);
         GetMockPlanResponse plan = mockPlanService.getOwned(conversation, planId);
-        String instruction = promptTemplate.render(PromptTemplate.AGENT_APPROVED_PLAN,
+        String instruction = promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_APPROVED_PLAN,
                 new PromptVariable("PLAN", JsonUtils.write(plan.getPlan())));
         ConversationMessageEntity assistant = completeChat(conversation, AgentModeEnum.BUILD, instruction, plan.getId());
         return new ExecuteMockPlanResponse(assistant.getId(), assistant.getAgentRunId(), assistant.getRole().wireValue(), assistant.getContent(), attachmentsOf(assistant));
@@ -511,7 +511,7 @@ public class ConversationService {
         }
         if (run.getMode() != AgentModeEnum.BUILD) {
             String blocked = JsonUtils.write(ToolExecutionResult.fail(
-                    promptTemplate.get(PromptTemplate.AGENT_PLAN_MODE_BLOCKED)));
+                    promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_PLAN_MODE_BLOCKED)));
             return new ToolOutcome(operation, fnName, blocked, AgentRunOperationStatusEnum.BLOCKED);
         }
         Map<String, Object> parsedArgs = parseToolArguments(fnArgs);
@@ -610,20 +610,20 @@ public class ConversationService {
     private ChatMessage systemMessage(ConversationEntity conversation, AgentModeEnum mode) {
         ChatMessage systemMsg = new ChatMessage();
         systemMsg.setRole(MessageRoleEnum.SYSTEM.wireValue());
-        systemMsg.setContent(promptTemplate.get(PromptTemplate.AGENT_SYSTEM) + "\n\n"
-                + promptTemplate.get(PromptTemplate.AGENT_MODE_PREFIX + mode.name().toLowerCase()) + "\n\n"
+        systemMsg.setContent(promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_SYSTEM) + "\n\n"
+                + promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_MODE_PREFIX + mode.name().toLowerCase()) + "\n\n"
                 + scopePrompt(conversation) + "\n\n"
-                + promptTemplate.get(PromptTemplate.AGENT_PROTOCOL_PREFIX + protocolSlug(conversation)));
+                + promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_PROTOCOL_PREFIX + protocolSlug(conversation)));
         return systemMsg;
     }
 
     private String scopePrompt(ConversationEntity conversation) {
         if (conversation.getEndpointId() == null) {
-            return promptTemplate.render(PromptTemplate.AGENT_ENDPOINT_SCOPE,
+            return promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_ENDPOINT_SCOPE,
                     new PromptVariable("SERVER_ID", String.valueOf(conversation.getServerId())));
         }
         EndpointEntity endpoint = endpointService.getOrThrow(conversation.getEndpointId());
-        return promptTemplate.render(PromptTemplate.AGENT_SCENE_SCOPE,
+        return promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_SCENE_SCOPE,
                 new PromptVariable("SERVER_ID", String.valueOf(conversation.getServerId())),
                 new PromptVariable("ENDPOINT_ID", String.valueOf(endpoint.getId())),
                 new PromptVariable("ENDPOINT_ROUTE", JsonUtils.write(endpoint.getRoute())));
@@ -632,7 +632,7 @@ public class ConversationService {
     private ChatMessage planValidationMessage(GetMockPlanResponse latestPlan) {
         ChatMessage validation = new ChatMessage();
         validation.setRole(MessageRoleEnum.SYSTEM.wireValue());
-        validation.setContent(promptTemplate.render(PromptTemplate.AGENT_PLAN_VALIDATION,
+        validation.setContent(promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_PLAN_VALIDATION,
                 new PromptVariable("VALIDATION", JsonUtils.write(latestPlan.getValidation()))));
         return validation;
     }
@@ -729,7 +729,7 @@ public class ConversationService {
         }
         ChatMessage system = new ChatMessage();
         system.setRole(MessageRoleEnum.SYSTEM.wireValue());
-        system.setContent(promptTemplate.get(PromptTemplate.AGENT_CONTEXT_SUMMARY_SYSTEM));
+        system.setContent(promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_CONTEXT_SUMMARY_SYSTEM));
         ChatMessage content = new ChatMessage();
         content.setRole(MessageRoleEnum.USER.wireValue());
         content.setContent(source);

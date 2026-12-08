@@ -14,7 +14,7 @@ import io.mockx.service.exception.PromptErrorCodeEnum;
 import io.mockx.service.service.PromptVariable;
 
 @Component
-public class PromptTemplate {
+public class PromptTemplateRegistry {
 
     public static final String AGENT_SYSTEM = "agent-system";
     public static final String AGENT_CONTINUE_INSTRUCTION = "agent-continue-instruction";
