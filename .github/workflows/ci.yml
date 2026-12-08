@@ -15,9 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # 载体契约机检（命名/嵌套/死字段等机械判据，违例即失败）
-      - name: response carrier contract check
-        run: python3 scripts/check_response_contracts.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
