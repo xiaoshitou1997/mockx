@@ -1,10 +1,10 @@
 package io.mockx.service.service;
 
 
-import io.mockx.service.response.server.ImportServerResponse;
-import io.mockx.service.response.server.CloneServerResponse;
-import io.mockx.service.response.server.GetServerResponse;
-import io.mockx.service.response.server.CreateServerResponse;
+import io.mockx.service.response.server.ImportServerResp;
+import io.mockx.service.response.server.CloneServerResp;
+import io.mockx.service.response.server.GetServerResp;
+import io.mockx.service.response.server.CreateServerResp;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.AuditActionEnum;
@@ -18,17 +18,17 @@ import io.mockx.service.enums.ServerLimitationEnum;
 import io.mockx.service.enums.ServerStatusEnum;
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.error.Asserts;
-import io.mockx.service.response.server.ExportServerResponse;
+import io.mockx.service.response.server.ExportServerResp;
 import io.mockx.service.response.server.ExportedServerConfig;
 import io.mockx.service.response.server.ServerDiagnostic;
-import io.mockx.service.response.server.GetServerHealthResponse;
+import io.mockx.service.response.server.GetServerHealthResp;
 import io.mockx.service.response.server.ExportEndpoint;
 import io.mockx.service.response.server.ExportScene;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.response.server.GetServerConnectionResponse;
-import io.mockx.service.request.server.CreateServerRequest;
+import io.mockx.service.response.server.GetServerConnectionResp;
+import io.mockx.service.request.server.CreateServerReq;
 import io.mockx.service.response.server.PageServerItem;
-import io.mockx.service.request.server.UpdateServerRequest;
+import io.mockx.service.request.server.UpdateServerReq;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -146,7 +146,7 @@ public class ServerService {
     }
 
     @Transactional
-    public CreateServerResponse create(Long workspaceId, CreateServerRequest request) {
+    public CreateServerResp create(Long workspaceId, CreateServerReq request) {
         Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
         long userId = SecurityUtils.currentUserId();
@@ -171,11 +171,11 @@ public class ServerService {
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
         audit(server, AuditActionEnum.CREATE);
-        return new CreateServerResponse(server.getId());
+        return new CreateServerResp(server.getId());
     }
 
     @Transactional
-    public void update(Long id, UpdateServerRequest request) {
+    public void update(Long id, UpdateServerReq request) {
         ServerEntity server = getWritableOrThrow(id);
         boolean running = server.getStatus() == ServerStatusEnum.RUNNING;
         boolean restartRequired = false;
@@ -210,7 +210,7 @@ public class ServerService {
         }
     }
 
-    private boolean applyTlsChanges(ServerEntity server, UpdateServerRequest request, boolean running) {
+    private boolean applyTlsChanges(ServerEntity server, UpdateServerReq request, boolean running) {
         boolean restartRequired = false;
         if (request.getTlsEnabled() != null) {
             restartRequired |= running && !Objects.equals(request.getTlsEnabled(), server.getTlsEnabled());
@@ -277,23 +277,23 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public GetServerResponse get(Long id) {
+    public GetServerResp get(Long id) {
         ServerEntity server = getOrThrow(id);
-        return new GetServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
+        return new GetServerResp(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
-    public GetServerConnectionResponse getConnectionInfo(Long id) {
+    public GetServerConnectionResp getConnectionInfo(Long id) {
         ServerEntity server = getOrThrow(id);
         String host = publicHost(server.getHost());
         ProtocolEnum protocol = server.getProtocol();
         boolean tls = Boolean.TRUE.equals(server.getTlsEnabled());
         String example = buildExample(protocol, host, server.getPort(), tls);
-        return new GetServerConnectionResponse(server.getProtocol().name(), host, server.getPort(), tls, example);
+        return new GetServerConnectionResp(server.getProtocol().name(), host, server.getPort(), tls, example);
     }
 
     @Transactional(readOnly = true)
-    public GetServerHealthResponse getHealth(Long id) {
+    public GetServerHealthResp getHealth(Long id) {
         ServerEntity server = getOrThrow(id);
         boolean runtimeRunning = serverManager.isRunning(id);
         RuntimeServerStatusEnum runtimeStatus = runtimeRunning ? RuntimeServerStatusEnum.RUNNING : RuntimeServerStatusEnum.STOPPED;
@@ -329,7 +329,7 @@ public class ServerService {
         }
         boolean consistent = (server.getStatus() == ServerStatusEnum.RUNNING) == runtimeRunning
                 && server.getStatus() != ServerStatusEnum.STARTING;
-        return new GetServerHealthResponse(server.getStatus(), runtimeStatus, consistent, endpointCount, sceneCount,
+        return new GetServerHealthResp(server.getStatus(), runtimeStatus, consistent, endpointCount, sceneCount,
                 restartRequired, limitations, diagnostics);
     }
 
@@ -449,7 +449,7 @@ public class ServerService {
     }
 
     @Transactional
-    public CloneServerResponse clone(Long sourceId, String newName) {
+    public CloneServerResp clone(Long sourceId, String newName) {
         ServerEntity source = getOrThrow(sourceId);
         Long workspaceId = source.getWorkspaceId();
         if (workspaceId != null) {
@@ -476,7 +476,7 @@ public class ServerService {
         serverRepository.save(clone);
         audit(clone, AuditActionEnum.CREATE);
         cloneEndpoints(clone, endpointRepository.findByServerIdOrderByIdDesc(sourceId));
-        return new CloneServerResponse(clone.getId());
+        return new CloneServerResp(clone.getId());
     }
 
     private void cloneEndpoints(ServerEntity clone, List<EndpointEntity> sourceEndpoints) {
@@ -520,7 +520,7 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public ExportServerResponse exportConfig(Long serverId) {
+    public ExportServerResp exportConfig(Long serverId) {
         ServerEntity server = getOrThrow(serverId);
         ExportedServerConfig serverConfig = new ExportedServerConfig(
                 server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(),
@@ -539,7 +539,7 @@ public class ServerService {
         for (EndpointEntity ep : endpoints) {
             exported.add(exportEndpoint(ep, scenesByEndpoint.getOrDefault(ep.getId(), Collections.emptyList())));
         }
-        return new ExportServerResponse(serverConfig, exported);
+        return new ExportServerResp(serverConfig, exported);
     }
 
     private ExportEndpoint exportEndpoint(EndpointEntity ep, List<SceneEntity> scenes) {
@@ -555,7 +555,7 @@ public class ServerService {
     }
 
     @Transactional
-    public ImportServerResponse importConfig(Long workspaceId, ExportServerResponse config) {
+    public ImportServerResp importConfig(Long workspaceId, ExportServerResp config) {
         Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireWrite(workspaceId);
         ExportedServerConfig serverConfig = config.getServer();
@@ -580,7 +580,7 @@ public class ServerService {
         audit(server, AuditActionEnum.CREATE);
 
         importEndpoints(server, config.getEndpoints());
-        return new ImportServerResponse(server.getId());
+        return new ImportServerResp(server.getId());
     }
 
     private void importEndpoints(ServerEntity server, List<ExportEndpoint> endpoints) {

@@ -3,7 +3,7 @@ package io.mockx.service.service;
 import io.mockx.service.response.permission.GetNavigationResp;
 import io.mockx.service.response.permission.NavigationEntry;
 import io.mockx.service.response.permission.PermissionNode;
-import io.mockx.service.response.permission.GetPermissionTreeResponse;
+import io.mockx.service.response.permission.GetPermissionTreeResp;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.enums.PermissionNodeTypeEnum;
 import io.mockx.service.repository.PermissionRepository;
@@ -32,7 +32,7 @@ public class PermissionTreeService {
     }
 
     @Transactional(readOnly = true)
-    public GetPermissionTreeResponse getTree() {
+    public GetPermissionTreeResp getTree() {
         List<PermissionEntity> points = permissionRepository.findAllByOrderBySortOrderAscIdAsc(PageRequest.of(0, PermissionRepository.MAX_PERMISSION_COUNT));
         Map<String, List<PermissionEntity>> byParent = new LinkedHashMap<>();
         for (PermissionEntity point : points) {
@@ -41,7 +41,7 @@ public class PermissionTreeService {
         List<PermissionNode> roots = byParent.getOrDefault(null, List.of()).stream()
                 .map(point -> toNode(point, byParent))
                 .toList();
-        return new GetPermissionTreeResponse(roots);
+        return new GetPermissionTreeResp(roots);
     }
 
     @Transactional(readOnly = true)

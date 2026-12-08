@@ -1,11 +1,11 @@
 package io.mockx.service.service;
 
 import io.mockx.service.response.dashboard.DashboardLog;
-import io.mockx.service.response.dashboard.GetDashboardResponse;
+import io.mockx.service.response.dashboard.GetDashboardResp;
 import io.mockx.service.response.dashboard.ProblemServer;
 import io.mockx.service.response.dashboard.ProtocolBreakdown;
 import io.mockx.service.response.dashboard.ProtocolOverview;
-import io.mockx.service.response.dashboard.RecentRequest;
+import io.mockx.service.response.dashboard.RecentReq;
 import io.mockx.service.response.dashboard.RequestStatusBreakdown;
 import io.mockx.service.response.dashboard.RequestTrend;
 import io.mockx.service.entity.EndpointEntity;
@@ -82,7 +82,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse getAdminDashboard(int requestedRangeHours) {
+    public GetDashboardResp getAdminDashboard(int requestedRangeHours) {
         Asserts.isTrue(SecurityUtils.isAdmin(), AdminErrorCodeEnum.DASHBOARD_FORBIDDEN);
         int rangeHours = normalizeRange(requestedRangeHours);
         Instant rangeStart = rangeStart(rangeHours);
@@ -95,7 +95,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse getMyDashboard(Long workspaceId, int requestedRangeHours) {
+    public GetDashboardResp getMyDashboard(Long workspaceId, int requestedRangeHours) {
         Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireRead(workspaceId);
         int rangeHours = normalizeRange(requestedRangeHours);
@@ -122,7 +122,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse getServerDashboard(Long serverId) {
+    public GetDashboardResp getServerDashboard(Long serverId) {
         ServerEntity server = serverService.getOrThrow(serverId);
         long requests = requestLogRepository.countByServerId(serverId);
         long matched = requestLogRepository.countByServerIdAndStatus(serverId, RequestLogStatusEnum.MATCHED);
@@ -132,7 +132,7 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public GetDashboardResponse getEndpointDashboard(Long endpointId) {
+    public GetDashboardResp getEndpointDashboard(Long endpointId) {
         EndpointEntity endpoint = Asserts.notNull(endpointRepository.findById(endpointId).orElse(null),
                 EndpointErrorCodeEnum.ENDPOINT_NOT_FOUND);
         ServerEntity server = serverService.getOrThrow(endpoint.getServerId());
@@ -147,9 +147,9 @@ public class DashboardService {
                                      long requests, long matchedRequests) {
     }
 
-    private GetDashboardResponse basicView(DashboardCounters counters, Instant lastRequestAt,
+    private GetDashboardResp basicView(DashboardCounters counters, Instant lastRequestAt,
                                         ProtocolOverview protocolOverview) {
-        return new GetDashboardResponse(counters.users(), counters.servers(), counters.runningServers(),
+        return new GetDashboardResp(counters.users(), counters.servers(), counters.runningServers(),
                 counters.endpoints(), counters.scenes(), counters.requests(),
                 counters.matchedRequests(), counters.requests() - counters.matchedRequests(), lastRequestAt,
                 protocolOverview, 0,
@@ -157,10 +157,10 @@ public class DashboardService {
                 Collections.emptyList(), Collections.emptyList());
     }
 
-    private GetDashboardResponse view(DashboardCounters counters, Instant lastRequestAt,
+    private GetDashboardResp view(DashboardCounters counters, Instant lastRequestAt,
                                    ProtocolOverview protocolOverview, int rangeHours, Instant rangeStart,
                                    List<DashboardLog> rangeLogs, Map<Long, String> serverNames) {
-        return new GetDashboardResponse(counters.users(), counters.servers(), counters.runningServers(),
+        return new GetDashboardResp(counters.users(), counters.servers(), counters.runningServers(),
                 counters.endpoints(), counters.scenes(), counters.requests(),
                 counters.matchedRequests(), counters.requests() - counters.matchedRequests(), lastRequestAt,
                 protocolOverview, rangeHours,
@@ -239,9 +239,9 @@ public class DashboardService {
                 .collect(Collectors.toList());
     }
 
-    private List<RecentRequest> recentRequests(List<DashboardLog> logs, Map<Long, String> serverNames) {
+    private List<RecentReq> recentRequests(List<DashboardLog> logs, Map<Long, String> serverNames) {
         return logs.stream().limit(RECENT_REQUEST_LIMIT)
-                .map(log -> new RecentRequest(log.getId(), log.getServerId(),
+                .map(log -> new RecentReq(log.getId(), log.getServerId(),
                         serverNames.getOrDefault(log.getServerId(), log.getServerName()),
                         log.getProtocol(), log.getStatus(), log.getDurationMs(), log.getCreatedAt()))
                 .collect(Collectors.toList());

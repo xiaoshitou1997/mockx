@@ -2,9 +2,9 @@ package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.request.requestlog.PageRequestLogsRequest;
-import io.mockx.service.response.requestlog.GetRequestLogResponse;
-import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
+import io.mockx.service.request.requestlog.PageRequestLogsReq;
+import io.mockx.service.response.requestlog.GetRequestLogResp;
+import io.mockx.service.response.requestlog.GetRequestLogSettingsResp;
 import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.service.RequestLogService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,14 +36,14 @@ public class RequestLogController {
     @PreAuthorize("hasAuthority('request_log:list')")
     public Result<PageResp<PageRequestLogItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @Valid @ModelAttribute PageRequestLogsRequest request) {
+            @Valid @ModelAttribute PageRequestLogsReq request) {
         return Result.success(requestLogService.page(workspaceId, request));
     }
 
     @Operation(summary = "按 ID 查询单条请求日志详情")
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('request_log:list')")
-    public Result<GetRequestLogResponse> get(
+    public Result<GetRequestLogResp> get(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @PathVariable Long id) {
         return Result.success(requestLogService.getInWorkspace(workspaceId, id));
@@ -52,7 +52,7 @@ public class RequestLogController {
     @Operation(summary = "查询请求日志的保留时长与分页上限配置")
     @GetMapping("/settings")
     @PreAuthorize("hasAuthority('request_log:list')")
-    public Result<GetRequestLogSettingsResponse> getSettings() {
+    public Result<GetRequestLogSettingsResp> getSettings() {
         return Result.success(requestLogService.getSettings());
     }
 }

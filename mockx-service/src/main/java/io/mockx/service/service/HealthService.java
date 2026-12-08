@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.health.GetHealthResponse;
+import io.mockx.service.response.health.GetHealthResp;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.LivenessState;
 import org.springframework.stereotype.Service;
@@ -14,8 +14,8 @@ public class HealthService {
         this.availability = availability;
     }
 
-    public GetHealthResponse getHealth() {
+    public GetHealthResp getHealth() {
         LivenessState state = availability.getLivenessState();
-        return new GetHealthResponse(state == LivenessState.CORRECT ? "UP" : "DOWN");
+        return new GetHealthResp(state == LivenessState.CORRECT ? "UP" : "DOWN");
     }
 }

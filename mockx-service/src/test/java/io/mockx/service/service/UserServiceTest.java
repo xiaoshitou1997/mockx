@@ -1,9 +1,9 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.user.CreateUserResponse;
+import io.mockx.service.response.user.CreateUserResp;
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.request.user.CreateUserRequest;
-import io.mockx.service.request.user.UpdateUserRequest;
+import io.mockx.service.request.user.CreateUserReq;
+import io.mockx.service.request.user.UpdateUserReq;
 import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.entity.UserEntity;
@@ -81,7 +81,7 @@ class UserServiceTest {
     void createRejectsGrantingAdminRole() {
         when(userRepository.countByUsername("bob")).thenReturn(0L);
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$hash");
-        CreateUserRequest request = new CreateUserRequest("bob", "secret123", "Bob", "ADMIN");
+        CreateUserReq request = new CreateUserReq("bob", "secret123", "Bob", "ADMIN");
 
         ServiceException ex = catchThrowableOfType(() -> service().create(request), ServiceException.class);
         assertThat(ex).isNotNull();
@@ -94,7 +94,7 @@ class UserServiceTest {
         when(userRepository.countByUsername("bob")).thenReturn(0L);
         when(passwordEncoder.encode(any())).thenReturn("$2a$hash");
         when(roleRepository.findByName("GHOST")).thenReturn(Optional.empty());
-        CreateUserRequest request = new CreateUserRequest("bob", "secret123", "Bob", "GHOST");
+        CreateUserReq request = new CreateUserReq("bob", "secret123", "Bob", "GHOST");
 
         ServiceException ex = catchThrowableOfType(() -> service().create(request), ServiceException.class);
         assertThat(ex).isNotNull();
@@ -115,7 +115,7 @@ class UserServiceTest {
             return u;
         });
 
-        CreateUserResponse view = service().create(new CreateUserRequest("bob", "secret123", "Bob", "OPS"));
+        CreateUserResp view = service().create(new CreateUserReq("bob", "secret123", "Bob", "OPS"));
 
         assertThat(view.getId()).isEqualTo(9L);
         org.mockito.ArgumentCaptor<UserEntity> saved = org.mockito.ArgumentCaptor.forClass(UserEntity.class);
@@ -129,7 +129,7 @@ class UserServiceTest {
     void updateRejectsChangingAdminAccountRole() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
 
-        ServiceException ex = catchThrowableOfType(() -> service().update(1L, new UpdateUserRequest("Admin", "USER")), ServiceException.class);
+        ServiceException ex = catchThrowableOfType(() -> service().update(1L, new UpdateUserReq("Admin", "USER")), ServiceException.class);
         assertThat(ex).isNotNull();
 
         assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_ACCOUNT_LOCKED);

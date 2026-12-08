@@ -5,7 +5,7 @@ import tools.jackson.databind.json.JsonMapper;
 import io.mockx.common.web.Result;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.entity.RoleEntity;
-import io.mockx.service.request.role.UpdateRolePermissionsRequest;
+import io.mockx.service.request.role.UpdateRolePermissionsReq;
 import io.mockx.service.enums.PermissionNodeTypeEnum;
 import io.mockx.service.repository.PermissionRepository;
 import io.mockx.service.repository.RoleRepository;
@@ -187,11 +187,11 @@ class MockxSystemIntegrationTest {
         List<String> originalPermissions = userRole.getPermissions().stream()
                 .map(PermissionEntity::getCode)
                 .collect(Collectors.toList());
-        UpdateRolePermissionsRequest reducedRequest = new UpdateRolePermissionsRequest();
+        UpdateRolePermissionsReq reducedRequest = new UpdateRolePermissionsReq();
         reducedRequest.setPermissionCodes(originalPermissions.stream()
                 .filter(permission -> !SERVER_CREATE.equals(permission))
                 .collect(Collectors.toList()));
-        UpdateRolePermissionsRequest restoreRequest = new UpdateRolePermissionsRequest();
+        UpdateRolePermissionsReq restoreRequest = new UpdateRolePermissionsReq();
         restoreRequest.setPermissionCodes(originalPermissions);
         String adminToken = loginAndGetToken("system-admin", "system-admin-password");
 

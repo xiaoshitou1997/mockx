@@ -1,22 +1,22 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.template.CreateTemplateFromServerResponse;
-import io.mockx.service.response.template.InstantiateTemplateResponse;
-import io.mockx.service.response.template.ImportTemplateResponse;
+import io.mockx.service.response.template.CreateTemplateFromServerResp;
+import io.mockx.service.response.template.InstantiateTemplateResp;
+import io.mockx.service.response.template.ImportTemplateResp;
 import io.mockx.common.util.PageUtils;
 
 
 import tools.jackson.core.type.TypeReference;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.response.template.EndpointTemplate;
-import io.mockx.service.request.template.CreateTemplateFromServerRequest;
+import io.mockx.service.request.template.CreateTemplateFromServerReq;
 import io.mockx.service.response.template.PanelTemplate;
 import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.response.template.TemplateEndpoint;
 import io.mockx.service.response.template.TemplateScene;
 import io.mockx.service.response.template.PageTemplateItem;
-import io.mockx.service.response.template.GetTemplateResponse;
+import io.mockx.service.response.template.GetTemplateResp;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -138,7 +138,7 @@ public class TemplateService {
     }
 
     @Transactional(readOnly = true)
-    public GetTemplateResponse detail(Long id) {
+    public GetTemplateResp detail(Long id) {
         TemplateEntity t = getOrThrow(id);
         List<TemplateEndpointEntity> endpoints = templateEndpointRepository.findTop200ByTemplateIdOrderBySortOrderAscIdAsc(id);
         Map<Long, List<TemplateSceneEntity>> scenesByEndpoint = new HashMap<>();
@@ -161,7 +161,7 @@ public class TemplateService {
                     e.getScriptLanguage(), e.getScriptContent(), sceneViews));
         }
         PageTemplateItem summary = toSummary(t);
-        return new GetTemplateResponse(summary.getId(), summary.getName(), summary.getDescription(),
+        return new GetTemplateResp(summary.getId(), summary.getName(), summary.getDescription(),
                 summary.getProtocol(), summary.getCategory(), summary.getVersion(), summary.getHost(),
                 summary.getPort(), summary.getScope(), summary.getSource(), endpointViews);
     }
@@ -213,12 +213,12 @@ public class TemplateService {
     }
 
     @Transactional
-    public InstantiateTemplateResponse instantiate(Long templateId, Long workspaceId, String serverName, Integer portHint) {
+    public InstantiateTemplateResp instantiate(Long templateId, Long workspaceId, String serverName, Integer portHint) {
         return instantiate(new TemplateInstantiationRequest(templateId, workspaceId, serverName, portHint));
     }
 
     @Transactional
-    public InstantiateTemplateResponse instantiate(TemplateInstantiationRequest request) {
+    public InstantiateTemplateResp instantiate(TemplateInstantiationRequest request) {
         workspaceService.requireWrite(request.workspaceId());
         TemplateEntity template = getOrThrow(request.templateId());
         List<TemplateEndpointEntity> tmplEndpoints = templateEndpointRepository
@@ -241,7 +241,7 @@ public class TemplateService {
                 sceneRepository.save(newSceneFromTemplate(endpoint, ts));
             }
         }
-        return new InstantiateTemplateResponse(server.getId());
+        return new InstantiateTemplateResp(server.getId());
     }
 
     private Map<Long, List<TemplateSceneEntity>> templateScenesByEndpoint(List<TemplateEndpointEntity> endpoints) {
@@ -296,8 +296,8 @@ public class TemplateService {
     }
 
     @Transactional
-    public ImportTemplateResponse importTemplate(ServerTemplate dto) {
-        return new ImportTemplateResponse(doImportTemplate(dto));
+    public ImportTemplateResp importTemplate(ServerTemplate dto) {
+        return new ImportTemplateResp(doImportTemplate(dto));
     }
 
     private Long doImportTemplate(ServerTemplate dto) {
@@ -321,7 +321,7 @@ public class TemplateService {
     }
 
     @Transactional
-    public CreateTemplateFromServerResponse createFromServer(Long serverId, CreateTemplateFromServerRequest request) {
+    public CreateTemplateFromServerResp createFromServer(Long serverId, CreateTemplateFromServerReq request) {
         ServerEntity server = Asserts.notNull(serverRepository.findById(serverId).orElse(null),
                 ServerErrorCodeEnum.SERVER_NOT_FOUND);
         workspaceService.requireRead(server.getWorkspaceId());
@@ -341,7 +341,7 @@ public class TemplateService {
         TemplateEntity saved = getOrThrow(templateId);
         saved.setSource(TemplateSourceEnum.SERVER);
         templateRepository.save(saved);
-        return new CreateTemplateFromServerResponse(templateId);
+        return new CreateTemplateFromServerResp(templateId);
     }
 
     private void appendServerEndpoints(ServerTemplate template, long serverId) {

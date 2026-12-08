@@ -4,10 +4,10 @@ import io.mockx.common.web.PageResp;
 import io.mockx.service.response.role.PageRoleItem;
 import io.mockx.common.web.Result;
 
-import io.mockx.service.request.role.CreateRoleRequest;
-import io.mockx.service.response.role.CreateRoleResponse;
-import io.mockx.service.request.role.RenameRoleRequest;
-import io.mockx.service.request.role.UpdateRolePermissionsRequest;
+import io.mockx.service.request.role.CreateRoleReq;
+import io.mockx.service.response.role.CreateRoleResp;
+import io.mockx.service.request.role.RenameRoleReq;
+import io.mockx.service.request.role.UpdateRolePermissionsReq;
 import io.mockx.service.service.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -45,7 +45,7 @@ public class RoleController {
     @PutMapping("/{id}/permissions")
     @PreAuthorize("hasAuthority('role:list:update')")
     public Result<Void> updatePermissions(@PathVariable Long id,
-                                                           @Valid @RequestBody UpdateRolePermissionsRequest request) {
+                                                           @Valid @RequestBody UpdateRolePermissionsReq request) {
         roleService.updatePermissions(id, request);
         return Result.success();
     }
@@ -53,14 +53,14 @@ public class RoleController {
     @Operation(summary = "创建角色并绑定权限点")
     @PostMapping
     @PreAuthorize("hasAuthority('role:list:create')")
-    public Result<CreateRoleResponse> create(@Valid @RequestBody CreateRoleRequest request) {
+    public Result<CreateRoleResp> create(@Valid @RequestBody CreateRoleReq request) {
         return Result.success(roleService.create(request.getName(), request.getDescription(), request.getPermissionCodes()));
     }
 
     @Operation(summary = "修改指定角色的名称与描述")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('role:list:update')")
-    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameRoleRequest request) {
+    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameRoleReq request) {
         roleService.rename(id, request.getName(), request.getDescription());
         return Result.success();
     }

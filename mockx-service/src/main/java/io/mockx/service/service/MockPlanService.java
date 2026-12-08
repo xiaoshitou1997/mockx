@@ -3,7 +3,7 @@ package io.mockx.service.service;
 import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.MockPlanEndpoint;
 import io.mockx.service.response.llm.MockPlanScene;
-import io.mockx.service.response.llm.GetMockPlanResponse;
+import io.mockx.service.response.llm.GetMockPlanResp;
 import io.mockx.service.response.llm.MockPlanValidation;
 import io.mockx.service.entity.AgentRunEntity;
 import io.mockx.service.entity.ConversationEntity;
@@ -42,7 +42,7 @@ public class MockPlanService {
     }
 
     @Transactional
-    public GetMockPlanResponse createDraft(ConversationEntity conversation, MockPlan plan) {
+    public GetMockPlanResp createDraft(ConversationEntity conversation, MockPlan plan) {
         validatePlan(conversation, plan);
         MockPlanEntity entity = new MockPlanEntity();
         entity.setConversationId(conversation.getId());
@@ -54,12 +54,12 @@ public class MockPlanService {
     }
 
     @Transactional(readOnly = true)
-    public GetMockPlanResponse findLatest(Long conversationId) {
+    public GetMockPlanResp findLatest(Long conversationId) {
         return mockPlanRepository.findFirstByConversationIdOrderByIdDesc(conversationId).map(this::toResponse).orElse(null);
     }
 
     @Transactional(readOnly = true)
-    public GetMockPlanResponse getOwned(ConversationEntity conversation, Long planId) {
+    public GetMockPlanResp getOwned(ConversationEntity conversation, Long planId) {
         return toResponse(ownedPlan(conversation, planId));
     }
 
@@ -68,7 +68,7 @@ public class MockPlanService {
         mockPlanRepository.deleteByConversationId(conversationId);
     }
 
-    public GetMockPlanResponse validate(ConversationEntity conversation, Long planId) {
+    public GetMockPlanResp validate(ConversationEntity conversation, Long planId) {
         MockPlanEntity entity = ownedPlan(conversation, planId);
         MockPlanValidation validation = mockPlanValidator.validate(serverService.getOrThrow(entity.getServerId()), entity.getEndpointId(),
                 JsonUtils.read(entity.getContentJson(), MockPlan.class));
@@ -76,7 +76,7 @@ public class MockPlanService {
     }
 
     @Transactional
-    public GetMockPlanResponse persistValidation(Long planId, MockPlanValidation validation) {
+    public GetMockPlanResp persistValidation(Long planId, MockPlanValidation validation) {
         MockPlanEntity entity = Asserts.notNull(mockPlanRepository.findById(planId).orElse(null),
                 MockPlanErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
         entity.setValidationResultJson(JsonUtils.write(validation));
@@ -86,15 +86,15 @@ public class MockPlanService {
     private String derivedStatus(MockPlanEntity entity) {
         AgentRunEntity run = agentRunRepository.findFirstByMockPlanIdOrderByIdDesc(entity.getId()).orElse(null);
         if (run == null || run.getStatus() == AgentRunStatusEnum.CANCELLED) {
-            return GetMockPlanResponse.STATUS_DRAFT;
+            return GetMockPlanResp.STATUS_DRAFT;
         }
         if (run.getStatus() == AgentRunStatusEnum.RUNNING) {
-            return GetMockPlanResponse.STATUS_BUILDING;
+            return GetMockPlanResp.STATUS_BUILDING;
         }
         if (run.getStatus() == AgentRunStatusEnum.COMPLETED) {
-            return GetMockPlanResponse.STATUS_APPLIED;
+            return GetMockPlanResp.STATUS_APPLIED;
         }
-        return GetMockPlanResponse.STATUS_FAILED;
+        return GetMockPlanResp.STATUS_FAILED;
     }
 
     private void validatePlan(ConversationEntity conversation, MockPlan plan) {
@@ -132,8 +132,8 @@ public class MockPlanService {
         return route;
     }
 
-    private GetMockPlanResponse toResponse(MockPlanEntity entity) {
-        return new GetMockPlanResponse(entity.getId(), derivedStatus(entity),
+    private GetMockPlanResp toResponse(MockPlanEntity entity) {
+        return new GetMockPlanResp(entity.getId(), derivedStatus(entity),
                 JsonUtils.read(entity.getContentJson(), MockPlan.class),
                 JsonUtils.read(entity.getValidationResultJson(), MockPlanValidation.class), entity.getCreatedAt(), entity.getUpdatedAt());
     }

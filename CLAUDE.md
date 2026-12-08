@@ -17,7 +17,7 @@
 - 删除保护：被引用实体拒绝删除（如角色被用户引用）；系统内置实体（is_system）加锁
 - 单一事实源：禁止同一业务事实存在两套可变数据（历史教训：UserEntity.role 枚举 vs roles 表）
 - 有状态实体先画状态机再写代码（AgentRun RUNNING 全模式互斥是既定先例）
-- **载体契约迁移期机检**：对齐立法全集由 skills 仓通用版工具扫描（`python3 D:/code/github/skills/tools/backend-checks/check_contracts.py .`，当前基线 72 处见 mockx-tmp/reports/contract-baseline.txt，迁移各批消化清零）；对齐完成后以 ArchUnit 规则单测落项目内构建期机检并退役迁移期工具；判据-条款映射见 skills 仓 tools/backend-checks/README.md
+- **机检**：载体契约对齐已清零（2026-12-08 批 3/4，见 mockx-tmp/reports/contract-baseline.txt）；立法全集机检改用规范 skill 内置五模块 `python3 C:/Users/xiaoshitou/.claude/skills/mv-coding-standards/scripts/backend-checks/run_checks.py .`（载体契约/包结构/注解语句/资源配置/骨架符合度，判据-条款映射见 scripts/backend-checks/README.md）；全量对齐完成后以 ArchUnit 规则单测落项目内构建期机检并退役迁移期工具
 - **文档一致性**：接口契约、状态机、匹配/权限语义等行为变更必须同步 docs/PRD.md 与 docs/HLD.md（两份文档是实现的事实源，修订记录注明版本）
 
 ## 测试约定（详见 e2e/mockx_full_suite/README.md 与 docs/HLD.md §7）

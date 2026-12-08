@@ -2,9 +2,9 @@ package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
 
-import io.mockx.service.request.llm.CreateAttachmentRequest;
-import io.mockx.service.response.llm.CreateAttachmentResponse;
-import io.mockx.service.response.llm.UploadAttachmentResponse;
+import io.mockx.service.request.llm.CreateAttachmentReq;
+import io.mockx.service.response.llm.CreateAttachmentResp;
+import io.mockx.service.response.llm.UploadAttachmentResp;
 import io.mockx.service.service.AttachmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,14 +35,14 @@ public class AttachmentController {
     @Operation(summary = "登记服务下的附件元数据")
     @PostMapping("/api/servers/{serverId}/attachments")
     @PreAuthorize("hasAuthority('conversation:list:chat')")
-    public Result<CreateAttachmentResponse> createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentRequest request) {
+    public Result<CreateAttachmentResp> createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentReq request) {
         return Result.success(attachmentService.createAttachment(serverId, request));
     }
 
     @Operation(summary = "上传附件文件")
     @PostMapping(value = "/api/servers/{serverId}/attachments/upload", consumes = "multipart/form-data")
     @PreAuthorize("hasAuthority('conversation:list:chat')")
-    public Result<UploadAttachmentResponse> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
+    public Result<UploadAttachmentResp> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
         return Result.success(attachmentService.uploadAttachment(serverId, file));
     }
 

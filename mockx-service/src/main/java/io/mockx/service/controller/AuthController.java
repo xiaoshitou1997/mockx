@@ -1,11 +1,11 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
-import io.mockx.service.request.auth.LoginRequest;
-import io.mockx.service.response.auth.LoginResponse;
-import io.mockx.service.response.auth.LogoutResponse;
-import io.mockx.service.request.auth.OidcExchangeRequest;
-import io.mockx.service.response.user.GetCurrentUserResponse;
+import io.mockx.service.request.auth.LoginReq;
+import io.mockx.service.response.auth.LoginResp;
+import io.mockx.service.response.auth.LogoutResp;
+import io.mockx.service.request.auth.OidcExchangeReq;
+import io.mockx.service.response.user.GetCurrentUserResp;
 import io.mockx.service.security.SessionCookieService;
 import io.mockx.service.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,31 +36,31 @@ public class AuthController {
 
     @Operation(summary = "账号密码登录并下发会话令牌")
     @PostMapping("/login")
-    public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-        LoginResponse data = authService.login(request);
+    public Result<LoginResp> login(@Valid @RequestBody LoginReq request, HttpServletResponse response) {
+        LoginResp data = authService.login(request);
         sessionCookieService.set(response, data.getToken());
         return Result.success(data);
     }
 
     @Operation(summary = "用 OIDC 授权码换取会话令牌")
     @PostMapping("/oidc/exchange")
-    public Result<LoginResponse> exchangeOidc(@Valid @RequestBody OidcExchangeRequest request, HttpServletResponse response) {
-        LoginResponse data = authService.exchangeOidcCode(request.getCode());
+    public Result<LoginResp> exchangeOidc(@Valid @RequestBody OidcExchangeReq request, HttpServletResponse response) {
+        LoginResp data = authService.exchangeOidcCode(request.getCode());
         sessionCookieService.set(response, data.getToken());
         return Result.success(data);
     }
 
     @Operation(summary = "退出登录并吊销当前会话")
     @PostMapping("/logout")
-    public Result<LogoutResponse> logout(HttpServletRequest request, HttpServletResponse response) {
-        LogoutResponse data = authService.logout(resolveSessionToken(request));
+    public Result<LogoutResp> logout(HttpServletRequest request, HttpServletResponse response) {
+        LogoutResp data = authService.logout(resolveSessionToken(request));
         sessionCookieService.clear(response);
         return Result.success(data);
     }
 
     @Operation(summary = "查询当前登录用户的身份、权限与导航")
     @GetMapping("/me")
-    public Result<GetCurrentUserResponse> me() {
+    public Result<GetCurrentUserResp> me() {
         return Result.success(authService.getCurrentUser());
     }
 

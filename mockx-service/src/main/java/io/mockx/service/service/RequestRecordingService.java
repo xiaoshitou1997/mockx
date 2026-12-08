@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.server.RecordAllRequestsResponse;
-import io.mockx.service.response.requestlog.RecordRequestResponse;
+import io.mockx.service.response.server.RecordAllRequestsResp;
+import io.mockx.service.response.requestlog.RecordRequestResp;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -57,19 +57,19 @@ public class RequestRecordingService {
     }
 
     @Transactional
-    public RecordRequestResponse record(long serverId, long requestLogId) {
+    public RecordRequestResp record(long serverId, long requestLogId) {
         serverService.getWritableOrThrow(serverId);
         RequestLogEntity log = Asserts.notNull(requestLogRepository.findById(requestLogId).orElse(null),
                 RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
         Asserts.isTrue(Long.valueOf(serverId).equals(log.getServerId()),
                 RequestLogErrorCodeEnum.ONLY_RECORD_OWN_SERVER);
-        RecordRequestResponse recorded = recordSingle(serverId, log);
+        RecordRequestResp recorded = recordSingle(serverId, log);
         applyAfterCommit(serverId);
         return recorded;
     }
 
     @Transactional
-    public RecordAllRequestsResponse recordAll(long serverId, int maxScenes) {
+    public RecordAllRequestsResp recordAll(long serverId, int maxScenes) {
         serverService.getWritableOrThrow(serverId);
         List<RequestLogEntity> logs = requestLogRepository
                 .findByServerIdOrderByCreatedAtDesc(serverId,
@@ -103,7 +103,7 @@ public class RequestRecordingService {
         if (created > 0) {
             applyAfterCommit(serverId);
         }
-        return new RecordAllRequestsResponse(created);
+        return new RecordAllRequestsResp(created);
     }
 
     private void applyAfterCommit(long serverId) {
@@ -140,7 +140,7 @@ public class RequestRecordingService {
         return result;
     }
 
-    private RecordRequestResponse recordSingle(long serverId, RequestLogEntity log) {
+    private RecordRequestResp recordSingle(long serverId, RequestLogEntity log) {
         Map<String, Object> route = routeOf(log);
         EndpointEntity endpoint = findOrCreateEndpoint(serverId, route);
         SceneEntity scene = new SceneEntity();
@@ -149,7 +149,7 @@ public class RequestRecordingService {
         scene.setCondition(conditionOf(log));
         scene.setResponsePayload(log.getResponsePayload());
         sceneRepository.save(scene);
-        return new RecordRequestResponse(endpoint.getId(), scene.getId());
+        return new RecordRequestResp(endpoint.getId(), scene.getId());
     }
 
     private EndpointEntity findOrCreateEndpoint(long serverId, Map<String, Object> route) {

@@ -3,14 +3,14 @@ package io.mockx.service.controller;
 import io.mockx.common.util.JsonUtils;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.request.template.CreateTemplateFromServerRequest;
-import io.mockx.service.response.template.CreateTemplateFromServerResponse;
-import io.mockx.service.response.template.GetTemplateResponse;
+import io.mockx.service.request.template.CreateTemplateFromServerReq;
+import io.mockx.service.response.template.CreateTemplateFromServerResp;
+import io.mockx.service.response.template.GetTemplateResp;
 import io.mockx.service.response.template.ServerTemplate;
-import io.mockx.service.request.template.ImportTemplateRequest;
-import io.mockx.service.response.template.ImportTemplateResponse;
-import io.mockx.service.request.template.InstantiateTemplateRequest;
-import io.mockx.service.response.template.InstantiateTemplateResponse;
+import io.mockx.service.request.template.ImportTemplateReq;
+import io.mockx.service.response.template.ImportTemplateResp;
+import io.mockx.service.request.template.InstantiateTemplateReq;
+import io.mockx.service.response.template.InstantiateTemplateResp;
 import io.mockx.service.response.template.PageTemplateItem;
 import io.mockx.service.service.TemplateInstantiationRequest;
 import io.mockx.service.service.TemplateService;
@@ -25,7 +25,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
-import io.mockx.service.request.template.PageTemplatesRequest;
+import io.mockx.service.request.template.PageTemplatesReq;
 import io.mockx.service.service.TemplatePageQuery;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.http.ContentDisposition;
@@ -51,7 +51,7 @@ public class TemplateController {
     @Operation(summary = "分页查询模板列表")
     @GetMapping
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<PageResp<PageTemplateItem>> page(@Valid @ModelAttribute PageTemplatesRequest request) {
+    public Result<PageResp<PageTemplateItem>> page(@Valid @ModelAttribute PageTemplatesReq request) {
         return Result.success(templateService.page(new TemplatePageQuery(request.safePageNumber(), request.safePageSize(), request.getKeyword(),
                 request.getProtocol(), request.getCategory(), request.getScope())));
     }
@@ -59,7 +59,7 @@ public class TemplateController {
     @Operation(summary = "查询模板详情")
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<GetTemplateResponse> getTemplate(@PathVariable Long id) {
+    public Result<GetTemplateResp> getTemplate(@PathVariable Long id) {
         return Result.success(templateService.detail(id));
     }
 
@@ -79,8 +79,8 @@ public class TemplateController {
     @Operation(summary = "从模板实例化新 Server")
     @PostMapping("/{id}/instantiate")
     @PreAuthorize("hasAuthority('template:list:instantiate')")
-    public Result<InstantiateTemplateResponse> instantiate(@PathVariable Long id,
-                                                   @Valid @RequestBody InstantiateTemplateRequest request) {
+    public Result<InstantiateTemplateResp> instantiate(@PathVariable Long id,
+                                                   @Valid @RequestBody InstantiateTemplateReq request) {
         return Result.success(templateService.instantiate(new TemplateInstantiationRequest(
                 id, request.getWorkspaceId(), request.getServerName(), request.getPort())));
     }
@@ -88,16 +88,16 @@ public class TemplateController {
     @Operation(summary = "导入模板定义")
     @PostMapping("/import")
     @PreAuthorize("hasAuthority('template:list:import')")
-    public Result<ImportTemplateResponse> importTemplate(@Valid @RequestBody ImportTemplateRequest request) {
+    public Result<ImportTemplateResp> importTemplate(@Valid @RequestBody ImportTemplateReq request) {
         return Result.success(templateService.importTemplate(request.getTemplate()));
     }
 
     @Operation(summary = "由现有 Server 创建模板")
     @PostMapping("/from-server/{serverId}")
     @PreAuthorize("hasAuthority('template:list:create')")
-    public Result<CreateTemplateFromServerResponse> createFromServer(
+    public Result<CreateTemplateFromServerResp> createFromServer(
             @PathVariable Long serverId,
-            @Valid @RequestBody CreateTemplateFromServerRequest request) {
+            @Valid @RequestBody CreateTemplateFromServerReq request) {
         return Result.success(templateService.createFromServer(serverId, request));
     }
 

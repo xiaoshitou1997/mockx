@@ -9,7 +9,7 @@ import io.mockx.service.response.cache.CacheSnapshotEntry;
 import io.mockx.service.store.ServerStoreRegistry;
 import io.mockx.service.cache.ServerCacheRegistry;
 import io.mockx.service.entity.EndpointEntity;
-import io.mockx.service.response.server.GetServerManagementResponse;
+import io.mockx.service.response.server.GetServerManagementResp;
 import io.mockx.service.enums.ServerStatusEnum;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.entity.ServerEntity;
@@ -76,7 +76,7 @@ class ManagementServiceTest {
         when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.singletonList(new CacheSnapshotEntry("k", "v", 100L)));
         when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.singletonMap("logs", Collections.emptyList()));
 
-        GetServerManagementResponse result = service().getOverview(5L, 10);
+        GetServerManagementResp result = service().getOverview(5L, 10);
 
         assertThat(result.getServer().getName()).isEqualTo("svc");
         assertThat(((List<?>) result.getPanels()).size()).isEqualTo(1);
@@ -88,7 +88,7 @@ class ManagementServiceTest {
         when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.emptyList());
         when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.emptyMap());
 
-        GetServerManagementResponse result = service().getOverview(5L, 10);
+        GetServerManagementResp result = service().getOverview(5L, 10);
 
         assertThat(result.getPanels()).isEqualTo(Collections.emptyList());
     }
@@ -114,7 +114,7 @@ class ManagementServiceTest {
         when(protocolServer.sessionsSnapshot()).thenReturn(Collections.singletonList(
                 new LinkedHashMap<String, Object>(Collections.singletonMap("client_id", "c1"))));
 
-        GetServerManagementResponse result = service().getOverview(5L, 10);
+        GetServerManagementResp result = service().getOverview(5L, 10);
 
         assertThat(result.getSessions().size()).isEqualTo(1);
         assertThat(result.getPanels().size()).isEqualTo(1);
@@ -131,7 +131,7 @@ class ManagementServiceTest {
         when(serverManager.get(5L)).thenReturn(protocolServer);
         when(protocolServer.sessionsSnapshot()).thenReturn(Collections.emptyList());
 
-        GetServerManagementResponse result = service().getOverview(5L, 10);
+        GetServerManagementResp result = service().getOverview(5L, 10);
 
         assertThat(result.getPanels()).isEqualTo(Collections.emptyList());
         assertThat(result.getSessions()).isEqualTo(Collections.emptyList());

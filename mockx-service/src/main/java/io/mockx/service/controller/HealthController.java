@@ -1,7 +1,7 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
-import io.mockx.service.response.health.GetHealthResponse;
+import io.mockx.service.response.health.GetHealthResp;
 import io.mockx.service.service.HealthService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,7 +21,7 @@ public class HealthController {
 
     @Operation(summary = "查询应用存活状态")
     @GetMapping
-    public Result<GetHealthResponse> getHealth() {
+    public Result<GetHealthResp> getHealth() {
         return Result.success(healthService.getHealth());
     }
 }

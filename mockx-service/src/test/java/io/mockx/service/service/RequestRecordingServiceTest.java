@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
 import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.response.requestlog.RecordRequestResponse;
+import io.mockx.service.response.requestlog.RecordRequestResp;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -71,7 +71,7 @@ class RequestRecordingServiceTest {
         when(sceneRepository.save(any(SceneEntity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(serverService.getOrThrow(1L)).thenReturn(null);
 
-        RecordRequestResponse stub = service().record(1L, 11L);
+        RecordRequestResp stub = service().record(1L, 11L);
 
         assertThat(stub.getEndpointId()).isEqualTo(3L);
         verify(serverManager).apply(null);
@@ -89,7 +89,7 @@ class RequestRecordingServiceTest {
         when(sceneRepository.save(any(SceneEntity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(serverService.getOrThrow(1L)).thenReturn(null);
 
-        RecordRequestResponse stub = service().record(1L, 11L);
+        RecordRequestResp stub = service().record(1L, 11L);
 
         assertThat(stub.getEndpointId()).isEqualTo(8L);
         org.mockito.ArgumentCaptor<EndpointEntity> captor = org.mockito.ArgumentCaptor.forClass(EndpointEntity.class);
@@ -120,7 +120,7 @@ class RequestRecordingServiceTest {
         when(sceneRepository.save(any(SceneEntity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(serverService.getOrThrow(1L)).thenReturn(null);
 
-        RecordRequestResponse stub = service().record(1L, 11L);
+        RecordRequestResp stub = service().record(1L, 11L);
 
         assertThat(stub.getEndpointId()).isEqualTo(6L);
         verify(serverManager).apply(null);

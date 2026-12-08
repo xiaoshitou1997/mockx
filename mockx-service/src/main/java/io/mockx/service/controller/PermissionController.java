@@ -1,7 +1,7 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
-import io.mockx.service.response.permission.GetPermissionTreeResponse;
+import io.mockx.service.response.permission.GetPermissionTreeResp;
 import io.mockx.service.response.permission.GetNavigationResp;
 import io.mockx.service.service.PermissionTreeService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,7 +24,7 @@ public class PermissionController {
     @Operation(summary = "查询完整权限点树")
     @GetMapping("/tree")
     @PreAuthorize("hasAuthority('role:list')")
-    public Result<GetPermissionTreeResponse> getTree() {
+    public Result<GetPermissionTreeResp> getTree() {
         return Result.success(permissionTreeService.getTree());
     }
 

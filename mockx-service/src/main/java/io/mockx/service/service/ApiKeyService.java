@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.apikey.CreateApiKeyResponse;
+import io.mockx.service.response.apikey.CreateApiKeyResp;
 import io.mockx.service.response.apikey.PageApiKeyItem;
 import io.mockx.service.entity.ApiKeyEntity;
 import io.mockx.common.error.Asserts;
@@ -44,7 +44,7 @@ public class ApiKeyService {
     }
 
     @Transactional
-    public CreateApiKeyResponse create(String name) {
+    public CreateApiKeyResp create(String name) {
         String keyName = name == null || name.isBlank() ? DEFAULT_KEY_NAME : name.trim();
         Long userId = SecurityUtils.currentUserId();
         byte[] rawBytes = new byte[KEY_ENTROPY_BYTES];
@@ -60,7 +60,7 @@ public class ApiKeyService {
         apiKeyRepository.save(entity);
 
         String message = messageSource.getMessage("ui.apikey.created.once", null, LocaleContextHolder.getLocale());
-        return new CreateApiKeyResponse(entity.getId(), keyName, rawKey, message);
+        return new CreateApiKeyResp(entity.getId(), keyName, rawKey, message);
     }
 
     @Transactional(readOnly = true)

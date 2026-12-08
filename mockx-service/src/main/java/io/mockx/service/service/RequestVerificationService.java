@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.requestlog.VerifyServerRequestsResponse;
-import io.mockx.service.request.requestlog.VerifyServerRequestsRequest;
+import io.mockx.service.response.requestlog.VerifyServerRequestsResp;
+import io.mockx.service.request.requestlog.VerifyServerRequestsReq;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.repository.RequestLogRepository;
 import io.mockx.common.util.MatchUtils;
@@ -30,7 +30,7 @@ public class RequestVerificationService {
     private static final int MAX_CANDIDATES = 5000;
 
     @Transactional(readOnly = true)
-    public VerifyServerRequestsResponse verifyRequest(long serverId, VerifyServerRequestsRequest request) {
+    public VerifyServerRequestsResp verifyRequest(long serverId, VerifyServerRequestsReq request) {
         serverService.getOrThrow(serverId);
         Pageable limit = PageRequest.of(0, MAX_CANDIDATES);
         List<RequestLogEntity> candidates;
@@ -46,6 +46,6 @@ public class RequestVerificationService {
         boolean matches = (request.getExactly() == null || matched == request.getExactly())
                 && (request.getMinCount() == null || matched >= request.getMinCount())
                 && (request.getMaxCount() == null || matched <= request.getMaxCount());
-        return new VerifyServerRequestsResponse(matched, request.getMinCount(), request.getMaxCount(), request.getExactly(), matches);
+        return new VerifyServerRequestsResp(matched, request.getMinCount(), request.getMaxCount(), request.getExactly(), matches);
     }
 }

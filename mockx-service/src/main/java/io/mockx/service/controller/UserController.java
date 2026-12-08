@@ -2,10 +2,10 @@ package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.request.user.CreateUserRequest;
-import io.mockx.service.response.user.CreateUserResponse;
-import io.mockx.service.request.user.ResetPasswordRequest;
-import io.mockx.service.request.user.UpdateUserRequest;
+import io.mockx.service.request.user.CreateUserReq;
+import io.mockx.service.response.user.CreateUserResp;
+import io.mockx.service.request.user.ResetPasswordReq;
+import io.mockx.service.request.user.UpdateUserReq;
 import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
-import io.mockx.service.request.user.PageUsersRequest;
+import io.mockx.service.request.user.PageUsersReq;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 
@@ -39,14 +39,14 @@ public class UserController {
     @Operation(summary = "创建用户并返回用户详情")
     @PostMapping
     @PreAuthorize("hasAuthority('user:list:create')")
-    public Result<CreateUserResponse> create(@Valid @RequestBody CreateUserRequest request) {
+    public Result<CreateUserResp> create(@Valid @RequestBody CreateUserReq request) {
         return Result.success(userService.create(request));
     }
 
     @Operation(summary = "修改指定用户的姓名与角色")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('user:list:update')")
-    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateUserReq request) {
         userService.update(id, request);
         return Result.success();
     }
@@ -54,7 +54,7 @@ public class UserController {
     @Operation(summary = "重置指定用户的登录密码")
     @PostMapping("/{id}/reset-password")
     @PreAuthorize("hasAuthority('user:list:reset_password')")
-    public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
+    public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordReq request) {
         userService.resetPassword(id, request.getNewPassword());
         return Result.success();
     }
@@ -78,7 +78,7 @@ public class UserController {
     @Operation(summary = "分页查询用户列表")
     @GetMapping
     @PreAuthorize("hasAuthority('user:list')")
-    public Result<PageResp<PageUserItem>> page(@Valid @ModelAttribute PageUsersRequest request) {
+    public Result<PageResp<PageUserItem>> page(@Valid @ModelAttribute PageUsersReq request) {
         return Result.success(userService.page(request.safePageNumber(), request.safePageSize(), request.getStatus(), request.getKeyword()));
     }
 }

@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.diameter.GetDiameterDictionaryResponse;
+import io.mockx.service.response.diameter.GetDiameterDictionaryResp;
 import io.mockx.service.response.diameter.AvpDefinition;
 import io.mockx.service.entity.DiameterAvpDefinitionEntity;
 import io.mockx.service.repository.DiameterAvpDefinitionRepository;
@@ -20,8 +20,8 @@ public class DiameterService {
     }
 
     @Transactional(readOnly = true)
-    public GetDiameterDictionaryResponse getDictionary() {
-        return new GetDiameterDictionaryResponse(definitionRepository.findAllByOrderByCodeAscVendorIdAsc().stream()
+    public GetDiameterDictionaryResp getDictionary() {
+        return new GetDiameterDictionaryResp(definitionRepository.findAllByOrderByCodeAscVendorIdAsc().stream()
                 .map(this::toResponse)
                 .toList());
     }

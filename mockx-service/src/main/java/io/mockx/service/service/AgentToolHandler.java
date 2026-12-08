@@ -1,20 +1,20 @@
 package io.mockx.service.service;
 
 
-import io.mockx.service.response.scene.CreateSceneResponse;
-import io.mockx.service.response.endpoint.CreateEndpointResponse;
+import io.mockx.service.response.scene.CreateSceneResp;
+import io.mockx.service.response.endpoint.CreateEndpointResp;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.error.ServiceException;
 
-import io.mockx.service.request.endpoint.CreateEndpointRequest;
+import io.mockx.service.request.endpoint.CreateEndpointReq;
 import io.mockx.service.response.endpoint.PageEndpointItem;
-import io.mockx.service.request.endpoint.UpdateEndpointRequest;
+import io.mockx.service.request.endpoint.UpdateEndpointReq;
 import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.integration.llm.ToolExecutionResult;
-import io.mockx.service.request.scene.CreateSceneRequest;
+import io.mockx.service.request.scene.CreateSceneReq;
 import io.mockx.service.response.scene.PageSceneItem;
-import io.mockx.service.request.scene.UpdateSceneRequest;
+import io.mockx.service.request.scene.UpdateSceneReq;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -223,12 +223,12 @@ public class AgentToolHandler {
                 return new AgentEndpointReceipt(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
             }
         }
-        CreateEndpointRequest req = new CreateEndpointRequest(
+        CreateEndpointReq req = new CreateEndpointReq(
                 (String) args.get("name"), route,
                 (Map<String, Object>) args.get("request_schema"),
                 (Map<String, Object>) args.get("response_schema"),
                 ResponseModeEnum.SCENE, null, null);
-        CreateEndpointResponse created = endpointService.create(serverId, req);
+        CreateEndpointResp created = endpointService.create(serverId, req);
         return new AgentEndpointReceipt(created.getId(), req.getName(), req.getRoute());
     }
 
@@ -260,7 +260,7 @@ public class AgentToolHandler {
                 route.put(ROUTE_PATH, args.get(ROUTE_PATH));
             }
         }
-        UpdateEndpointRequest req = new UpdateEndpointRequest(
+        UpdateEndpointReq req = new UpdateEndpointReq(
                 args.containsKey("name") ? (String) args.get("name") : existing.getName(),
                 route, existing.getRequestSchema(), existing.getResponseSchema(),
                 existing.getResponseMode(), existing.getScriptLanguage(), existing.getScriptContent());
@@ -286,12 +286,12 @@ public class AgentToolHandler {
                 return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
             }
         }
-        CreateSceneRequest req = new CreateSceneRequest();
+        CreateSceneReq req = new CreateSceneReq();
         req.setName(name);
         req.setPriority(priority);
         req.setCondition(condition);
         req.setResponsePayload((Map<String, Object>) args.get("response"));
-        CreateSceneResponse created = sceneService.create(endpointId, req);
+        CreateSceneResp created = sceneService.create(endpointId, req);
         return new AgentSceneReceipt(created.getId(), req.getName(), req.getPriority(), req.getCondition());
     }
 
@@ -299,7 +299,7 @@ public class AgentToolHandler {
     private AgentSceneReceipt updateScene(Map<String, Object> args) {
         long sceneId = asLong(args.get("scene_id"));
         SceneEntity existing = sceneService.getOrThrow(sceneId);
-        UpdateSceneRequest req = new UpdateSceneRequest();
+        UpdateSceneReq req = new UpdateSceneReq();
         req.setName(args.containsKey("name") ? (String) args.get("name") : existing.getName());
         req.setPriority(args.containsKey("priority") ? asInt(args.get("priority"))
                 : (existing.getPriority() == null ? 0 : existing.getPriority()));

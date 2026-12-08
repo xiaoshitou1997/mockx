@@ -3,9 +3,9 @@ package io.mockx.service.controller;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
 
-import io.mockx.service.response.apikey.CreateApiKeyResponse;
-import io.mockx.service.request.apikey.CreateApiKeyRequest;
-import io.mockx.service.request.apikey.PageApiKeysRequest;
+import io.mockx.service.response.apikey.CreateApiKeyResp;
+import io.mockx.service.request.apikey.CreateApiKeyReq;
+import io.mockx.service.request.apikey.PageApiKeysReq;
 import io.mockx.service.response.apikey.PageApiKeyItem;
 import io.mockx.service.service.ApiKeyService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,14 +37,14 @@ public class ApiKeyController {
     @Operation(summary = "创建 API Key 并返回完整密钥明文")
     @PostMapping
     @PreAuthorize("hasAuthority('api_key:list:create')")
-    public Result<CreateApiKeyResponse> create(@Valid @RequestBody CreateApiKeyRequest request) {
+    public Result<CreateApiKeyResp> create(@Valid @RequestBody CreateApiKeyReq request) {
         return Result.success(apiKeyService.create(request.getName()));
     }
 
     @Operation(summary = "分页查询当前用户的 API Key 列表")
     @GetMapping("/page")
     @PreAuthorize("hasAuthority('api_key:list')")
-    public Result<PageResp<PageApiKeyItem>> page(@Valid @ModelAttribute PageApiKeysRequest request) {
+    public Result<PageResp<PageApiKeyItem>> page(@Valid @ModelAttribute PageApiKeysReq request) {
         return Result.success(apiKeyService.page(request.safePageNumber(), request.safePageSize()));
     }
 

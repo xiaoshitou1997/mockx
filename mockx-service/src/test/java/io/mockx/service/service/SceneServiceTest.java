@@ -1,5 +1,5 @@
 package io.mockx.service.service;
-import io.mockx.service.response.scene.CreateSceneResponse;
+import io.mockx.service.response.scene.CreateSceneResp;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.service.entity.EndpointEntity;
-import io.mockx.service.request.scene.CreateSceneRequest;
+import io.mockx.service.request.scene.CreateSceneReq;
 import io.mockx.service.response.scene.PageSceneItem;
 import io.mockx.common.web.PageResp;
 import io.mockx.common.error.ServiceException;
@@ -99,9 +99,9 @@ class SceneServiceTest {
             SceneEntity s = inv.getArgument(0); s.setId(5L); return s;
         });
 
-        CreateSceneRequest request = new CreateSceneRequest();
+        CreateSceneReq request = new CreateSceneReq();
         request.setName("sc"); request.setCondition(mapOf("env", "dev")); request.setResponsePayload(mapOf("payload", "x"));
-        CreateSceneResponse view = service().create(1L, request);
+        CreateSceneResp view = service().create(1L, request);
 
         assertThat(view.getId()).isEqualTo(5L);
         org.mockito.ArgumentCaptor<SceneEntity> saved = org.mockito.ArgumentCaptor.forClass(SceneEntity.class);
@@ -122,7 +122,7 @@ class SceneServiceTest {
         existing.setId(9L); existing.setCondition(mapOf("env", "prod"));
         when(sceneRepository.findByEndpointIdOrderByIdAsc(1L)).thenReturn(Collections.singletonList(existing));
 
-        CreateSceneRequest request = new CreateSceneRequest();
+        CreateSceneReq request = new CreateSceneReq();
         request.setName("sc"); request.setCondition(mapOf("env", "prod")); request.setResponsePayload(mapOf("p", 1));
         ServiceException e = catchThrowableOfType(() -> service().create(1L, request), ServiceException.class);
         assertThat(e).isNotNull();
@@ -138,7 +138,7 @@ class SceneServiceTest {
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(serverService.getOrThrow(1L)).thenReturn(server);
 
-        CreateSceneRequest req = new CreateSceneRequest();
+        CreateSceneReq req = new CreateSceneReq();
         req.setName("bad"); req.setCondition(mapOf("body", mapOf("unknown_field", 1))); req.setResponsePayload(mapOf("body", mapOf()));
         ServiceException e = catchThrowableOfType(() -> service().create(1L, req), ServiceException.class);
         assertThat(e).isNotNull();
@@ -156,9 +156,9 @@ class SceneServiceTest {
         when(sceneRepository.findByEndpointIdOrderByIdAsc(1L)).thenReturn(Collections.emptyList());
         when(sceneRepository.save(any(SceneEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        CreateSceneRequest req = new CreateSceneRequest();
+        CreateSceneReq req = new CreateSceneReq();
         req.setName("ok"); req.setCondition(mapOf("body", mapOf("name", "alice"))); req.setResponsePayload(mapOf("payload", 1));
-        CreateSceneResponse view = service().create(1L, req);
+        CreateSceneResp view = service().create(1L, req);
         org.mockito.ArgumentCaptor<SceneEntity> saved = org.mockito.ArgumentCaptor.forClass(SceneEntity.class);
         verify(sceneRepository).save(saved.capture());
         assertThat(saved.getValue().getName()).isEqualTo("ok");
@@ -175,7 +175,7 @@ class SceneServiceTest {
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(serverService.getOrThrow(1L)).thenReturn(server);
 
-        CreateSceneRequest req = new CreateSceneRequest();
+        CreateSceneReq req = new CreateSceneReq();
         req.setName("bad"); req.setCondition(mapOf("query_params", mapOf("bogus", 1))); req.setResponsePayload(mapOf("payload", 1));
         ServiceException e = catchThrowableOfType(() -> service().create(1L, req), ServiceException.class);
         assertThat(e).isNotNull();

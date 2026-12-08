@@ -1,13 +1,13 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.requestlog.GetRequestLogResponse;
+import io.mockx.service.response.requestlog.GetRequestLogResp;
 import org.apache.commons.lang3.StringUtils;
 import io.mockx.service.config.RequestLogProperties;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.common.util.PageUtils;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.request.requestlog.PageRequestLogsRequest;
-import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
+import io.mockx.service.request.requestlog.PageRequestLogsReq;
+import io.mockx.service.response.requestlog.GetRequestLogSettingsResp;
 import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;
@@ -104,7 +104,7 @@ public class RequestLogService implements RequestLogSink {
     }
 
     @Transactional(readOnly = true)
-    public PageResp<PageRequestLogItem> page(Long workspaceId, PageRequestLogsRequest query) {
+    public PageResp<PageRequestLogItem> page(Long workspaceId, PageRequestLogsReq query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         PageRequest pageable = PageUtils.of(query.safePageNumber(), query.safePageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
@@ -150,26 +150,26 @@ public class RequestLogService implements RequestLogSink {
     }
 
     @Transactional(readOnly = true)
-    public GetRequestLogResponse getInWorkspace(Long workspaceId, long id) {
+    public GetRequestLogResp getInWorkspace(Long workspaceId, long id) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(scopedWorkspaceId == null || Objects.equals(scopedWorkspaceId, entity.getWorkspaceId()),
                 RequestLogErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
-        return new GetRequestLogResponse(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), isServerAvailable(entity.getServerId()), entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
+        return new GetRequestLogResp(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), isServerAvailable(entity.getServerId()), entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
-    public GetRequestLogResponse getForServer(long serverId, long id) {
+    public GetRequestLogResp getForServer(long serverId, long id) {
         if (serverService != null) {
             serverService.getOrThrow(serverId);
         }
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(Objects.equals(serverId, entity.getServerId()), RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
-        return new GetRequestLogResponse(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), true, entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
+        return new GetRequestLogResp(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), true, entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
     }
 
-    public GetRequestLogSettingsResponse getSettings() {
-        return new GetRequestLogSettingsResponse(requestLogProperties.getRetentionHours(), MAXIMUM_PAGE_SIZE);
+    public GetRequestLogSettingsResp getSettings() {
+        return new GetRequestLogSettingsResp(requestLogProperties.getRetentionHours(), MAXIMUM_PAGE_SIZE);
     }
 
     @Transactional(readOnly = true)

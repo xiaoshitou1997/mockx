@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.endpoint.GetEndpointResponse;
-import io.mockx.service.response.endpoint.CreateEndpointResponse;
+import io.mockx.service.response.endpoint.GetEndpointResp;
+import io.mockx.service.response.endpoint.CreateEndpointResp;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.AuditActionEnum;
@@ -9,9 +9,9 @@ import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.common.web.PageResp;
 import io.mockx.common.error.Asserts;
-import io.mockx.service.request.endpoint.CreateEndpointRequest;
+import io.mockx.service.request.endpoint.CreateEndpointReq;
 import io.mockx.service.response.endpoint.PageEndpointItem;
-import io.mockx.service.request.endpoint.UpdateEndpointRequest;
+import io.mockx.service.request.endpoint.UpdateEndpointReq;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.repository.EndpointRepository;
@@ -76,7 +76,7 @@ public class EndpointService {
     }
 
     @Transactional
-    public CreateEndpointResponse create(Long serverId, CreateEndpointRequest request) {
+    public CreateEndpointResp create(Long serverId, CreateEndpointReq request) {
         ServerEntity server = serverService.getWritableOrThrow(serverId);
         ensureRouteAvailable(serverId, server.getProtocol(), request.getRoute(), null);
         ResponseModeEnum responseMode = request.getResponseMode() == null ? ResponseModeEnum.SCENE : request.getResponseMode();
@@ -95,11 +95,11 @@ public class EndpointService {
         audit(server, endpoint, AuditActionEnum.CREATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
-        return new CreateEndpointResponse(endpoint.getId());
+        return new CreateEndpointResp(endpoint.getId());
     }
 
     @Transactional
-    public void update(Long id, UpdateEndpointRequest request) {
+    public void update(Long id, UpdateEndpointReq request) {
         EndpointEntity endpoint = getWritableOrThrow(id);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
         ensureRouteAvailable(endpoint.getServerId(), server.getProtocol(), request.getRoute(), id);
@@ -146,9 +146,9 @@ public class EndpointService {
     }
 
     @Transactional(readOnly = true)
-    public GetEndpointResponse get(Long id) {
+    public GetEndpointResp get(Long id) {
         EndpointEntity endpoint = getOrThrow(id);
-        return new GetEndpointResponse(endpoint.getId(), endpoint.getServerId(), endpoint.getName(), endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(), endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(), endpoint.getCreatedAt());
+        return new GetEndpointResp(endpoint.getId(), endpoint.getServerId(), endpoint.getName(), endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(), endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(), endpoint.getCreatedAt());
     }
 
     private void ensureRouteAvailable(Long serverId, ProtocolEnum protocol, Map<String, Object> route, Long excludeId) {

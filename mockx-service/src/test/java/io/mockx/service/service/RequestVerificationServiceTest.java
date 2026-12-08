@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.requestlog.VerifyServerRequestsResponse;
-import io.mockx.service.request.requestlog.VerifyServerRequestsRequest;
+import io.mockx.service.response.requestlog.VerifyServerRequestsResp;
+import io.mockx.service.request.requestlog.VerifyServerRequestsReq;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.repository.RequestLogRepository;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ class RequestVerificationServiceTest {
 
     @Test
     void verifyCountsMatches() {
-        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
+        VerifyServerRequestsReq req = new VerifyServerRequestsReq();
         req.setCondition(mapOf("route", mapOf("method", "GET", "path", "/api/hello")));
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(Arrays.asList(
                 log("GET", "/api/hello"),
@@ -39,7 +39,7 @@ class RequestVerificationServiceTest {
                 log("GET", "/api/other")));
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        VerifyServerRequestsResponse result = svc.verifyRequest(1L, req);
+        VerifyServerRequestsResp result = svc.verifyRequest(1L, req);
 
         assertThat(result.getMatchedCount()).isEqualTo(2);
         assertThat(result.isMatches()).isTrue();
@@ -47,7 +47,7 @@ class RequestVerificationServiceTest {
 
     @Test
     void exactlyConstraint() {
-        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
+        VerifyServerRequestsReq req = new VerifyServerRequestsReq();
         req.setCondition(mapOf("method", "GET"));
         req.setExactly(2L);
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
@@ -61,7 +61,7 @@ class RequestVerificationServiceTest {
 
     @Test
     void minMaxConstraints() {
-        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
+        VerifyServerRequestsReq req = new VerifyServerRequestsReq();
         req.setCondition(mapOf("method", "GET"));
         req.setMinCount(1L);
         req.setMaxCount(5L);
@@ -76,11 +76,11 @@ class RequestVerificationServiceTest {
 
     @Test
     void noConditionMatchesAll() {
-        VerifyServerRequestsRequest req = new VerifyServerRequestsRequest();
+        VerifyServerRequestsReq req = new VerifyServerRequestsReq();
         when(requestLogRepository.findRecentByServerId(eq(1L), any(Pageable.class))).thenReturn(allGet());
 
         RequestVerificationService svc = new RequestVerificationService(requestLogRepository, serverService);
-        VerifyServerRequestsResponse result = svc.verifyRequest(1L, req);
+        VerifyServerRequestsResp result = svc.verifyRequest(1L, req);
         assertThat(result.getMatchedCount()).isEqualTo(3);
         assertThat(result.isMatches()).isTrue();
     }

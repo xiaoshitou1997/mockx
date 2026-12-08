@@ -2,7 +2,7 @@ package io.mockx.service.service;
 
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.config.AppProperties;
-import io.mockx.service.request.auth.LoginRequest;
+import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.enums.UserStatusEnum;
 import io.mockx.service.security.JwtService;
@@ -57,7 +57,7 @@ class AuthServiceTest {
     @Test
     void loginRejectsUnknownAccountWithGenericFailure() {
         ServiceException ex = catchThrowableOfType(
-                () -> service().login(new LoginRequest("ghost", "whatever")), ServiceException.class);
+                () -> service().login(new LoginReq("ghost", "whatever")), ServiceException.class);
 
         assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }
@@ -68,7 +68,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("wrong", "$2a$hash")).thenReturn(false);
 
         ServiceException ex = catchThrowableOfType(
-                () -> service().login(new LoginRequest("bob", "wrong")), ServiceException.class);
+                () -> service().login(new LoginReq("bob", "wrong")), ServiceException.class);
 
         assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }
@@ -79,7 +79,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
 
         ServiceException ex = catchThrowableOfType(
-                () -> service().login(new LoginRequest("bob", "right")), ServiceException.class);
+                () -> service().login(new LoginReq("bob", "right")), ServiceException.class);
 
         assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }
@@ -92,7 +92,7 @@ class AuthServiceTest {
         when(jwtService.generate(1L, "bob", "USER")).thenReturn("jwt-token");
         when(permissionResolver.resolveGlobal("USER")).thenReturn(Collections.emptySet());
 
-        var response = service().login(new LoginRequest("bob", "right"));
+        var response = service().login(new LoginReq("bob", "right"));
 
         assertThat(response.getToken()).isEqualTo("jwt-token");
         assertThat(response.getUsername()).isEqualTo("bob");
@@ -105,11 +105,11 @@ class AuthServiceTest {
         AuthService service = service();
 
         for (int i = 0; i < 10; i++) {
-            catchThrowableOfType(() -> service.login(new LoginRequest("bob", "wrong")), ServiceException.class);
+            catchThrowableOfType(() -> service.login(new LoginReq("bob", "wrong")), ServiceException.class);
         }
         lenient().when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
         ServiceException ex = catchThrowableOfType(
-                () -> service.login(new LoginRequest("bob", "right")), ServiceException.class);
+                () -> service.login(new LoginReq("bob", "right")), ServiceException.class);
 
         assertThat(ex.getErrorCode().getCode()).isEqualTo(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode());
     }

@@ -1,10 +1,10 @@
 package io.mockx.service.service;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.request.role.CreateRoleRequest;
+import io.mockx.service.request.role.CreateRoleReq;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.response.role.PageRoleItem;
-import io.mockx.service.request.role.UpdateRolePermissionsRequest;
+import io.mockx.service.request.role.UpdateRolePermissionsReq;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.enums.PermissionNodeTypeEnum;
@@ -68,15 +68,15 @@ class RoleServiceTest {
         return p;
     }
 
-    private UpdateRolePermissionsRequest requestOf(String... codes) {
-        UpdateRolePermissionsRequest request = new UpdateRolePermissionsRequest();
+    private UpdateRolePermissionsReq requestOf(String... codes) {
+        UpdateRolePermissionsReq request = new UpdateRolePermissionsReq();
         request.setPermissionCodes(Arrays.asList(codes));
         return request;
     }
 
     @Test
     void createCarrierRejectsBlankName() {
-        CreateRoleRequest request = new CreateRoleRequest();
+        CreateRoleReq request = new CreateRoleReq();
         request.setName("   ");
 
         assertThat(VALIDATOR.validate(request)).isNotEmpty();
@@ -182,7 +182,7 @@ class RoleServiceTest {
     @Test
     void updatePermissionsRejectsAdminRole() {
         when(roleRepository.findById(1L)).thenReturn(Optional.of(role(1L, "ADMIN", true)));
-        UpdateRolePermissionsRequest request = requestOf(SERVER_LIST);
+        UpdateRolePermissionsReq request = requestOf(SERVER_LIST);
 
         ServiceException ex = catchThrowableOfType(
                 () -> service().updatePermissions(1L, request), ServiceException.class);
@@ -193,7 +193,7 @@ class RoleServiceTest {
     @Test
     void updatePermissionsRejectsUnknownCode() {
         when(roleRepository.findById(2L)).thenReturn(Optional.of(role(2L, "OPS", false)));
-        UpdateRolePermissionsRequest request = requestOf("GHOST_PERMISSION");
+        UpdateRolePermissionsReq request = requestOf("GHOST_PERMISSION");
 
         ServiceException ex = catchThrowableOfType(
                 () -> service().updatePermissions(2L, request), ServiceException.class);

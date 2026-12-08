@@ -1,9 +1,9 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.role.CreateRoleResponse;
+import io.mockx.service.response.role.CreateRoleResp;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.response.role.PageRoleItem;
-import io.mockx.service.request.role.UpdateRolePermissionsRequest;
+import io.mockx.service.request.role.UpdateRolePermissionsReq;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.enums.PermissionNodeTypeEnum;
 import io.mockx.service.entity.RoleEntity;
@@ -38,7 +38,7 @@ public class RoleService {
     }
 
     @Transactional
-    public CreateRoleResponse create(String name, String description, List<String> permissionCodes) {
+    public CreateRoleResp create(String name, String description, List<String> permissionCodes) {
         String trimmed = StringUtils.trimToEmpty(name);
         Asserts.isTrue(roleRepository.findByName(trimmed).isEmpty(), RoleErrorCodeEnum.ROLE_NAME_EXISTS);
         Set<String> codes = parseCodes(permissionCodes);
@@ -49,7 +49,7 @@ public class RoleService {
         role.setPermissions(new HashSet<>(permissionRepository.findByCodeIn(codes)));
         Asserts.isTrue(role.getPermissions().size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         RoleEntity savedRole = roleRepository.save(role);
-        return new CreateRoleResponse(savedRole.getId());
+        return new CreateRoleResp(savedRole.getId());
     }
 
     @Transactional
@@ -94,7 +94,7 @@ public class RoleService {
     }
 
     @Transactional
-    public void updatePermissions(Long id, UpdateRolePermissionsRequest request) {
+    public void updatePermissions(Long id, UpdateRolePermissionsReq request) {
         RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), RoleErrorCodeEnum.ROLE_NOT_FOUND);
         Asserts.isTrue(!(Boolean.TRUE.equals(role.getSystem()) && "ADMIN".equals(role.getName())),
                 RoleErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);

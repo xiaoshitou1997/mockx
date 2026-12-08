@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.response.apikey.CreateApiKeyResponse;
+import io.mockx.service.response.apikey.CreateApiKeyResp;
 import io.mockx.service.entity.ApiKeyEntity;
 import io.mockx.service.repository.ApiKeyRepository;
 import io.mockx.service.security.UserPrincipal;
@@ -70,7 +70,7 @@ class ApiKeyServiceTest {
             return saved;
         });
 
-        CreateApiKeyResponse view = service().create("ci");
+        CreateApiKeyResp view = service().create("ci");
 
         assertThat(view.getKey().startsWith("mk_")).isTrue();
         ArgumentCaptor<ApiKeyEntity> captor = ArgumentCaptor.forClass(ApiKeyEntity.class);

@@ -1,8 +1,8 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
-import io.mockx.service.request.dashboard.GetDashboardRequest;
-import io.mockx.service.response.dashboard.GetDashboardResponse;
+import io.mockx.service.request.dashboard.GetDashboardReq;
+import io.mockx.service.response.dashboard.GetDashboardResp;
 import io.mockx.service.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,30 +31,30 @@ public class DashboardController {
     @Operation(summary = "查询管理端全局总览统计")
     @GetMapping("/dashboard/admin")
     @PreAuthorize("hasAuthority('platform:dashboard:view_all')")
-    public Result<GetDashboardResponse> getAdminDashboard(@Valid @ModelAttribute GetDashboardRequest request) {
+    public Result<GetDashboardResp> getAdminDashboard(@Valid @ModelAttribute GetDashboardReq request) {
         return Result.success(dashboardService.getAdminDashboard(request.getRangeHours()));
     }
 
     @Operation(summary = "查询指定工作区的总览统计")
     @GetMapping("/dashboard/me")
     @PreAuthorize("hasAuthority('platform:dashboard')")
-    public Result<GetDashboardResponse> getMyDashboard(
+    public Result<GetDashboardResp> getMyDashboard(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @Valid @ModelAttribute GetDashboardRequest request) {
+            @Valid @ModelAttribute GetDashboardReq request) {
         return Result.success(dashboardService.getMyDashboard(workspaceId, request.getRangeHours()));
     }
 
     @Operation(summary = "查询指定服务器的总览统计")
     @GetMapping("/servers/{id}/dashboard")
     @PreAuthorize("hasAuthority('server:detail')")
-    public Result<GetDashboardResponse> getServerDashboard(@PathVariable Long id) {
+    public Result<GetDashboardResp> getServerDashboard(@PathVariable Long id) {
         return Result.success(dashboardService.getServerDashboard(id));
     }
 
     @Operation(summary = "查询指定端点的总览统计")
     @GetMapping("/endpoints/{id}/dashboard")
     @PreAuthorize("hasAuthority('endpoint:page')")
-    public Result<GetDashboardResponse> getEndpointDashboard(@PathVariable Long id) {
+    public Result<GetDashboardResp> getEndpointDashboard(@PathVariable Long id) {
         return Result.success(dashboardService.getEndpointDashboard(id));
     }
 }

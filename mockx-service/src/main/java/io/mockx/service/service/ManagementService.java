@@ -2,7 +2,7 @@ package io.mockx.service.service;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
-import io.mockx.service.response.server.GetServerManagementResponse;
+import io.mockx.service.response.server.GetServerManagementResp;
 import io.mockx.service.response.server.ServerSummary;
 import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.entity.ServerEntity;
@@ -63,7 +63,7 @@ public class ManagementService {
         this.mapper = jsonMapper;
     }
 
-    public GetServerManagementResponse getOverview(long serverId, int logLimit) {
+    public GetServerManagementResp getOverview(long serverId, int logLimit) {
         ServerEntity server = serverService == null
                 ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(ServerErrorCodeEnum.SERVER_NOT_FOUND))
                 : serverService.getOrThrow(serverId);
@@ -80,7 +80,7 @@ public class ManagementService {
             panels = Collections.singletonList(defaultSessionsPanel());
         }
 
-        return new GetServerManagementResponse(
+        return new GetServerManagementResp(
                 serverView,
                 serverCacheRegistry.snapshot(serverId),
                 serverStoreRegistry.snapshotAll(serverId, 100),

@@ -1,12 +1,12 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.auth.LogoutResponse;
+import io.mockx.service.response.auth.LogoutResp;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.service.enums.UserStatusEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.request.auth.LoginRequest;
-import io.mockx.service.response.auth.LoginResponse;
-import io.mockx.service.response.user.GetCurrentUserResponse;
+import io.mockx.service.request.auth.LoginReq;
+import io.mockx.service.response.auth.LoginResp;
+import io.mockx.service.response.user.GetCurrentUserResp;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.config.AppProperties;
 import io.mockx.service.security.JwtService;
@@ -65,7 +65,7 @@ public class AuthService {
         this.permissionTreeService = permissionTreeService;
     }
 
-    public LoginResponse login(LoginRequest request) {
+    public LoginResp login(LoginReq request) {
         String throttleKey = StringUtils.lowerCase(StringUtils.defaultString(request.getUsername()));
         if (isThrottled(throttleKey)) {
             log.warn("Login throttled: username={}", throttleKey);
@@ -85,11 +85,11 @@ public class AuthService {
         return toLoginResponse(user);
     }
 
-    public LoginResponse completeOidcLogin(String jwt, UserEntity user) {
+    public LoginResp completeOidcLogin(String jwt, UserEntity user) {
         return toLoginResponse(user, jwt);
     }
 
-    public LoginResponse exchangeOidcCode(String code) {
+    public LoginResp exchangeOidcCode(String code) {
         String jwt = oidcSessionService.consumeLoginCode(code);
         if (jwt == null) {
             throw new ServiceException(CommonErrorCodeEnum.COMMON_UNAUTHORIZED);
@@ -99,26 +99,26 @@ public class AuthService {
         return toLoginResponse(user, jwt);
     }
 
-    public LogoutResponse logout(String token) {
+    public LogoutResp logout(String token) {
         if (token == null) {
-            return new LogoutResponse(null);
+            return new LogoutResp(null);
         }
         try {
             var claims = jwtService.parse(token);
             tokenBlacklistService.revoke(claims, token);
             Long userId = Long.valueOf(claims.getSubject());
             oidcSessionService.clearIdToken(userId);
-            return new LogoutResponse(oidcSessionService.buildEndSessionUrl(userId, appProperties.getBaseUrl()));
+            return new LogoutResp(oidcSessionService.buildEndSessionUrl(userId, appProperties.getBaseUrl()));
         } catch (Exception e) {
             log.debug("Logout skipped for an invalid credential: {}", e.getMessage());
-            return new LogoutResponse(null);
+            return new LogoutResp(null);
         }
     }
 
-    public GetCurrentUserResponse getCurrentUser() {
+    public GetCurrentUserResp getCurrentUser() {
         UserEntity user = userService.getByIdOrThrow(SecurityUtils.currentUserId());
         List<String> permissionCodes = permissionResolver.resolveGlobal(user.getRole()).stream().sorted().collect(Collectors.toList());
-        return new GetCurrentUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(),
+        return new GetCurrentUserResp(user.getId(), user.getUsername(), user.getName(), user.getRole(),
                 user.getStatus(), user.getCreatedAt(), permissionCodes, permissionTreeService.getNavigation(user.getRole()));
     }
 
@@ -146,15 +146,15 @@ public class AuthService {
         failWindows.merge(key, 1, Integer::sum);
     }
 
-    private LoginResponse toLoginResponse(UserEntity user) {
+    private LoginResp toLoginResponse(UserEntity user) {
         String token = jwtService.generate(user.getId(), user.getUsername(), user.getRole());
         return toLoginResponse(user, token);
     }
 
-    private LoginResponse toLoginResponse(UserEntity user, String token) {
+    private LoginResp toLoginResponse(UserEntity user, String token) {
         Set<String> permissions = permissionResolver.resolveGlobal(user.getRole());
         List<String> permissionList = permissions.stream().sorted().collect(Collectors.toList());
-        return new LoginResponse(token, user.getId(), user.getUsername(), user.getName(),
+        return new LoginResp(token, user.getId(), user.getUsername(), user.getName(),
                 user.getRole(), permissionList, permissionTreeService.getNavigation(user.getRole()));
     }
 }

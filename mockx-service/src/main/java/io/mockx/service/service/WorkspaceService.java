@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.workspace.CreateWorkspaceResponse;
+import io.mockx.service.response.workspace.CreateWorkspaceResp;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.response.workspace.PageWorkspaceItem;
 import io.mockx.service.response.workspace.PageWorkspaceMemberItem;
@@ -54,13 +54,13 @@ public class WorkspaceService {
     }
 
     @Transactional
-    public CreateWorkspaceResponse create(String name) {
+    public CreateWorkspaceResp create(String name) {
         Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_WORKSPACE);
         WorkspaceEntity workspace = new WorkspaceEntity();
         workspace.setName(StringUtils.trim(name));
         workspace.setUserId(SecurityUtils.currentUserId());
         workspaceRepository.save(workspace);
-        return new CreateWorkspaceResponse(workspace.getId());
+        return new CreateWorkspaceResp(workspace.getId());
     }
 
     @Transactional(readOnly = true)

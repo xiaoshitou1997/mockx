@@ -1,8 +1,8 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.llm.UploadAttachmentResponse;
-import io.mockx.service.response.llm.CreateAttachmentResponse;
-import io.mockx.service.request.llm.CreateAttachmentRequest;
+import io.mockx.service.response.llm.UploadAttachmentResp;
+import io.mockx.service.response.llm.CreateAttachmentResp;
+import io.mockx.service.request.llm.CreateAttachmentReq;
 import io.mockx.service.entity.AttachmentEntity;
 import io.mockx.service.enums.AttachmentParseStatusEnum;
 import io.mockx.common.error.Asserts;
@@ -64,7 +64,7 @@ public class AttachmentService {
     }
 
     @Transactional
-    public CreateAttachmentResponse createAttachment(Long serverId, CreateAttachmentRequest request) {
+    public CreateAttachmentResp createAttachment(Long serverId, CreateAttachmentReq request) {
         serverService.getWritableOrThrow(serverId);
         AttachmentEntity entity = new AttachmentEntity();
         entity.setUserId(SecurityUtils.currentUserId());
@@ -74,13 +74,13 @@ public class AttachmentService {
         entity.setContentType(request.getContentType());
         entity.setSizeBytes(request.getSizeBytes());
         AttachmentEntity saved = attachmentRepository.save(entity);
-        return new CreateAttachmentResponse(saved.getId());
+        return new CreateAttachmentResp(saved.getId());
     }
 
-    public UploadAttachmentResponse uploadAttachment(Long serverId, MultipartFile file) {
+    public UploadAttachmentResp uploadAttachment(Long serverId, MultipartFile file) {
         serverService.getWritableOrThrow(serverId);
         AttachmentEntity saved = upload(new AttachmentUploadRequest(serverId, null, null, List.of(file)));
-        return new UploadAttachmentResponse(saved.getId());
+        return new UploadAttachmentResp(saved.getId());
     }
 
     public List<AttachmentReceipt> uploadConversationAttachments(AttachmentUploadRequest request) {

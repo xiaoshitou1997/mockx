@@ -4,7 +4,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
 
 import io.mockx.service.response.llm.MockPlan;
-import io.mockx.service.response.llm.GetMockPlanResponse;
+import io.mockx.service.response.llm.GetMockPlanResp;
 import io.mockx.service.entity.AgentRunEntity;
 import io.mockx.service.entity.ConversationEntity;
 import io.mockx.service.entity.MockPlanEntity;
@@ -53,12 +53,12 @@ class MockPlanServiceTest {
         authenticate();
 
         when(agentRunRepository.findFirstByMockPlanIdOrderByIdDesc(9L)).thenReturn(Optional.empty());
-        assertThat(service.getOwned(conversation, 9L).getStatus()).isEqualTo(GetMockPlanResponse.STATUS_DRAFT);
+        assertThat(service.getOwned(conversation, 9L).getStatus()).isEqualTo(GetMockPlanResp.STATUS_DRAFT);
 
-        assertThat(derived(service, conversation, run(AgentRunStatusEnum.RUNNING), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_BUILDING);
-        assertThat(derived(service, conversation, run(AgentRunStatusEnum.COMPLETED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_APPLIED);
-        assertThat(derived(service, conversation, run(AgentRunStatusEnum.FAILED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_FAILED);
-        assertThat(derived(service, conversation, run(AgentRunStatusEnum.CANCELLED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResponse.STATUS_DRAFT);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.RUNNING), agentRunRepository, 9L)).isEqualTo(GetMockPlanResp.STATUS_BUILDING);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.COMPLETED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResp.STATUS_APPLIED);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.FAILED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResp.STATUS_FAILED);
+        assertThat(derived(service, conversation, run(AgentRunStatusEnum.CANCELLED), agentRunRepository, 9L)).isEqualTo(GetMockPlanResp.STATUS_DRAFT);
     }
 
     private String derived(MockPlanService service, ConversationEntity conversation, AgentRunEntity run,

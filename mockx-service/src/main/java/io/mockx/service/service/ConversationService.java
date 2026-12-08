@@ -1,17 +1,17 @@
 package io.mockx.service.service;
 
 import io.mockx.service.response.llm.PageMessageItem;
-import io.mockx.service.response.llm.GetUserConversationResponse;
-import io.mockx.service.response.llm.ExecuteMockPlanResponse;
-import io.mockx.service.response.llm.CreateConversationResponse;
-import io.mockx.service.response.llm.ContinueChatResponse;
-import io.mockx.service.response.llm.ChatResponse;
+import io.mockx.service.response.llm.GetUserConversationResp;
+import io.mockx.service.response.llm.ExecuteMockPlanResp;
+import io.mockx.service.response.llm.CreateConversationResp;
+import io.mockx.service.response.llm.ContinueChatResp;
+import io.mockx.service.response.llm.ChatResp;
 import org.springframework.util.CollectionUtils;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.integration.llm.AgentResult;
-import io.mockx.service.response.llm.GetAgentRunResponse;
+import io.mockx.service.response.llm.GetAgentRunResp;
 import io.mockx.service.response.llm.MockPlan;
-import io.mockx.service.response.llm.GetMockPlanResponse;
+import io.mockx.service.response.llm.GetMockPlanResp;
 import io.mockx.service.response.llm.AgentRunOperation;
 import io.mockx.service.integration.llm.ChatCompletionMessage;
 import io.mockx.service.integration.llm.ChatCompletionResponse;
@@ -20,15 +20,15 @@ import io.mockx.service.integration.llm.ChatMessage;
 import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.integration.llm.ChatToolCall;
 import io.mockx.service.integration.llm.ChatToolCallFunction;
-import io.mockx.service.request.llm.ChatRequest;
+import io.mockx.service.request.llm.ChatReq;
 import io.mockx.service.response.llm.PageConversationItem;
-import io.mockx.service.request.llm.CreateConversationRequest;
+import io.mockx.service.request.llm.CreateConversationReq;
 import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.service.response.llm.MessageAttachment;
-import io.mockx.service.response.llm.ToolCallResponse;
-import io.mockx.service.response.llm.ToolResultResponse;
+import io.mockx.service.response.llm.ToolCallResp;
+import io.mockx.service.response.llm.ToolResultResp;
 import io.mockx.service.integration.llm.ToolExecutionResult;
-import io.mockx.service.request.llm.UpdateConversationRequest;
+import io.mockx.service.request.llm.UpdateConversationReq;
 import io.mockx.service.response.llm.PageUserConversationItem;
 import io.mockx.service.config.LlmProperties;
 import io.mockx.service.entity.ConversationEntity;
@@ -150,7 +150,7 @@ public class ConversationService {
     }
 
     @Transactional
-    public CreateConversationResponse createConversation(Long serverId, Long endpointId, CreateConversationRequest request) {
+    public CreateConversationResp createConversation(Long serverId, Long endpointId, CreateConversationReq request) {
         Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_CONVERSATION);
         Long resolvedServerId = serverId;
         Long resolvedEndpointId = endpointId != null ? endpointId : request.getEndpointId();
@@ -169,7 +169,7 @@ public class ConversationService {
         entity.setEndpointId(resolvedEndpointId);
         entity.setTitle(request.getTitle());
         ConversationEntity saved = conversationRepository.save(entity);
-        return new CreateConversationResponse(saved.getId());
+        return new CreateConversationResp(saved.getId());
     }
 
     private static final int MAX_AGENT_TOOL_ROUNDS = 24;
@@ -184,9 +184,9 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public GetUserConversationResponse getUserConversation(Long conversationId) {
+    public GetUserConversationResp getUserConversation(Long conversationId) {
         UserConversationView view = currentUserConversationView(conversationId);
-        return new GetUserConversationResponse(view.id(), view.serverId(), view.serverName(), view.endpointId(), view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
+        return new GetUserConversationResp(view.id(), view.serverId(), view.serverName(), view.endpointId(), view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
     }
 
     private UserConversationView currentUserConversationView(Long conversationId) {
@@ -221,7 +221,7 @@ public class ConversationService {
     }
 
     @Transactional
-    public void rename(Long conversationId, UpdateConversationRequest request) {
+    public void rename(Long conversationId, UpdateConversationReq request) {
         ConversationEntity conversation = conversationForCurrentUser(conversationId);
         conversation.setTitle(request.getTitle().trim());
         conversationRepository.save(conversation);
@@ -296,18 +296,18 @@ public class ConversationService {
                 view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
     }
 
-    public ChatResponse chat(Long conversationId, ChatRequest request) {
+    public ChatResp chat(Long conversationId, ChatReq request) {
         ConversationEntity conversation = activeConversationForCurrentUser(conversationId);
         saveMessage(conversation, MessageRoleEnum.USER, request.getContent());
         ConversationMessageEntity message = completeChat(conversation, request.getMode());
-        return new ChatResponse(message.getId(), message.getAgentRunId(), message.getRole().wireValue(), message.getContent(), attachmentsOf(message));
+        return new ChatResp(message.getId(), message.getAgentRunId(), message.getRole().wireValue(), message.getContent(), attachmentsOf(message));
     }
 
-    public ChatResponse chatWithAttachments(Long conversationId, String content, List<MultipartFile> files, AgentModeEnum mode) {
+    public ChatResp chatWithAttachments(Long conversationId, String content, List<MultipartFile> files, AgentModeEnum mode) {
         return chatWithAttachments(new ChatWithAttachmentsRequest(conversationId, content, files, mode));
     }
 
-    public ChatResponse chatWithAttachments(ChatWithAttachmentsRequest request) {
+    public ChatResp chatWithAttachments(ChatWithAttachmentsRequest request) {
         Asserts.isTrue(StringUtils.isNotBlank(request.content()) || !CollectionUtils.isEmpty(request.files()),
                 MessageErrorCodeEnum.MESSAGE_OR_ATTACHMENT_REQUIRED);
         ConversationEntity conversation = activeConversationForCurrentUser(request.conversationId());
@@ -318,39 +318,39 @@ public class ConversationService {
                     conversation.getId(), message.getId(), request.files()));
         }
         ConversationMessageEntity assistant = completeChat(conversation, request.mode());
-        return new ChatResponse(assistant.getId(), assistant.getAgentRunId(), assistant.getRole().wireValue(), assistant.getContent(), attachmentsOf(assistant));
+        return new ChatResp(assistant.getId(), assistant.getAgentRunId(), assistant.getRole().wireValue(), assistant.getContent(), attachmentsOf(assistant));
     }
 
-    public ContinueChatResponse continueChat(Long conversationId) {
+    public ContinueChatResp continueChat(Long conversationId) {
         ConversationMessageEntity message = completeChat(activeConversationForCurrentUser(conversationId),
                 promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_CONTINUE_INSTRUCTION));
-        return new ContinueChatResponse(message.getId(), message.getAgentRunId(), message.getRole().wireValue(), message.getContent(), attachmentsOf(message));
+        return new ContinueChatResp(message.getId(), message.getAgentRunId(), message.getRole().wireValue(), message.getContent(), attachmentsOf(message));
     }
 
     @Transactional(readOnly = true)
-    public GetAgentRunResponse findLatestAgentRun(Long conversationId) {
+    public GetAgentRunResp findLatestAgentRun(Long conversationId) {
         conversationForCurrentUser(conversationId);
         return agentRunRepository.findFirstByConversationIdOrderByIdDesc(conversationId)
                 .map(this::toResponse).orElse(null);
     }
 
     @Transactional(readOnly = true)
-    public GetMockPlanResponse findLatestMockPlan(Long conversationId) {
+    public GetMockPlanResp findLatestMockPlan(Long conversationId) {
         conversationForCurrentUser(conversationId);
         return mockPlanService.findLatest(conversationId);
     }
 
-    public GetMockPlanResponse validateMockPlan(Long conversationId, Long planId) {
+    public GetMockPlanResp validateMockPlan(Long conversationId, Long planId) {
         return mockPlanService.validate(activeConversationForCurrentUser(conversationId), planId);
     }
 
-    public ExecuteMockPlanResponse executeMockPlan(Long conversationId, Long planId) {
+    public ExecuteMockPlanResp executeMockPlan(Long conversationId, Long planId) {
         ConversationEntity conversation = activeConversationForCurrentUser(conversationId);
-        GetMockPlanResponse plan = mockPlanService.getOwned(conversation, planId);
+        GetMockPlanResp plan = mockPlanService.getOwned(conversation, planId);
         String instruction = promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_APPROVED_PLAN,
                 new PromptVariable("PLAN", JsonUtils.write(plan.getPlan())));
         ConversationMessageEntity assistant = completeChat(conversation, AgentModeEnum.BUILD, instruction, plan.getId());
-        return new ExecuteMockPlanResponse(assistant.getId(), assistant.getAgentRunId(), assistant.getRole().wireValue(), assistant.getContent(), attachmentsOf(assistant));
+        return new ExecuteMockPlanResp(assistant.getId(), assistant.getAgentRunId(), assistant.getRole().wireValue(), assistant.getContent(), attachmentsOf(assistant));
     }
 
     @Transactional
@@ -457,9 +457,9 @@ public class ConversationService {
             }
             ToolOutcome outcome = executeToolCall(conversation, run, result, toolCall);
             completeOperation(outcome.operation(), outcome.status(), outcome.result());
-            result.getToolCalls().add(new ToolCallResponse(toolCall.getId(), outcome.toolName(),
+            result.getToolCalls().add(new ToolCallResp(toolCall.getId(), outcome.toolName(),
                     toolCall.getFunction().getArguments()));
-            result.getToolResults().add(new ToolResultResponse(toolCall.getId(), outcome.toolName(), outcome.result()));
+            result.getToolResults().add(new ToolResultResp(toolCall.getId(), outcome.toolName(), outcome.result()));
             addToolResult(history, toolCall.getId(), outcome.result());
         }
         return true;
@@ -494,7 +494,7 @@ public class ConversationService {
 
     private String submitMockPlanResult(ConversationEntity conversation, String fnArgs) {
         try {
-            GetMockPlanResponse plan = submitMockPlan(conversation, fnArgs);
+            GetMockPlanResp plan = submitMockPlan(conversation, fnArgs);
             return JsonUtils.write(ToolExecutionResult.ok(plan));
         } catch (ServiceException biz) {
             return JsonUtils.write(ToolExecutionResult.fail(String.valueOf(biz.getErrorCode().getCode())));
@@ -561,7 +561,7 @@ public class ConversationService {
     private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentModeEnum mode) {
         List<ChatMessage> history = new ArrayList<>();
         history.add(systemMessage(conversation, mode));
-        GetMockPlanResponse latestPlan = mockPlanService.findLatest(conversation.getId());
+        GetMockPlanResp latestPlan = mockPlanService.findLatest(conversation.getId());
         if (latestPlan != null && latestPlan.getValidation() != null
                 && "FAILED".equals(latestPlan.getValidation().getStatus())) {
             history.add(planValidationMessage(latestPlan));
@@ -600,7 +600,7 @@ public class ConversationService {
                 new PromptVariable("ENDPOINT_ROUTE", JsonUtils.write(endpoint.getRoute())));
     }
 
-    private ChatMessage planValidationMessage(GetMockPlanResponse latestPlan) {
+    private ChatMessage planValidationMessage(GetMockPlanResp latestPlan) {
         ChatMessage validation = new ChatMessage();
         validation.setRole(MessageRoleEnum.SYSTEM.wireValue());
         validation.setContent(promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_PLAN_VALIDATION,
@@ -854,8 +854,8 @@ public class ConversationService {
         return new PageConversationItem(e.getId(), e.getServerId(), e.getEndpointId(), e.getTitle(), e.getStatus());
     }
 
-    private GetAgentRunResponse toResponse(AgentRunEntity run) {
-        return new GetAgentRunResponse(run.getId(), run.getStatus().name(), run.getMode().name(), run.getMockPlanId(),
+    private GetAgentRunResp toResponse(AgentRunEntity run) {
+        return new GetAgentRunResp(run.getId(), run.getStatus().name(), run.getMode().name(), run.getMockPlanId(),
                 run.getCompletedOperations(), run.getSummary(), run.getErrorCode(), run.getErrorMessage(), run.getCreatedAt(), run.getUpdatedAt(),
                 agentRunOperationRepository.findByAgentRunIdOrderBySequenceAsc(run.getId()).stream()
                         .map(this::toResponse)
@@ -896,7 +896,7 @@ public class ConversationService {
         }
     }
 
-    private GetMockPlanResponse submitMockPlan(ConversationEntity conversation, String arguments) {
+    private GetMockPlanResp submitMockPlan(ConversationEntity conversation, String arguments) {
         Map<String, Object> values = StringUtils.isBlank(arguments) ? Collections.<String, Object>emptyMap()
                 : JsonUtils.readMap(arguments);
         MockPlan plan;

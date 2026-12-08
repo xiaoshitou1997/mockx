@@ -1,8 +1,8 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.workspace.CreateWorkspaceResponse;
-import io.mockx.service.request.workspace.CreateWorkspaceRequest;
-import io.mockx.service.request.workspace.RenameWorkspaceRequest;
+import io.mockx.service.response.workspace.CreateWorkspaceResp;
+import io.mockx.service.request.workspace.CreateWorkspaceReq;
+import io.mockx.service.request.workspace.RenameWorkspaceReq;
 import io.mockx.service.response.workspace.PageWorkspaceItem;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
@@ -89,7 +89,7 @@ class WorkspaceServiceTest {
 
     @Test
     void createCarrierRejectsBlankName() {
-        CreateWorkspaceRequest request = new CreateWorkspaceRequest();
+        CreateWorkspaceReq request = new CreateWorkspaceReq();
         request.setName("   ");
 
         assertThat(VALIDATOR.validate(request)).isNotEmpty();
@@ -100,7 +100,7 @@ class WorkspaceServiceTest {
         authenticate(2L, false);
         when(workspaceRepository.save(any(WorkspaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        CreateWorkspaceResponse w = service().create("  my-ws  ");
+        CreateWorkspaceResp w = service().create("  my-ws  ");
 
         org.mockito.ArgumentCaptor<WorkspaceEntity> captor = org.mockito.ArgumentCaptor.forClass(WorkspaceEntity.class);
         org.mockito.Mockito.verify(workspaceRepository).save(captor.capture());
@@ -210,7 +210,7 @@ class WorkspaceServiceTest {
 
     @Test
     void renameCarrierRejectsBlankName() {
-        RenameWorkspaceRequest request = new RenameWorkspaceRequest();
+        RenameWorkspaceReq request = new RenameWorkspaceReq();
         request.setName("");
 
         assertThat(VALIDATOR.validate(request)).isNotEmpty();

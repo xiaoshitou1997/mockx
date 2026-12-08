@@ -1,11 +1,11 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.user.CreateUserResponse;
+import io.mockx.service.response.user.CreateUserResp;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
-import io.mockx.service.request.user.CreateUserRequest;
+import io.mockx.service.request.user.CreateUserReq;
 import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.security.ApiKeyAuthenticationFilter;
 import io.mockx.service.security.CsrfOriginGuardFilter;
@@ -168,8 +168,8 @@ class UserControllerSliceTest {
 
     @Test
     void validPayloadReturnsEnvelopeWithOkCode() throws Exception {
-        when(userService.create(any(CreateUserRequest.class)))
-                .thenReturn(new CreateUserResponse(7L));
+        when(userService.create(any(CreateUserReq.class)))
+                .thenReturn(new CreateUserResp(7L));
 
         mvc().perform(post("/api/users").with(withAuthorities(USER_CREATE))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -238,7 +238,7 @@ class UserControllerSliceTest {
 
     @Test
     void serviceBusinessFailureMapsToItsErrorCode() throws Exception {
-        when(userService.create(any(CreateUserRequest.class)))
+        when(userService.create(any(CreateUserReq.class)))
                 .thenThrow(new io.mockx.common.error.ServiceException(UserErrorCodeEnum.USERNAME_EXISTS));
 
         mvc().perform(post("/api/users").with(withAuthorities(USER_CREATE))

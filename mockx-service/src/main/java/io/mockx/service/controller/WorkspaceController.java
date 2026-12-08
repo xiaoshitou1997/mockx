@@ -5,12 +5,12 @@ import io.mockx.common.web.Result;
 import io.mockx.service.response.workspace.PageWorkspaceItem;
 import io.mockx.service.response.workspace.PageWorkspaceMemberItem;
 
-import io.mockx.service.request.workspace.AddWorkspaceMemberRequest;
-import io.mockx.service.request.workspace.CreateWorkspaceRequest;
-import io.mockx.service.response.workspace.CreateWorkspaceResponse;
-import io.mockx.service.request.workspace.RenameWorkspaceRequest;
-import io.mockx.service.request.workspace.TransferWorkspaceRequest;
-import io.mockx.service.request.workspace.UpdateWorkspaceMemberRoleRequest;
+import io.mockx.service.request.workspace.AddWorkspaceMemberReq;
+import io.mockx.service.request.workspace.CreateWorkspaceReq;
+import io.mockx.service.response.workspace.CreateWorkspaceResp;
+import io.mockx.service.request.workspace.RenameWorkspaceReq;
+import io.mockx.service.request.workspace.TransferWorkspaceReq;
+import io.mockx.service.request.workspace.UpdateWorkspaceMemberRoleReq;
 import io.mockx.service.service.WorkspaceService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -45,14 +45,14 @@ public class WorkspaceController {
     @Operation(summary = "创建工作区")
     @PostMapping
     @PreAuthorize("hasAuthority('workspace:page:create')")
-    public Result<CreateWorkspaceResponse> create(@Valid @RequestBody CreateWorkspaceRequest request) {
+    public Result<CreateWorkspaceResp> create(@Valid @RequestBody CreateWorkspaceReq request) {
         return Result.success(workspaceService.create(request.getName()));
     }
 
     @Operation(summary = "为工作区添加成员并指定角色")
     @PostMapping("/{id}/members")
     @PreAuthorize("hasAuthority('workspace:page:manage_members')")
-    public Result<Void> addMember(@PathVariable Long id, @Valid @RequestBody AddWorkspaceMemberRequest request) {
+    public Result<Void> addMember(@PathVariable Long id, @Valid @RequestBody AddWorkspaceMemberReq request) {
         workspaceService.addMember(id, request.getUsername(), request.getRole());
         return Result.success();
     }
@@ -76,7 +76,7 @@ public class WorkspaceController {
     @PutMapping("/{id}/members/{userId}")
     @PreAuthorize("hasAuthority('workspace:page:manage_members')")
     public Result<Void> updateMemberRole(@PathVariable Long id, @PathVariable Long userId,
-                                              @Valid @RequestBody UpdateWorkspaceMemberRoleRequest request) {
+                                              @Valid @RequestBody UpdateWorkspaceMemberRoleReq request) {
         workspaceService.updateMemberRole(id, userId, request.getRole());
         return Result.success();
     }
@@ -84,7 +84,7 @@ public class WorkspaceController {
     @Operation(summary = "重命名工作区")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('workspace:page:rename')")
-    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameWorkspaceRequest request) {
+    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameWorkspaceReq request) {
         workspaceService.rename(id, request.getName());
         return Result.success();
     }
@@ -92,7 +92,7 @@ public class WorkspaceController {
     @Operation(summary = "转让工作区所有权给指定用户")
     @PostMapping("/{id}/transfer")
     @PreAuthorize("hasAuthority('workspace:page:transfer')")
-    public Result<Void> transfer(@PathVariable Long id, @Valid @RequestBody TransferWorkspaceRequest request) {
+    public Result<Void> transfer(@PathVariable Long id, @Valid @RequestBody TransferWorkspaceReq request) {
         workspaceService.transferOwnership(id, request.getUsername());
         return Result.success();
     }

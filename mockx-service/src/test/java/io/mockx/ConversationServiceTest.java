@@ -1,5 +1,5 @@
 package io.mockx;
-import io.mockx.service.response.llm.ChatResponse;
+import io.mockx.service.response.llm.ChatResp;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -7,15 +7,15 @@ import io.mockx.common.util.MatchUtils;
 
 import io.mockx.common.util.JsonUtils;
 import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.request.llm.ChatRequest;
+import io.mockx.service.request.llm.ChatReq;
 import io.mockx.service.integration.llm.ChatCompletionChoice;
 import io.mockx.service.integration.llm.ChatCompletionMessage;
 import io.mockx.service.integration.llm.ChatCompletionResponse;
 import io.mockx.service.integration.llm.ChatToolCall;
 import io.mockx.service.integration.llm.ChatToolCallFunction;
 import io.mockx.service.response.llm.MockPlan;
-import io.mockx.service.response.llm.GetMockPlanResponse;
-import io.mockx.service.request.llm.UpdateConversationRequest;
+import io.mockx.service.response.llm.GetMockPlanResp;
+import io.mockx.service.request.llm.UpdateConversationReq;
 import io.mockx.service.config.LlmModel;
 import io.mockx.service.config.LlmProperties;
 import io.mockx.service.entity.ConversationEntity;
@@ -120,7 +120,7 @@ class ConversationServiceTest {
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
                 mock(EndpointRepository.class), serverService, client);
 
-        ChatResponse result = service.chat(6L, chatRequest("Create an endpoint"));
+        ChatResp result = service.chat(6L, chatRequest("Create an endpoint"));
 
         assertThat(result.getRole()).isEqualTo("assistant");
         assertThat(result.getContent()).isEqualTo("Which HTTP method should be used?");
@@ -197,7 +197,7 @@ class ConversationServiceTest {
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
                 mock(EndpointRepository.class), serverService, client, properties, agentTools);
 
-        ChatResponse result = service.chat(6L, chatRequest("Create all endpoints"));
+        ChatResp result = service.chat(6L, chatRequest("Create all endpoints"));
 
         assertThat(result.getContent()).isEqualTo("All endpoints have been created.");
         verify(client, times(10)).chatWithTools(any(), any());
@@ -244,7 +244,7 @@ class ConversationServiceTest {
         LlmClient client = mock(LlmClient.class);
         AgentRunRepository agentRunRepository = mock(AgentRunRepository.class);
         MockPlanService mockPlanService = mock(MockPlanService.class);
-        GetMockPlanResponse plan = new GetMockPlanResponse(8L, GetMockPlanResponse.STATUS_DRAFT, new MockPlan(), null, null, null);
+        GetMockPlanResp plan = new GetMockPlanResp(8L, GetMockPlanResp.STATUS_DRAFT, new MockPlan(), null, null, null);
         when(conversationRepository.findById(6L)).thenReturn(Optional.of(endpointConversation()));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.emptyList());
@@ -352,7 +352,7 @@ class ConversationServiceTest {
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
                 mock(LlmClient.class));
-        UpdateConversationRequest request = new UpdateConversationRequest();
+        UpdateConversationReq request = new UpdateConversationReq();
         request.setTitle("  Renamed conversation  ");
 
         service.rename(6L, request);
@@ -562,12 +562,12 @@ class ConversationServiceTest {
         return server;
     }
 
-    private static ChatRequest chatRequest(String content) {
+    private static ChatReq chatRequest(String content) {
         return chatRequest(content, AgentModeEnum.PLAN);
     }
 
-    private static ChatRequest chatRequest(String content, AgentModeEnum mode) {
-        ChatRequest request = new ChatRequest();
+    private static ChatReq chatRequest(String content, AgentModeEnum mode) {
+        ChatReq request = new ChatReq();
         request.setContent(content);
         request.setMode(mode);
         return request;

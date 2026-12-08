@@ -1,12 +1,12 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.user.CreateUserResponse;
+import io.mockx.service.response.user.CreateUserResp;
 import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.UserStatusEnum;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.request.user.CreateUserRequest;
-import io.mockx.service.request.user.UpdateUserRequest;
+import io.mockx.service.request.user.CreateUserReq;
+import io.mockx.service.request.user.UpdateUserReq;
 import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.RoleEntity;
@@ -91,13 +91,13 @@ public class UserService {
     }
 
     @Transactional
-    public CreateUserResponse create(CreateUserRequest request) {
+    public CreateUserResp create(CreateUserReq request) {
         UserEntity user = register(request.getUsername(), request.getPassword(), request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
-        return new CreateUserResponse(user.getId());
+        return new CreateUserResp(user.getId());
     }
 
     private void applyRole(UserEntity user, String roleName) {
@@ -108,7 +108,7 @@ public class UserService {
     }
 
     @Transactional
-    public void update(Long id, UpdateUserRequest request) {
+    public void update(Long id, UpdateUserReq request) {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {

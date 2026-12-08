@@ -1,15 +1,15 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.scene.GetSceneResponse;
-import io.mockx.service.response.scene.CreateSceneResponse;
+import io.mockx.service.response.scene.GetSceneResp;
+import io.mockx.service.response.scene.CreateSceneResp;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.request.scene.CreateSceneRequest;
+import io.mockx.service.request.scene.CreateSceneReq;
 import io.mockx.service.response.scene.PageSceneItem;
-import io.mockx.service.request.scene.UpdateSceneRequest;
+import io.mockx.service.request.scene.UpdateSceneReq;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -74,7 +74,7 @@ public class SceneService {
     }
 
     @Transactional
-    public CreateSceneResponse create(Long endpointId, CreateSceneRequest request) {
+    public CreateSceneResp create(Long endpointId, CreateSceneReq request) {
         EndpointEntity endpoint = endpointService.getWritableOrThrow(endpointId);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
         validateSchemaFields(endpoint, request.getCondition(), request.getResponsePayload());
@@ -89,11 +89,11 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditActionEnum.CREATE);
         afterCommit(() -> serverManager.apply(server));
-        return new CreateSceneResponse(scene.getId());
+        return new CreateSceneResp(scene.getId());
     }
 
     @Transactional
-    public void update(Long id, UpdateSceneRequest request) {
+    public void update(Long id, UpdateSceneReq request) {
         SceneEntity scene = getWritableOrThrow(id);
         EndpointEntity endpoint = endpointService.getWritableOrThrow(scene.getEndpointId());
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
@@ -120,9 +120,9 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public GetSceneResponse get(Long id) {
+    public GetSceneResp get(Long id) {
         SceneEntity scene = getOrThrow(id);
-        return new GetSceneResponse(scene.getId(), scene.getEndpointId(), scene.getName(), scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
+        return new GetSceneResp(scene.getId(), scene.getEndpointId(), scene.getName(), scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 
     @Transactional(readOnly = true)

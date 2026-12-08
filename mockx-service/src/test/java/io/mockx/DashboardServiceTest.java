@@ -7,7 +7,7 @@ import io.mockx.common.util.MatchUtils;
 
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.response.dashboard.DashboardLog;
-import io.mockx.service.response.dashboard.GetDashboardResponse;
+import io.mockx.service.response.dashboard.GetDashboardResp;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.enums.ServerStatusEnum;
@@ -112,7 +112,7 @@ class DashboardServiceTest {
                 .thenReturn(9L);
         when(requestLogRepository.findLatestByEndpointId(20L)).thenReturn(lastRequestAt);
 
-        GetDashboardResponse view = service.getEndpointDashboard(20L);
+        GetDashboardResp view = service.getEndpointDashboard(20L);
 
         assertThat(view.getUsers()).isEqualTo(0L);
         assertThat(view.getServers()).isEqualTo(1L);
@@ -130,7 +130,7 @@ class DashboardServiceTest {
     void adminCanViewEndpointDashboard() {
         authenticate(99L, "ADMIN");
 
-        GetDashboardResponse view = service.getEndpointDashboard(20L);
+        GetDashboardResp view = service.getEndpointDashboard(20L);
 
         assertThat(view.getServers()).isEqualTo(1L);
         assertThat(view.getEndpoints()).isEqualTo(1L);
@@ -169,7 +169,7 @@ class DashboardServiceTest {
         when(serverRepository.findByUserAndStatus(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.isNull(), any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(Collections.singletonList(workspaceServer)));
 
-        GetDashboardResponse view = service.getMyDashboard(7L, 24);
+        GetDashboardResp view = service.getMyDashboard(7L, 24);
 
         verify(workspaceService).requireRead(7L);
         assertThat(view.getServers()).isEqualTo(2L);
@@ -207,7 +207,7 @@ class DashboardServiceTest {
                 .thenReturn(Collections.emptyList());
         when(serverRepository.findAllNames(any(org.springframework.data.domain.Pageable.class))).thenReturn(Collections.emptyList());
 
-        GetDashboardResponse view = service.getAdminDashboard(168);
+        GetDashboardResp view = service.getAdminDashboard(168);
 
         assertThat(view.getUsers()).isEqualTo(12L);
         assertThat(view.getServers()).isEqualTo(9L);

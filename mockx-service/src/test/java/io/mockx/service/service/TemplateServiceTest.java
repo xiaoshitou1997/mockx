@@ -10,7 +10,7 @@ import io.mockx.service.response.template.EndpointTemplate;
 import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.response.template.PageTemplateItem;
-import io.mockx.service.response.template.GetTemplateResponse;
+import io.mockx.service.response.template.GetTemplateResp;
 import io.mockx.service.entity.TemplateEndpointEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.entity.TemplateEntity;
@@ -159,7 +159,7 @@ class TemplateServiceTest {
         when(templateEndpointRepository.findTop200ByTemplateIdOrderBySortOrderAscIdAsc(1L)).thenReturn(Collections.singletonList(ep));
         when(templateSceneRepository.findByTemplateEndpointIdInOrderBySortOrderAscIdAsc(Collections.singletonList(10L))).thenReturn(Collections.singletonList(sc));
 
-        GetTemplateResponse view = service().detail(1L);
+        GetTemplateResp view = service().detail(1L);
 
         assertThat(view.getId()).isEqualTo(1L);
         assertThat(view.getName()).isEqualTo("t");

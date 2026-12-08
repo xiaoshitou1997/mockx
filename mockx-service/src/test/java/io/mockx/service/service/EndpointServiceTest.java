@@ -1,5 +1,5 @@
 package io.mockx.service.service;
-import io.mockx.service.response.endpoint.CreateEndpointResponse;
+import io.mockx.service.response.endpoint.CreateEndpointResp;
 import io.mockx.service.response.script.GetScriptLanguagesResp;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
@@ -10,9 +10,9 @@ import io.mockx.common.util.MatchUtils;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
-import io.mockx.service.request.endpoint.CreateEndpointRequest;
+import io.mockx.service.request.endpoint.CreateEndpointReq;
 import io.mockx.service.response.endpoint.PageEndpointItem;
-import io.mockx.service.request.endpoint.UpdateEndpointRequest;
+import io.mockx.service.request.endpoint.UpdateEndpointReq;
 import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.entity.EndpointEntity;
@@ -75,8 +75,8 @@ class EndpointServiceTest {
         return s;
     }
 
-    private CreateEndpointRequest sceneRequest(String name, Map<String, Object> route) {
-        CreateEndpointRequest r = new CreateEndpointRequest(name, route, null, null, ResponseModeEnum.SCENE, null, null);
+    private CreateEndpointReq sceneRequest(String name, Map<String, Object> route) {
+        CreateEndpointReq r = new CreateEndpointReq(name, route, null, null, ResponseModeEnum.SCENE, null, null);
         return r;
     }
 
@@ -95,7 +95,7 @@ class EndpointServiceTest {
             EndpointEntity e = inv.getArgument(0); e.setId(4L); return e;
         });
 
-        CreateEndpointResponse view = service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a")));
+        CreateEndpointResp view = service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a")));
 
         assertThat(view.getId()).isEqualTo(4L);
         org.mockito.ArgumentCaptor<EndpointEntity> saved = org.mockito.ArgumentCaptor.forClass(EndpointEntity.class);
@@ -125,7 +125,7 @@ class EndpointServiceTest {
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
 
-        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, null, null);
+        CreateEndpointReq r = new CreateEndpointReq("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, null, null);
         ServiceException e = catchThrowableOfType(() -> service().create(1L, r), ServiceException.class);
         assertThat(e).isNotNull();
         assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
@@ -139,7 +139,7 @@ class EndpointServiceTest {
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
         when(scriptEngineService.getSupportedLanguages()).thenReturn(new GetScriptLanguagesResp(Collections.singletonList("js")));
 
-        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "x");
+        CreateEndpointReq r = new CreateEndpointReq("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "x");
         ServiceException e = catchThrowableOfType(() -> service().create(1L, r), ServiceException.class);
         assertThat(e).isNotNull();
         assertThat(e.getErrorCode()).isEqualTo(ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE);
@@ -153,8 +153,8 @@ class EndpointServiceTest {
         when(scriptEngineService.getSupportedLanguages()).thenReturn(new GetScriptLanguagesResp(Arrays.asList("js", "python")));
         when(endpointRepository.save(any(EndpointEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "print(1)");
-        CreateEndpointResponse view = service().create(1L, r);
+        CreateEndpointReq r = new CreateEndpointReq("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "print(1)");
+        CreateEndpointResp view = service().create(1L, r);
 
         org.mockito.ArgumentCaptor<EndpointEntity> saved = org.mockito.ArgumentCaptor.forClass(EndpointEntity.class);
         verify(endpointRepository).save(saved.capture());
