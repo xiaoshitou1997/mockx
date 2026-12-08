@@ -22,7 +22,7 @@ export function WorkspaceDialog({ open, onClose }: { open: boolean; onClose: () 
     setSaving(true);
     notify(
       workspaceApi.create(name.trim()).then((created) => {
-        setWorkspace({ ...created, role: "OWNER" });
+        setWorkspace({ id: created.id, name: name.trim(), role: "OWNER" });
         notifySuccess(t("Workspace created."));
         close();
         window.location.reload();
@@ -160,8 +160,8 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
   const rename = () => {
     if (!name.trim() || name.trim() === workspace.name) return;
     setSaving(true);
-    notify(workspaceApi.rename(workspace.id, name.trim()).then((w) => {
-      setWorkspace({ ...workspace, name: w.name });
+    notify(workspaceApi.rename(workspace.id, name.trim()).then(() => {
+      setWorkspace({ ...workspace, name: name.trim() });
       notifySuccess(t("Workspace renamed."));
     }).finally(() => setSaving(false)), () => {}, notifyError);
   };

@@ -132,17 +132,17 @@ const pick = <T>(field: string) => (data: unknown) => ((data as Record<string, T
 export const serverApi = {
   page: (params: unknown) => http.get('/servers', { params }) as Promise<Page<Server>>,
   get: (id: number) => http.get(`/servers/${id}`) as Promise<Server>,
-  create: (body: unknown) => http.post('/servers', body) as Promise<Server>,
-  update: (id: number, body: unknown) => http.put(`/servers/${id}`, body) as Promise<Server>,
+  create: (body: unknown) => http.post('/servers', body) as Promise<{ id: number }>,
+  update: (id: number, body: unknown) => http.put(`/servers/${id}`, body) as Promise<void>,
   start: (id: number) => http.post(`/servers/${id}/start`),
   stop: (id: number) => http.post(`/servers/${id}/stop`), remove: (id: number) => http.delete(`/servers/${id}`),
   restart: (id: number) => http.post(`/servers/${id}/restart`),
   dashboard: (id: number) => http.get(`/servers/${id}/dashboard`) as Promise<DashboardResponse>,
   connection: (id: number) => http.get(`/servers/${id}/connection`) as Promise<ConnectionInfo>,
   health: (id: number) => http.get(`/servers/${id}/health`) as Promise<ServerHealth>,
-  clone: (id: number, name?: string) => http.post(`/servers/${id}/clone`, undefined, { params: { name } }) as Promise<Server>,
+  clone: (id: number, name?: string) => http.post(`/servers/${id}/clone`, undefined, { params: { name } }) as Promise<{ id: number }>,
   export: (id: number) => http.get(`/servers/${id}/export`) as Promise<Record<string, unknown>>,
-  import: (body: unknown) => http.post('/servers/import', body) as Promise<Server>,
+  import: (body: unknown) => http.post('/servers/import', body) as Promise<{ id: number }>,
   verify: (id: number, body: unknown) => http.post(`/servers/${id}/requests/verify`, body) as Promise<{ matches: boolean }>,
   recordAll: (id: number, maxScenes = 50) => http.post(`/servers/${id}/requests/record-all`, undefined, { params: { maxScenes } }) as Promise<{ created: number }>,
 }
@@ -159,9 +159,9 @@ export const dashboardApi = {
   admin: (rangeHours: number) => http.get('/dashboard/admin', { params: { rangeHours } }) as Promise<DashboardResponse>,
   mine: (rangeHours: number) => http.get('/dashboard/me', { params: { rangeHours } }) as Promise<DashboardResponse>,
 }
-export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, params: unknown) => http.get(`/servers/${serverId}/endpoints/page`, { params }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardResponse>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body) as Promise<Endpoint>, update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body) as Promise<Endpoint>, remove: (id: number) => http.delete(`/endpoints/${id}`) }
-export const sceneApi = { page: (endpointId: number, params: unknown) => http.get(`/endpoints/${endpointId}/scenes/page`, { params }) as Promise<Page<Scene>>, get: (id: number) => http.get(`/scenes/${id}`) as Promise<Scene>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body) as Promise<Scene>, update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body) as Promise<Scene>, remove: (id: number) => http.delete(`/scenes/${id}`) }
-export const userApi = { page: (params: unknown) => http.get('/users', { params }) as Promise<Page<UserRow>>, create: (body: unknown) => http.post('/users', body) as Promise<UserRow>, update: (id: number, body: unknown) => http.put(`/users/${id}`, body) as Promise<UserRow>, resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`) as Promise<UserRow>, disable: (id: number) => http.post(`/users/${id}/disable`) as Promise<UserRow> }
+export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, params: unknown) => http.get(`/servers/${serverId}/endpoints/page`, { params }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardResponse>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/endpoints/${id}`) }
+export const sceneApi = { page: (endpointId: number, params: unknown) => http.get(`/endpoints/${endpointId}/scenes/page`, { params }) as Promise<Page<Scene>>, get: (id: number) => http.get(`/scenes/${id}`) as Promise<Scene>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/scenes/${id}`) }
+export const userApi = { page: (params: unknown) => http.get('/users', { params }) as Promise<Page<UserRow>>, create: (body: unknown) => http.post('/users', body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/users/${id}`, body) as Promise<void>, resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`) as Promise<void>, disable: (id: number) => http.post(`/users/${id}/disable`) as Promise<void> }
 export const apiKeyApi = {
   list: () => http.get('/api-keys') as Promise<ListResponse<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
   create: (name: string) => http.post('/api-keys', { name }) as Promise<{ id: number; name: string; key: string; message: string }>,
@@ -181,8 +181,8 @@ export const authApi = {
 }
 export const workspaceApi = {
   list: () => http.get('/workspaces') as Promise<ListResponse<{ id: number; name: string; role: WorkspaceAccessRole }>>,
-  create: (name: string) => http.post('/workspaces', { name }) as Promise<{ id: number; name: string }>,
-  rename: (id: number, name: string) => http.put(`/workspaces/${id}`, { name }) as Promise<{ id: number; name: string }>,
+  create: (name: string) => http.post('/workspaces', { name }) as Promise<{ id: number }>,
+  rename: (id: number, name: string) => http.put(`/workspaces/${id}`, { name }) as Promise<void>,
   remove: (id: number) => http.delete(`/workspaces/${id}`),
   members: (id: number) => http.get(`/workspaces/${id}/members`) as Promise<ListResponse<WorkspaceMember>>,
   addMember: (id: number, username: string, role: WorkspaceMemberRole) => http.post(`/workspaces/${id}/members`, { username, role }),
@@ -197,12 +197,12 @@ export const diameterApi = {
 export const conversationApi = {
   page: (params: unknown) => http.get('/conversations/page', { params }) as Promise<Page<UserConversation>>,
   get: (id: number) => http.get(`/conversations/${id}`) as Promise<UserConversation>,
-  rename: (id: number, title: string) => http.put(`/conversations/${id}`, { title }) as Promise<UserConversation>,
-  archive: (id: number) => http.post(`/conversations/${id}/archive`) as Promise<UserConversation>,
-  restore: (id: number) => http.post(`/conversations/${id}/restore`) as Promise<UserConversation>,
+  rename: (id: number, title: string) => http.put(`/conversations/${id}`, { title }) as Promise<void>,
+  archive: (id: number) => http.post(`/conversations/${id}/archive`) as Promise<void>,
+  restore: (id: number) => http.post(`/conversations/${id}/restore`) as Promise<void>,
   remove: (id: number) => http.delete(`/conversations/${id}`),
-  createServerConversation: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/conversations`, body) as Promise<Conversation>,
-  createEndpointConversation: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/conversations`, body) as Promise<Conversation>,
+  createServerConversation: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/conversations`, body) as Promise<{ id: number }>,
+  createEndpointConversation: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/conversations`, body) as Promise<{ id: number }>,
   messages: (id: number) => http.get(`/conversations/${id}/messages`) as Promise<ListResponse<MessageRow>>,
   latestAgentRun: (id: number) => http.get(`/conversations/${id}/agent-runs/latest`) as Promise<AgentRun | null>,
   latestMockPlan: (id: number) => http.get(`/conversations/${id}/mock-plans/latest`) as Promise<MockPlan | null>,
@@ -257,9 +257,9 @@ export interface Role { id: number; name: string; description?: string; system: 
 export const roleApi = {
   list: () => http.get('/roles') as Promise<ListResponse<Role>>,
   permissions: () => http.get('/roles/permissions').then(pick<string[]>('permissions')) as Promise<string[]>,
-  updatePermissions: (id: number, permissions: string[]) => http.put(`/roles/${id}/permissions`, { permissions }) as Promise<Role>,
-  create: (body: { name: string; description?: string; permissions: string[] }) => http.post('/roles', body) as Promise<Role>,
-  rename: (id: number, body: { name?: string; description?: string }) => http.put(`/roles/${id}`, body) as Promise<Role>,
+  updatePermissions: (id: number, permissions: string[]) => http.put(`/roles/${id}/permissions`, { permissions }) as Promise<void>,
+  create: (body: { name: string; description?: string; permissions: string[] }) => http.post('/roles', body) as Promise<{ id: number }>,
+  rename: (id: number, body: { name?: string; description?: string }) => http.put(`/roles/${id}`, body) as Promise<void>,
   remove: (id: number) => http.delete(`/roles/${id}`) as Promise<void>,
 }
 export const templateApi = {

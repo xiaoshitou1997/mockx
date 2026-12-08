@@ -177,7 +177,7 @@ export function Servers() {
       notifyError(t("TLS requires both certificate and key."));
       return Promise.resolve();
     }
-    return notify(form.id ? serverApi.update(form.id, body) : serverApi.create(body), () => {
+    return notify(form.id ? serverApi.update(form.id, body).then(() => undefined) : serverApi.create(body).then(() => undefined), () => {
       setForm(undefined);
       load();
     }, notifyError);

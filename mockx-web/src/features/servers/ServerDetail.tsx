@@ -239,8 +239,8 @@ export function ServerDetail() {
         save={(v) =>
           notify(
             v.id
-              ? endpointApi.update(v.id, endpointBody(v, server.protocol))
-              : endpointApi.create(id, endpointBody(v, server.protocol)),
+              ? endpointApi.update(v.id, endpointBody(v, server.protocol)).then(() => undefined)
+              : endpointApi.create(id, endpointBody(v, server.protocol)).then(() => undefined),
             () => {
               setEndpoint(undefined);
               load();
@@ -364,7 +364,7 @@ export function EndpointDetail() {
       <PaginationFooter total={sceneTotal} page={sceneQuery.page} size={sceneQuery.size} onChange={(page, size) => setSceneQuery({ page, size })} />
     </Paper>
     <SceneDialog protocol={server.protocol} value={scene} requestSchema={endpoint.requestSchema} responseSchema={endpoint.responseSchema} close={() => setScene(undefined)} save={(value) => notify(
-      value.id ? sceneApi.update(value.id, sceneBody(value, server.protocol)) : sceneApi.create(id, sceneBody(value, server.protocol)),
+      value.id ? sceneApi.update(value.id, sceneBody(value, server.protocol)).then(() => undefined) : sceneApi.create(id, sceneBody(value, server.protocol)).then(() => undefined),
       () => { setScene(undefined); load(); }, notifyError,
     )} />
     <ConfirmDialog

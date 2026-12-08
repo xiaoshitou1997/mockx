@@ -175,15 +175,12 @@ def user_and_role_tests(owner_name):
     }), 409, 41001)
     if managed:
         uid = managed["id"]
-        expect("users: update", call("PUT", f"/users/{uid}", "admin", json={"name": "Managed Updated"}),
-               predicate=lambda d: d["name"] == "Managed Updated")
+        expect("users: update", call("PUT", f"/users/{uid}", "admin", json={"name": "Managed Updated"}))
         expect("users: reset password", call("POST", f"/users/{uid}/reset-password", "admin",
                                               json={"newPassword": "Reset123!"}))
-        expect("users: disable", call("POST", f"/users/{uid}/disable", "admin"),
-               predicate=lambda d: d["status"] == "DISABLED")
+        expect("users: disable", call("POST", f"/users/{uid}/disable", "admin"))
         login("managed-disabled", username, "Reset123!", (403, 40302))
-        expect("users: enable", call("POST", f"/users/{uid}/enable", "admin"),
-               predicate=lambda d: d["status"] == "ENABLED")
+        expect("users: enable", call("POST", f"/users/{uid}/enable", "admin"))
         login("managed", username, "Reset123!")
     roles = expect("roles: list", call("GET", "/roles", "admin"), predicate=lambda d: len(d) >= 2)
     permissions = expect("roles: permissions", call("GET", "/roles/permissions", "admin"),
@@ -208,8 +205,7 @@ def workspace_tests(owner_name, viewer_name, outsider_name):
     owned_workspaces.append(("owner", wid))
     expect("workspaces: mine", call("GET", "/workspaces", "owner"),
            predicate=lambda d: any(w["id"] == wid for w in d))
-    expect("workspaces: rename", call("PUT", f"/workspaces/{wid}", "owner", json={"name": RUN + "-renamed"}),
-           predicate=lambda d: d["name"] == RUN + "-renamed")
+    expect("workspaces: rename", call("PUT", f"/workspaces/{wid}", "owner", json={"name": RUN + "-renamed"}))
     expect("workspaces: empty name", call("PUT", f"/workspaces/{wid}", "owner", json={"name": ""}), 400, 40002)
     expect("workspaces: add viewer", call("POST", f"/workspaces/{wid}/members", "owner", json={
         "username": viewer_name, "role": "VIEWER"
@@ -309,7 +305,8 @@ def server_endpoint_scene_tests(workspace):
     expect("endpoints: update", call("PUT", f"/endpoints/{eid}", "owner", workspace, json={
         "name": RUN + "-ping-updated", "route": {"method": "GET", "path": "/ping"}, "responseMode": "SCENE",
         "responseSchema": {"body": {"type": "object", "properties": [{"name": "suite", "type": "string"}]}}
-    }), predicate=lambda d: d["name"].endswith("updated"))
+    }))
+    expect("endpoints: get after update", call("GET", f"/endpoints/{eid}", "owner", workspace), predicate=lambda d: d["name"] == RUN + "-ping-updated")
     expect("endpoints: route conflict", call("POST", f"/servers/{sid}/endpoints", "owner", workspace, json={
         "name": RUN + "-conflict", "route": {"method": "GET", "path": "/ping"}, "responseMode": "SCENE"
     }), 409, 43001)
@@ -334,7 +331,8 @@ def server_endpoint_scene_tests(workspace):
         expect("scenes: update priority", call("PUT", f"/scenes/{scid}", "owner", workspace, json={
             "name": RUN + "-default-updated", "condition": {}, "priority": 99,
             "responsePayload": {"status_code": 200, "headers": {}, "body": {"suite": RUN}}
-        }), predicate=lambda d: d["priority"] == 99)
+        }))
+        expect("scenes: get after update", call("GET", f"/scenes/{scid}", "owner", workspace), predicate=lambda d: d["priority"] == 99)
         expect("scenes: duplicate condition", call("POST", f"/endpoints/{eid}/scenes", "owner", workspace, json={
             "name": RUN + "-duplicate", "condition": {}, "priority": 1,
             "responsePayload": {"status_code": 201, "headers": {}, "body": {}}
@@ -410,7 +408,8 @@ def lifecycle_logs_and_imports(workspace, server, endpoint):
     expect("servers: update", call("PUT", f"/servers/{sid}", "owner", workspace, json={
         "name": RUN + "-http-updated", "description": "updated", "environment": "TEST", "tags": [RUN, "updated"],
         "protocol": "HTTP", "host": "127.0.0.1", "port": port, "tlsEnabled": False
-    }), predicate=lambda d: d["environment"] == "TEST")
+    }))
+    expect("servers: detail after update", call("GET", f"/servers/{sid}", "owner", workspace), predicate=lambda d: d["environment"] == "TEST")
     expect("servers: stop", call("POST", f"/servers/{sid}/stop", "owner", workspace))
 
 
@@ -494,7 +493,9 @@ def attachment_conversation_tests(workspace, server_id, endpoint_id):
         cid = conversation["id"]
         expect("conversations: get", call("GET", f"/conversations/{cid}", "owner", workspace))
         expect("conversations: rename", call("PUT", f"/conversations/{cid}", "owner", workspace,
-                                             json={"title": RUN + " renamed"}), predicate=lambda d: d["title"].endswith("renamed"))
+                                             json={"title": RUN + " renamed"}))
+        expect("conversations: get after rename", call("GET", f"/conversations/{cid}", "owner", workspace),
+               predicate=lambda d: d["title"] == RUN + " renamed")
         expect("conversations: messages list", call("GET", f"/conversations/{cid}/messages", "owner", workspace),
                predicate=lambda d: isinstance(d, list))
         expect("conversations: latest run", call("GET", f"/conversations/{cid}/agent-runs/latest", "owner", workspace))
@@ -502,14 +503,17 @@ def attachment_conversation_tests(workspace, server_id, endpoint_id):
         expect("conversations: missing plan cancel", call("POST", f"/conversations/{cid}/mock-plans/999999999/cancel", "owner", workspace), 404, 40412)
         expect("conversations: missing plan validate", call("POST", f"/conversations/{cid}/mock-plans/999999999/validate", "owner", workspace), 404, 40412)
         expect("conversations: missing operation confirm", call("POST", f"/conversations/{cid}/agent-run-operations/999999999/confirm", "owner", workspace), 404, 40400)
-        expect("conversations: archive", call("POST", f"/conversations/{cid}/archive", "owner", workspace),
+        expect("conversations: archive", call("POST", f"/conversations/{cid}/archive", "owner", workspace))
+        expect("conversations: get after archive", call("GET", f"/conversations/{cid}", "owner", workspace),
                predicate=lambda d: d["status"] == "ARCHIVED")
         expect("conversations: archived rename metadata", call("PUT", f"/conversations/{cid}", "owner", workspace,
-                                                               json={"title": "blocked"}),
+                                                               json={"title": "blocked"}))
+        expect("conversations: get after archived rename", call("GET", f"/conversations/{cid}", "owner", workspace),
                predicate=lambda d: d["status"] == "ARCHIVED" and d["title"] == "blocked")
         expect("conversations: archived chat error", call("POST", f"/conversations/{cid}/messages", "owner", workspace,
                                                           json={"content": "must fail before LLM"}), 400, 40027)
-        expect("conversations: restore", call("POST", f"/conversations/{cid}/restore", "owner", workspace),
+        expect("conversations: restore", call("POST", f"/conversations/{cid}/restore", "owner", workspace))
+        expect("conversations: get after restore", call("GET", f"/conversations/{cid}", "owner", workspace),
                predicate=lambda d: d["status"] == "ACTIVE")
         skip("conversations: chat/continue success", "requires a live external LLM; archived and missing-conversation boundaries were tested")
     expect("conversations: missing chat boundary", call("POST", "/conversations/999999999/messages", "owner", workspace,

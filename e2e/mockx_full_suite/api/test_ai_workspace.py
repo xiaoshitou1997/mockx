@@ -43,8 +43,10 @@ class TestConversationCrud:
         got = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}"))
         assert got["title"] == "改名"
         # 归档/恢复
-        assert e2e_api.ok(e2e_api.req("POST", f"/api/conversations/{cid}/archive"))["status"] == "ARCHIVED"
-        assert e2e_api.ok(e2e_api.req("POST", f"/api/conversations/{cid}/restore"))["status"] == "ACTIVE"
+        e2e_api.ok(e2e_api.req("POST", f"/api/conversations/{cid}/archive"))
+        assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}"))["status"] == "ARCHIVED"
+        e2e_api.ok(e2e_api.req("POST", f"/api/conversations/{cid}/restore"))
+        assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}"))["status"] == "ACTIVE"
         # 列表与分页
         lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))
         assert any(x["id"] == cid for x in lst)
