@@ -6,26 +6,20 @@ import io.mockx.service.response.workspace.ListWorkspaceMemberResponse;
 import io.mockx.service.response.workspace.CreateWorkspaceResponse;
 import io.mockx.service.response.workspace.ListWorkspaceResponseItem;
 import io.mockx.service.response.workspace.ListWorkspaceMemberResponseItem;
-import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
 import io.mockx.service.entity.WorkspaceMemberEntity;
 import io.mockx.service.enums.WorkspaceMemberRoleEnum;
 import io.mockx.common.error.Asserts;
-import io.mockx.service.repository.EndpointRepository;
-import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
 import io.mockx.service.repository.WorkspaceMemberRepository;
 import io.mockx.service.repository.WorkspaceRepository;
 import io.mockx.service.repository.UserRepository;
 import io.mockx.service.security.SecurityUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Objects;
 import java.util.ArrayList;
@@ -38,8 +32,7 @@ import java.util.stream.Collectors;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
-import io.mockx.service.service.ConversationService;
-import io.mockx.service.service.ServerManager;
+import io.mockx.service.service.ServerService;
 
 
 @Service
@@ -48,27 +41,18 @@ public class WorkspaceService {
     private final WorkspaceMemberRepository memberRepository;
     private final UserRepository userRepository;
     private final ServerRepository serverRepository;
-    private final EndpointRepository endpointRepository;
-    private final SceneRepository sceneRepository;
-    private final ServerManager serverManager;
-    private final ConversationService conversationService;
+    private final ServerService serverService;
 
     public WorkspaceService(WorkspaceRepository workspaceRepository,
                             WorkspaceMemberRepository memberRepository,
                             UserRepository userRepository,
                             ServerRepository serverRepository,
-                            EndpointRepository endpointRepository,
-                            SceneRepository sceneRepository,
-                            @Lazy ServerManager serverManager,
-                            @Lazy ConversationService conversationService) {
+                            ServerService serverService) {
         this.workspaceRepository = workspaceRepository;
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.serverRepository = serverRepository;
-        this.endpointRepository = endpointRepository;
-        this.sceneRepository = sceneRepository;
-        this.serverManager = serverManager;
-        this.conversationService = conversationService;
+        this.serverService = serverService;
     }
 
     @Transactional
@@ -228,38 +212,12 @@ public class WorkspaceService {
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         List<ServerEntity> servers = serverRepository.findByUserAndStatus(workspaceId, null);
         for (ServerEntity server : servers) {
-            List<Long> endpointIds = endpointRepository.findByServerIdOrderByIdDesc(server.getId()).stream()
-                    .map(EndpointEntity::getId).toList();
-            if (!endpointIds.isEmpty()) {
-                sceneRepository.deleteByEndpointIdIn(endpointIds);
-            }
-            endpointRepository.deleteByServerId(server.getId());
-            conversationService.deleteByServer(server.getId());
-            serverRepository.deleteById(server.getId());
+            serverService.delete(server.getId());
         }
         for (WorkspaceMemberEntity m : memberRepository.findByWorkspaceId(workspaceId)) {
             memberRepository.delete(m);
         }
         workspaceRepository.delete(workspace);
-        afterCommit(() -> {
-            for (ServerEntity server : servers) {
-                serverManager.stop(server);
-                serverManager.destroyCache(server.getId());
-            }
-        });
-    }
-
-    private void afterCommit(Runnable action) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            action.run();
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                action.run();
-            }
-        });
     }
 
     private ListWorkspaceMemberResponseItem memberView(Long userId, String username, String name, String role) {

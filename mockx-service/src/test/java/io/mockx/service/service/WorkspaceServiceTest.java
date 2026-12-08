@@ -10,8 +10,6 @@ import io.mockx.service.entity.WorkspaceEntity;
 import io.mockx.service.entity.WorkspaceMemberEntity;
 import io.mockx.service.enums.WorkspaceMemberRoleEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.repository.EndpointRepository;
-import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
 import io.mockx.service.repository.UserRepository;
 import io.mockx.service.repository.WorkspaceMemberRepository;
@@ -45,10 +43,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
-import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.service.ConversationService;
-import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.WorkspaceService;
 
 @ExtendWith(MockitoExtension.class)
@@ -60,14 +55,11 @@ class WorkspaceServiceTest {
     @Mock WorkspaceMemberRepository memberRepository;
     @Mock UserRepository userRepository;
     @Mock ServerRepository serverRepository;
-    @Mock EndpointRepository endpointRepository;
-    @Mock SceneRepository sceneRepository;
-    @Mock ServerManager serverManager;
-    @Mock ConversationService conversationService;
+    @Mock ServerService serverService;
 
     private WorkspaceService service() {
         return new WorkspaceService(workspaceRepository, memberRepository, userRepository,
-                serverRepository, endpointRepository, sceneRepository, serverManager, conversationService);
+                serverRepository, serverService);
     }
 
     @AfterEach
@@ -296,7 +288,7 @@ class WorkspaceServiceTest {
     }
 
     @Test
-    void deleteCascadesServersAndStopsThemAfterwards() {
+    void deleteCascadesServersThroughServerDeletion() {
         authenticate(1L, false);
         WorkspaceEntity workspace = ownedWorkspace(5L, 1L);
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(workspace));
@@ -305,22 +297,14 @@ class WorkspaceServiceTest {
         when(serverRepository.findByUserAndStatus(org.mockito.ArgumentMatchers.eq(5L),
                 org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(java.util.List.of(server));
-        io.mockx.service.entity.EndpointEntity endpoint = new io.mockx.service.entity.EndpointEntity();
-        endpoint.setId(11L);
-        when(endpointRepository.findByServerIdOrderByIdDesc(9L)).thenReturn(java.util.List.of(endpoint));
         WorkspaceMemberEntity member = new WorkspaceMemberEntity();
         when(memberRepository.findByWorkspaceId(5L)).thenReturn(java.util.List.of(member));
 
         service().delete(5L);
 
-        verify(sceneRepository).deleteByEndpointIdIn(java.util.List.of(11L));
-        verify(endpointRepository).deleteByServerId(9L);
-        verify(conversationService).deleteByServer(9L);
-        verify(serverRepository).deleteById(9L);
+        verify(serverService).delete(9L);
         verify(memberRepository).delete(member);
         verify(workspaceRepository).delete(workspace);
-        verify(serverManager).stop(server);
-        verify(serverManager).destroyCache(9L);
     }
 
     @Test
