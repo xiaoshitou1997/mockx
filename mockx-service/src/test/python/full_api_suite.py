@@ -426,8 +426,6 @@ def dashboard_audit_misc_tests(workspace, server_id, endpoint_id):
     expect("audit: action/resource/keyword filters", call("GET", f"/audit-logs?page=1&size=10&action=CREATE&resourceType=SERVER&keyword={RUN}", "owner", workspace))
     expect("audit: viewer can view workspace audit", call("GET", "/audit-logs", "viewer", workspace),
            predicate=lambda d: isinstance(d["records"], list))
-    expect("llm: capabilities", call("GET", "/llm/capabilities", "owner", workspace),
-           predicate=lambda d: "visionSupported" in d)
     expect("scripts: languages", call("GET", "/scripts/languages", "owner", workspace), predicate=lambda d: isinstance(d, list))
     dictionary = expect("diameter: dictionary", call("GET", "/diameter/dictionary", "admin"), predicate=lambda d: len(d) > 0)
     code = 900000 + int(time.time()) % 9999

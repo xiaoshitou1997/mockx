@@ -22,7 +22,7 @@ const PERMISSION_GROUPS: { titleKey: string; perms: string[] }[] = [
   { titleKey: "Endpoints & scenes", perms: ["endpoint:page", "endpoint:page:create", "endpoint:page:update", "endpoint:page:delete", "scene:page", "scene:page:create", "scene:page:update", "scene:page:delete"] },
   { titleKey: "Templates", perms: ["template:list", "template:list:create", "template:list:instantiate", "template:list:import", "template:list:delete"] },
   { titleKey: "Conversations & AI", perms: ["conversation:list", "conversation:list:create", "conversation:list:chat", "conversation:list:rename", "conversation:list:archive", "conversation:list:restore", "conversation:list:delete", "conversation:list:manage_plan"] },
-  { titleKey: "Logs & keys", perms: ["request_log:list", "audit:list", "api_key:list", "api_key:list:create", "api_key:list:revoke", "platform:script", "platform:llm"] },
+  { titleKey: "Logs & keys", perms: ["request_log:list", "audit:list", "api_key:list", "api_key:list:create", "api_key:list:revoke", "platform:script"] },
   { titleKey: "Workspaces", perms: ["workspace:page", "workspace:page:create", "workspace:page:rename", "workspace:page:transfer", "workspace:page:delete", "workspace:page:manage_members"] },
   { titleKey: "User management", perms: ["user:list", "user:list:create", "user:list:update", "user:list:enable", "user:list:disable", "user:list:reset_password"] },
   { titleKey: "Roles & platform", perms: ["role:list", "role:list:create", "role:list:update", "role:list:delete", "platform:dashboard", "platform:dashboard:view_all", "platform:diameter_dict", "platform:diameter_dict:manage", "server:manage", "server:manage:view_all"] },
@@ -102,7 +102,6 @@ const PERMISSION_LABELS: Record<string, string> = {
   "api_key:list:create": "Manage API keys",
   "api_key:list:revoke": "Manage API keys",
   "platform:script": "View script languages",
-  "platform:llm": "View LLM capabilities",
 };
 
 export function Roles() {

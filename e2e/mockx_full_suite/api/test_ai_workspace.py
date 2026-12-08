@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""AI 工作区：LLM 能力 / 对话 CRUD / 真实 LLM 对话 / 附件上传解析（真实 MinIO）/ Agent 工具调用。
+"""AI 工作区：对话 CRUD / 真实 LLM 对话 / 附件上传解析（真实 MinIO）/ Agent 工具调用。
 
 前置：application.yml 的 LLM（agnes-2.5-flash）与 OSS（MinIO）真实可用。
 LLM 相关用例对延迟敏感（真实调用 3-30s），对模型输出不做内容断言，只断言结构。
@@ -28,13 +28,6 @@ def drop_server(api, sid):
     except Exception:
         pass
     api.req("DELETE", f"/api/servers/{sid}")
-
-
-class TestLlmCapabilities:
-    def test_capabilities_shape(self, e2e_api):
-        d = e2e_api.ok(e2e_api.req("GET", "/api/llm/capabilities"), "capabilities")
-        assert isinstance(d["input"], list) and "text" in d["input"]
-        assert d["context"] > 0
 
 
 class TestConversationCrud:
@@ -237,7 +230,7 @@ class TestAgentMockPlanKnownBugs:
             r = e2e_api.req("POST", f"/api/conversations/{c['id']}/messages",
                             json={"content": "创建端点 health GET /health 默认场景 200"}, timeout=180)
             # 无论 200/400/500 都不应影响后端存活
-            alive = e2e_api.req("GET", "/api/llm/capabilities")
+            alive = e2e_api.req("GET", "/api/workspaces")
             assert alive.status_code == 200
         finally:
             e2e_api.req("DELETE", f"/api/conversations/{c['id']}")

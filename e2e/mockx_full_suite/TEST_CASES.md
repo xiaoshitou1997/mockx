@@ -28,7 +28,7 @@
 3. **ADMIN 权限**：验证时发现 admin 无 WORKSPACE_CREATE（40300）且服务层有显式阻断（40303/40304/40305/ADMIN_ONLY_VIEW）→ 提交裁决后**已变更**：admin 兼具普通用户身份（见总览裁决③）。
 4. ⚠️ MySQL 5.7.44 vs Hibernate `Utf8mb4MySQL8Dialect`：建表与全部功能正常，未见方言问题。
 5. `AgentMode` 枚举 PLAN/BUILD；`ServerEnvironment` DEVELOPMENT/TEST/STAGING/PRODUCTION。
-6. **vision 能力声明与上游不符**：`/llm/capabilities` 报 visionSupported=true，但 agnes 上游实际拒绝 image_url 输入（litellm 500）。后端已按修复 #3 支持标准形状；切换 `SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=deepseek-v4-flash-vision-exp` 后 vision 全链路验证通过。（2026-12 起能力声明层整体移除：图片输入为模型默认能力，`/llm/capabilities` 不再返回 visionSupported/input。）
+6. **vision 能力声明与上游不符**：`/llm/capabilities` 报 visionSupported=true，但 agnes 上游实际拒绝 image_url 输入（litellm 500）。后端已按修复 #3 支持标准形状；切换 `SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=deepseek-v4-flash-vision-exp` 后 vision 全链路验证通过。（2026-12 起能力声明层整体移除：图片输入为模型默认能力，不做应用侧声明；`/llm/capabilities` 端点与 `platform:llm` 权限点随之删除，上游不支持时按上游错误暴露。）
 
 ---
 
@@ -172,7 +172,7 @@
 | TPL-03 | import / from-server / DELETE | TemplateController | P1 | ✅ |
 | TPL-04 | UI 模板筛选/分页/删除 | mockx-web Templates | P2 | ✅ scope 筛选收口（API SYSTEM/USER 过滤+互斥+非法值 400；UI 范围下拉系统/个人），`api/test_closure_partial.py` + `ui/test_templates_scope_ui.py` |
 
-## 12. AI 工作区（AI）— ConversationController + LlmController + 附件
+## 12. AI 工作区（AI）— ConversationController + 附件
 
 | ID | 场景 | 来源 | 优先级 | 状态 |
 |----|------|------|--------|------|
@@ -183,7 +183,6 @@
 | AI-05 | 附件上传 MinIO/列表/下载/解析 READY/exe ATTACHMENT_TYPE_UNDETECTABLE/20MB/**PNG vision/PDF 上传解析** | AttachmentController | P1 | ✅ |
 | AI-06 | Agent 工具调用（get_server_info/submit_mock_plan）+ run 落库 | agent-runs | P1 | ✅ run cancel 收口：BUILD 运行中取消→run CANCELLED+计划 CANCELLED 级联、非 RUNNING 取消 404（`api/test_closure_partial.py`）；「上限暂停」（AgentResult.paused）无任何触发路径=未实现特性，非缺陷 |
 | AI-07 | Mock 计划全链路：提交→DRAFT→approve→APPLIED→端点生成→validate（后置校验） | mock-plans | P0 | ✅ |
-| AI-08 | LLM capabilities 结构；上游异常反馈 400/LLM_UPSTREAM_UNAVAILABLE（429/504/401 分别对应 RATE_LIMITED/TIMEOUT/AUTH_FAILED） | GET /llm/capabilities | P2 | ✅ |
 | AI-09 | UI 发消息看回复/上传附件/对话列表搜索归档 | mockx-web Conversations | P1 | ✅（计划确认弹窗由 API 侧 AI-07 覆盖） |
 | AI-10 | **vision 请求形状**（image_url 嵌套对象）——🐛 #3 修复回归 | ChatContentPart | P1 | 🐛→✅ |
 

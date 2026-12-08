@@ -131,7 +131,6 @@ const zhCN: Record<string, string> = {
   "View audit logs": "查看审计日志",
   "Manage API keys": "管理 API 密钥",
   "View script languages": "查看脚本语言",
-  "View LLM capabilities": "查看 LLM 能力",
   "Create roles": "创建角色",
   "Delete roles": "删除角色",
   "Create templates": "创建模板",

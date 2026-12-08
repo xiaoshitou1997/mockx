@@ -78,7 +78,7 @@ class TestMultipartAndMultimodal:
             self._teardown(s, h, sv, conv)
 
     def test_vision_chat_with_image_attachment(self, e2e_api, free_port):
-        L11：图片附件 vision 对话。注意：agnes 上游不支持 image_url（litellm 500），        """L11：图片附件 vision 对话（capabilities.visionSupported=true）。
+        """L11：图片附件 vision 对话（图片输入为模型默认能力，不做应用侧声明，上游不支持时按上游错误暴露）。
         注意：agnes 上游不支持 image_url（litellm 500），需切 vision 模型
         （SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL=deepseek-v4-flash-vision-exp）。"""
         s, h, sv, conv = self._setup(e2e_api, free_port)

@@ -207,11 +207,6 @@ class TestScriptsAndLlm:
         d = e2e_api.ok(e2e_api.req("GET", "/api/scripts/languages"), "langs")
         assert d  # 至少一种脚本语言
 
-    def test_llm_capabilities_shape(self, e2e_api):
-        r = e2e_api.req("GET", "/api/llm/capabilities")
-        assert r.status_code == 200
-        assert r.json()["code"] == 100000
-
 
 class TestDiameterDictionary:
     def test_get_dictionary(self, e2e_api):

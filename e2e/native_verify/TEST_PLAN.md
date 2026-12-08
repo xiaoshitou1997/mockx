@@ -169,7 +169,6 @@
 |----|------|------|
 | MISC-01 | `/api/dashboard/me` | 200 |
 | MISC-02 | DIAMETER 字典 GET + 注册自定义 AVP | 均 200 |
-| MISC-03 | `/api/llm/capabilities` | 200，含模型与 input 声明 |
 | MISC-04 | AI 对话发一条消息 | 200（上游 429 则记 ⏭ skip） |
 
 ### 12 UI 冒烟（应用内置浏览器，非 playwright）
