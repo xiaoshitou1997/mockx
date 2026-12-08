@@ -6,7 +6,7 @@ import io.mockx.common.util.JsonUtils;
 import io.mockx.common.util.MatchUtils;
 
 import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.response.dashboard.DashboardLogItem;
+import io.mockx.service.response.dashboard.DashboardLog;
 import io.mockx.service.response.dashboard.GetDashboardResponse;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -154,9 +154,9 @@ class DashboardServiceTest {
         workspaceServer.setId(30L);
         workspaceServer.setName("Shared API");
         workspaceServer.setWorkspaceId(7L);
-        DashboardLogItem matched = requestLog(101L, 30L, RequestLogStatusEnum.MATCHED, 12L);
-        DashboardLogItem failed = requestLog(102L, 30L, RequestLogStatusEnum.ERROR, 40L);
-        DashboardLogItem deletedServerLog = requestLog(103L, 99L, RequestLogStatusEnum.ERROR, 20L);
+        DashboardLog matched = requestLog(101L, 30L, RequestLogStatusEnum.MATCHED, 12L);
+        DashboardLog failed = requestLog(102L, 30L, RequestLogStatusEnum.ERROR, 40L);
+        DashboardLog deletedServerLog = requestLog(103L, 99L, RequestLogStatusEnum.ERROR, 20L);
         deletedServerLog.setServerName("Deleted Billing");
         when(serverRepository.countByWorkspaceId(7L)).thenReturn(2L);
         when(serverRepository.countByWorkspaceIdAndStatus(7L, ServerStatusEnum.RUNNING)).thenReturn(1L);
@@ -216,8 +216,8 @@ class DashboardServiceTest {
         verifyNoInteractions(workspaceService);
     }
 
-    private DashboardLogItem requestLog(Long id, Long serverId, RequestLogStatusEnum status, Long durationMs) {
-        return new DashboardLogItem(id, serverId, null, ProtocolEnum.HTTP, status, durationMs, Instant.now());
+    private DashboardLog requestLog(Long id, Long serverId, RequestLogStatusEnum status, Long durationMs) {
+        return new DashboardLog(id, serverId, null, ProtocolEnum.HTTP, status, durationMs, Instant.now());
     }
 
     private void authenticate(Long userId, String role) {

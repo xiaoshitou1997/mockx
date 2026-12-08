@@ -1,6 +1,6 @@
 package io.mockx.service.repository;
 
-import io.mockx.service.response.dashboard.DashboardLogItem;
+import io.mockx.service.response.dashboard.DashboardLog;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.service.entity.RequestLogEntity;
 import org.springframework.data.domain.Page;
@@ -76,16 +76,16 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     @Query("select max(l.createdAt) from RequestLogEntity l where l.workspaceId = :workspaceId")
     Instant findLatestByWorkspaceId(@Param("workspaceId") Long workspaceId);
 
-    @Query("select new io.mockx.service.response.dashboard.DashboardLogItem("
+    @Query("select new io.mockx.service.response.dashboard.DashboardLog("
             + "l.id, l.serverId, l.serverName, l.protocol, l.status, l.durationMs, l.createdAt) "
             + "from RequestLogEntity l where l.createdAt >= :since order by l.createdAt desc")
-    List<DashboardLogItem> findDashboardSince(@Param("since") Instant since, Pageable pageable);
+    List<DashboardLog> findDashboardSince(@Param("since") Instant since, Pageable pageable);
 
-    @Query("select new io.mockx.service.response.dashboard.DashboardLogItem("
+    @Query("select new io.mockx.service.response.dashboard.DashboardLog("
             + "l.id, l.serverId, l.serverName, l.protocol, l.status, l.durationMs, l.createdAt) "
             + "from RequestLogEntity l where l.createdAt >= :since and l.workspaceId = :workspaceId "
             + "order by l.createdAt desc")
-    List<DashboardLogItem> findDashboardByWorkspaceId(@Param("workspaceId") Long workspaceId,
+    List<DashboardLog> findDashboardByWorkspaceId(@Param("workspaceId") Long workspaceId,
                                                       @Param("since") Instant since,
                                                       Pageable pageable);
 

@@ -5,7 +5,7 @@ import org.springframework.data.domain.Sort;
 import java.util.Optional;
 import java.util.Collections;
 import java.util.Arrays;
-import io.mockx.service.response.cache.CacheSnapshotItem;
+import io.mockx.service.response.cache.CacheSnapshotEntry;
 import io.mockx.service.store.ServerStoreRegistry;
 import io.mockx.service.cache.ServerCacheRegistry;
 import io.mockx.service.entity.EndpointEntity;
@@ -73,7 +73,7 @@ class ManagementServiceTest {
     void overviewAggregatesCacheStoreAndPanels() {
         ServerEntity s = server("[{\"title\":\"inbox\"}]");
         when(serverRepository.findById(5L)).thenReturn(Optional.of(s));
-        when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.singletonList(new CacheSnapshotItem("k", "v", 100L)));
+        when(serverCacheRegistry.snapshot(5L)).thenReturn(Collections.singletonList(new CacheSnapshotEntry("k", "v", 100L)));
         when(serverStoreRegistry.snapshotAll(5L, 100)).thenReturn(Collections.singletonMap("logs", Collections.emptyList()));
 
         GetServerManagementResponse result = service().getOverview(5L, 10);

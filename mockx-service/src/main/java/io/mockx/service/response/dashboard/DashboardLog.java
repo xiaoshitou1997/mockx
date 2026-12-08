@@ -14,7 +14,7 @@ import java.time.Instant;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class DashboardLogItem {
+public class DashboardLog {
 
     @Schema(description = "请求日志 ID")
     private Long id;

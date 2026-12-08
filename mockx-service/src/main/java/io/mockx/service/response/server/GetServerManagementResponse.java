@@ -1,6 +1,6 @@
 package io.mockx.service.response.server;
 
-import io.mockx.service.response.cache.CacheSnapshotItem;
+import io.mockx.service.response.cache.CacheSnapshotEntry;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -17,7 +17,7 @@ public class GetServerManagementResponse {
     @Schema(description = "Server 摘要信息")
     private ServerSummary server;
     @Schema(description = "该 Server 的缓存条目快照")
-    private List<CacheSnapshotItem> cache;
+    private List<CacheSnapshotEntry> cache;
     @Schema(description = "业务存储数据，键为集合名，值为该集合的文档列表")
     private Map<String, List<Map<String, Object>>> store;
     @Schema(description = "管理面板声明列表，未配置时按运行时会话生成默认面板")

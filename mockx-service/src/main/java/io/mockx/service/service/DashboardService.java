@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.dashboard.DashboardLogItem;
+import io.mockx.service.response.dashboard.DashboardLog;
 import io.mockx.service.response.dashboard.GetDashboardResponse;
 import io.mockx.service.response.dashboard.ProblemServer;
 import io.mockx.service.response.dashboard.ProtocolBreakdown;
@@ -86,7 +86,7 @@ public class DashboardService {
         Asserts.isTrue(SecurityUtils.isAdmin(), AdminErrorCodeEnum.DASHBOARD_FORBIDDEN);
         int rangeHours = normalizeRange(requestedRangeHours);
         Instant rangeStart = rangeStart(rangeHours);
-        List<DashboardLogItem> rangeLogs = requestLogRepository.findDashboardSince(rangeStart, aggregateLimit());
+        List<DashboardLog> rangeLogs = requestLogRepository.findDashboardSince(rangeStart, aggregateLimit());
         DashboardCounters counters = new DashboardCounters(userRepository.count(), serverRepository.count(),
                 serverRepository.countByStatus(ServerStatusEnum.RUNNING), endpointRepository.count(), sceneRepository.count(),
                 requestLogRepository.count(), requestLogRepository.countByStatus(RequestLogStatusEnum.MATCHED));
@@ -100,7 +100,7 @@ public class DashboardService {
         workspaceService.requireRead(workspaceId);
         int rangeHours = normalizeRange(requestedRangeHours);
         Instant rangeStart = rangeStart(rangeHours);
-        List<DashboardLogItem> rangeLogs = requestLogRepository.findDashboardByWorkspaceId(workspaceId, rangeStart, aggregateLimit());
+        List<DashboardLog> rangeLogs = requestLogRepository.findDashboardByWorkspaceId(workspaceId, rangeStart, aggregateLimit());
         DashboardCounters counters = new DashboardCounters(0, serverRepository.countByWorkspaceId(workspaceId),
                 serverRepository.countByWorkspaceIdAndStatus(workspaceId, ServerStatusEnum.RUNNING),
                 endpointRepository.countByWorkspaceId(workspaceId), sceneRepository.countByWorkspaceId(workspaceId),
@@ -159,7 +159,7 @@ public class DashboardService {
 
     private GetDashboardResponse view(DashboardCounters counters, Instant lastRequestAt,
                                    ProtocolOverview protocolOverview, int rangeHours, Instant rangeStart,
-                                   List<DashboardLogItem> rangeLogs, Map<Long, String> serverNames) {
+                                   List<DashboardLog> rangeLogs, Map<Long, String> serverNames) {
         return new GetDashboardResponse(counters.users(), counters.servers(), counters.runningServers(),
                 counters.endpoints(), counters.scenes(), counters.requests(),
                 counters.matchedRequests(), counters.requests() - counters.matchedRequests(), lastRequestAt,
@@ -168,7 +168,7 @@ public class DashboardService {
                 problemServers(rangeLogs, serverNames), recentRequests(rangeLogs, serverNames));
     }
 
-    private List<RequestTrend> trend(int rangeHours, Instant rangeStart, List<DashboardLogItem> logs) {
+    private List<RequestTrend> trend(int rangeHours, Instant rangeStart, List<DashboardLog> logs) {
         int bucketCount = rangeHours == DAY_RANGE_HOURS ? DAY_RANGE_HOURS
                 : rangeHours == MONTH_RANGE_HOURS ? 30 : 7;
         boolean hourly = rangeHours == DAY_RANGE_HOURS;
@@ -178,7 +178,7 @@ public class DashboardService {
                     : rangeStart.atZone(ZoneId.systemDefault()).plusDays(i).toInstant();
             buckets.put(bucketStart, new RequestTrend(bucketStart, 0, 0, 0));
         }
-        for (DashboardLogItem log : logs) {
+        for (DashboardLog log : logs) {
             Instant bucketStart = normalizeBucket(log.getCreatedAt(), hourly);
             RequestTrend bucket = buckets.get(bucketStart);
             if (bucket == null) {
@@ -194,12 +194,12 @@ public class DashboardService {
         return new ArrayList<>(buckets.values());
     }
 
-    private List<RequestStatusBreakdown> statusBreakdown(List<DashboardLogItem> logs) {
+    private List<RequestStatusBreakdown> statusBreakdown(List<DashboardLog> logs) {
         Map<RequestLogStatusEnum, Long> counts = new EnumMap<>(RequestLogStatusEnum.class);
         for (RequestLogStatusEnum status : RequestLogStatusEnum.values()) {
             counts.put(status, 0L);
         }
-        for (DashboardLogItem log : logs) {
+        for (DashboardLog log : logs) {
             counts.put(log.getStatus(), counts.get(log.getStatus()) + 1);
         }
         return counts.entrySet().stream()
@@ -207,9 +207,9 @@ public class DashboardService {
                 .collect(Collectors.toList());
     }
 
-    private List<ProtocolBreakdown> protocolBreakdown(List<DashboardLogItem> logs) {
+    private List<ProtocolBreakdown> protocolBreakdown(List<DashboardLog> logs) {
         Map<ProtocolEnum, Long> counts = new EnumMap<>(ProtocolEnum.class);
-        for (DashboardLogItem log : logs) {
+        for (DashboardLog log : logs) {
             counts.put(log.getProtocol(), counts.getOrDefault(log.getProtocol(), 0L) + 1);
         }
         return counts.entrySet().stream()
@@ -218,9 +218,9 @@ public class DashboardService {
                 .collect(Collectors.toList());
     }
 
-    private List<ProblemServer> problemServers(List<DashboardLogItem> logs, Map<Long, String> serverNames) {
+    private List<ProblemServer> problemServers(List<DashboardLog> logs, Map<Long, String> serverNames) {
         Map<Long, ProblemServer> problems = new HashMap<>();
-        for (DashboardLogItem log : logs) {
+        for (DashboardLog log : logs) {
             if (!serverNames.containsKey(log.getServerId())) {
                 continue;
             }
@@ -239,7 +239,7 @@ public class DashboardService {
                 .collect(Collectors.toList());
     }
 
-    private List<RecentRequest> recentRequests(List<DashboardLogItem> logs, Map<Long, String> serverNames) {
+    private List<RecentRequest> recentRequests(List<DashboardLog> logs, Map<Long, String> serverNames) {
         return logs.stream().limit(RECENT_REQUEST_LIMIT)
                 .map(log -> new RecentRequest(log.getId(), log.getServerId(),
                         serverNames.getOrDefault(log.getServerId(), log.getServerName()),

@@ -1,6 +1,6 @@
 package io.mockx.service.cache;
 
-import io.mockx.service.response.cache.CacheSnapshotItem;
+import io.mockx.service.response.cache.CacheSnapshotEntry;
 import io.mockx.common.util.JsonUtils;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
@@ -46,9 +46,9 @@ public class ServerCacheRegistry {
         clear(serverId);
     }
 
-    public List<CacheSnapshotItem> snapshot(long serverId) {
+    public List<CacheSnapshotEntry> snapshot(long serverId) {
         Set<String> keys = scanKeys(RedisServerCache.key(serverId, "*"));
-        List<CacheSnapshotItem> result = new ArrayList<>();
+        List<CacheSnapshotEntry> result = new ArrayList<>();
         String prefix = RedisServerCache.key(serverId, "");
         for (String fullKey : keys) {
             String userKey = fullKey.startsWith(prefix) ? fullKey.substring(prefix.length()) : fullKey;
@@ -57,7 +57,7 @@ public class ServerCacheRegistry {
                 continue;
             }
             Long ttl = redis.getExpire(fullKey, TimeUnit.SECONDS);
-            result.add(new CacheSnapshotItem(userKey, JsonUtils.readMap(json),
+            result.add(new CacheSnapshotEntry(userKey, JsonUtils.readMap(json),
                     ttl == null || ttl < 0 ? 0 : ttl));
         }
         return result;

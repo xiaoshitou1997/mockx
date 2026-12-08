@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class CacheSnapshotItem {
+public class CacheSnapshotEntry {
     @Schema(description = "缓存键，含 Server 级前缀")
     private String key;
     @Schema(description = "缓存值，反序列化后的任意 JSON 结构")

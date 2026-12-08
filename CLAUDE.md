@@ -17,6 +17,7 @@
 - 删除保护：被引用实体拒绝删除（如角色被用户引用）；系统内置实体（is_system）加锁
 - 单一事实源：禁止同一业务事实存在两套可变数据（历史教训：UserEntity.role 枚举 vs roles 表）
 - 有状态实体先画状态机再写代码（AgentRun RUNNING 全模式互斥是既定先例）
+- **载体命名机检**：响应载体命名/嵌套/死字段等机械判据由 `scripts/check_response_contracts.py` 强制（CI backend 首步），本地改载体后先跑该脚本再提交；判据全文见 docs/HLD.md「分页契约」载体契约句
 - **文档一致性**：接口契约、状态机、匹配/权限语义等行为变更必须同步 docs/PRD.md 与 docs/HLD.md（两份文档是实现的事实源，修订记录注明版本）
 
 ## 测试约定（详见 e2e/mockx_full_suite/README.md 与 docs/HLD.md §7）
