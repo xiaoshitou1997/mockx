@@ -37,7 +37,7 @@ def uid_of(admin_api, username):
     """轮询用户列表直到新用户可见（批量运行时创建有延迟）。"""
     import time as _t
     for _ in range(10):
-        d = admin_api.ok(admin_api.req("GET", "/api/users", params={"size": 100, "page": 1}))
+        d = admin_api.ok(admin_api.req("GET", "/api/users", params={"pageSize": 100, "pageNumber": 1}))
         recs = d.get("items") or []
         hit = next((u["id"] for u in recs if u["username"] == username), None)
         if hit:
@@ -47,7 +47,7 @@ def uid_of(admin_api, username):
             pages = (d["total"] + 199) // 200
             for pg in range(1, pages + 1):
                 dd = admin_api.ok(admin_api.req("GET", "/api/users",
-                                                params={"size": 100, "page": pg}))
+                                                params={"pageSize": 100, "pageNumber": pg}))
                 hit = next((u["id"] for u in dd.get("items") or []
                             if u["username"] == username), None)
                 if hit:
@@ -263,7 +263,7 @@ class TestRequestVerificationAndRecording:
         assert d["sceneId"]
         # 新场景已存在（scenes/page 返回分页结构）
         scs = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes/page",
-                                     params={"page": 1, "size": 10}))
+                                     params={"pageNumber": 1, "pageSize": 10}))
         names = [s["name"] for s in (scs.get("items") or [])]
         assert any(n.startswith("recorded-") for n in names)
 
@@ -287,7 +287,7 @@ class TestRequestVerificationAndRecording:
         assert st["retentionHours"] > 0
         assert st["maximumPageSize"] > 0
         lst = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
-                                     params={"page": 1, "size": 5}))
+                                     params={"pageNumber": 1, "pageSize": 5}))
         assert "items" in lst and lst["items"]
         det = e2e_api.ok(e2e_api.req("GET", f"/api/request-logs/{lst['items'][0]['id']}"))
         assert det["traceId"]

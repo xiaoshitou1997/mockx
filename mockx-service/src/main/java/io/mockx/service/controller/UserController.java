@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
-import io.mockx.service.request.user.ListUsersRequest;
+import io.mockx.service.request.user.PageUsersRequest;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 
@@ -78,7 +78,7 @@ public class UserController {
     @Operation(summary = "分页查询用户列表")
     @GetMapping
     @PreAuthorize("hasAuthority('user:list')")
-    public Result<Page<PageUserResponseItem>> page(@Valid @ModelAttribute ListUsersRequest request) {
-        return Result.success(userService.page(request.getPage(), request.getSize(), request.getStatus(), request.getKeyword()));
+    public Result<Page<PageUserResponseItem>> page(@Valid @ModelAttribute PageUsersRequest request) {
+        return Result.success(userService.page(request.safePageNumber(), request.safePageSize(), request.getStatus(), request.getKeyword()));
     }
 }

@@ -1,28 +1,11 @@
 package io.mockx.service.service;
 
-import io.mockx.common.web.PageQuery;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 
-public record RequestLogPageQuery(long serverId, Integer page, Integer size, RequestLogStatusEnum status, Long endpointId)
-        implements PageQuery {
+public record RequestLogPageQuery(long serverId, Integer pageNumber, Integer pageSize, RequestLogStatusEnum status, Long endpointId) {
 
     public RequestLogPageQuery {
-        page = page == null ? PageQuery.DEFAULT_PAGE : page;
-        size = size == null ? PageQuery.DEFAULT_SIZE : size;
-    }
-
-    @Override
-    public Integer getPage() {
-        return page;
-    }
-
-    @Override
-    public Integer getSize() {
-        return size;
-    }
-
-    @Override
-    public String getSort() {
-        return null;
+        pageNumber = pageNumber == null || pageNumber < 1 ? 1 : pageNumber;
+        pageSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
     }
 }

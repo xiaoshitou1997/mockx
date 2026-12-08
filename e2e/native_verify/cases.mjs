@@ -175,7 +175,7 @@ export const GROUPS = [
         ctx.note(`业务码=${code}`);
       } },
       { id: 'SRV-04', title: '列表 protocol 筛选可命中', fn: async (ctx) => {
-        const rows = asRows(ok(await ctx.user.raw('GET', '/api/servers?protocol=HTTP&page=1&size=50'), '列表'));
+        const rows = asRows(ok(await ctx.user.raw('GET', '/api/servers?protocol=HTTP&page=1&pageSize=50'), '列表'));
         if (!rows.some((s) => s.id === S(ctx).server.id)) throw new Error('筛选结果未包含新建 server');
       } },
       { id: 'SRV-05', title: '连接信息含协议/host/port', fn: async (ctx) => {
@@ -505,7 +505,7 @@ export const GROUPS = [
         const r = await wireUntil(ctx, 'GET', '/api/nv/bare', {}, (x) => x.status === 404, '无场景 404');
         if (!r.text.includes('No matching scene')) ctx.note(`404 文案=${r.text.slice(0, 60)}`);
         await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&status=SCENE_MISS&page=1&size=10`), 'MISS 日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&status=SCENE_MISS&page=1&pageSize=10`), 'MISS 日志'));
           return list.length > 0 ? list : null;
         }, { timeout: 90000, step: 1000, desc: 'SCENE_MISS 落库（burst 后队列排空较慢）' });
       } },
@@ -513,7 +513,7 @@ export const GROUPS = [
         const marker = 'nv' + rand(4);
         await wire('GET', S(ctx).server.port, `/api/hello2?record=${marker}`);
         const log = await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&page=1&size=20`), '日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&page=1&pageSize=20`), '日志'));
           return list.find((x) => JSON.stringify(x.requestPayload ?? {}).includes(marker)) ?? null;
         }, { timeout: 90000, step: 1000, desc: '录制源日志落库（burst 后队列排空较慢）' });
         const rec = ok(await ctx.user.raw('POST', `/api/servers/${S(ctx).server.id}/requests/${log.id}/record`), '录制');
@@ -558,7 +558,7 @@ export const GROUPS = [
     domain: 'TPL',
     cases: [
       { id: 'TPL-01', title: '系统模板列表非空（含 HTTP 行业模板）', fn: async (ctx) => {
-        const rows = asRows(ok(await ctx.user.raw('GET', '/api/templates?page=1&size=50'), '模板列表'));
+        const rows = asRows(ok(await ctx.user.raw('GET', '/api/templates?pageNumber=1&pageSize=50'), '模板列表'));
         if (rows.length === 0) throw new Error('模板列表为空');
         S(ctx).templates = rows;
         const httpOnes = rows.filter((t) => String(t.protocol).toUpperCase() === 'HTTP');
@@ -614,7 +614,7 @@ export const GROUPS = [
         ok(await owner.raw('POST', `/api/workspaces/${wsId}/members`, { username: editor.username, role: 'EDITOR' }), '邀 EDITOR');
         ok(await owner.raw('POST', `/api/workspaces/${wsId}/members`, { username: viewer.username, role: 'VIEWER' }), '邀 VIEWER');
         // 模板实例化 → 启动
-        const tpls = asRows(ok(await owner.raw('GET', '/api/templates?page=1&size=50'), '模板列表'));
+        const tpls = asRows(ok(await owner.raw('GET', '/api/templates?pageNumber=1&pageSize=50'), '模板列表'));
         const tpl = tpls.find((t) => String(t.protocol).toUpperCase() === 'HTTP');
         const inst = ok(await owner.raw('POST', `/api/templates/${tpl.id}/instantiate`, {
           workspaceId: wsId, serverName: 'NV-集成实例-' + rand(), port: await pickPort(),
@@ -641,7 +641,7 @@ export const GROUPS = [
         }, { timeout: 10000, desc: 'EDITOR 配置 wire 生效' });
         // VIEWER 只读：可见 + 不可写
         viewer.workspaceId = wsId;
-        const vRows = asRows(ok(await viewer.raw('GET', '/api/servers?page=1&size=50'), 'VIEWER 列表'));
+        const vRows = asRows(ok(await viewer.raw('GET', '/api/servers?pageNumber=1&pageSize=50'), 'VIEWER 列表'));
         if (!vRows.some((s) => s.id === sid)) throw new Error('VIEWER 看不到 workspace 的 server');
         const vCreate = await viewer.raw('POST', '/api/servers', { name: 'NV-vw-' + rand(), protocol: 'HTTP', port: await pickPort() });
         if (vCreate.status < 400) throw new Error('VIEWER 竟能创建 Server，违反 PRD F04 只读');
@@ -649,7 +649,7 @@ export const GROUPS = [
         // OWNER 移除 EDITOR → 立即失效
         const me = ok(await editor.raw('GET', '/api/auth/me'), 'editor me');
         ok(await owner.raw('DELETE', `/api/workspaces/${wsId}/members/${me.userId ?? me.id}`), '移除 EDITOR');
-        const after = await editor.raw('GET', '/api/servers?page=1&size=50');
+        const after = await editor.raw('GET', '/api/servers?pageNumber=1&pageSize=50');
         if (after.status < 400) {
           if (asRows(after.body?.data).some((s) => s.id === sid)) throw new Error('被移除的 EDITOR 仍能看到 ws 资源');
           ctx.note('移除后列表已不含 ws 资源');
@@ -724,7 +724,7 @@ export const GROUPS = [
         const plan = [{ q: 'a', n: 7 }, { q: 'b', n: 5 }, { q: 'c', n: 3 }, { q: 'd', n: 2 }]; // d 未命中 → SCENE_MISS
         await Promise.all(plan.flatMap(({ q, n }) => Array.from({ length: n }, () => wire('GET', port, `/int/ledger?q=${q}`))));
         const rows = await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${srv.id}&page=1&size=50`), '日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${srv.id}&page=1&pageSize=50`), '日志'));
           return list.length >= 17 ? list : null;
         }, { timeout: 120000, step: 2000, desc: '17 条日志全部落库（burst 排空较慢）' });
         const matched = rows.filter((x) => x.status === 'MATCHED').length;
@@ -769,7 +769,7 @@ export const GROUPS = [
         if (h2.status !== 200 || h2.json?.which !== 'second') throw new Error(`HTTP-2 异常 ${h2.status}`);
         if (!ws.upgraded) throw new Error('WS 握手失败');
         // 状态与统计
-        const rows = asRows(ok(await ctx.user.raw('GET', '/api/servers?page=1&size=50'), '列表'));
+        const rows = asRows(ok(await ctx.user.raw('GET', '/api/servers?pageNumber=1&pageSize=50'), '列表'));
         const running = rows.filter((x) => String(x.status) === 'RUNNING');
         if (running.length < 3) throw new Error(`RUNNING=${running.length}，期望 ≥3 台并存`);
         const dash = ok(await ctx.user.raw('GET', `/api/dashboard/me?workspaceId=${ctx.user.workspaceId}`), 'dashboard/me');
@@ -799,7 +799,7 @@ export const GROUPS = [
         let dead = false;
         try { const r = await wire('GET', port, '/api/hello2', { timeout: 4000 }); dead = r.status >= 500; } catch { dead = true; }
         if (!dead) throw new Error('停止后端口仍可访问');
-        const stoppedLogs = asRows(ok(await ctx.user.raw('GET', `/api/servers/${id}/requests?page=1&size=5`), '停止后日志'));
+        const stoppedLogs = asRows(ok(await ctx.user.raw('GET', `/api/servers/${id}/requests?pageNumber=1&pageSize=5`), '停止后日志'));
         const saFlag = stoppedLogs[0]?.serverAvailable;
         ctx.note(`停止后日志 serverAvailable=${saFlag}`);
         let startRes = await ctx.user.raw('POST', `/api/servers/${id}/start`);
@@ -810,7 +810,7 @@ export const GROUPS = [
           return String(d.status) === 'RUNNING' ? d : null;
         }, { timeout: 45000, desc: '重启恢复 RUNNING' });
         const back = await wireUntil(ctx, 'GET', '/api/hello2', {}, (x) => x.status === 200, '重启后服务恢复');
-        const upLogs = asRows(ok(await ctx.user.raw('GET', `/api/servers/${id}/requests?page=1&size=5`), '恢复后日志'));
+        const upLogs = asRows(ok(await ctx.user.raw('GET', `/api/servers/${id}/requests?pageNumber=1&pageSize=5`), '恢复后日志'));
         ctx.note(`恢复后最新日志 serverAvailable=${upLogs[0]?.serverAvailable}（停止时=${saFlag}）`);
       } },
       { id: 'INT-6', title: '集成·录制回放闭环：真实流量→record-all→删原场景→纯录制重放等价', fn: async (ctx) => {
@@ -835,7 +835,7 @@ export const GROUPS = [
         for (const q of ['r1', 'r2', 'r3']) await wire('GET', port, `/int/replay?q=${q}`);
         // 异步日志落库完成后才能录制（否则 record-all 读不到请求记录）
         await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${srv.id}&page=1&size=20`), '日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${srv.id}&page=1&pageSize=20`), '日志'));
           return list.length >= 3 ? list : null;
         }, { timeout: 60000, step: 1500, desc: '3 条源日志落库' });
         const rec = ok(await ctx.user.raw('POST', `/api/servers/${srv.id}/requests/record-all?maxScenes=20`), 'record-all');
@@ -888,11 +888,11 @@ export const GROUPS = [
         const mainId = S(ctx).server.id;
         const b = await provisionUser(ctx, 'nv_int_b_' + rand(), 'NV 外部用户 B');
         await b.ensureWorkspace('NV-B空间-' + rand());
-        const bRows = asRows(ok(await b.raw('GET', '/api/servers?page=1&size=50'), 'B 的列表'));
+        const bRows = asRows(ok(await b.raw('GET', '/api/servers?pageNumber=1&pageSize=50'), 'B 的列表'));
         if (bRows.some((x) => x.id === mainId)) throw new Error('B 能看到 A 的 server');
         const direct = await b.raw('GET', `/api/servers/${mainId}`);
         if (direct.status < 400) throw new Error(`B 直连 A 的 server 详情竟返回 ${direct.status}`);
-        const logs = await b.raw('GET', `/api/request-logs?serverId=${mainId}&page=1&size=10`);
+        const logs = await b.raw('GET', `/api/request-logs?serverId=${mainId}&page=1&pageSize=10`);
         const leaked = logs.status < 400 && asRows(logs.body?.data).length > 0;
         if (leaked) throw new Error('B 能查到 A 的请求日志');
         ctx.note(`B 查 A 详情 HTTP=${direct.status}；B 查 A 日志 HTTP=${logs.status} total=${logs.body?.data?.total ?? 'n/a'}（拒绝或为空均算隔离）`);
@@ -1072,7 +1072,7 @@ export const GROUPS = [
         rejected(r, 403, undefined, 'ADMIN 建 server');
       } },
       { id: 'PERM-02', title: 'ADMIN 可查看用户列表', fn: async (ctx) => {
-        const rows = asRows(ok(await ctx.admin.raw('GET', '/api/users?page=1&size=10'), '用户列表'));
+        const rows = asRows(ok(await ctx.admin.raw('GET', '/api/users?pageNumber=1&pageSize=10'), '用户列表'));
         if (rows.length === 0) throw new Error('用户列表为空');
       } },
       { id: 'PERM-03', title: 'ADMIN 建普通用户成功；建 ADMIN 角色被拒（403 守卫）', fn: async (ctx) => {
@@ -1102,7 +1102,7 @@ export const GROUPS = [
         ok(r2, '启用后登录');
       } },
       { id: 'PERM-05', title: '普通用户访问用户管理被拒', fn: async (ctx) => {
-        const r = await ctx.user.raw('GET', '/api/users?page=1&size=10');
+        const r = await ctx.user.raw('GET', '/api/users?pageNumber=1&pageSize=10');
         rejected(r, 403, undefined, 'USER 查用户列表');
       } },
     ],
@@ -1115,7 +1115,7 @@ export const GROUPS = [
       { id: 'LOG-01', title: 'wire 请求产生 MATCHED 日志（含 TraceId/耗时）', fn: async (ctx) => {
         await wire('GET', S(ctx).server.port, '/api/hello2');
         const hit = await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&page=1&size=50`), '请求日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&page=1&pageSize=50`), '请求日志'));
           return list.find((x) => x.status === 'MATCHED') ?? null;
         }, { timeout: 10000, desc: 'MATCHED 日志落库（异步）' });
         if (!hit.traceId || hit.durationMs === undefined || hit.durationMs === null) {
@@ -1124,7 +1124,7 @@ export const GROUPS = [
       } },
       { id: 'LOG-02', title: 'ENDPOINT_MISS 日志存在', fn: async (ctx) => {
         const rows = await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&status=ENDPOINT_MISS&page=1&size=20`), 'MISS 日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&status=ENDPOINT_MISS&page=1&pageSize=20`), 'MISS 日志'));
           return list.length > 0 ? list : null;
         }, { timeout: 10000, desc: 'ENDPOINT_MISS 落库' });
         ctx.note(`MISS 记录 ${rows.length} 条`);
@@ -1133,7 +1133,7 @@ export const GROUPS = [
         const secret = 'SUPERSECRET-' + rand();
         await wire('POST', S(ctx).server.port, '/api/hello2', { body: { password: secret, username: 'u' } });
         const rows = await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&page=1&size=50`), '日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', `/api/request-logs?serverId=${S(ctx).server.id}&page=1&pageSize=50`), '日志'));
           return list.some((x) => JSON.stringify(x.requestPayload ?? {}).includes('/api/hello2') && x.requestPayload?.body) ? list : null;
         }, { timeout: 90000, step: 1000, desc: '带密码请求的日志落库' });
         const dump = JSON.stringify(rows.map((x) => ({ q: x.requestPayload, p: x.responsePayload })));
@@ -1142,7 +1142,7 @@ export const GROUPS = [
       } },
       { id: 'AUD-01', title: '配置变更产生审计日志', fn: async (ctx) => {
         const rows = await until(async () => {
-          const list = asRows(ok(await ctx.user.raw('GET', '/api/audit-logs?page=1&size=30'), '审计日志'));
+          const list = asRows(ok(await ctx.user.raw('GET', '/api/audit-logs?pageNumber=1&pageSize=30'), '审计日志'));
           return list.length > 0 ? list : null;
         }, { timeout: 10000, desc: '审计日志非空' });
         const sample = rows[0];
@@ -1167,7 +1167,7 @@ export const GROUPS = [
       } },
       { id: 'KEY-02', title: 'X-API-Key 调开放 API 等效本人', fn: async (ctx) => {
         const plain = (await ctx.user.raw('POST', '/api/api-keys', { name: 'NV-key2-' + rand() })).body?.data?.key;
-        const r = await new Api().raw('GET', '/api/servers?page=1&size=10', undefined, {
+        const r = await new Api().raw('GET', '/api/servers?pageNumber=1&pageSize=10', undefined, {
           noAuth: true, noWorkspace: true,
           headers: { 'X-API-Key': plain, 'X-Workspace-Id': String(ctx.user.workspaceId) },
         });
@@ -1182,7 +1182,7 @@ export const GROUPS = [
         const list = asRows(ok(await ctx.user.raw('GET', '/api/api-keys'), 'key 列表'));
         const kept = list.find((k) => k.id === d.id);
         if (kept && kept.active === true) throw new Error('吊销后仍 active=true');
-        const r = await new Api().raw('GET', '/api/servers?page=1&size=10', undefined, { noAuth: true, noWorkspace: true, headers: { 'X-API-Key': plain } });
+        const r = await new Api().raw('GET', '/api/servers?pageNumber=1&pageSize=10', undefined, { noAuth: true, noWorkspace: true, headers: { 'X-API-Key': plain } });
         rejected(r, 401, undefined, '吊销后调用');
         ctx.note(kept ? `吊销记录保留 active=${kept.active}` : '吊销记录已不在列表');
       } },

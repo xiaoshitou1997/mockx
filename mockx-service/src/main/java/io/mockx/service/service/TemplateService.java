@@ -107,8 +107,8 @@ public class TemplateService {
 
     @Transactional(readOnly = true)
     public Page<PageTemplateResponseItem> page(TemplatePageQuery query) {
-        long normalizedPage = Math.max(1, query.getPage());
-        long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.getSize()));
+        long normalizedPage = Math.max(1, query.pageNumber());
+        long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize()));
         Pageable pageable = PageRequest.of((int) (normalizedPage - 1), (int) normalizedSize,
                 Sort.by(Sort.Order.asc("category"), Sort.Order.asc("name"), Sort.Order.asc("id")));
         ProtocolEnum protocolFilter = query.protocol();

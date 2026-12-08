@@ -43,7 +43,6 @@ import io.mockx.service.security.SecurityUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,8 +73,6 @@ import io.mockx.service.service.WorkspaceService;
 public class ServerService {
 
     private static final Set<String> SORTABLE_COLUMNS = Set.of("name", "protocol", "status");
-
-    private static final String DEFAULT_SORT_COLUMN = "created_at";
 
     private static final int DEFAULT_PORT = 8080;
 
@@ -344,11 +341,9 @@ public class ServerService {
         } else {
             Asserts.isTrue(SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         }
-        String sortColumn = SORTABLE_COLUMNS.contains(query.getSort()) ? query.getSort() : DEFAULT_SORT_COLUMN;
-        Sort.Direction sortDirection = "asc".equalsIgnoreCase(query.direction()) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        Pageable pageable = PageUtils.of(query.getPage(), query.getSize(),
-                JpaSort.unsafe(sortDirection, "s.\"" + sortColumn + "\"")
-                        .and(JpaSort.unsafe(Sort.Direction.ASC, "s.\"id\"")));
+        // 排序退役：后端定序固定 id desc（java-guide「列表机制分层各归其位」）
+        Pageable pageable = PageUtils.of(query.pageNumber(), query.pageSize(),
+                Sort.by(Sort.Direction.DESC, "id"));
         ServerStatusEnum serverStatus = query.status();
         ProtocolEnum serverProtocol = query.protocol();
         ServerEnvironmentEnum serverEnvironment = query.environment();

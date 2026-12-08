@@ -6,7 +6,7 @@ import io.mockx.service.config.RequestLogProperties;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.common.util.PageUtils;
 import io.mockx.common.web.Page;
-import io.mockx.service.request.requestlog.ListRequestLogsRequest;
+import io.mockx.service.request.requestlog.PageRequestLogsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
 import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
 import io.mockx.service.entity.EndpointEntity;
@@ -91,7 +91,7 @@ public class RequestLogService implements RequestLogSink {
         if (serverService != null) {
             serverService.getOrThrow(query.serverId());
         }
-        PageRequest pageable = PageUtils.of(query.getPage(), query.getSize(),
+        PageRequest pageable = PageUtils.of(query.pageNumber(), query.pageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         var result = query.endpointId() != null
                 ? requestLogRepository.findByServerIdAndEndpointIdOrderByCreatedAtDesc(query.serverId(), query.endpointId(), pageable)
@@ -104,9 +104,9 @@ public class RequestLogService implements RequestLogSink {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageRequestLogResponseItem> page(Long workspaceId, ListRequestLogsRequest query) {
+    public Page<PageRequestLogResponseItem> page(Long workspaceId, PageRequestLogsRequest query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
-        PageRequest pageable = PageUtils.of(query.getPage(), query.getSize(),
+        PageRequest pageable = PageUtils.of(query.safePageNumber(), query.safePageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         Specification<RequestLogEntity> specification = (root, criteriaQuery, builder) -> {
             List<Predicate> predicates = new ArrayList<>();

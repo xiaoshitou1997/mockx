@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
-import io.mockx.service.request.endpoint.ListEndpointsRequest;
+import io.mockx.service.request.endpoint.PageEndpointsRequest;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import io.swagger.v3.oas.annotations.Operation;
 
@@ -48,8 +48,8 @@ public class EndpointController {
     @GetMapping("/api/servers/{serverId}/endpoints/page")
     @PreAuthorize("hasAuthority('endpoint:page')")
     public Result<Page<PageEndpointResponseItem>> page(@PathVariable Long serverId,
-                                                      @Valid @ModelAttribute ListEndpointsRequest request) {
-        return Result.success(endpointService.pageByServer(serverId, request.getPage(), request.getSize()));
+                                                      @Valid @ModelAttribute PageEndpointsRequest request) {
+        return Result.success(endpointService.pageByServer(serverId, request.safePageNumber(), request.safePageSize()));
     }
 
     @Operation(summary = "查询 Endpoint 详情")

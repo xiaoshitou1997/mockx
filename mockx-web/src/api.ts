@@ -130,7 +130,7 @@ export const dictApi = {
 // 具名字段容器（languages/definitions/permissions/template 等，载体以业务语义命名字段）仍按字段解包
 const pick = <T>(field: string) => (data: unknown) => ((data as Record<string, T> | null)?.[field] ?? null) as T
 export const serverApi = {
-  page: (params: unknown) => http.get('/servers', { params }) as Promise<Page<Server>>,
+  page: <T extends { page: number; size: number }>(params: T) => http.get('/servers', { params: { pageNumber: params.page, pageSize: params.size, ...params } }) as Promise<Page<Server>>,
   get: (id: number) => http.get(`/servers/${id}`) as Promise<Server>,
   create: (body: unknown) => http.post('/servers', body) as Promise<{ id: number }>,
   update: (id: number, body: unknown) => http.put(`/servers/${id}`, body) as Promise<void>,
@@ -147,10 +147,10 @@ export const serverApi = {
   recordAll: (id: number, maxScenes = 50) => http.post(`/servers/${id}/requests/record-all`, undefined, { params: { maxScenes } }) as Promise<{ created: number }>,
 }
 export const auditApi = {
-  page: (params: unknown) => http.get('/audit-logs', { params }) as Promise<Page<AuditLog>>,
+  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/audit-logs', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<AuditLog>>,
 }
 export const requestLogApi = {
-  page: (params: unknown) => http.get('/request-logs', { params }) as Promise<Page<RequestLog>>,
+  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/request-logs', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<RequestLog>>,
   get: (id: number) => http.get(`/request-logs/${id}`) as Promise<RequestLog>,
   settings: () => http.get('/request-logs/settings') as Promise<{ retentionHours: number; maximumPageSize: number }>,
   record: (serverId: number, logId: number) => http.post(`/servers/${serverId}/requests/${logId}/record`) as Promise<RecordedStub>,
@@ -159,11 +159,11 @@ export const dashboardApi = {
   admin: (rangeHours: number) => http.get('/dashboard/admin', { params: { rangeHours } }) as Promise<DashboardResponse>,
   mine: (rangeHours: number) => http.get('/dashboard/me', { params: { rangeHours } }) as Promise<DashboardResponse>,
 }
-export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, params: unknown) => http.get(`/servers/${serverId}/endpoints/page`, { params }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardResponse>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/endpoints/${id}`) }
-export const sceneApi = { page: (endpointId: number, params: unknown) => http.get(`/endpoints/${endpointId}/scenes/page`, { params }) as Promise<Page<Scene>>, get: (id: number) => http.get(`/scenes/${id}`) as Promise<Scene>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/scenes/${id}`) }
-export const userApi = { page: (params: unknown) => http.get('/users', { params }) as Promise<Page<UserRow>>, create: (body: unknown) => http.post('/users', body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/users/${id}`, body) as Promise<void>, resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`) as Promise<void>, disable: (id: number) => http.post(`/users/${id}/disable`) as Promise<void> }
+export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, { page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get(`/servers/${serverId}/endpoints/page`, { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardResponse>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/endpoints/${id}`) }
+export const sceneApi = { page: (endpointId: number, { page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get(`/endpoints/${endpointId}/scenes/page`, { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<Scene>>, get: (id: number) => http.get(`/scenes/${id}`) as Promise<Scene>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/scenes/${id}`) }
+export const userApi = { page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/users', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<UserRow>>, create: (body: unknown) => http.post('/users', body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/users/${id}`, body) as Promise<void>, resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`) as Promise<void>, disable: (id: number) => http.post(`/users/${id}/disable`) as Promise<void> }
 export const apiKeyApi = {
-  page: (params: unknown) => http.get('/api-keys/page', { params }) as Promise<Page<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
+  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/api-keys/page', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
   create: (name: string) => http.post('/api-keys', { name }) as Promise<{ id: number; name: string; key: string; message: string }>,
   revoke: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
 }
@@ -195,7 +195,7 @@ export const diameterApi = {
   dictionary: () => http.get('/diameter/dictionary').then(pick<Array<Record<string, unknown>>>('definitions')) as Promise<Array<Record<string, unknown>>>,
 }
 export const conversationApi = {
-  page: (params: unknown) => http.get('/conversations/page', { params }) as Promise<Page<UserConversation>>,
+  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/conversations/page', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<UserConversation>>,
   get: (id: number) => http.get(`/conversations/${id}`) as Promise<UserConversation>,
   rename: (id: number, title: string) => http.put(`/conversations/${id}`, { title }) as Promise<void>,
   archive: (id: number) => http.post(`/conversations/${id}/archive`) as Promise<void>,
@@ -203,7 +203,7 @@ export const conversationApi = {
   remove: (id: number) => http.delete(`/conversations/${id}`),
   createServerConversation: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/conversations`, body) as Promise<{ id: number }>,
   createEndpointConversation: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/conversations`, body) as Promise<{ id: number }>,
-  messages: (id: number, params: unknown) => http.get(`/conversations/${id}/messages/page`, { params }) as Promise<Page<MessageRow>>,
+  messages: (id: number, page: number, size: number) => http.get(`/conversations/${id}/messages/page`, { params: { pageNumber: page, pageSize: size } }) as Promise<Page<MessageRow>>,
   latestAgentRun: (id: number) => http.get(`/conversations/${id}/agent-runs/latest`) as Promise<AgentRun | null>,
   latestMockPlan: (id: number) => http.get(`/conversations/${id}/mock-plans/latest`) as Promise<MockPlan | null>,
   // 执行会同步启动 BUILD agent（多轮 LLM 工具循环，1-3 分钟），必须放宽 15s 全局超时
@@ -265,8 +265,7 @@ export const roleApi = {
   remove: (id: number) => http.delete(`/roles/${id}`) as Promise<void>,
 }
 export const templateApi = {
-  page: (params: { page: number; size: number; keyword?: string; protocol?: string; category?: string; scope?: string }) =>
-    http.get('/templates', { params }) as Promise<Page<TemplateSummary>>,
+  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/templates', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<TemplateSummary>>,
   detail: (id: number) => http.get(`/templates/${id}`) as Promise<TemplateDetail>,
   export: (id: number) => http.get(`/templates/${id}/export`).then(pick<Record<string, unknown>>('template')) as Promise<Record<string, unknown>>,
   instantiate: (id: number, body: { workspaceId: number; serverName?: string; port?: number }) =>

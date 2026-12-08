@@ -138,7 +138,7 @@ def create_scene(actor, workspace, endpoint_id, name, condition=None, priority=0
 def wait_logs(actor, workspace, server_id, minimum=1):
     deadline = time.time() + 8
     while time.time() < deadline:
-        response = call("GET", f"/servers/{server_id}/requests?page=1&size=100", actor, workspace)
+        response = call("GET", f"/servers/{server_id}/requests?pageNumber=1&pageSize=100", actor, workspace)
         data = body(response).get("data") or {}
         if response.status_code == 200 and len(data.get("records", [])) >= minimum:
             return data["records"]
@@ -164,7 +164,7 @@ def auth_tests(owner_name):
 def user_and_role_tests(owner_name):
     section("Users And Roles")
     expect("users: non-admin list denied", call("GET", "/users", "owner"), 403, 40300)
-    users = expect("users: admin list filters", call("GET", "/users?page=1&size=5&status=ENABLED", "admin"),
+    users = expect("users: admin list filters", call("GET", "/users?pageNumber=1&pageSize=5&status=ENABLED", "admin"),
                    predicate=lambda d: d["page"] == 1 and len(d["records"]) <= 5)
     username = f"managed-{RUN}"
     managed = expect("users: admin create", call("POST", "/users", "admin", json={
@@ -279,9 +279,9 @@ def server_endpoint_scene_tests(workspace):
     expect("servers: connection", call("GET", f"/servers/{sid}/connection", "owner", workspace))
     expect("servers: health stopped", call("GET", f"/servers/{sid}/health", "owner", workspace))
     expect("servers: management", call("GET", f"/servers/{sid}/management?logLimit=3", "owner", workspace))
-    expect("servers: filtered page", call("GET", f"/servers?page=1&size=5&protocol=HTTP&status=STOPPED&environment=DEVELOPMENT&tag={RUN}&keyword={RUN}&sort=name&direction=asc", "owner", workspace),
+    expect("servers: filtered page", call("GET", f"/servers?pageNumber=1&pageSize=5&protocol=HTTP&status=STOPPED&environment=DEVELOPMENT&tag={RUN}&keyword={RUN}&sort=name&direction=asc", "owner", workspace),
            predicate=lambda d: any(x["id"] == sid for x in d["records"]))
-    expect("servers: viewer list", call("GET", "/servers?page=1&size=5", "viewer", workspace))
+    expect("servers: viewer list", call("GET", "/servers?pageNumber=1&pageSize=5", "viewer", workspace))
     expect("servers: viewer create denied", call("POST", "/servers", "viewer", workspace, json={
         "name": RUN + "-viewer", "protocol": "HTTP", "port": free_port()
     }), 403, 40300)
@@ -299,7 +299,7 @@ def server_endpoint_scene_tests(workspace):
     eid = endpoint["id"]
     expect("endpoints: list", call("GET", f"/servers/{sid}/endpoints", "owner", workspace),
            predicate=lambda d: any(x["id"] == eid for x in d))
-    expect("endpoints: page", call("GET", f"/servers/{sid}/endpoints/page?page=1&size=1", "owner", workspace),
+    expect("endpoints: page", call("GET", f"/servers/{sid}/endpoints/page?pageNumber=1&pageSize=1", "owner", workspace),
            predicate=lambda d: d["total"] >= 1)
     expect("endpoints: get", call("GET", f"/endpoints/{eid}", "owner", workspace), predicate=lambda d: d["id"] == eid)
     expect("endpoints: update", call("PUT", f"/endpoints/{eid}", "owner", workspace, json={
@@ -325,7 +325,7 @@ def server_endpoint_scene_tests(workspace):
         scid = scene["id"]
         expect("scenes: list", call("GET", f"/endpoints/{eid}/scenes", "owner", workspace),
                predicate=lambda d: any(x["id"] == scid for x in d))
-        expect("scenes: page", call("GET", f"/endpoints/{eid}/scenes/page?page=1&size=1", "owner", workspace),
+        expect("scenes: page", call("GET", f"/endpoints/{eid}/scenes/page?pageNumber=1&pageSize=1", "owner", workspace),
                predicate=lambda d: d["total"] >= 1)
         expect("scenes: get", call("GET", f"/scenes/{scid}", "owner", workspace), predicate=lambda d: d["priority"] == 10)
         expect("scenes: update priority", call("PUT", f"/scenes/{scid}", "owner", workspace, json={
@@ -372,10 +372,10 @@ def lifecycle_logs_and_imports(workspace, server, endpoint):
     except requests.RequestException as exc:
         result("FAIL", "servers: real mock request", str(exc))
     logs = wait_logs("owner", workspace, sid, 3)
-    expect("server logs: page and status filter", call("GET", f"/servers/{sid}/requests?page=1&size=20&status=ENDPOINT_MISS", "owner", workspace),
+    expect("server logs: page and status filter", call("GET", f"/servers/{sid}/requests?pageNumber=1&pageSize=20&status=ENDPOINT_MISS", "owner", workspace),
            predicate=lambda d: d["total"] >= 2)
-    expect("request logs: global all filters", call("GET", f"/request-logs?page=1&size=20&serverId={sid}&endpointId={eid}&protocol=HTTP&status=MATCHED&keyword={RUN}", "owner", workspace))
-    expect("request logs: date/trace filters empty", call("GET", "/request-logs?page=1&size=5&traceId=does-not-exist&from=2020-01-01T00:00:00&to=2030-01-01T00:00:00", "owner", workspace),
+    expect("request logs: global all filters", call("GET", f"/request-logs?pageNumber=1&pageSize=20&serverId={sid}&endpointId={eid}&protocol=HTTP&status=MATCHED&keyword={RUN}", "owner", workspace))
+    expect("request logs: date/trace filters empty", call("GET", "/request-logs?pageNumber=1&pageSize=5&traceId=does-not-exist&from=2020-01-01T00:00:00&to=2030-01-01T00:00:00", "owner", workspace),
            predicate=lambda d: d["total"] == 0)
     expect("request logs: settings", call("GET", "/request-logs/settings", "owner", workspace))
     matched = next((x for x in logs if x.get("status") == "MATCHED"), None)
@@ -421,8 +421,8 @@ def dashboard_audit_misc_tests(workspace, server_id, endpoint_id):
     expect("dashboard: admin", call("GET", "/dashboard/admin?rangeHours=24", "admin"))
     expect("dashboard: server", call("GET", f"/servers/{server_id}/dashboard", "owner", workspace))
     expect("dashboard: endpoint", call("GET", f"/endpoints/{endpoint_id}/dashboard", "owner", workspace))
-    expect("audit: page", call("GET", "/audit-logs?page=1&size=10", "owner", workspace))
-    expect("audit: action/resource/keyword filters", call("GET", f"/audit-logs?page=1&size=10&action=CREATE&resourceType=SERVER&keyword={RUN}", "owner", workspace))
+    expect("audit: page", call("GET", "/audit-logs?pageNumber=1&pageSize=10", "owner", workspace))
+    expect("audit: action/resource/keyword filters", call("GET", f"/audit-logs?pageNumber=1&pageSize=10&action=CREATE&resourceType=SERVER&keyword={RUN}", "owner", workspace))
     expect("audit: viewer can view workspace audit", call("GET", "/audit-logs", "viewer", workspace),
            predicate=lambda d: isinstance(d["records"], list))
     expect("scripts: languages", call("GET", "/scripts/languages", "owner", workspace), predicate=lambda d: isinstance(d, list))
@@ -445,7 +445,7 @@ def template_tests(workspace, server_id):
         return
     tid = created.get("serverId") or created.get("id")
     owned_templates.append(("owner", workspace, tid))
-    expect("templates: filtered list", call("GET", f"/templates?page=1&size=5&keyword={RUN}&protocol=HTTP&category=acceptance&scope=USER", "owner", workspace),
+    expect("templates: filtered list", call("GET", f"/templates?pageNumber=1&pageSize=5&keyword={RUN}&protocol=HTTP&category=acceptance&scope=USER", "owner", workspace),
            predicate=lambda d: any(x["id"] == tid for x in d["records"]))
     expect("templates: detail", call("GET", f"/templates/{tid}", "owner", workspace), predicate=lambda d: d["id"] == tid)
     exported_response = call("GET", f"/templates/{tid}/export", "owner", workspace)
@@ -488,10 +488,10 @@ def attachment_conversation_tests(workspace, server_id, endpoint_id):
             owned_conversations.append(("owner", workspace, data["id"]))
     expect("conversations: user list", call("GET", "/conversations", "owner", workspace),
            predicate=lambda d: conversation is not None and any(x["id"] == conversation["id"] for x in d))
-    expect("conversations: user page filters", call("GET", f"/conversations/page?page=1&size=5&keyword={RUN}&status=ACTIVE", "owner", workspace),
+    expect("conversations: user page filters", call("GET", f"/conversations/page?pageNumber=1&pageSize=5&keyword={RUN}&status=ACTIVE", "owner", workspace),
            predicate=lambda d: d["total"] >= 1)
     expect("conversations: server list", call("GET", f"/servers/{server_id}/conversations", "owner", workspace))
-    expect("conversations: server page", call("GET", f"/servers/{server_id}/conversations/page?page=1&size=5", "owner", workspace))
+    expect("conversations: server page", call("GET", f"/servers/{server_id}/conversations/page?pageNumber=1&pageSize=5", "owner", workspace))
     if conversation:
         cid = conversation["id"]
         expect("conversations: get", call("GET", f"/conversations/{cid}", "owner", workspace))

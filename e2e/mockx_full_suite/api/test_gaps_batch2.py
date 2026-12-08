@@ -80,13 +80,13 @@ class TestListEdges:
         drop_server(e2e_api, sv["id"])
 
     def test_pagination_size_1(self, e2e_api):
-        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"page": 1, "size": 1}))
+        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"pageNumber": 1, "pageSize": 1}))
         assert len(d["items"]) <= 1
 
     def test_pagination_page_below_one_rejected(self, e2e_api):
         # 列表载体以约束注解声明分页下界（page>=1）：越界入参在入口即被拒，
         # 返回 400 COMMON_PARAM_INVALID + 字段级明细，不再静默钳制
-        r = e2e_api.req("GET", "/api/servers", params={"page": 0, "size": 5})
+        r = e2e_api.req("GET", "/api/servers", params={"pageNumber": 0, "pageSize": 5})
         assert r.status_code == 400
         assert r.json().get("code") == 100002
 
@@ -98,7 +98,7 @@ class TestListEdges:
         assert r.json().get("code") == 100002
 
     def test_non_numeric_page_rejected(self, e2e_api):
-        r = e2e_api.req("GET", "/api/servers", params={"page": "abc"})
+        r = e2e_api.req("GET", "/api/servers", params={"pageNumber": "abc"})
         assert r.status_code == 400
         assert r.json()["code"] == 100002
 

@@ -1,29 +1,13 @@
 package io.mockx.service.service;
 
-import io.mockx.common.web.PageQuery;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.TemplateScopeEnum;
 
-public record TemplatePageQuery(Integer page, Integer size, String keyword, ProtocolEnum protocol, String category,
-                                TemplateScopeEnum scope) implements PageQuery {
+public record TemplatePageQuery(Integer pageNumber, Integer pageSize, String keyword, ProtocolEnum protocol, String category,
+                                TemplateScopeEnum scope) {
 
     public TemplatePageQuery {
-        page = page == null ? PageQuery.DEFAULT_PAGE : page;
-        size = size == null ? PageQuery.DEFAULT_SIZE : size;
-    }
-
-    @Override
-    public Integer getPage() {
-        return page;
-    }
-
-    @Override
-    public Integer getSize() {
-        return size;
-    }
-
-    @Override
-    public String getSort() {
-        return null;
+        pageNumber = pageNumber == null || pageNumber < 1 ? 1 : pageNumber;
+        pageSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
     }
 }

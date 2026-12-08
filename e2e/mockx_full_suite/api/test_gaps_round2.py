@@ -136,7 +136,7 @@ class TestMalformedInputSweep:
             assert r.status_code == 400, f"bad payload {bad} -> {r.status_code}"
 
     def test_boundary_pagination(self, e2e_api):
-        for q in ["page=0&size=1", "page=0&size=1000", "page=-1", "page=abc", "size=0"]:
+        for q in ["page=0&pageSize=1", "page=0&pageSize=1000", "page=-1", "page=abc", "size=0"]:
             r = e2e_api.req("GET", f"/api/servers?{q}")
             assert r.status_code < 500, f"query {q} -> {r.status_code} {r.text[:120]}"
 

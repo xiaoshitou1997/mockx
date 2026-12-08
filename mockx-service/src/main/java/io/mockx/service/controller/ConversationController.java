@@ -9,11 +9,11 @@ import io.mockx.service.response.llm.CreateConversationResponse;
 import io.mockx.service.response.llm.ExecuteMockPlanResponse;
 import io.mockx.service.response.llm.GetUserConversationResponse;
 import io.mockx.service.response.llm.PageConversationResponseItem;
-import io.mockx.service.request.llm.ListServerConversationsRequest;
+import io.mockx.service.request.llm.PageServerConversationsRequest;
 import io.mockx.service.request.llm.CreateConversationRequest;
 import io.mockx.service.response.llm.GetAgentRunResponse;
 import io.mockx.service.response.llm.GetMockPlanResponse;
-import io.mockx.service.request.llm.ListUserConversationsRequest;
+import io.mockx.service.request.llm.PageUserConversationsRequest;
 import io.mockx.service.response.llm.PageUserConversationResponseItem;
 import io.mockx.service.request.llm.UpdateConversationRequest;
 import io.mockx.service.enums.AgentModeEnum;
@@ -67,8 +67,8 @@ public class ConversationController {
     @GetMapping("/api/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
     public Result<Page<PageUserConversationResponseItem>> pageUserConversations(
-            @Valid @ModelAttribute ListUserConversationsRequest request) {
-        return Result.success(conversationService.pageUserConversations(request.getPage(), request.getSize(), request.getKeyword(), request.getStatus()));
+            @Valid @ModelAttribute PageUserConversationsRequest request) {
+        return Result.success(conversationService.pageUserConversations(request.safePageNumber(), request.safePageSize(), request.getKeyword(), request.getStatus()));
     }
 
     @Operation(summary = "查询单个对话详情")
@@ -115,8 +115,8 @@ public class ConversationController {
     @GetMapping("/api/servers/{serverId}/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
     public Result<Page<PageConversationResponseItem>> pageConversations(@PathVariable Long serverId,
-                                                       @Valid @ModelAttribute ListServerConversationsRequest request) {
-        return Result.success(conversationService.pageConversations(serverId, request.getPage(), request.getSize()));
+                                                       @Valid @ModelAttribute PageServerConversationsRequest request) {
+        return Result.success(conversationService.pageConversations(serverId, request.safePageNumber(), request.safePageSize()));
     }
 
     @Operation(summary = "分页查询对话的消息列表（按 id 倒序，第 0 页为最新）")

@@ -48,17 +48,17 @@ class TestConversationCrud:
         e2e_api.ok(e2e_api.req("POST", f"/api/conversations/{cid}/restore"))
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}"))["status"] == "ACTIVE"
         # 列表与分页
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 200}))["items"]
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"pageNumber": 1, "pageSize": 200}))["items"]
         assert any(x["id"] == cid for x in lst)
-        pg = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 5}))
+        pg = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"pageNumber": 1, "pageSize": 5}))
         assert "items" in pg and "total" in pg
         # 空消息列表 / 无 agent-run / 无 mock-plan
-        assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/messages/page", params={"page": 1, "size": 50}))["items"] == []
+        assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/messages/page", params={"pageNumber": 1, "pageSize": 50}))["items"] == []
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/agent-runs/latest")) is None
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/mock-plans/latest")) is None
         # 删除
         e2e_api.ok(e2e_api.req("DELETE", f"/api/conversations/{cid}"))
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 200}))["items"]
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"pageNumber": 1, "pageSize": 200}))["items"]
         assert not any(x["id"] == cid for x in lst)
         drop_server(e2e_api, sid)
 
@@ -99,7 +99,7 @@ class TestRealLlmChat:
         run = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{c['id']}/agent-runs/latest"))
         assert run is not None and isinstance(run.get("operations") or [], list)
         # 消息历史可查（user + assistant）
-        msgs = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{c['id']}/messages/page", params={"page": 1, "size": 50}))["items"]
+        msgs = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{c['id']}/messages/page", params={"pageNumber": 1, "pageSize": 50}))["items"]
         roles = [m["role"] for m in msgs]
         assert "user" in roles and "assistant" in roles
         e2e_api.ok(e2e_api.req("DELETE", f"/api/conversations/{c['id']}"))

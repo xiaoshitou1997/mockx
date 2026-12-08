@@ -382,7 +382,7 @@ export function ConversationDetail() {
   const load = () => {
     setLoadFailed(false);
     notify(
-      Promise.all([conversationApi.get(id), conversationApi.messages(id, { page: 1, size: MSG_PAGE_SIZE }), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedConversation, loadedMessages, loadedRun, loadedPlan]) => {
+      Promise.all([conversationApi.get(id), conversationApi.messages(id, 1, MSG_PAGE_SIZE), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedConversation, loadedMessages, loadedRun, loadedPlan]) => {
         setConversation(loadedConversation);
         setMessages([...loadedMessages.items].reverse());
         setMsgTotal(loadedMessages.total);
@@ -399,7 +399,7 @@ export function ConversationDetail() {
   const reloadMessages = () => {
     const want = Math.max(messages.length, MSG_PAGE_SIZE);
     const pages = Math.ceil(want / 100);
-    return Promise.all(Array.from({ length: pages }, (_, i) => conversationApi.messages(id, { page: i + 1, size: 100 })))
+    return Promise.all(Array.from({ length: pages }, (_, i) => conversationApi.messages(id, i + 1, 100)))
       .then((pagesData) => {
         setMsgTotal(pagesData[0]?.total ?? 0);
         setMessages([...pagesData.flatMap((d) => d.items)].reverse());
@@ -409,7 +409,7 @@ export function ConversationDetail() {
   const loadOlder = () => {
     if (loadingMore) return;
     setLoadingMore(true);
-    notify(conversationApi.messages(id, { page: msgPage + 1, size: MSG_PAGE_SIZE }).then((d) => {
+    notify(conversationApi.messages(id, msgPage + 1, MSG_PAGE_SIZE).then((d) => {
       setMessages((current) => [...[...d.items].reverse(), ...current]);
       setMsgPage((p) => p + 1);
       setMsgTotal(d.total);

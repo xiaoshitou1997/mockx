@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
-import io.mockx.service.request.scene.ListScenesRequest;
+import io.mockx.service.request.scene.PageScenesRequest;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import io.swagger.v3.oas.annotations.Operation;
 
@@ -48,8 +48,8 @@ public class SceneController {
     @GetMapping("/api/endpoints/{endpointId}/scenes/page")
     @PreAuthorize("hasAuthority('scene:page')")
     public Result<Page<PageSceneResponseItem>> page(@PathVariable Long endpointId,
-                                                   @Valid @ModelAttribute ListScenesRequest request) {
-        return Result.success(sceneService.pageByEndpoint(endpointId, request.getPage(), request.getSize()));
+                                                   @Valid @ModelAttribute PageScenesRequest request) {
+        return Result.success(sceneService.pageByEndpoint(endpointId, request.safePageNumber(), request.safePageSize()));
     }
 
     @Operation(summary = "查询 Scene 详情")

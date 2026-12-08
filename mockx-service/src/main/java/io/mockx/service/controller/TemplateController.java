@@ -25,7 +25,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
-import io.mockx.service.request.template.ListTemplatesRequest;
+import io.mockx.service.request.template.PageTemplatesRequest;
 import io.mockx.service.service.TemplatePageQuery;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.http.ContentDisposition;
@@ -51,8 +51,8 @@ public class TemplateController {
     @Operation(summary = "分页查询模板列表")
     @GetMapping
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<Page<PageTemplateResponseItem>> list(@Valid @ModelAttribute ListTemplatesRequest request) {
-        return Result.success(templateService.page(new TemplatePageQuery(request.getPage(), request.getSize(), request.getKeyword(),
+    public Result<Page<PageTemplateResponseItem>> list(@Valid @ModelAttribute PageTemplatesRequest request) {
+        return Result.success(templateService.page(new TemplatePageQuery(request.safePageNumber(), request.safePageSize(), request.getKeyword(),
                 request.getProtocol(), request.getCategory(), request.getScope())));
     }
 

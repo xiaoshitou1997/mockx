@@ -22,7 +22,7 @@ import io.mockx.service.response.requestlog.VerifyServerRequestsResponse;
 import io.mockx.service.request.requestlog.VerifyServerRequestsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogResponse;
 import io.mockx.service.response.requestlog.RecordRequestResponse;
-import io.mockx.service.request.requestlog.ListServerRequestLogsRequest;
+import io.mockx.service.request.requestlog.PageServerRequestLogsRequest;
 import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
 import io.mockx.service.service.ManagementService;
 import io.mockx.service.service.RequestLogPageQuery;
@@ -44,7 +44,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
-import io.mockx.service.request.server.ListServersRequest;
+import io.mockx.service.request.server.PageServersRequest;
 import io.mockx.service.service.ServerPageQuery;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import io.swagger.v3.oas.annotations.Operation;
@@ -177,10 +177,10 @@ public class ServerController {
     @PreAuthorize("hasAuthority('server:list')")
     public Result<Page<PageServerResponseItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @Valid @ModelAttribute ListServersRequest request) {
-        return Result.success(serverService.page(new ServerPageQuery(workspaceId, request.getPage(), request.getSize(),
+            @Valid @ModelAttribute PageServersRequest request) {
+        return Result.success(serverService.page(new ServerPageQuery(workspaceId, request.safePageNumber(), request.safePageSize(),
                 request.getProtocol(), request.getStatus(), request.getEnvironment(), request.getTag(),
-                request.getKeyword(), request.getSort(), request.getDirection())));
+                request.getKeyword())));
     }
 
     @Operation(summary = "分页查询 Server 的请求日志")
@@ -188,9 +188,9 @@ public class ServerController {
     @PreAuthorize("hasAuthority('request_log:list')")
     public Result<Page<PageRequestLogResponseItem>> listRequestLogs(
             @PathVariable Long id,
-            @Valid @ModelAttribute ListServerRequestLogsRequest request) {
+            @Valid @ModelAttribute PageServerRequestLogsRequest request) {
         return Result.success(requestLogService.pageByServer(new RequestLogPageQuery(
-                id, request.getPage(), request.getSize(), request.getStatus(), request.getEndpointId())));
+                id, request.safePageNumber(), request.safePageSize(), request.getStatus(), request.getEndpointId())));
     }
 
     @Operation(summary = "查询 Server 的单个请求日志详情")

@@ -421,7 +421,7 @@ class ServerServiceTest {
     @Test
     void pageRejectsNonAdminWithoutWorkspace() {
         authenticate(2L, false);
-        ServiceException e = catchThrowableOfType(() -> service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc")), ServiceException.class);
+        ServiceException e = catchThrowableOfType(() -> service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null)), ServiceException.class);
         assertThat(e).isNotNull();
         assertThat(e.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
     }
@@ -437,7 +437,7 @@ class ServerServiceTest {
         UserEntity u = new UserEntity(); u.setId(2L); u.setName("alice");
         when(userRepository.findByIdIn(Collections.singletonList(2L))).thenReturn(Collections.singletonList(u));
 
-        Page<PageServerResponseItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc"));
+        Page<PageServerResponseItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null));
 
         assertThat(result.items().size()).isEqualTo(1);
         assertThat(result.items().get(0).getUserName()).isEqualTo("alice");

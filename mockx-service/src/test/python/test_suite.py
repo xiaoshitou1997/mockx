@@ -151,7 +151,7 @@ def test_api():
         viewer_token = login(member_name, member_password)
         if viewer_token:
             WORKSPACES[viewer_token] = WORKSPACES[token]
-            check(is_success(request("GET", "/servers?page=1&size=10", viewer_token)), "Viewer can read workspace servers")
+            check(is_success(request("GET", "/servers?pageNumber=1&pageSize=10", viewer_token)), "Viewer can read workspace servers")
             check(request("POST", "/servers", viewer_token, json={"name": "viewer-denied", "protocol": "HTTP", "port": 29999}).status_code == 403, "Viewer cannot create server")
             owner_server = request("POST", "/servers", token, json={"name": "owner-server", "protocol": "HTTP", "host": "127.0.0.1", "port": 39000 + timestamp % 1000, "tlsEnabled": False})
             if is_success(owner_server):
@@ -193,7 +193,7 @@ def test_api():
         check(request("POST", "/servers", token, json={
             "name": "", "protocol": "HTTP", "host": "127.0.0.1", "port": http_port + 20
         }).status_code >= 400, "Create server with empty name rejected")
-        page = request("GET", "/servers?page=1&size=1", token)
+        page = request("GET", "/servers?pageNumber=1&pageSize=1", token)
         check(is_success(page) and page.json()["data"].get("total", 0) >= 1 and len(page.json()["data"].get("records", [])) <= 1,
               "Paginate servers")
 
@@ -212,9 +212,9 @@ def test_api():
                     "name": "duplicate-default", "condition": {}, "responsePayload": {"status_code": 200, "body": {}}
                 })
                 check(duplicate.status_code >= 400 or duplicate.json().get("code") != 0, "Duplicate default HTTP scene rejected")
-                endpoints_page = request("GET", f"/servers/{http_server_id}/endpoints/page?page=1&size=1", token)
+                endpoints_page = request("GET", f"/servers/{http_server_id}/endpoints/page?pageNumber=1&pageSize=1", token)
                 check(is_success(endpoints_page) and endpoints_page.json()["data"].get("total", 0) >= 1, "Paginate endpoints")
-                scenes_page = request("GET", f"/endpoints/{http_endpoint_id}/scenes/page?page=1&size=1", token)
+                scenes_page = request("GET", f"/endpoints/{http_endpoint_id}/scenes/page?pageNumber=1&pageSize=1", token)
                 check(is_success(scenes_page) and scenes_page.json()["data"].get("total", 0) >= 1, "Paginate scenes")
                 check(is_success(request("GET", f"/endpoints/{http_endpoint_id}/dashboard", token)), "Endpoint dashboard")
                 check(is_success(request("PUT", f"/scenes/{http_scene_id}", token, json={
@@ -270,7 +270,7 @@ def test_api():
             conversation_id = conversation.json()["data"]["id"]
             check(is_success(request("GET", f"/conversations/{conversation_id}", token)), "Get conversation")
             check(is_success(request("GET", f"/conversations/{conversation_id}/messages", token)), "List conversation messages")
-        conversations_page = request("GET", "/conversations/page?page=1&size=1", token)
+        conversations_page = request("GET", "/conversations/page?pageNumber=1&pageSize=1", token)
         check(is_success(conversations_page) and conversations_page.json()["data"].get("total", 0) >= 1, "Paginate user conversations")
         check(request("GET", "/conversations/999999", token).status_code >= 400, "Get non-existent conversation rejected")
         check(request("POST", "/conversations/999999/messages", token, json={"content": "no LLM call"}).status_code >= 400,
@@ -372,7 +372,7 @@ def test_ui():
                 ws_id = ws_response.json()["data"][0]["id"]
                 WORKSPACES[token] = ws_id
             if ws_id:
-                response = request("GET", "/servers?page=1&size=100", token)
+                response = request("GET", "/servers?pageNumber=1&pageSize=100", token)
                 if is_success(response):
                     for server in response.json()["data"].get("records", []):
                         if server.get("name") == ui_server_name:

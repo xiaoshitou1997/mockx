@@ -415,7 +415,7 @@ def lifecycle_clone_export_import(page: Page, server_name: str, port: int) -> No
     target.get_by_label("Clone").click()
     clone_name = f"{server_name} (copy)"
     row(page, clone_name)
-    servers = suite.data(suite.api("GET", "/servers?page=1&size=100", suite.token))["records"]
+    servers = suite.data(suite.api("GET", "/servers?pageNumber=1&pageSize=100", suite.token))["records"]
     clone = next(item for item in servers if item["name"] == clone_name)
     suite.created_server_ids.add(int(clone["id"]))
     malformed = {"name": "bad.json", "mimeType": "application/json", "buffer": b"{broken"}
@@ -675,7 +675,7 @@ def cleanup() -> None:
     print("\n[CLEANUP]")
     if suite.token:
         try:
-            servers = suite.data(suite.api("GET", "/servers?page=1&size=100", suite.token))["records"]
+            servers = suite.data(suite.api("GET", "/servers?pageNumber=1&pageSize=100", suite.token))["records"]
             for server in servers:
                 if int(server["id"]) in suite.created_server_ids or str(server["name"]).startswith(("ui-full-", "ui-inst-")):
                     suite.api("POST", f"/servers/{server['id']}/stop", suite.token)
@@ -684,7 +684,7 @@ def cleanup() -> None:
         except Exception as error:
             print(f"  server cleanup failed: {error}")
         try:
-            templates = suite.data(suite.api("GET", "/templates?page=1&size=100&scope=USER", suite.token))["records"]
+            templates = suite.data(suite.api("GET", "/templates?pageNumber=1&pageSize=100&scope=USER", suite.token))["records"]
             owned = [template for template in templates if str(template["name"]).startswith("ui-full-")]
             if owned and suite.admin_token:
                 roles = suite.data(suite.api("GET", "/roles", suite.admin_token, workspace=False))
@@ -721,7 +721,7 @@ def cleanup() -> None:
                 print(f"  fixture workspace cleanup failed: {error}")
     if suite.admin_token and suite.created_username:
         try:
-            users = suite.data(suite.api("GET", "/users?page=1&size=100", suite.admin_token, workspace=False))["records"]
+            users = suite.data(suite.api("GET", "/users?pageNumber=1&pageSize=100", suite.admin_token, workspace=False))["records"]
             created = next((item for item in users if item["username"] == suite.created_username), None)
             if created and created["status"] == "ENABLED":
                 suite.api("POST", f"/users/{created['id']}/disable", suite.admin_token, workspace=False)

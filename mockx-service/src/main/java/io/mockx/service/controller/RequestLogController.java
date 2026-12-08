@@ -2,7 +2,7 @@ package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
-import io.mockx.service.request.requestlog.ListRequestLogsRequest;
+import io.mockx.service.request.requestlog.PageRequestLogsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogResponse;
 import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
 import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
@@ -36,7 +36,7 @@ public class RequestLogController {
     @PreAuthorize("hasAuthority('request_log:list')")
     public Result<Page<PageRequestLogResponseItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
-            @Valid @ModelAttribute ListRequestLogsRequest request) {
+            @Valid @ModelAttribute PageRequestLogsRequest request) {
         return Result.success(requestLogService.page(workspaceId, request));
     }
 
