@@ -8,7 +8,6 @@ import io.mockx.service.response.endpoint.CreateEndpointResponse;
 import io.mockx.service.response.endpoint.GetEndpointResponse;
 import io.mockx.service.response.endpoint.ListEndpointResponseItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
-import io.mockx.service.response.endpoint.UpdateEndpointResponse;
 import io.mockx.service.service.EndpointService;
 
 import jakarta.validation.Valid;
@@ -71,9 +70,10 @@ public class EndpointController {
     @Operation(summary = "更新 Endpoint")
     @PutMapping("/api/endpoints/{id}")
     @PreAuthorize("hasAuthority('endpoint:page:update')")
-    public Result<UpdateEndpointResponse> update(@PathVariable Long id,
+    public Result<Void> update(@PathVariable Long id,
                                          @Valid @RequestBody UpdateEndpointRequest request) {
-        return Result.success(endpointService.update(id, request));
+        endpointService.update(id, request);
+        return Result.success();
     }
 
     @Operation(summary = "删除 Endpoint")

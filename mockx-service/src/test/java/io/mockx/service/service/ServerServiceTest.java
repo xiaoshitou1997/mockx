@@ -219,10 +219,13 @@ class ServerServiceTest {
         CreateServerResponse view = service().create(5L, new CreateServerRequest("s", " demo ", null,
                 Arrays.asList("api", " api "), ProtocolEnum.HTTP, "  ", 9000, false, null, null));
 
-        assertThat(view.getHost()).isEqualTo("0.0.0.0");
-        assertThat(view.getProtocol()).isEqualTo(ProtocolEnum.HTTP);
-        assertThat(view.getDescription()).isEqualTo("demo");
-        assertThat(view.getTags()).isEqualTo(Collections.singletonList("api"));
+        assertThat(view.getId()).isEqualTo(7L);
+        org.mockito.ArgumentCaptor<ServerEntity> saved = org.mockito.ArgumentCaptor.forClass(ServerEntity.class);
+        verify(serverRepository).save(saved.capture());
+        assertThat(saved.getValue().getHost()).isEqualTo("0.0.0.0");
+        assertThat(saved.getValue().getProtocol()).isEqualTo(ProtocolEnum.HTTP);
+        assertThat(saved.getValue().getDescription()).isEqualTo("demo");
+        assertThat(saved.getValue().getTags()).isEqualTo(Collections.singletonList("api"));
         verify(workspaceService).requireWrite(5L);
         verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.SERVER, 7L, "s");
     }
@@ -471,7 +474,10 @@ class ServerServiceTest {
 
         CloneServerResponse clone = service().clone(1L, null);
 
-        assertThat(clone.getPort()).isEqualTo(8081);
+        assertThat(clone.getId()).isNotNull();
+        org.mockito.ArgumentCaptor<ServerEntity> serverCaptor = org.mockito.ArgumentCaptor.forClass(ServerEntity.class);
+        verify(serverRepository, org.mockito.Mockito.atLeastOnce()).save(serverCaptor.capture());
+        assertThat(serverCaptor.getAllValues()).anyMatch(s -> s.getPort() != null && s.getPort() == 8081);
         ArgumentCaptor<SceneEntity> sceneCaptor = ArgumentCaptor.forClass(SceneEntity.class);
         verify(sceneRepository, org.mockito.Mockito.atLeastOnce()).save(sceneCaptor.capture());
         assertThat(sceneCaptor.getAllValues())

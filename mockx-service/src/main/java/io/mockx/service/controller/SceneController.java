@@ -8,7 +8,6 @@ import io.mockx.service.response.scene.CreateSceneResponse;
 import io.mockx.service.response.scene.GetSceneResponse;
 import io.mockx.service.response.scene.ListSceneResponseItem;
 import io.mockx.service.request.scene.UpdateSceneRequest;
-import io.mockx.service.response.scene.UpdateSceneResponse;
 import io.mockx.service.service.SceneService;
 
 import jakarta.validation.Valid;
@@ -71,8 +70,9 @@ public class SceneController {
     @Operation(summary = "更新 Scene")
     @PutMapping("/api/scenes/{id}")
     @PreAuthorize("hasAuthority('scene:page:update')")
-    public Result<UpdateSceneResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateSceneRequest request) {
-        return Result.success(sceneService.update(id, request));
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateSceneRequest request) {
+        sceneService.update(id, request);
+        return Result.success();
     }
 
     @Operation(summary = "删除 Scene")

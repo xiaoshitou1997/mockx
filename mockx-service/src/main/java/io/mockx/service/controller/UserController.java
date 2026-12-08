@@ -4,11 +4,8 @@ import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.user.CreateUserRequest;
 import io.mockx.service.response.user.CreateUserResponse;
-import io.mockx.service.response.user.DisableUserResponse;
-import io.mockx.service.response.user.EnableUserResponse;
 import io.mockx.service.request.user.ResetPasswordRequest;
 import io.mockx.service.request.user.UpdateUserRequest;
-import io.mockx.service.response.user.UpdateUserResponse;
 import io.mockx.service.response.user.ListUserResponseItem;
 import io.mockx.service.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,8 +46,9 @@ public class UserController {
     @Operation(summary = "修改指定用户的姓名与角色")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('user:list:update')")
-    public Result<UpdateUserResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
-        return Result.success(userService.update(id, request));
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
+        userService.update(id, request);
+        return Result.success();
     }
 
     @Operation(summary = "重置指定用户的登录密码")
@@ -64,15 +62,17 @@ public class UserController {
     @Operation(summary = "启用指定用户账号")
     @PostMapping("/{id}/enable")
     @PreAuthorize("hasAuthority('user:list:enable')")
-    public Result<EnableUserResponse> enable(@PathVariable Long id) {
-        return Result.success(userService.enable(id));
+    public Result<Void> enable(@PathVariable Long id) {
+        userService.enable(id);
+        return Result.success();
     }
 
     @Operation(summary = "禁用指定用户账号")
     @PostMapping("/{id}/disable")
     @PreAuthorize("hasAuthority('user:list:disable')")
-    public Result<DisableUserResponse> disable(@PathVariable Long id) {
-        return Result.success(userService.disable(id));
+    public Result<Void> disable(@PathVariable Long id) {
+        userService.disable(id);
+        return Result.success();
     }
 
     @Operation(summary = "分页查询用户列表")

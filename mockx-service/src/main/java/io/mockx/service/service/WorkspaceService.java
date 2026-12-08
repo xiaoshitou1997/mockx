@@ -1,6 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.workspace.RenameWorkspaceResponse;
 import io.mockx.service.response.workspace.ListWorkspaceResponse;
 import io.mockx.service.response.workspace.ListWorkspaceMemberResponse;
 import io.mockx.service.response.workspace.CreateWorkspaceResponse;
@@ -62,7 +61,7 @@ public class WorkspaceService {
         workspace.setName(StringUtils.trim(name));
         workspace.setUserId(SecurityUtils.currentUserId());
         workspaceRepository.save(workspace);
-        return new CreateWorkspaceResponse(workspace.getId(), workspace.getName(), "OWNER");
+        return new CreateWorkspaceResponse(workspace.getId());
     }
 
     @Transactional(readOnly = true)
@@ -121,13 +120,12 @@ public class WorkspaceService {
     }
 
     @Transactional
-    public RenameWorkspaceResponse rename(Long workspaceId, String name) {
+    public void rename(Long workspaceId, String name) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         workspace.setName(StringUtils.trim(name));
         workspaceRepository.save(workspace);
-        return new RenameWorkspaceResponse(workspace.getId(), workspace.getName(), "OWNER");
     }
 
     @Transactional(readOnly = true)

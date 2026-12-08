@@ -41,7 +41,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.Arrays;
 import java.util.Collections;
@@ -170,7 +169,7 @@ class UserControllerSliceTest {
     @Test
     void validPayloadReturnsEnvelopeWithOkCode() throws Exception {
         when(userService.create(any(CreateUserRequest.class)))
-                .thenReturn(new CreateUserResponse(7L, "bob", "Bob", "USER", "ENABLED", Instant.now()));
+                .thenReturn(new CreateUserResponse(7L));
 
         mvc().perform(post("/api/users").with(withAuthorities(USER_CREATE))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -178,7 +177,7 @@ class UserControllerSliceTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
                 .andExpect(jsonPath("$.message").isNotEmpty())
-                .andExpect(jsonPath("$.data.username").value("bob"));
+                .andExpect(jsonPath("$.data.id").value(7));
     }
 
     @Test

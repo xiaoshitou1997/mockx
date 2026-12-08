@@ -1,7 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.llm.RestoreConversationResponse;
-import io.mockx.service.response.llm.RenameConversationResponse;
 import io.mockx.service.response.llm.ListUserConversationResponse;
 import io.mockx.service.response.llm.ListMessageResponse;
 import io.mockx.service.response.llm.ListConversationResponse;
@@ -10,7 +8,6 @@ import io.mockx.service.response.llm.ExecuteMockPlanResponse;
 import io.mockx.service.response.llm.CreateConversationResponse;
 import io.mockx.service.response.llm.ContinueChatResponse;
 import io.mockx.service.response.llm.ChatResponse;
-import io.mockx.service.response.llm.ArchiveConversationResponse;
 import org.springframework.util.CollectionUtils;
 import io.mockx.common.web.Page;
 import io.mockx.service.integration.llm.AgentResult;
@@ -173,7 +170,7 @@ public class ConversationService {
         entity.setEndpointId(resolvedEndpointId);
         entity.setTitle(request.getTitle());
         ConversationEntity saved = conversationRepository.save(entity);
-        return new CreateConversationResponse(saved.getId(), saved.getServerId(), saved.getEndpointId(), saved.getTitle(), saved.getStatus());
+        return new CreateConversationResponse(saved.getId());
     }
 
     private static final int LIST_LIMIT = 200;
@@ -253,24 +250,21 @@ public class ConversationService {
     }
 
     @Transactional
-    public RenameConversationResponse rename(Long conversationId, UpdateConversationRequest request) {
+    public void rename(Long conversationId, UpdateConversationRequest request) {
         ConversationEntity conversation = conversationForCurrentUser(conversationId);
         conversation.setTitle(request.getTitle().trim());
         conversationRepository.save(conversation);
-        UserConversationView view = currentUserConversationView(conversationId);
-        return new RenameConversationResponse(view.id(), view.serverId(), view.serverName(), view.endpointId(), view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
+
     }
 
     @Transactional
-    public ArchiveConversationResponse archive(Long conversationId) {
-        UserConversationView view = updateStatus(conversationId, ConversationStatusEnum.ARCHIVED);
-        return new ArchiveConversationResponse(view.id(), view.serverId(), view.serverName(), view.endpointId(), view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
+    public void archive(Long conversationId) {
+        updateStatus(conversationId, ConversationStatusEnum.ARCHIVED);
     }
 
     @Transactional
-    public RestoreConversationResponse restore(Long conversationId) {
-        UserConversationView view = updateStatus(conversationId, ConversationStatusEnum.ACTIVE);
-        return new RestoreConversationResponse(view.id(), view.serverId(), view.serverName(), view.endpointId(), view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
+    public void restore(Long conversationId) {
+        updateStatus(conversationId, ConversationStatusEnum.ACTIVE);
     }
 
     @Transactional

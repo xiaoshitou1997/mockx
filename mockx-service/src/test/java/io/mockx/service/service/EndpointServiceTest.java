@@ -99,7 +99,9 @@ class EndpointServiceTest {
         CreateEndpointResponse view = service().create(1L, sceneRequest("ep", mapOf("method", "POST", "path", "/a")));
 
         assertThat(view.getId()).isEqualTo(4L);
-        assertThat(view.getResponseMode()).isEqualTo(ResponseModeEnum.SCENE);
+        org.mockito.ArgumentCaptor<EndpointEntity> saved = org.mockito.ArgumentCaptor.forClass(EndpointEntity.class);
+        verify(endpointRepository).save(saved.capture());
+        assertThat(saved.getValue().getResponseMode()).isEqualTo(ResponseModeEnum.SCENE);
         verify(serverManager).apply(server);
         verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.ENDPOINT, 4L, "ep");
         verify(serverService).markRestartRequired(server);
@@ -155,8 +157,10 @@ class EndpointServiceTest {
         CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "print(1)");
         CreateEndpointResponse view = service().create(1L, r);
 
-        assertThat(view.getScriptLanguage()).isEqualTo("python");
-        assertThat(view.getScriptContent()).isEqualTo("print(1)");
+        org.mockito.ArgumentCaptor<EndpointEntity> saved = org.mockito.ArgumentCaptor.forClass(EndpointEntity.class);
+        verify(endpointRepository).save(saved.capture());
+        assertThat(saved.getValue().getScriptLanguage()).isEqualTo("python");
+        assertThat(saved.getValue().getScriptContent()).isEqualTo("print(1)");
     }
 
     @Test

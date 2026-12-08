@@ -1,6 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.workspace.RenameWorkspaceResponse;
 import io.mockx.service.response.workspace.CreateWorkspaceResponse;
 import io.mockx.service.request.workspace.CreateWorkspaceRequest;
 import io.mockx.service.request.workspace.RenameWorkspaceRequest;
@@ -103,10 +102,9 @@ class WorkspaceServiceTest {
 
         CreateWorkspaceResponse w = service().create("  my-ws  ");
 
-        assertThat(w.getName()).isEqualTo("my-ws");
-        assertThat(w.getRole()).isEqualTo("OWNER");
         org.mockito.ArgumentCaptor<WorkspaceEntity> captor = org.mockito.ArgumentCaptor.forClass(WorkspaceEntity.class);
         org.mockito.Mockito.verify(workspaceRepository).save(captor.capture());
+        assertThat(captor.getValue().getName()).isEqualTo("my-ws");
         org.junit.jupiter.api.Assertions.assertEquals(2L, captor.getValue().getUserId());
     }
 
@@ -224,10 +222,11 @@ class WorkspaceServiceTest {
         when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
         when(workspaceRepository.save(any(WorkspaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        RenameWorkspaceResponse w = service().rename(5L, "  new-name  ");
+        service().rename(5L, "  new-name  ");
 
-        assertThat(w.getName()).isEqualTo("new-name");
-        assertThat(w.getRole()).isEqualTo("OWNER");
+        org.mockito.ArgumentCaptor<WorkspaceEntity> saved = org.mockito.ArgumentCaptor.forClass(WorkspaceEntity.class);
+        verify(workspaceRepository).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("new-name");
     }
 
     @Test

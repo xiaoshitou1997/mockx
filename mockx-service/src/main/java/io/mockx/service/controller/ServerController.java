@@ -18,7 +18,6 @@ import io.mockx.service.response.server.GetServerResponse;
 import io.mockx.service.response.server.ListServerResponseItem;
 import io.mockx.service.response.server.GetServerHealthResponse;
 import io.mockx.service.request.server.UpdateServerRequest;
-import io.mockx.service.response.server.UpdateServerResponse;
 import io.mockx.service.response.requestlog.VerifyServerRequestsResponse;
 import io.mockx.service.request.requestlog.VerifyServerRequestsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogResponse;
@@ -83,8 +82,9 @@ public class ServerController {
     @Operation(summary = "更新 Server 配置")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('server:detail:update')")
-    public Result<UpdateServerResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateServerRequest request) {
-        return Result.success(serverService.update(id, request));
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateServerRequest request) {
+        serverService.update(id, request);
+        return Result.success();
     }
 
     @Operation(summary = "启动 Server")

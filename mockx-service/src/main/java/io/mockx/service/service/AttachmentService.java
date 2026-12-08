@@ -78,13 +78,13 @@ public class AttachmentService {
         entity.setContentType(request.getContentType());
         entity.setSizeBytes(request.getSizeBytes());
         AttachmentEntity saved = attachmentRepository.save(entity);
-        return new CreateAttachmentResponse(saved.getId(), saved.getServerId(), saved.getName(), saved.getObjectKey(), saved.getContentType(), saved.getSizeBytes());
+        return new CreateAttachmentResponse(saved.getId());
     }
 
     public UploadAttachmentResponse uploadAttachment(Long serverId, MultipartFile file) {
         serverService.getWritableOrThrow(serverId);
         AttachmentEntity saved = upload(new AttachmentUploadRequest(serverId, null, null, List.of(file)));
-        return new UploadAttachmentResponse(saved.getId(), saved.getServerId(), saved.getName(), saved.getObjectKey(), saved.getContentType(), saved.getSizeBytes());
+        return new UploadAttachmentResponse(saved.getId());
     }
 
     public List<ListAttachmentResponseItem> uploadConversationAttachments(AttachmentUploadRequest request) {

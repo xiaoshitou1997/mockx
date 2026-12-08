@@ -1,8 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.user.UpdateUserResponse;
-import io.mockx.service.response.user.EnableUserResponse;
-import io.mockx.service.response.user.DisableUserResponse;
 import io.mockx.service.response.user.CreateUserResponse;
 import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.UserStatusEnum;
@@ -100,7 +97,7 @@ public class UserService {
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
-        return new CreateUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
+        return new CreateUserResponse(user.getId());
     }
 
     private void applyRole(UserEntity user, String roleName) {
@@ -111,7 +108,7 @@ public class UserService {
     }
 
     @Transactional
-    public UpdateUserResponse update(Long id, UpdateUserRequest request) {
+    public void update(Long id, UpdateUserRequest request) {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
@@ -119,7 +116,6 @@ public class UserService {
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
-        return new UpdateUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
     }
 
     @Transactional
@@ -132,14 +128,12 @@ public class UserService {
 
     @Transactional
 
-    public EnableUserResponse enable(Long id) {
-        UserEntity user = setStatus(id, true);
-        return new EnableUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
+    public void enable(Long id) {
+        setStatus(id, true);
     }
 
-    public DisableUserResponse disable(Long id) {
-        UserEntity user = setStatus(id, false);
-        return new DisableUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
+    public void disable(Long id) {
+        setStatus(id, false);
     }
     private UserEntity setStatus(Long id, boolean enabled) {
         UserEntity user = getByIdOrThrow(id);

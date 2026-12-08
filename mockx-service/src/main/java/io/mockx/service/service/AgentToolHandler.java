@@ -1,9 +1,7 @@
 package io.mockx.service.service;
 
 
-import io.mockx.service.response.scene.UpdateSceneResponse;
 import io.mockx.service.response.scene.CreateSceneResponse;
-import io.mockx.service.response.endpoint.UpdateEndpointResponse;
 import io.mockx.service.response.endpoint.CreateEndpointResponse;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.CommonErrorCodeEnum;
@@ -231,7 +229,7 @@ public class AgentToolHandler {
                 (Map<String, Object>) args.get("response_schema"),
                 ResponseModeEnum.SCENE, null, null);
         CreateEndpointResponse created = endpointService.create(serverId, req);
-        return new AgentEndpointReceipt(created.getId(), created.getName(), created.getRoute());
+        return new AgentEndpointReceipt(created.getId(), req.getName(), req.getRoute());
     }
 
     @SuppressWarnings("unchecked")
@@ -266,8 +264,8 @@ public class AgentToolHandler {
                 args.containsKey("name") ? (String) args.get("name") : existing.getName(),
                 route, existing.getRequestSchema(), existing.getResponseSchema(),
                 existing.getResponseMode(), existing.getScriptLanguage(), existing.getScriptContent());
-        UpdateEndpointResponse updated = endpointService.update(endpointId, req);
-        return new AgentEndpointReceipt(updated.getId(), updated.getName(), updated.getRoute());
+        endpointService.update(endpointId, req);
+        return new AgentEndpointReceipt(endpointId, req.getName(), req.getRoute());
     }
 
     private Map<String, Object> deleteEndpoint(long endpointId) {
@@ -294,7 +292,7 @@ public class AgentToolHandler {
         req.setCondition(condition);
         req.setResponsePayload((Map<String, Object>) args.get("response"));
         CreateSceneResponse created = sceneService.create(endpointId, req);
-        return new AgentSceneReceipt(created.getId(), created.getName(), created.getPriority(), created.getCondition());
+        return new AgentSceneReceipt(created.getId(), req.getName(), req.getPriority(), req.getCondition());
     }
 
     @SuppressWarnings("unchecked")
@@ -309,8 +307,8 @@ public class AgentToolHandler {
                 : existing.getCondition());
         req.setResponsePayload(args.containsKey("response") ? (Map<String, Object>) args.get("response")
                 : existing.getResponsePayload());
-        UpdateSceneResponse updated = sceneService.update(sceneId, req);
-        return new AgentSceneReceipt(updated.getId(), updated.getName(), updated.getPriority(), updated.getCondition());
+        sceneService.update(sceneId, req);
+        return new AgentSceneReceipt(sceneId, req.getName(), req.getPriority(), req.getCondition());
     }
 
     private Map<String, Object> deleteScene(long sceneId) {

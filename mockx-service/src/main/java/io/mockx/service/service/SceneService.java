@@ -1,6 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.scene.UpdateSceneResponse;
 import io.mockx.service.response.scene.ListSceneResponse;
 import io.mockx.service.response.scene.GetSceneResponse;
 import io.mockx.service.response.scene.CreateSceneResponse;
@@ -91,11 +90,11 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditActionEnum.CREATE);
         afterCommit(() -> serverManager.apply(server));
-        return new CreateSceneResponse(scene.getId(), scene.getEndpointId(), scene.getName(), scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
+        return new CreateSceneResponse(scene.getId());
     }
 
     @Transactional
-    public UpdateSceneResponse update(Long id, UpdateSceneRequest request) {
+    public void update(Long id, UpdateSceneRequest request) {
         SceneEntity scene = getWritableOrThrow(id);
         EndpointEntity endpoint = endpointService.getWritableOrThrow(scene.getEndpointId());
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
@@ -109,7 +108,6 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditActionEnum.UPDATE);
         afterCommit(() -> serverManager.apply(server));
-        return new UpdateSceneResponse(scene.getId(), scene.getEndpointId(), scene.getName(), scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 
     @Transactional

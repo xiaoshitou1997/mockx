@@ -1,6 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.endpoint.UpdateEndpointResponse;
 import io.mockx.service.response.endpoint.ListEndpointResponse;
 import io.mockx.service.response.endpoint.GetEndpointResponse;
 import io.mockx.service.response.endpoint.CreateEndpointResponse;
@@ -97,11 +96,11 @@ public class EndpointService {
         audit(server, endpoint, AuditActionEnum.CREATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
-        return new CreateEndpointResponse(endpoint.getId(), endpoint.getServerId(), endpoint.getName(), endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(), endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(), endpoint.getCreatedAt());
+        return new CreateEndpointResponse(endpoint.getId());
     }
 
     @Transactional
-    public UpdateEndpointResponse update(Long id, UpdateEndpointRequest request) {
+    public void update(Long id, UpdateEndpointRequest request) {
         EndpointEntity endpoint = getWritableOrThrow(id);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
         ensureRouteAvailable(endpoint.getServerId(), server.getProtocol(), request.getRoute(), id);
@@ -119,7 +118,6 @@ public class EndpointService {
         audit(server, endpoint, AuditActionEnum.UPDATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
-        return new UpdateEndpointResponse(endpoint.getId(), endpoint.getServerId(), endpoint.getName(), endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(), endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(), endpoint.getCreatedAt());
     }
 
     @Transactional

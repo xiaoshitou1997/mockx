@@ -104,7 +104,9 @@ class SceneServiceTest {
         CreateSceneResponse view = service().create(1L, request);
 
         assertThat(view.getId()).isEqualTo(5L);
-        assertThat(view.getName()).isEqualTo("sc");
+        org.mockito.ArgumentCaptor<SceneEntity> saved = org.mockito.ArgumentCaptor.forClass(SceneEntity.class);
+        verify(sceneRepository).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("sc");
         verify(serverManager).apply(server);
         verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.SCENE, 5L, "sc");
     }
@@ -157,7 +159,9 @@ class SceneServiceTest {
         CreateSceneRequest req = new CreateSceneRequest();
         req.setName("ok"); req.setCondition(mapOf("body", mapOf("name", "alice"))); req.setResponsePayload(mapOf("payload", 1));
         CreateSceneResponse view = service().create(1L, req);
-        assertThat(view.getName()).isEqualTo("ok");
+        org.mockito.ArgumentCaptor<SceneEntity> saved = org.mockito.ArgumentCaptor.forClass(SceneEntity.class);
+        verify(sceneRepository).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("ok");
         verify(serverManager).apply(server);
     }
 

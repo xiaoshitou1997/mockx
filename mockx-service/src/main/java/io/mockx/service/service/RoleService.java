@@ -1,7 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.role.UpdateRolePermissionsResponse;
-import io.mockx.service.response.role.RenameRoleResponse;
 import io.mockx.service.response.role.ListRoleResponse;
 import io.mockx.service.response.role.ListRolePermissionsResponse;
 import io.mockx.service.response.role.CreateRoleResponse;
@@ -52,12 +50,11 @@ public class RoleService {
         role.setPermissions(new HashSet<>(permissionRepository.findByCodeIn(codes)));
         Asserts.isTrue(role.getPermissions().size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         RoleEntity savedRole = roleRepository.save(role);
-        List<String> resolvedCodes = savedRole.getPermissions().stream().map(PermissionEntity::getCode).sorted().collect(Collectors.toList());
-        return new CreateRoleResponse(savedRole.getId(), savedRole.getName(), savedRole.getDescription(), savedRole.getSystem(), resolvedCodes);
+        return new CreateRoleResponse(savedRole.getId());
     }
 
     @Transactional
-    public RenameRoleResponse rename(Long id, String name, String description) {
+    public void rename(Long id, String name, String description) {
         RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), RoleErrorCodeEnum.ROLE_NOT_FOUND);
         Asserts.isTrue(!Boolean.TRUE.equals(role.getSystem()), RoleErrorCodeEnum.ROLE_SYSTEM_LOCKED);
         String trimmed = StringUtils.trimToEmpty(name);
@@ -69,9 +66,7 @@ public class RoleService {
         if (description != null) {
             role.setDescription(description);
         }
-        RoleEntity savedRole = roleRepository.save(role);
-        List<String> permissionCodes = savedRole.getPermissions().stream().map(PermissionEntity::getCode).sorted().collect(Collectors.toList());
-        return new RenameRoleResponse(savedRole.getId(), savedRole.getName(), savedRole.getDescription(), savedRole.getSystem(), permissionCodes);
+        roleRepository.save(role);
     }
 
     @Transactional
@@ -110,7 +105,7 @@ public class RoleService {
     }
 
     @Transactional
-    public UpdateRolePermissionsResponse updatePermissions(Long id, UpdateRolePermissionsRequest request) {
+    public void updatePermissions(Long id, UpdateRolePermissionsRequest request) {
         RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), RoleErrorCodeEnum.ROLE_NOT_FOUND);
         Asserts.isTrue(!(Boolean.TRUE.equals(role.getSystem()) && "ADMIN".equals(role.getName())),
                 RoleErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
@@ -118,9 +113,7 @@ public class RoleService {
         List<PermissionEntity> entities = permissionRepository.findByCodeIn(codes);
         Asserts.isTrue(entities.size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         role.setPermissions(new HashSet<>(entities));
-        RoleEntity savedRole = roleRepository.save(role);
-        List<String> permissionCodes = savedRole.getPermissions().stream().map(PermissionEntity::getCode).sorted().collect(Collectors.toList());
-        return new UpdateRolePermissionsResponse(savedRole.getId(), savedRole.getName(), savedRole.getDescription(), savedRole.getSystem(), permissionCodes);
+        roleRepository.save(role);
     }
 
     private ListRoleResponseItem toResponse(RoleEntity role) {

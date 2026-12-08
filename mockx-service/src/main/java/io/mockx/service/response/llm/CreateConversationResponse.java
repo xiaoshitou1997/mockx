@@ -1,28 +1,11 @@
 package io.mockx.service.response.llm;
 
-import io.mockx.service.enums.ConversationStatusEnum;
-import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-
-/**
- * 新建对话响应载体
- * 单对象响应按规范平铺业务字段（不嵌套行对象）；行元素复制构造器供 Service 出口转换使用
- */
-@Schema(description = "新建对话响应载体")
+/** 创建回执：仅回显系统生成且业务闭环需要的 id（判据=用户不知道且闭环需要；客户端提交与可推断字段不回显） */
 @Data
 @AllArgsConstructor
 public class CreateConversationResponse {
-    @Schema(description = "对话主键")
     private Long id;
-    @Schema(description = "所属服务主键，接口维度对话可为空")
-    private Long serverId;
-    @Schema(description = "所属接口主键，服务维度对话为空")
-    private Long endpointId;
-    @Schema(description = "对话标题")
-    private String title;
-    @Schema(description = "对话状态，可选值 ACTIVE/ARCHIVED")
-    private ConversationStatusEnum status;
-
 }

@@ -1,30 +1,11 @@
 package io.mockx.service.response.user;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-import java.time.Instant;
-
-/**
- * 创建用户响应载体
- * 单对象响应按规范平铺业务字段（不嵌套行对象）；行元素复制构造器供 Service 出口转换使用
- */
-@Schema(description = "创建用户响应载体")
+/** 创建回执：仅回显系统生成且业务闭环需要的 id（判据=用户不知道且闭环需要；客户端提交与可推断字段不回显） */
 @Data
 @AllArgsConstructor
 public class CreateUserResponse {
-    @Schema(description = "用户主键 ID")
     private Long id;
-    @Schema(description = "登录用户名")
-    private String username;
-    @Schema(description = "用户显示姓名")
-    private String name;
-    @Schema(description = "用户所属角色名称")
-    private String role;
-    @Schema(description = "账号状态，取值 ENABLED/DISABLED")
-    private String status;
-    @Schema(description = "账号创建时间")
-    private Instant createdAt;
-
 }

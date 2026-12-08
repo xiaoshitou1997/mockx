@@ -1,7 +1,6 @@
 package io.mockx.service.service;
 
 import io.mockx.service.response.user.CreateUserResponse;
-import io.mockx.service.response.user.DisableUserResponse;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.user.CreateUserRequest;
 import io.mockx.service.request.user.UpdateUserRequest;
@@ -110,13 +109,20 @@ class UserServiceTest {
         RoleEntity role = new RoleEntity();
         role.setName("OPS");
         when(roleRepository.findByName("OPS")).thenReturn(Optional.of(role));
-        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> {
+            UserEntity u = invocation.getArgument(0);
+            u.setId(9L);
+            return u;
+        });
 
         CreateUserResponse view = service().create(new CreateUserRequest("bob", "secret123", "Bob", "OPS"));
 
-        assertThat(view.getRole()).isEqualTo("OPS");
-        assertThat(view.getUsername()).isEqualTo("bob");
-        assertThat(view.getStatus()).isEqualTo("ENABLED");
+        assertThat(view.getId()).isEqualTo(9L);
+        org.mockito.ArgumentCaptor<UserEntity> saved = org.mockito.ArgumentCaptor.forClass(UserEntity.class);
+        verify(userRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo("OPS");
+        assertThat(saved.getValue().getUsername()).isEqualTo("bob");
+        assertThat(saved.getValue().getStatus()).isEqualTo(UserStatusEnum.ENABLED);
     }
 
     @Test
@@ -180,9 +186,9 @@ class UserServiceTest {
         when(userRepository.findById(8L)).thenReturn(Optional.of(user(8L, "USER", UserStatusEnum.ENABLED)));
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        DisableUserResponse view = service().disable(8L);
+        service().disable(8L);
 
-        assertThat(view.getStatus()).isEqualTo("DISABLED");
+        verify(userRepository).save(any(UserEntity.class));
         verify(serverManager).stopAllOfUser(8L);
     }
 

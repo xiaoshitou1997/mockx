@@ -7,9 +7,7 @@ import io.mockx.service.request.role.CreateRoleRequest;
 import io.mockx.service.response.role.CreateRoleResponse;
 import io.mockx.service.response.role.ListRolePermissionsResponse;
 import io.mockx.service.request.role.RenameRoleRequest;
-import io.mockx.service.response.role.RenameRoleResponse;
 import io.mockx.service.request.role.UpdateRolePermissionsRequest;
-import io.mockx.service.response.role.UpdateRolePermissionsResponse;
 import io.mockx.service.service.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -53,9 +51,10 @@ public class RoleController {
     @Operation(summary = "全量覆盖指定角色的权限点")
     @PutMapping("/{id}/permissions")
     @PreAuthorize("hasAuthority('role:list:update')")
-    public Result<UpdateRolePermissionsResponse> updatePermissions(@PathVariable Long id,
+    public Result<Void> updatePermissions(@PathVariable Long id,
                                                            @Valid @RequestBody UpdateRolePermissionsRequest request) {
-        return Result.success(roleService.updatePermissions(id, request));
+        roleService.updatePermissions(id, request);
+        return Result.success();
     }
 
     @Operation(summary = "创建角色并绑定权限点")
@@ -68,8 +67,9 @@ public class RoleController {
     @Operation(summary = "修改指定角色的名称与描述")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('role:list:update')")
-    public Result<RenameRoleResponse> rename(@PathVariable Long id, @Valid @RequestBody RenameRoleRequest request) {
-        return Result.success(roleService.rename(id, request.getName(), request.getDescription()));
+    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameRoleRequest request) {
+        roleService.rename(id, request.getName(), request.getDescription());
+        return Result.success();
     }
 
     @Operation(summary = "删除指定角色")

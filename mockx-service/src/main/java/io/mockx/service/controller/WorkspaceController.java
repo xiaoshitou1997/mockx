@@ -8,7 +8,6 @@ import io.mockx.service.request.workspace.AddWorkspaceMemberRequest;
 import io.mockx.service.request.workspace.CreateWorkspaceRequest;
 import io.mockx.service.response.workspace.CreateWorkspaceResponse;
 import io.mockx.service.request.workspace.RenameWorkspaceRequest;
-import io.mockx.service.response.workspace.RenameWorkspaceResponse;
 import io.mockx.service.request.workspace.TransferWorkspaceRequest;
 import io.mockx.service.request.workspace.UpdateWorkspaceMemberRoleRequest;
 import io.mockx.service.service.WorkspaceService;
@@ -84,8 +83,9 @@ public class WorkspaceController {
     @Operation(summary = "重命名工作区")
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('workspace:page:rename')")
-    public Result<RenameWorkspaceResponse> rename(@PathVariable Long id, @Valid @RequestBody RenameWorkspaceRequest request) {
-        return Result.success(workspaceService.rename(id, request.getName()));
+    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameWorkspaceRequest request) {
+        workspaceService.rename(id, request.getName());
+        return Result.success();
     }
 
     @Operation(summary = "转让工作区所有权给指定用户")

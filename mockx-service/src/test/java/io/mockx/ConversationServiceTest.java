@@ -356,7 +356,7 @@ class ConversationServiceTest {
         UpdateConversationRequest request = new UpdateConversationRequest();
         request.setTitle("  Renamed conversation  ");
 
-        assertThat(service.rename(6L, request).getTitle()).isEqualTo("Renamed conversation");
+        service.rename(6L, request);
         assertThat(conversation.getTitle()).isEqualTo("Renamed conversation");
         verify(conversationRepository).save(conversation);
     }
@@ -374,8 +374,10 @@ class ConversationServiceTest {
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
                 mock(LlmClient.class));
 
-        assertThat(service.archive(6L).getStatus()).isEqualTo(ConversationStatusEnum.ARCHIVED);
-        assertThat(service.restore(6L).getStatus()).isEqualTo(ConversationStatusEnum.ACTIVE);
+        service.archive(6L);
+        assertThat(conversation.getStatus()).isEqualTo(ConversationStatusEnum.ARCHIVED);
+        service.restore(6L);
+        assertThat(conversation.getStatus()).isEqualTo(ConversationStatusEnum.ACTIVE);
         verify(conversationRepository, times(2)).save(conversation);
     }
 

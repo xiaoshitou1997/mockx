@@ -5,7 +5,6 @@ import io.mockx.service.response.llm.ListConversationResponse;
 import io.mockx.service.response.llm.ListUserConversationResponse;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
-import io.mockx.service.response.llm.ArchiveConversationResponse;
 import io.mockx.service.request.llm.ChatRequest;
 import io.mockx.service.response.llm.ContinueChatResponse;
 import io.mockx.service.response.llm.CreateConversationResponse;
@@ -18,8 +17,6 @@ import io.mockx.service.response.llm.GetAgentRunResponse;
 import io.mockx.service.response.llm.GetMockPlanResponse;
 import io.mockx.service.request.llm.ListUserConversationsRequest;
 import io.mockx.service.response.llm.ListUserConversationResponseItem;
-import io.mockx.service.response.llm.RenameConversationResponse;
-import io.mockx.service.response.llm.RestoreConversationResponse;
 import io.mockx.service.request.llm.UpdateConversationRequest;
 import io.mockx.service.enums.AgentModeEnum;
 import io.mockx.service.service.ChatWithAttachmentsRequest;
@@ -93,23 +90,26 @@ public class ConversationController {
     @Operation(summary = "重命名对话")
     @PutMapping("/api/conversations/{id}")
     @PreAuthorize("hasAuthority('conversation:list:rename')")
-    public Result<RenameConversationResponse> rename(@PathVariable Long id,
+    public Result<Void> rename(@PathVariable Long id,
                                              @Valid @RequestBody UpdateConversationRequest request) {
-        return Result.success(conversationService.rename(id, request));
+        conversationService.rename(id, request);
+        return Result.success();
     }
 
     @Operation(summary = "归档对话")
     @PostMapping("/api/conversations/{id}/archive")
     @PreAuthorize("hasAuthority('conversation:list:archive')")
-    public Result<ArchiveConversationResponse> archive(@PathVariable Long id) {
-        return Result.success(conversationService.archive(id));
+    public Result<Void> archive(@PathVariable Long id) {
+        conversationService.archive(id);
+        return Result.success();
     }
 
     @Operation(summary = "恢复已归档的对话")
     @PostMapping("/api/conversations/{id}/restore")
     @PreAuthorize("hasAuthority('conversation:list:restore')")
-    public Result<RestoreConversationResponse> restore(@PathVariable Long id) {
-        return Result.success(conversationService.restore(id));
+    public Result<Void> restore(@PathVariable Long id) {
+        conversationService.restore(id);
+        return Result.success();
     }
 
     @Operation(summary = "删除对话")

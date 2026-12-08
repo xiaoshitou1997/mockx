@@ -4,7 +4,6 @@ package io.mockx.service.service;
 import io.mockx.service.response.server.ImportServerResponse;
 import io.mockx.service.response.server.CloneServerResponse;
 import io.mockx.service.response.server.GetServerResponse;
-import io.mockx.service.response.server.UpdateServerResponse;
 import io.mockx.service.response.server.CreateServerResponse;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
@@ -175,11 +174,11 @@ public class ServerService {
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
         audit(server, AuditActionEnum.CREATE);
-        return new CreateServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
+        return new CreateServerResponse(server.getId());
     }
 
     @Transactional
-    public UpdateServerResponse update(Long id, UpdateServerRequest request) {
+    public void update(Long id, UpdateServerRequest request) {
         ServerEntity server = getWritableOrThrow(id);
         boolean running = server.getStatus() == ServerStatusEnum.RUNNING;
         boolean restartRequired = false;
@@ -212,7 +211,6 @@ public class ServerService {
         if (restartRequired) {
             afterCommit(() -> serverManager.restart(server));
         }
-        return new UpdateServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
     }
 
     private boolean applyTlsChanges(ServerEntity server, UpdateServerRequest request, boolean running) {
@@ -487,7 +485,7 @@ public class ServerService {
         serverRepository.save(clone);
         audit(clone, AuditActionEnum.CREATE);
         cloneEndpoints(clone, endpointRepository.findByServerIdOrderByIdDesc(sourceId));
-        return new CloneServerResponse(clone.getId(), clone.getName(), clone.getDescription(), clone.getEnvironment(), clone.getTags(), clone.getProtocol(), clone.getHost(), clone.getPort(), Boolean.TRUE.equals(clone.getTlsEnabled()), !StringUtils.isBlank(clone.getCertPem()) && !StringUtils.isBlank(clone.getKeyPem()), clone.getStatus(), Boolean.TRUE.equals(clone.getRestartRequired()), clone.getUserId(), null, clone.getCreatedAt());
+        return new CloneServerResponse(clone.getId());
     }
 
     private void cloneEndpoints(ServerEntity clone, List<EndpointEntity> sourceEndpoints) {
@@ -591,7 +589,7 @@ public class ServerService {
         audit(server, AuditActionEnum.CREATE);
 
         importEndpoints(server, config.getEndpoints());
-        return new ImportServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
+        return new ImportServerResponse(server.getId());
     }
 
     private void importEndpoints(ServerEntity server, List<EndpointExportResponse> endpoints) {
