@@ -118,7 +118,7 @@ public class ServerService {
     public ServerEntity getOrThrow(Long id) {
         ServerEntity server = Asserts.notNull(serverRepository.findById(id).orElse(null),
                 ServerErrorCodeEnum.SERVER_NOT_FOUND);
-        if (workspaceService != null && server.getWorkspaceId() != null) {
+        if (server.getWorkspaceId() != null) {
             workspaceService.requireRead(server.getWorkspaceId());
         } else {
             Asserts.isTrue(SecurityUtils.isAdmin() || SecurityUtils.currentUserId().equals(server.getUserId()),
@@ -130,7 +130,7 @@ public class ServerService {
     @Transactional(readOnly = true)
     public ServerEntity getWritableOrThrow(Long id) {
         ServerEntity server = getOrThrow(id);
-        if (workspaceService != null && server.getWorkspaceId() != null) {
+        if (server.getWorkspaceId() != null) {
             workspaceService.requireWrite(server.getWorkspaceId());
         }
         return server;
