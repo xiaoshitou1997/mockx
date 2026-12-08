@@ -52,6 +52,8 @@ spring:
       chat:
         options:
           model: agnes-3.0-flash
+        # 瞬时故障（408/409/429/5xx）重试由 OpenAI SDK 客户端内置执行（指数退避）；参数错误与鉴权失败不重试
+        max-retries: 3
   cloud:
     aws:
       # 对象存储统一 S3 协议（spring-cloud-aws starter 官方装配 S3Client）；S3 兼容端点（MinIO/RustFS/公有云）只换 endpoint
@@ -100,9 +102,6 @@ mockx:
     password-hash:
   llm:
     read-timeout-ms: 300000
-    # 瞬时故障重试（429/503/传输失败）：指数退避 + 抖动 + 次数上限；参数错误/鉴权失败不重试
-    retry-max-attempts: 3
-    retry-backoff-ms: 500
     context-summary-message-limit: 20
     context-summary-recent-messages: 8
     model:

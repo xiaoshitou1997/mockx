@@ -73,7 +73,7 @@ mockx
 | OSS/MinIO | `http://127.0.0.1:9000（示例）` | 附件上传；`S3CompatibleClient` 为 RestClient + 自封装 SigV4（无 MinIO SDK），首次写入前 ensureBucket，上传后回读长度确认 |
 | LLM | 默认本地 LiteLLM 网关 `http://127.0.0.1:4000`（根地址，Spring AI 自动拼 `/v1/chat/completions`） | 兼容 OpenAI 协议；`SPRING_AI_OPENAI_BASE_URL` / `SPRING_AI_OPENAI_API_KEY` / `SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL` 覆盖 |
 
-**LLM 语义**：默认模型 `agnes-3.0-flash`（文本+图像双模态，vision 开箱即用）；图片输入是默认能力，应用侧不再维护模型能力声明，上游不支持时按 `LLM_UPSTREAM_*` 业务码暴露。上游瞬时故障（429/5xx/传输失败）按指数退避+抖动重试，上限 `MOCKX_LLM_RETRY_MAX_ATTEMPTS`（默认 3）、基距 `MOCKX_LLM_RETRY_BACKOFF_MS`（默认 500ms）；参数错误与鉴权失败不重试；耗尽后按场景码返回（`LLM_UPSTREAM_RATE_LIMITED/UNAVAILABLE/TIMEOUT/AUTH_FAILED`），不落 500。
+**LLM 语义**：默认模型 `agnes-3.0-flash`（文本+图像双模态，vision 开箱即用）；图片输入是默认能力，应用侧不再维护模型能力声明，上游不支持时按 `LLM_UPSTREAM_*` 业务码暴露。上游瞬时故障（408/409/429/5xx）重试由 OpenAI SDK 客户端内置执行（`spring.ai.openai.chat.max-retries`，默认 3，指数退避无抖动；应用侧不自研重试循环——spring-guide「不重复实现其已有的重试」）；参数错误与鉴权失败不重试；异常按场景一次性映射为业务码返回（`LLM_UPSTREAM_RATE_LIMITED/UNAVAILABLE/TIMEOUT/AUTH_FAILED`），不落 500。
 
 **数据库选型**：统一 PostgreSQL 16+（团队基线库，数据源由 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 覆盖；本机公共 infra 默认 `127.0.0.1:15432`，或经 `docker-compose.infra.yml` 拉起）。长文本与 Map 型 JSON 字段统一映射 `LONGVARCHAR`（PostgreSQL=`text`），不使用 `@Lob`（避免 PostgreSQL `oid` 的事务内读取约束）；运行态快照热刷 `ServerManager.apply` 由 Service 的 `afterCommit` 回调触发，本身无活动事务，故以 `REQUIRES_NEW` 独立只读事务读取 Endpoint/Scene。e2e 直连数据库默认 `MOCKX_DB_VENDOR=postgres`。
 

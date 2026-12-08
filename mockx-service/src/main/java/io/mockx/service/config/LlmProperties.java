@@ -13,10 +13,6 @@ public class LlmProperties {
 
     private int readTimeoutMs;
 
-    private int retryMaxAttempts;
-
-    private long retryBackoffMs;
-
     private int contextSummaryMessageLimit;
 
     private int contextSummaryRecentMessages;
