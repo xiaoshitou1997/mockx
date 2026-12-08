@@ -1,6 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.scene.ListSceneResponse;
 import io.mockx.service.response.scene.GetSceneResponse;
 import io.mockx.service.response.scene.CreateSceneResponse;
 import io.mockx.common.error.Asserts;
@@ -127,10 +126,10 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public ListSceneResponse listByEndpoint(Long endpointId) {
+    public List<PageSceneResponseItem> listByEndpoint(Long endpointId) {
         endpointService.getOrThrow(endpointId);
-        return new ListSceneResponse(sceneRepository.findTop200ByEndpointIdOrderByIdAsc(endpointId)
-                .stream().map(this::toResponse).collect(Collectors.toList()));
+        return sceneRepository.findTop200ByEndpointIdOrderByIdAsc(endpointId)
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)

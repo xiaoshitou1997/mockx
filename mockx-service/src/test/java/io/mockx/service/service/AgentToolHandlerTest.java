@@ -1,6 +1,4 @@
 package io.mockx.service.service;
-import io.mockx.service.response.scene.ListSceneResponse;
-import io.mockx.service.response.endpoint.ListEndpointResponse;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -52,7 +50,7 @@ class AgentToolHandlerTest {
         route.put("path", "/payments");
         PageEndpointResponseItem existing = new PageEndpointResponseItem(1L, 2L, "payments", route, null, null,
                 ResponseModeEnum.SCENE, null, null, null);
-        when(endpointService.listByServer(2L)).thenReturn(new ListEndpointResponse(Collections.singletonList(existing)));
+        when(endpointService.listByServer(2L)).thenReturn(Collections.singletonList(existing));
         AgentToolHandler tools = new AgentToolHandler(null, mock(ServerService.class), endpointService, mock(SceneService.class));
 
         ToolExecutionResult result = JsonUtils.read(tools.execute(new AgentToolExecution("create_endpoint", endpointArgs(), 2L, null)), ToolExecutionResult.class);
@@ -67,7 +65,7 @@ class AgentToolHandlerTest {
         Map<String, Object> condition = Collections.singletonMap("status", "SUCCESS");
         PageSceneResponseItem existing = new PageSceneResponseItem(3L, 4L, "success", 0, condition,
                 Collections.singletonMap("code", "SUCCESS"), null);
-        when(sceneService.listByEndpoint(4L)).thenReturn(new ListSceneResponse(Collections.singletonList(existing)));
+        when(sceneService.listByEndpoint(4L)).thenReturn(Collections.singletonList(existing));
         EndpointService endpointService = mock(EndpointService.class);
         EndpointEntity endpoint = new EndpointEntity();
         endpoint.setId(4L);

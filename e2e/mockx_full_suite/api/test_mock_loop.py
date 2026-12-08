@@ -70,12 +70,12 @@ class TestEndpointCrud:
         e2e_api.ok(e2e_api.req("PUT", f"/api/endpoints/{ep['id']}", json={
             "name": "users2", "route": {"method": "POST", "path": "/users"}}), "update")
         # 列表
-        d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}/endpoints"))
-        assert any(x["id"] == ep["id"] for x in as_list(d))
+        d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}/endpoints/page", params={"page": 1, "size": 200}))
+        assert any(x["id"] == ep["id"] for x in as_list(d["items"]))
         # 删除
         e2e_api.ok(e2e_api.req("DELETE", f"/api/endpoints/{ep['id']}"), "delete ep")
-        d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}/endpoints"))
-        assert not any(x["id"] == ep["id"] for x in as_list(d))
+        d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}/endpoints/page", params={"page": 1, "size": 200}))
+        assert not any(x["id"] == ep["id"] for x in as_list(d["items"]))
         teardown_server(e2e_api, sid)
 
     def test_duplicate_route_rejected(self, e2e_api, free_port):

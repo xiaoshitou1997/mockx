@@ -1,8 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.llm.ListUserConversationResponse;
-import io.mockx.service.response.llm.ListMessageResponse;
-import io.mockx.service.response.llm.ListConversationResponse;
+import io.mockx.service.response.llm.PageMessageResponseItem;
 import io.mockx.service.response.llm.GetUserConversationResponse;
 import io.mockx.service.response.llm.ExecuteMockPlanResponse;
 import io.mockx.service.response.llm.CreateConversationResponse;
@@ -25,7 +23,7 @@ import io.mockx.service.integration.llm.ChatToolCallFunction;
 import io.mockx.service.request.llm.ChatRequest;
 import io.mockx.service.response.llm.PageConversationResponseItem;
 import io.mockx.service.request.llm.CreateConversationRequest;
-import io.mockx.service.response.llm.ListMessageResponseItem;
+import io.mockx.service.response.llm.PageMessageResponseItem;
 import io.mockx.service.response.llm.MessageAttachment;
 import io.mockx.service.response.llm.ToolCallResponse;
 import io.mockx.service.response.llm.ToolResultResponse;
@@ -72,6 +70,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Base64;
@@ -173,18 +172,7 @@ public class ConversationService {
         return new CreateConversationResponse(saved.getId());
     }
 
-    private static final int LIST_LIMIT = 200;
-
     private static final int MAX_AGENT_TOOL_ROUNDS = 24;
-
-    @Transactional(readOnly = true)
-    public ListConversationResponse listConversations(Long serverId) {
-        serverService.getOrThrow(serverId);
-        Long userId = SecurityUtils.currentUserId();
-        return new ListConversationResponse(conversationRepository
-                .findByServerIdAndUserId(serverId, userId, PageRequest.of(0, LIST_LIMIT))
-                .getContent().stream().map(this::toResponse).collect(Collectors.toList()));
-    }
 
     @Transactional(readOnly = true)
     public Page<PageConversationResponseItem> pageConversations(Long serverId, long page, long size) {
@@ -193,23 +181,6 @@ public class ConversationService {
         var result = conversationRepository
                 .findByServerIdAndUserId(serverId, SecurityUtils.currentUserId(), pageable);
         return new Page<>(result.getContent().stream().map(this::toResponse).collect(Collectors.toList()), result.getTotalElements());
-    }
-
-    @Transactional(readOnly = true)
-    public ListUserConversationResponse listUserConversations() {
-        List<ConversationEntity> conversations = conversationRepository
-                .findByUserId(SecurityUtils.currentUserId(), PageRequest.of(0, LIST_LIMIT))
-                .getContent();
-        List<Long> endpointIds = conversations.stream().map(ConversationEntity::getEndpointId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
-        Map<Long, String> endpointNames = endpointIds.isEmpty() ? Collections.<Long, String>emptyMap()
-                : endpointRepository.findAllById(endpointIds).stream().collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
-        Map<Long, String> serverNames = serverService.resolveNamesByIds(conversations.stream()
-                .map(ConversationEntity::getServerId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        return new ListUserConversationResponse(conversations.stream()
-                .map(conversation -> userConversationView(conversation, endpointNames, serverNames))
-                .filter(Objects::nonNull)
-                .map(this::toItem)
-                .collect(Collectors.toList()));
     }
 
     @Transactional(readOnly = true)
@@ -566,19 +537,24 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public ListMessageResponse listMessages(Long conversationId) {
+    public Page<PageMessageResponseItem> pageMessages(Long conversationId, long page, long size) {
         conversationForCurrentUser(conversationId);
-        List<ConversationMessageEntity> messages = messageRepository.findTop200ByConversationIdOrderByIdAsc(conversationId);
+        var result = messageRepository.findByConversationIdOrderByIdDesc(conversationId, PageUtils.of(page, size));
+        List<ConversationMessageEntity> messages = result.getContent();
         Long userId = SecurityUtils.currentUserId();
-        Map<Long, List<MessageAttachment>> attachmentsByMessage = attachmentRepository.findTop200ByConversationId(conversationId).stream()
-                .filter(attachment -> userId.equals(attachment.getUserId()))
-                .filter(attachment -> attachment.getMessageId() != null)
-                .collect(Collectors.groupingBy(AttachmentEntity::getMessageId,
-                        Collectors.mapping(attachment -> new MessageAttachment(attachment.getId(), attachment.getName(),
-                                attachment.getContentType(), attachment.getSizeBytes()), Collectors.toList())));
-        return new ListMessageResponse(messages.stream()
+        Map<Long, List<MessageAttachment>> attachmentsByMessage = new HashMap<>();
+        if (!messages.isEmpty()) {
+            List<Long> messageIds = messages.stream().map(ConversationMessageEntity::getId).collect(Collectors.toList());
+            attachmentRepository.findByMessageIdInOrderByIdAsc(messageIds).stream()
+                    .filter(attachment -> userId.equals(attachment.getUserId()))
+                    .filter(attachment -> attachment.getMessageId() != null)
+                    .forEach(attachment -> attachmentsByMessage.computeIfAbsent(attachment.getMessageId(),
+                            key -> new ArrayList<>()).add(new MessageAttachment(attachment.getId(), attachment.getName(),
+                            attachment.getContentType(), attachment.getSizeBytes())));
+        }
+        return new Page<>(messages.stream()
                 .map(message -> toResponse(message, attachmentsByMessage.getOrDefault(message.getId(), List.of())))
-                .collect(Collectors.toList()));
+                .collect(Collectors.toList()), result.getTotalElements());
     }
 
     private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentModeEnum mode) {
@@ -946,12 +922,12 @@ public class ConversationService {
                 .collect(Collectors.toList());
     }
 
-    private ListMessageResponseItem toResponse(ConversationMessageEntity e) {
+    private PageMessageResponseItem toResponse(ConversationMessageEntity e) {
         return toResponse(e, attachmentsOf(e));
     }
 
-    private ListMessageResponseItem toResponse(ConversationMessageEntity e, List<MessageAttachment> attachments) {
-        return new ListMessageResponseItem(e.getId(), e.getAgentRunId(), e.getRole().wireValue(), e.getContent(), attachments);
+    private PageMessageResponseItem toResponse(ConversationMessageEntity e, List<MessageAttachment> attachments) {
+        return new PageMessageResponseItem(e.getId(), e.getAgentRunId(), e.getRole().wireValue(), e.getContent(), attachments);
     }
 
 }

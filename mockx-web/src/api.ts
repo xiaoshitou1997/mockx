@@ -163,7 +163,7 @@ export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) a
 export const sceneApi = { page: (endpointId: number, params: unknown) => http.get(`/endpoints/${endpointId}/scenes/page`, { params }) as Promise<Page<Scene>>, get: (id: number) => http.get(`/scenes/${id}`) as Promise<Scene>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/scenes/${id}`) }
 export const userApi = { page: (params: unknown) => http.get('/users', { params }) as Promise<Page<UserRow>>, create: (body: unknown) => http.post('/users', body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/users/${id}`, body) as Promise<void>, resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`) as Promise<void>, disable: (id: number) => http.post(`/users/${id}/disable`) as Promise<void> }
 export const apiKeyApi = {
-  list: () => http.get('/api-keys') as Promise<ListResponse<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
+  page: (params: unknown) => http.get('/api-keys/page', { params }) as Promise<Page<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
   create: (name: string) => http.post('/api-keys', { name }) as Promise<{ id: number; name: string; key: string; message: string }>,
   revoke: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
 }
@@ -203,7 +203,7 @@ export const conversationApi = {
   remove: (id: number) => http.delete(`/conversations/${id}`),
   createServerConversation: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/conversations`, body) as Promise<{ id: number }>,
   createEndpointConversation: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/conversations`, body) as Promise<{ id: number }>,
-  messages: (id: number) => http.get(`/conversations/${id}/messages`) as Promise<ListResponse<MessageRow>>,
+  messages: (id: number, params: unknown) => http.get(`/conversations/${id}/messages/page`, { params }) as Promise<Page<MessageRow>>,
   latestAgentRun: (id: number) => http.get(`/conversations/${id}/agent-runs/latest`) as Promise<AgentRun | null>,
   latestMockPlan: (id: number) => http.get(`/conversations/${id}/mock-plans/latest`) as Promise<MockPlan | null>,
   // 执行会同步启动 BUILD agent（多轮 LLM 工具循环，1-3 分钟），必须放宽 15s 全局超时

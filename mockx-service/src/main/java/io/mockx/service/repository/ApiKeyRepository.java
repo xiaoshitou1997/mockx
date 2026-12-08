@@ -15,5 +15,7 @@ public interface ApiKeyRepository extends JpaRepository<ApiKeyEntity, Long> {
 
     List<ApiKeyEntity> findByUserId(Long userId);
 
+    org.springframework.data.domain.Page<ApiKeyEntity> findByUserIdOrderByIdDesc(Long userId, org.springframework.data.domain.Pageable pageable);
+
     List<ApiKeyEntity> findTop100ByUserId(Long userId);
 }

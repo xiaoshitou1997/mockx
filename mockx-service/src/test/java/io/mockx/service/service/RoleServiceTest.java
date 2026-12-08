@@ -202,22 +202,6 @@ class RoleServiceTest {
     }
 
     @Test
-    void permissionsListsTheGrantablePointsOnly() {
-        PermissionEntity directory = permission("server");
-        directory.setNodeType(PermissionNodeTypeEnum.DIRECTORY);
-        PermissionEntity page = permission(SERVER_LIST);
-        page.setNodeType(PermissionNodeTypeEnum.PAGE);
-        PermissionEntity action = permission(ROLE_UPDATE);
-        action.setNodeType(PermissionNodeTypeEnum.ACTION);
-        when(permissionRepository.findAllByOrderBySortOrderAscIdAsc(any(org.springframework.data.domain.Pageable.class)))
-                .thenReturn(List.of(directory, page, action));
-
-        List<String> codes = service().listPermissions().getPermissionCodes();
-
-        assertThat(codes).containsExactlyInAnyOrder(SERVER_LIST, ROLE_UPDATE);
-    }
-
-    @Test
     void listMapsRolesToViews() {
         RoleEntity r = role(5L, "OPS", false);
         r.setDescription("ops team");

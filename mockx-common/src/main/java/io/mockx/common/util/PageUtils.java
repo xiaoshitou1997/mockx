@@ -22,4 +22,8 @@ public final class PageUtils {
         int safeSize = (int) Math.min(Math.max(1, size), MAX_PAGE_SIZE);
         return PageRequest.of(safePage - 1, safeSize, sort);
     }
+
+    public static PageRequest of(long page, long size) {
+        return of(page, size, Sort.unsorted());
+    }
 }

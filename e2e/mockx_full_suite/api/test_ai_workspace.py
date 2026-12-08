@@ -48,17 +48,17 @@ class TestConversationCrud:
         e2e_api.ok(e2e_api.req("POST", f"/api/conversations/{cid}/restore"))
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}"))["status"] == "ACTIVE"
         # 列表与分页
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 200}))["items"]
         assert any(x["id"] == cid for x in lst)
         pg = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 5}))
         assert "items" in pg and "total" in pg
         # 空消息列表 / 无 agent-run / 无 mock-plan
-        assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/messages")) == []
+        assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/messages/page", params={"page": 1, "size": 50}))["items"] == []
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/agent-runs/latest")) is None
         assert e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}/mock-plans/latest")) is None
         # 删除
         e2e_api.ok(e2e_api.req("DELETE", f"/api/conversations/{cid}"))
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations"))
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/conversations/page", params={"page": 1, "size": 200}))["items"]
         assert not any(x["id"] == cid for x in lst)
         drop_server(e2e_api, sid)
 
@@ -99,7 +99,7 @@ class TestRealLlmChat:
         run = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{c['id']}/agent-runs/latest"))
         assert run is not None and isinstance(run.get("operations") or [], list)
         # 消息历史可查（user + assistant）
-        msgs = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{c['id']}/messages"))
+        msgs = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{c['id']}/messages/page", params={"page": 1, "size": 50}))["items"]
         roles = [m["role"] for m in msgs]
         assert "user" in roles and "assistant" in roles
         e2e_api.ok(e2e_api.req("DELETE", f"/api/conversations/{c['id']}"))
@@ -160,18 +160,10 @@ class TestAttachments:
         assert att["name"] == "spec.txt"
         assert att["sizeBytes"] > 0
         assert att["objectKey"].startswith("mockx/")
-        # 服务器附件列表
-        lst = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/attachments"))
-        assert any(a["id"] == att["id"] for a in lst)
-        # 用户附件列表（历史孤儿附件会让此接口 404 —— 见下方 xfail 用例；
-        # 清理孤儿后应包含本次上传）
-        ua_r = e2e_api.req("GET", "/api/attachments")
-        if ua_r.status_code == 200 and ua_r.json().get("code") == 100000:
-            ua = data_of(ua_r)
-            assert any(a["id"] == att["id"] for a in (ua or []))
-        else:
-            # 环境 存在孤儿附件（bug 未修），仅记录不阻塞
-            assert ua_r.status_code == 404
+        # 附件内容可下载（对象真实落 MinIO；列表端点已按分页规范移除，上传回执 + 下载即闭环）
+        dl = e2e_api.req("GET", f"/api/attachments/{att['id']}/content")
+        assert dl.status_code == 200
+        assert dl.content == "需求：GET /health 返回 ok".encode("utf-8")
         drop_server(e2e_api, sv["id"])
 
     def test_user_attachments_survive_server_deletion(self, e2e_api, free_port):
@@ -181,8 +173,8 @@ class TestAttachments:
         att = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload", files=files))
         assert att["id"]
         drop_server(e2e_api, sv["id"])
-        ua = e2e_api.req("GET", "/api/attachments")
-        assert ua.status_code == 200, "附件列表不得因 server 删除而 404"
+        dl = e2e_api.req("GET", f"/api/attachments/{att['id']}/content")
+        assert dl.status_code == 200, "附件内容不得因 server 删除而不可下载"
 
     def test_attachment_parse_status_ready(self, e2e_api, free_port):
         """文本附件解析同步完成（DB parse_status=READY）。"""

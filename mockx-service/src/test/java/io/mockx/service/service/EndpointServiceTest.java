@@ -1,7 +1,6 @@
 package io.mockx.service.service;
 import io.mockx.service.response.endpoint.CreateEndpointResponse;
 import io.mockx.service.response.script.ListScriptLanguagesResponse;
-import io.mockx.service.response.endpoint.ListEndpointResponse;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -179,10 +178,10 @@ class EndpointServiceTest {
         e.setResponseMode(ResponseModeEnum.SCENE);
         when(endpointRepository.findTop200ByServerIdOrderByIdDesc(1L)).thenReturn(Collections.singletonList(e));
 
-        ListEndpointResponse views = service().listByServer(1L);
+        List<PageEndpointResponseItem> views = service().listByServer(1L);
 
-        assertThat(views.getItems().size()).isEqualTo(1);
-        assertThat(views.getItems().get(0).getName()).isEqualTo("ep");
+        assertThat(views.size()).isEqualTo(1);
+        assertThat(views.get(0).getName()).isEqualTo("ep");
     }
 
     @Test

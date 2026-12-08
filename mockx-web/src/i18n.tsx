@@ -140,6 +140,7 @@ const zhCN: Record<string, string> = {
   "Restore conversations": "恢复对话",
   "Delete conversations": "删除对话",
   "Execute mock plans": "执行 Mock 方案",
+  "Load earlier messages": "加载更早消息",
   "View workspaces": "查看工作区",
   "View Diameter dictionary": "查看 Diameter 字典",
   "Real protocol stacks for HTTP, MQTT, SNMP, Diameter, CoAP, WebSocket, SMPP, LDAP and RADIUS — with scenes, fault injection and AI-assisted design.": "真实协议栈模拟 HTTP、MQTT、SNMP、Diameter、CoAP、WebSocket、SMPP、LDAP、RADIUS——支持场景匹配、故障注入与 AI 辅助设计。",

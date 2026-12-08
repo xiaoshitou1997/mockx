@@ -1,7 +1,5 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.llm.ListUserAttachmentResponse;
-import io.mockx.service.response.llm.ListAttachmentResponse;
 import io.mockx.common.web.Result;
 
 import io.mockx.service.request.llm.CreateAttachmentRequest;
@@ -46,20 +44,6 @@ public class AttachmentController {
     @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<UploadAttachmentResponse> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
         return Result.success(attachmentService.uploadAttachment(serverId, file));
-    }
-
-    @Operation(summary = "查询服务下的附件列表")
-    @GetMapping("/api/servers/{serverId}/attachments")
-    @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<ListAttachmentResponse> listAttachments(@PathVariable Long serverId) {
-        return Result.success(attachmentService.listAttachments(serverId));
-    }
-
-    @Operation(summary = "查询当前用户的全部附件列表")
-    @GetMapping("/api/attachments")
-    @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<ListUserAttachmentResponse> listUserAttachments() {
-        return Result.success(attachmentService.listUserAttachments());
     }
 
     @Operation(summary = "下载当前用户附件的原始内容")

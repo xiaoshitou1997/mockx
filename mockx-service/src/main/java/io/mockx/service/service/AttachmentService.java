@@ -1,8 +1,6 @@
 package io.mockx.service.service;
 
 import io.mockx.service.response.llm.UploadAttachmentResponse;
-import io.mockx.service.response.llm.ListUserAttachmentResponse;
-import io.mockx.service.response.llm.ListAttachmentResponse;
 import io.mockx.service.response.llm.CreateAttachmentResponse;
 import io.mockx.service.response.llm.ListAttachmentResponseItem;
 import io.mockx.service.request.llm.CreateAttachmentRequest;
@@ -150,29 +148,6 @@ public class AttachmentService {
     private String objectKey(Long serverId, String name) {
         String sanitized = name.replaceAll("[^A-Za-z0-9._-]", "_");
         return OBJECT_KEY_PREFIX + SecurityUtils.currentUserId() + "/" + serverId + "/" + UUID.randomUUID() + "-" + sanitized;
-    }
-
-    @Transactional(readOnly = true)
-    public ListAttachmentResponse listAttachments(Long serverId) {
-        serverService.getOrThrow(serverId);
-        Long userId = SecurityUtils.currentUserId();
-        return new ListAttachmentResponse(attachmentRepository.findTop200ByServerIdAndUserIdOrderByIdDesc(serverId, userId).stream()
-                .map(this::toResponse)
-                .collect(Collectors.toList()));
-    }
-
-    @Transactional(readOnly = true)
-    public ListUserAttachmentResponse listUserAttachments() {
-        List<AttachmentEntity> attachments = attachmentRepository.findTop200ByUserIdOrderByIdDesc(SecurityUtils.currentUserId());
-        Set<Long> serverIds = attachments.stream().map(AttachmentEntity::getServerId)
-                .filter(Objects::nonNull).collect(Collectors.toSet());
-        Map<Long, String> serverNames = serverService.resolveNamesByIds(serverIds);
-        return new ListUserAttachmentResponse(attachments.stream()
-                .map(attachment -> new ListUserAttachmentResponseItem(attachment.getId(), attachment.getServerId(),
-                        serverNames.get(attachment.getServerId()), attachment.getName(),
-                        attachment.getContentType(), attachment.getSizeBytes(), attachment.getParseStatus(),
-                        attachment.getCreatedAt(), attachment.getUpdatedAt()))
-                .collect(Collectors.toList()));
     }
 
     public byte[] readOriginalBytes(AttachmentEntity attachment) {

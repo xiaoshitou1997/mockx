@@ -13,7 +13,6 @@ import io.mockx.service.integration.llm.ChatCompletionMessage;
 import io.mockx.service.integration.llm.ChatCompletionResponse;
 import io.mockx.service.integration.llm.ChatToolCall;
 import io.mockx.service.integration.llm.ChatToolCallFunction;
-import io.mockx.service.response.llm.ListMessageResponseItem;
 import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.GetMockPlanResponse;
 import io.mockx.service.request.llm.UpdateConversationRequest;

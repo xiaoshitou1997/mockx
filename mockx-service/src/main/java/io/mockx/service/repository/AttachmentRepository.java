@@ -13,21 +13,11 @@ public interface AttachmentRepository extends JpaRepository<AttachmentEntity, Lo
 
     List<AttachmentEntity> findByServerIdOrderByIdDesc(Long serverId);
 
-    List<AttachmentEntity> findTop200ByServerIdOrderByIdDesc(Long serverId);
-
-    List<AttachmentEntity> findTop200ByServerIdAndUserIdOrderByIdDesc(Long serverId, Long userId);
-
     List<AttachmentEntity> findByMessageIdOrderByIdAsc(Long messageId);
-
-    List<AttachmentEntity> findTop200ByMessageIdOrderByIdAsc(Long messageId);
 
     List<AttachmentEntity> findByUserIdOrderByIdDesc(Long userId);
 
-    List<AttachmentEntity> findTop200ByUserIdOrderByIdDesc(Long userId);
-
     List<AttachmentEntity> findByConversationId(Long conversationId);
-
-    List<AttachmentEntity> findTop200ByConversationId(Long conversationId);
 
     List<AttachmentEntity> findByServerId(Long serverId);
 

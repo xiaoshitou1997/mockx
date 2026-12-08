@@ -35,25 +35,6 @@ class AttachmentServiceTest {
     }
 
     @Test
-    void listsOnlyCurrentUsersAttachmentsWithServerNames() {
-        AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
-        ServerService serverService = mock(ServerService.class);
-        AttachmentEntity attachment = new AttachmentEntity();
-        attachment.setId(2L);
-        attachment.setServerId(4L);
-        attachment.setName("reference.pdf");
-        attachment.setParseStatus(AttachmentParseStatusEnum.READY);
-        when(attachmentRepository.findTop200ByUserIdOrderByIdDesc(3L)).thenReturn(Collections.singletonList(attachment));
-        when(serverService.resolveNamesByIds(any())).thenReturn(java.util.Map.of(4L, "Payments API"));
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new UserPrincipal(3L, "user", null), null));
-        AttachmentService service = new AttachmentService(attachmentRepository, serverService,
-                mock(OssClient.class), mock(AttachmentParserService.class), txService(attachmentRepository));
-
-        assertThat(service.listUserAttachments().getItems().get(0).getParseStatus()).isEqualTo(AttachmentParseStatusEnum.READY);
-        verify(attachmentRepository).findTop200ByUserIdOrderByIdDesc(3L);
-    }
-
-    @Test
     void uploadConversationAttachmentsBindsAttachmentToMessage() throws Exception {
         AttachmentRepository attachmentRepository = mock(AttachmentRepository.class);
         ServerService serverService = mock(ServerService.class);

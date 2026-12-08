@@ -1,6 +1,5 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.scene.ListSceneResponse;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.scene.CreateSceneRequest;
@@ -43,13 +42,6 @@ public class SceneController {
     public Result<CreateSceneResponse> create(@PathVariable Long endpointId,
                                       @Valid @RequestBody CreateSceneRequest request) {
         return Result.success(sceneService.create(endpointId, request));
-    }
-
-    @Operation(summary = "查询 Endpoint 下的全部 Scene")
-    @GetMapping("/api/endpoints/{endpointId}/scenes")
-    @PreAuthorize("hasAuthority('scene:page')")
-    public Result<ListSceneResponse> list(@PathVariable Long endpointId) {
-        return Result.success(sceneService.listByEndpoint(endpointId));
     }
 
     @Operation(summary = "分页查询 Endpoint 下的 Scene")

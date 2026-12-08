@@ -373,13 +373,20 @@ export function ConversationDetail() {
   const [sending, setSending] = useState(false);
   const { notifyError } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
+  // 消息分页：后端按 id 倒序（第 1 页 = 最新，size 上限 100），前端反转后按时间正序渲染
+  const MSG_PAGE_SIZE = 50;
+  const [msgTotal, setMsgTotal] = useState(0);
+  const [msgPage, setMsgPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   usePageTitle(conversation?.title);
   const load = () => {
     setLoadFailed(false);
     notify(
-      Promise.all([conversationApi.get(id), conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedConversation, loadedMessages, loadedRun, loadedPlan]) => {
+      Promise.all([conversationApi.get(id), conversationApi.messages(id, { page: 1, size: MSG_PAGE_SIZE }), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedConversation, loadedMessages, loadedRun, loadedPlan]) => {
         setConversation(loadedConversation);
-        setMessages(loadedMessages.items);
+        setMessages([...loadedMessages.items].reverse());
+        setMsgTotal(loadedMessages.total);
+        setMsgPage(1);
         setAgentRun(loadedRun);
         setMockPlan(loadedPlan);
       }),
@@ -387,6 +394,26 @@ export function ConversationDetail() {
       notifyError,
       () => setLoadFailed(true),
     );
+  };
+  // 刷新：按已加载体积整窗重取（页界可能因新消息漂移，逐页合并不可靠），仍然反转归正序
+  const reloadMessages = () => {
+    const want = Math.max(messages.length, MSG_PAGE_SIZE);
+    const pages = Math.ceil(want / 100);
+    return Promise.all(Array.from({ length: pages }, (_, i) => conversationApi.messages(id, { page: i + 1, size: 100 })))
+      .then((pagesData) => {
+        setMsgTotal(pagesData[0]?.total ?? 0);
+        setMessages([...pagesData.flatMap((d) => d.items)].reverse());
+        setMsgPage(pages);
+      });
+  };
+  const loadOlder = () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    notify(conversationApi.messages(id, { page: msgPage + 1, size: MSG_PAGE_SIZE }).then((d) => {
+      setMessages((current) => [...[...d.items].reverse(), ...current]);
+      setMsgPage((p) => p + 1);
+      setMsgTotal(d.total);
+    }).finally(() => setLoadingMore(false)), () => {}, notifyError);
   };
   useEffect(() => { load(); }, [id]);
   const send = (temporaryMessage?: PendingMessage) => {
@@ -416,7 +443,7 @@ export function ConversationDetail() {
     notify(
       conversationApi
         .chat(id, message.content, message.files, agentMode)
-        .then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.items); setAgentRun(loadedRun); setMockPlan(loadedPlan); }))
+        .then(() => Promise.all([reloadMessages(), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([, loadedRun, loadedPlan]) => { setAgentRun(loadedRun); setMockPlan(loadedPlan); }))
         .catch((error) => {
           setMessages((current) => current.map((currentMessage) => currentMessage.id === message.id ? { ...currentMessage, failed: true } : currentMessage));
           throw error;
@@ -429,12 +456,12 @@ export function ConversationDetail() {
   const continueChat = () => {
     if (sending) return;
     setSending(true);
-    notify(conversationApi.continue(id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.items); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+    notify(conversationApi.continue(id).then(() => Promise.all([reloadMessages(), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([, loadedRun, loadedPlan]) => { setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
   };
   const executeMockPlan = () => {
     if (!mockPlan || sending) return;
     setSending(true);
-    notify(conversationApi.executeMockPlan(id, mockPlan.id).then(() => Promise.all([conversationApi.messages(id), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([loadedMessages, loadedRun, loadedPlan]) => { setMessages(loadedMessages.items); setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
+    notify(conversationApi.executeMockPlan(id, mockPlan.id).then(() => Promise.all([reloadMessages(), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([, loadedRun, loadedPlan]) => { setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
   };
   const cancelAgentRun = () => {
     if (!agentRun || sending) return;
@@ -468,6 +495,13 @@ export function ConversationDetail() {
               {operation.sequence}. {operation.tool} ({agentStatusText(operation.status, t)})
             </Typography>)}
           </Stack>}
+          {messages.length < msgTotal && (
+            <Box px={1} pt={1}>
+              <Button size="small" variant="text" disabled={loadingMore} onClick={loadOlder}>
+                {t("Load earlier messages")}
+              </Button>
+            </Box>
+          )}
           {/* PLAN 阶段模型可能只调工具不产出文本：空 assistant 气泡不渲染；
               pending（乐观插入）的用户消息必须渲染，否则发送后输入内容从界面消失、失败重试不可见 */}
           {messages.filter((m) => !(m.role === "assistant" && !(m.content || "").trim() && !m.attachments?.length)).map((m) => (

@@ -10,7 +10,7 @@ import java.time.Instant;
 @Schema(description = "API Key 列表行视图载体")
 @Data
 @AllArgsConstructor
-public class ListApiKeyResponseItem {
+public class PageApiKeyResponseItem {
     @Schema(description = "API Key 主键 ID")
     private Long id;
     @Schema(description = "API Key 名称")

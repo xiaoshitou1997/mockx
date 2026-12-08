@@ -183,6 +183,6 @@ public class UserService {
 
     public PageUserResponseItem toResponse(UserEntity user) {
         return new PageUserResponseItem(user.getId(), user.getUsername(), user.getName(),
-                user.getRole(), user.getStatus().name(), user.getCreatedAt(), null);
+                user.getRole(), user.getStatus().name(), user.getCreatedAt());
     }
 }

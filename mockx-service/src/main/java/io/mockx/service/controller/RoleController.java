@@ -5,7 +5,6 @@ import io.mockx.common.web.Result;
 
 import io.mockx.service.request.role.CreateRoleRequest;
 import io.mockx.service.response.role.CreateRoleResponse;
-import io.mockx.service.response.role.ListRolePermissionsResponse;
 import io.mockx.service.request.role.RenameRoleRequest;
 import io.mockx.service.request.role.UpdateRolePermissionsRequest;
 import io.mockx.service.service.RoleService;
@@ -39,13 +38,6 @@ public class RoleController {
     @PreAuthorize("hasAuthority('role:list')")
     public Result<ListRoleResponse> list() {
         return Result.success(roleService.list());
-    }
-
-    @Operation(summary = "查询可分配给角色的权限点编码集合")
-    @GetMapping("/permissions")
-    @PreAuthorize("hasAuthority('role:list')")
-    public Result<ListRolePermissionsResponse> listPermissions() {
-        return Result.success(roleService.listPermissions());
     }
 
     @Operation(summary = "全量覆盖指定角色的权限点")

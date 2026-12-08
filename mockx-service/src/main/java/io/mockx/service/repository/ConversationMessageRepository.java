@@ -12,9 +12,7 @@ public interface ConversationMessageRepository extends JpaRepository<Conversatio
 
     List<ConversationMessageEntity> findByConversationIdOrderByIdAsc(Long conversationId);
 
-    List<ConversationMessageEntity> findTop200ByConversationIdOrderByIdAsc(Long conversationId);
-
-    List<ConversationMessageEntity> findTop200ByConversationIdOrderByIdDesc(Long conversationId);
+    org.springframework.data.domain.Page<ConversationMessageEntity> findByConversationIdOrderByIdDesc(Long conversationId, org.springframework.data.domain.Pageable pageable);
 
     void deleteByConversationId(Long conversationId);
 }

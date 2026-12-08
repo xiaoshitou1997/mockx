@@ -444,9 +444,14 @@ class TestQuickWins:
         roles = admin_api.ok(admin_api.req("GET", "/api/roles"))
         role_list = roles if isinstance(roles, list) else roles.get("items", [])
         user_role = next(r for r in role_list if str(r.get("name", "")).upper() == "USER")
-        perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"))
-        all_ids = [p["id"] if isinstance(p, dict) else p for p in perms] \
-            if isinstance(perms, list) else list(perms)
+        tree = admin_api.ok(admin_api.req("GET", "/api/permissions/tree"))
+        all_ids = []
+        def _walk(nodes):
+            for n in nodes or []:
+                if n.get("nodeType") != "DIRECTORY":
+                    all_ids.append(n["code"])
+                _walk(n.get("children"))
+        _walk(tree.get("roots"))
         # 读取当前权限
         try:
             cur = user_role.get("permissionCodes") or []

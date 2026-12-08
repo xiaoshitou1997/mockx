@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
-import java.util.List;
 
 
 @Schema(description = "用户列表行视图载体")
@@ -26,6 +25,4 @@ public class PageUserResponseItem {
     private String status;
     @Schema(description = "账号创建时间")
     private Instant createdAt;
-    @Schema(description = "权限点编码列表，列表接口不返回该字段（为空）")
-    private List<String> permissionCodes;
 }

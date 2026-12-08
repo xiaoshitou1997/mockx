@@ -8,6 +8,7 @@ import { apiKeyApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { dateTime, Page } from "../../shared/components/Page";
+import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 
 type KeyRow = { id: number; name: string; keyPrefix: string; active: boolean; createdAt: string };
@@ -20,6 +21,8 @@ export default function ApiKeys() {
   usePageTitle(t("API keys"));
   const { notifySuccess, notifyError } = useNotification();
   const [rows, setRows] = useState<KeyRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [paging, setPaging] = useState({ page: 1, size: 10 });
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -30,8 +33,8 @@ export default function ApiKeys() {
   const [revoking, setRevoking] = useState(false);
 
   const load = useCallback(() => {
-    apiKeyApi.list().then((d) => setRows(d.items)).catch((e) => notifyError(String(e?.message ?? e)));
-  }, []);
+    apiKeyApi.page(paging).then((d) => { setRows(d.items); setTotal(d.total); }).catch((e) => notifyError(String(e?.message ?? e)));
+  }, [paging]);
   useEffect(() => { load(); }, [load]);
 
   const create = () => {
@@ -115,6 +118,9 @@ export default function ApiKeys() {
               </TableBody>
             </Table>
           </TableContainer>
+        )}
+        {rows.length > 0 && (
+          <PaginationFooter total={total} page={paging.page} size={paging.size} onChange={(page, size) => setPaging({ page, size })} />
         )}
         <Paper variant="outlined" sx={{ p: 2 }}>
           <Typography variant="subtitle2" fontWeight={700} gutterBottom>{t("Usage")}</Typography>

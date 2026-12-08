@@ -11,7 +11,7 @@ import io.mockx.service.response.llm.MessageAttachment;
 @Data
 @AllArgsConstructor
 @Schema(description = "对话中的一条消息")
-public class ListMessageResponseItem {
+public class PageMessageResponseItem {
     @Schema(description = "消息主键")
     private Long id;
     @Schema(description = "产生该消息的 Agent 运行主键，纯文本消息为空")

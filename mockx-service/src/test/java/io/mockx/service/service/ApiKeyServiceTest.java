@@ -84,11 +84,12 @@ class ApiKeyServiceTest {
     }
 
     @Test
-    void listOnlyReturnsCurrentUserKeys() {
-        when(apiKeyRepository.findTop100ByUserId(21L)).thenReturn(Collections.singletonList(key(1L, 21L, true)));
+    void pageOnlyReturnsCurrentUserKeys() {
+        when(apiKeyRepository.findByUserIdOrderByIdDesc(org.mockito.ArgumentMatchers.eq(21L), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(Collections.singletonList(key(1L, 21L, true))));
 
-        assertThat(service().list().getItems().size()).isEqualTo(1);
-        verify(apiKeyRepository).findTop100ByUserId(21L);
+        assertThat(service().page(0, 20).items().size()).isEqualTo(1);
+        verify(apiKeyRepository).findByUserIdOrderByIdDesc(org.mockito.ArgumentMatchers.eq(21L), any());
     }
 
     @Test

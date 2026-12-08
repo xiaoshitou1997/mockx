@@ -192,7 +192,7 @@ public class AgentToolHandler {
 
     private AgentServerSnapshot getServerInfo(long serverId) {
         ServerEntity server = serverService.getOrThrow(serverId);
-        List<PageEndpointResponseItem> endpoints = endpointService.listByServer(serverId).getItems();
+        List<PageEndpointResponseItem> endpoints = endpointService.listByServer(serverId);
         Map<Long, List<PageSceneResponseItem>> scenesByEndpoint = sceneService.listByEndpoints(
                 endpoints.stream().map(PageEndpointResponseItem::getId).collect(Collectors.toList()));
         List<AgentEndpointSnapshot> epList = new ArrayList<>();
@@ -218,7 +218,7 @@ public class AgentToolHandler {
     private AgentEndpointReceipt createEndpoint(Map<String, Object> args) {
         long serverId = asLong(args.get("server_id"));
         Map<String, Object> route = routeOf(args);
-        for (PageEndpointResponseItem endpoint : endpointService.listByServer(serverId).getItems()) {
+        for (PageEndpointResponseItem endpoint : endpointService.listByServer(serverId)) {
             if (route.equals(endpoint.getRoute())) {
                 return new AgentEndpointReceipt(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
             }
@@ -280,7 +280,7 @@ public class AgentToolHandler {
         Map<String, Object> condition = args.containsKey("condition")
                 ? (Map<String, Object>) args.get("condition") : new LinkedHashMap<>();
         String name = (String) args.get("name");
-        for (PageSceneResponseItem scene : sceneService.listByEndpoint(endpointId).getItems()) {
+        for (PageSceneResponseItem scene : sceneService.listByEndpoint(endpointId)) {
             if (name.equals(scene.getName()) && priority.equals(scene.getPriority())
                     && condition.equals(scene.getCondition())) {
                 return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());

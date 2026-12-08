@@ -1,6 +1,5 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.endpoint.ListEndpointResponse;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
@@ -43,13 +42,6 @@ public class EndpointController {
     public Result<CreateEndpointResponse> create(@PathVariable Long serverId,
                                          @Valid @RequestBody CreateEndpointRequest request) {
         return Result.success(endpointService.create(serverId, request));
-    }
-
-    @Operation(summary = "查询 Server 下的全部 Endpoint")
-    @GetMapping("/api/servers/{serverId}/endpoints")
-    @PreAuthorize("hasAuthority('endpoint:page')")
-    public Result<ListEndpointResponse> list(@PathVariable Long serverId) {
-        return Result.success(endpointService.listByServer(serverId));
     }
 
     @Operation(summary = "分页查询 Server 下的 Endpoint")

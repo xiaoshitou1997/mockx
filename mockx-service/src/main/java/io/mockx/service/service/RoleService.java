@@ -1,7 +1,6 @@
 package io.mockx.service.service;
 
 import io.mockx.service.response.role.ListRoleResponse;
-import io.mockx.service.response.role.ListRolePermissionsResponse;
 import io.mockx.service.response.role.CreateRoleResponse;
 import io.mockx.service.response.role.ListRoleResponseItem;
 import io.mockx.service.request.role.UpdateRolePermissionsRequest;
@@ -92,16 +91,6 @@ public class RoleService {
     public ListRoleResponse list() {
         return new ListRoleResponse(roleRepository.findByOrderByIdAsc(PageRequest.of(0, RoleRepository.MAX_ROLE_COUNT))
                 .stream().map(this::toResponse).collect(Collectors.toList()));
-    }
-
-    @Transactional(readOnly = true)
-    public ListRolePermissionsResponse listPermissions() {
-        return new ListRolePermissionsResponse(permissionRepository.findAllByOrderBySortOrderAscIdAsc(PageRequest.of(0, PermissionRepository.MAX_PERMISSION_COUNT)).stream()
-                .filter(point -> point.getNodeType() != PermissionNodeTypeEnum.DIRECTORY)
-                .map(PermissionEntity::getCode)
-                .filter(code -> code != null)
-                .sorted()
-                .toList());
     }
 
     @Transactional

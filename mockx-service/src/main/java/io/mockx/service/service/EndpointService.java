@@ -1,6 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.endpoint.ListEndpointResponse;
 import io.mockx.service.response.endpoint.GetEndpointResponse;
 import io.mockx.service.response.endpoint.CreateEndpointResponse;
 import io.mockx.service.enums.ProtocolEnum;
@@ -132,10 +131,10 @@ public class EndpointService {
     }
 
     @Transactional(readOnly = true)
-    public ListEndpointResponse listByServer(Long serverId) {
+    public List<PageEndpointResponseItem> listByServer(Long serverId) {
         serverService.getOrThrow(serverId);
-        return new ListEndpointResponse(endpointRepository.findTop200ByServerIdOrderByIdDesc(serverId)
-                .stream().map(this::toResponse).collect(Collectors.toList()));
+        return endpointRepository.findTop200ByServerIdOrderByIdDesc(serverId)
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)

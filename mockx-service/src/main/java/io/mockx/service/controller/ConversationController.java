@@ -1,8 +1,6 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.llm.ListMessageResponse;
-import io.mockx.service.response.llm.ListConversationResponse;
-import io.mockx.service.response.llm.ListUserConversationResponse;
+import io.mockx.service.response.llm.PageMessageResponseItem;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.llm.ChatRequest;
@@ -65,13 +63,6 @@ public class ConversationController {
         return Result.success(conversationService.createConversation(null, endpointId, request));
     }
 
-    @Operation(summary = "查询当前用户的全部对话列表")
-    @GetMapping("/api/conversations")
-    @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<ListUserConversationResponse> listUserConversations() {
-        return Result.success(conversationService.listUserConversations());
-    }
-
     @Operation(summary = "分页查询当前用户的对话列表")
     @GetMapping("/api/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
@@ -120,13 +111,6 @@ public class ConversationController {
         return Result.success();
     }
 
-    @Operation(summary = "查询服务下的对话列表")
-    @GetMapping("/api/servers/{serverId}/conversations")
-    @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<ListConversationResponse> listConversations(@PathVariable Long serverId) {
-        return Result.success(conversationService.listConversations(serverId));
-    }
-
     @Operation(summary = "分页查询服务下的对话列表")
     @GetMapping("/api/servers/{serverId}/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
@@ -135,11 +119,13 @@ public class ConversationController {
         return Result.success(conversationService.pageConversations(serverId, request.getPage(), request.getSize()));
     }
 
-    @Operation(summary = "查询对话的消息列表")
-    @GetMapping("/api/conversations/{id}/messages")
+    @Operation(summary = "分页查询对话的消息列表（按 id 倒序，第 0 页为最新）")
+    @GetMapping("/api/conversations/{id}/messages/page")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<ListMessageResponse> listMessages(@PathVariable Long id) {
-        return Result.success(conversationService.listMessages(id));
+    public Result<Page<PageMessageResponseItem>> pageMessages(@PathVariable Long id,
+                                                              @RequestParam(defaultValue = "1") long page,
+                                                              @RequestParam(defaultValue = "50") long size) {
+        return Result.success(conversationService.pageMessages(id, page, size));
     }
 
     @Operation(summary = "查询对话最近一次 Agent 运行")
