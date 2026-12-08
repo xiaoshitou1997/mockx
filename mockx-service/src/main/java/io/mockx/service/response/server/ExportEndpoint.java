@@ -12,13 +12,13 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 import java.util.Map;
 
-import io.mockx.service.response.server.SceneExportResponse;
+import io.mockx.service.response.server.ExportScene;
 
 @Schema(description = "导出配置中的单个 Endpoint 定义")
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class EndpointExportResponse {
+public class ExportEndpoint {
     @Schema(description = "Endpoint 名称，同一 Server 下不可重复")
     @NotBlank(message = "{validation.endpoint.name.notBlank}")
     @Size(max = 128, message = "{validation.endpoint.name.size}")
@@ -42,5 +42,5 @@ public class EndpointExportResponse {
     private String scriptContent;
     @Schema(description = "该 Endpoint 下的场景列表")
     @Valid
-    private List<SceneExportResponse> scenes;
+    private List<ExportScene> scenes;
 }

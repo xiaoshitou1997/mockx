@@ -7,12 +7,12 @@ import lombok.Data;
 import java.util.List;
 import java.util.Map;
 
-import io.mockx.service.response.template.TemplateDetailSceneResponse;
+import io.mockx.service.response.template.TemplateScene;
 
 @Schema(description = "模板详情中的单个端点定义")
 @Data
 @AllArgsConstructor
-public class TemplateDetailEndpointResponse {
+public class TemplateEndpoint {
     @Schema(description = "模板端点主键 ID")
     private Long id;
     @Schema(description = "端点名称")
@@ -36,5 +36,5 @@ public class TemplateDetailEndpointResponse {
     @Schema(description = "脚本源码内容")
     private String scriptContent;
     @Schema(description = "该端点下的场景定义列表")
-    private List<TemplateDetailSceneResponse> scenes;
+    private List<TemplateScene> scenes;
 }

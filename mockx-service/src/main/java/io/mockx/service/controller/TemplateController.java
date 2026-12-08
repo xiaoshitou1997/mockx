@@ -4,8 +4,8 @@ import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.template.CreateTemplateFromServerRequest;
 import io.mockx.service.response.template.CreateTemplateFromServerResponse;
-import io.mockx.service.response.template.ExportTemplateResponse;
 import io.mockx.service.response.template.GetTemplateResponse;
+import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.request.template.ImportTemplateRequest;
 import io.mockx.service.response.template.ImportTemplateResponse;
 import io.mockx.service.request.template.InstantiateTemplateRequest;
@@ -59,7 +59,7 @@ public class TemplateController {
     @Operation(summary = "导出模板定义")
     @GetMapping("/{id}/export")
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<ExportTemplateResponse> exportTemplate(@PathVariable Long id) {
+    public Result<ServerTemplate> exportTemplate(@PathVariable Long id) {
         return Result.success(templateService.exportTemplate(id));
     }
 

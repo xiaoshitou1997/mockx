@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-import io.mockx.service.response.server.EndpointExportResponse;
+import io.mockx.service.response.server.ExportEndpoint;
 import io.mockx.service.response.server.ExportedServerConfig;
 
 @Schema(description = "导入配置创建 Server 请求载体，形态与导出文档一致（server + endpoints 字段）")
@@ -23,5 +23,5 @@ public class ImportServerRequest {
     private ExportedServerConfig server;
     @Schema(description = "Server 下的端点及其场景列表")
     @Valid
-    private List<EndpointExportResponse> endpoints;
+    private List<ExportEndpoint> endpoints;
 }

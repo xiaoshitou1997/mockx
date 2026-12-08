@@ -11,7 +11,7 @@ import lombok.Data;
 @Schema(description = "Server 健康诊断的单项结论")
 @Data
 @AllArgsConstructor
-public class ServerDiagnosticResponse {
+public class ServerDiagnostic {
     @Schema(description = "诊断码：CONFIGURED_RUNNING_RUNTIME_STOPPED/CONFIGURED_STOPPED_RUNTIME_RUNNING/"
             + "CONFIGURED_ERROR/NO_ENDPOINTS/NO_SCENES/RESTART_REQUIRED")
     private ServerDiagnosticCodeEnum code;

@@ -20,10 +20,10 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.response.server.ExportServerResponse;
 import io.mockx.service.response.server.ExportedServerConfig;
-import io.mockx.service.response.server.ServerDiagnosticResponse;
+import io.mockx.service.response.server.ServerDiagnostic;
 import io.mockx.service.response.server.GetServerHealthResponse;
-import io.mockx.service.response.server.EndpointExportResponse;
-import io.mockx.service.response.server.SceneExportResponse;
+import io.mockx.service.response.server.ExportEndpoint;
+import io.mockx.service.response.server.ExportScene;
 import io.mockx.common.web.Page;
 import io.mockx.service.response.server.GetServerConnectionResponse;
 import io.mockx.service.request.server.CreateServerRequest;
@@ -303,7 +303,7 @@ public class ServerService {
         long endpointCount = endpointRepository.countByServerId(id);
         long sceneCount = sceneRepository.countByServerId(id);
         List<ServerLimitationEnum> limitations = new ArrayList<>();
-        List<ServerDiagnosticResponse> diagnostics = new ArrayList<>();
+        List<ServerDiagnostic> diagnostics = new ArrayList<>();
         if (server.getProtocol() == ProtocolEnum.COAP) {
             limitations.add(ServerLimitationEnum.COAP_ENDPOINT_CHANGES_REQUIRE_RESTART);
         }
@@ -544,20 +544,20 @@ public class ServerService {
                 scenesByEndpoint.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(scene);
             }
         }
-        List<EndpointExportResponse> exported = new ArrayList<>();
+        List<ExportEndpoint> exported = new ArrayList<>();
         for (EndpointEntity ep : endpoints) {
             exported.add(exportEndpoint(ep, scenesByEndpoint.getOrDefault(ep.getId(), Collections.emptyList())));
         }
         return new ExportServerResponse(serverConfig, exported);
     }
 
-    private EndpointExportResponse exportEndpoint(EndpointEntity ep, List<SceneEntity> scenes) {
-        List<SceneExportResponse> exportedScenes = new ArrayList<>();
+    private ExportEndpoint exportEndpoint(EndpointEntity ep, List<SceneEntity> scenes) {
+        List<ExportScene> exportedScenes = new ArrayList<>();
         for (SceneEntity sc : scenes) {
-            exportedScenes.add(new SceneExportResponse(sc.getName(), sc.getPriority(),
+            exportedScenes.add(new ExportScene(sc.getName(), sc.getPriority(),
                     sc.getCondition(), sc.getResponsePayload()));
         }
-        return new EndpointExportResponse(
+        return new ExportEndpoint(
                 ep.getName(), ep.getRoute(), ep.getRequestSchema(), ep.getResponseSchema(),
                 ep.getResponseMode() != null ? ep.getResponseMode().name() : ResponseModeEnum.SCENE.name(),
                 ep.getScriptLanguage(), ep.getScriptContent(), exportedScenes);
@@ -592,11 +592,11 @@ public class ServerService {
         return new ImportServerResponse(server.getId());
     }
 
-    private void importEndpoints(ServerEntity server, List<EndpointExportResponse> endpoints) {
+    private void importEndpoints(ServerEntity server, List<ExportEndpoint> endpoints) {
         if (endpoints == null) {
             return;
         }
-        for (EndpointExportResponse epConfig : endpoints) {
+        for (ExportEndpoint epConfig : endpoints) {
             EndpointEntity ep = new EndpointEntity();
             ep.setServerId(server.getId());
             ep.setName(epConfig.getName());
@@ -611,11 +611,11 @@ public class ServerService {
         }
     }
 
-    private void importScenes(EndpointEntity endpoint, List<SceneExportResponse> scenes) {
+    private void importScenes(EndpointEntity endpoint, List<ExportScene> scenes) {
         if (scenes == null) {
             return;
         }
-        for (SceneExportResponse scConfig : scenes) {
+        for (ExportScene scConfig : scenes) {
             SceneEntity sc = new SceneEntity();
             sc.setEndpointId(endpoint.getId());
             sc.setName(scConfig.getName());
@@ -672,9 +672,9 @@ public class ServerService {
         return new ArrayList<>(normalized);
     }
 
-    private ServerDiagnosticResponse diagnostic(ServerDiagnosticCodeEnum code, DiagnosticSeverityEnum severity,
+    private ServerDiagnostic diagnostic(ServerDiagnosticCodeEnum code, DiagnosticSeverityEnum severity,
                                                 DiagnosticActionEnum action) {
-        return new ServerDiagnosticResponse(code, severity, action);
+        return new ServerDiagnostic(code, severity, action);
     }
 
     private void audit(ServerEntity server, AuditActionEnum action) {

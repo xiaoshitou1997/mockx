@@ -10,7 +10,7 @@ import java.util.Map;
 @Schema(description = "模板详情中的单个场景定义")
 @Data
 @AllArgsConstructor
-public class TemplateDetailSceneResponse {
+public class TemplateScene {
     @Schema(description = "模板场景主键 ID")
     private Long id;
     @Schema(description = "场景名称")

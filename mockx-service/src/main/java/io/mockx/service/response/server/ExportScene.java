@@ -15,7 +15,7 @@ import java.util.Map;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class SceneExportResponse {
+public class ExportScene {
     @Schema(description = "场景名称，同一 Endpoint 下不可重复")
     @NotBlank(message = "{validation.scene.name.notBlank}")
     @Size(max = 128, message = "{validation.scene.name.size}")

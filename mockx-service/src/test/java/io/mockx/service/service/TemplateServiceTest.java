@@ -180,7 +180,7 @@ class TemplateServiceTest {
         when(templateEndpointRepository.findTop200ByTemplateIdOrderBySortOrderAscIdAsc(1L)).thenReturn(Collections.singletonList(ep));
         when(templateSceneRepository.findByTemplateEndpointIdInOrderBySortOrderAscIdAsc(Collections.singletonList(10L))).thenReturn(Collections.singletonList(sc));
 
-        ServerTemplate exported = service().exportTemplate(1L).getTemplate();
+        ServerTemplate exported = service().exportTemplate(1L);
 
         assertThat(exported.getName()).isEqualTo("t");
         assertThat(exported.getProtocol()).isEqualTo("HTTP");

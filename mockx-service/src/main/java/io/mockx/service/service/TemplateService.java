@@ -3,7 +3,6 @@ package io.mockx.service.service;
 import io.mockx.service.response.template.CreateTemplateFromServerResponse;
 import io.mockx.service.response.template.InstantiateTemplateResponse;
 import io.mockx.service.response.template.ImportTemplateResponse;
-import io.mockx.service.response.template.ExportTemplateResponse;
 import io.mockx.common.util.PageUtils;
 
 
@@ -14,8 +13,8 @@ import io.mockx.service.request.template.CreateTemplateFromServerRequest;
 import io.mockx.service.response.template.PanelTemplate;
 import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
-import io.mockx.service.response.template.TemplateDetailEndpointResponse;
-import io.mockx.service.response.template.TemplateDetailSceneResponse;
+import io.mockx.service.response.template.TemplateEndpoint;
+import io.mockx.service.response.template.TemplateScene;
 import io.mockx.service.response.template.PageTemplateResponseItem;
 import io.mockx.service.response.template.GetTemplateResponse;
 import io.mockx.service.entity.EndpointEntity;
@@ -153,14 +152,14 @@ public class TemplateService {
                 scenesByEndpoint.computeIfAbsent(scene.getTemplateEndpointId(), key -> new ArrayList<>()).add(scene);
             }
         }
-        List<TemplateDetailEndpointResponse> endpointViews = new ArrayList<>();
+        List<TemplateEndpoint> endpointViews = new ArrayList<>();
         for (TemplateEndpointEntity e : endpoints) {
             List<TemplateSceneEntity> scenes = scenesByEndpoint.getOrDefault(e.getId(), Collections.emptyList());
-            List<TemplateDetailSceneResponse> sceneViews = scenes.stream()
-                    .map(s -> new TemplateDetailSceneResponse(s.getId(), s.getName(), s.getSortOrder(),
+            List<TemplateScene> sceneViews = scenes.stream()
+                    .map(s -> new TemplateScene(s.getId(), s.getName(), s.getSortOrder(),
                             s.getPriority(), s.getCondition(), s.getResponsePayload()))
                     .toList();
-            endpointViews.add(new TemplateDetailEndpointResponse(e.getId(), e.getName(), e.getSortOrder(),
+            endpointViews.add(new TemplateEndpoint(e.getId(), e.getName(), e.getSortOrder(),
                     e.getRoute(), e.getRequestSchema(), e.getResponseSchema(),
                     e.getResponseMode() == null ? null : e.getResponseMode().name(),
                     e.getScriptLanguage(), e.getScriptContent(), sceneViews));
@@ -172,7 +171,7 @@ public class TemplateService {
     }
 
     @Transactional(readOnly = true)
-    public ExportTemplateResponse exportTemplate(Long id) {
+    public ServerTemplate exportTemplate(Long id) {
         TemplateEntity template = getOrThrow(id);
         List<TemplateEndpointEntity> endpoints = templateEndpointRepository.findTop200ByTemplateIdOrderBySortOrderAscIdAsc(id);
         Map<Long, List<TemplateSceneEntity>> scenesByEndpoint = new HashMap<>();
@@ -214,7 +213,7 @@ public class TemplateService {
         List<PanelTemplate> panels = JsonUtils.read(template.getPanelsJson(),
                 new TypeReference<List<PanelTemplate>>() { });
         result.setPanels(panels == null ? Collections.emptyList() : panels);
-        return new ExportTemplateResponse(result);
+        return result;
     }
 
     @Transactional

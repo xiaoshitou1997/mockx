@@ -6,7 +6,7 @@ import lombok.Data;
 
 import java.util.List;
 
-import io.mockx.service.response.template.TemplateDetailEndpointResponse;
+import io.mockx.service.response.template.TemplateEndpoint;
 
 @Schema(description = "查询模板详情响应载体：摘要字段加端点与场景定义")
 @Data
@@ -33,5 +33,5 @@ public class GetTemplateResponse {
     @Schema(description = "模板来源：BUILTIN 内置/SERVER 由 Server 创建/IMPORTED 导入")
     private String source;
     @Schema(description = "端点定义列表")
-    private List<TemplateDetailEndpointResponse> endpoints;
+    private List<TemplateEndpoint> endpoints;
 }

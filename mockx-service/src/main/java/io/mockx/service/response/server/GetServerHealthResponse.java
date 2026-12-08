@@ -9,7 +9,7 @@ import lombok.Data;
 
 import java.util.List;
 
-import io.mockx.service.response.server.ServerDiagnosticResponse;
+import io.mockx.service.response.server.ServerDiagnostic;
 
 @Schema(description = "Server 健康状态：配置态与运行态对比、统计与诊断建议")
 @Data
@@ -30,5 +30,5 @@ public class GetServerHealthResponse {
     @Schema(description = "协议限制说明列表，如 COAP 端点变更需重启")
     private List<ServerLimitationEnum> limitations;
     @Schema(description = "诊断结论列表，无问题时为空")
-    private List<ServerDiagnosticResponse> diagnostics;
+    private List<ServerDiagnostic> diagnostics;
 }

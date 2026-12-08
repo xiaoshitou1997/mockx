@@ -16,8 +16,8 @@ import io.mockx.service.entity.UserEntity;
 import io.mockx.common.web.Page;
 import io.mockx.service.response.server.GetServerConnectionResponse;
 import io.mockx.service.request.server.CreateServerRequest;
-import io.mockx.service.response.server.EndpointExportResponse;
-import io.mockx.service.response.server.SceneExportResponse;
+import io.mockx.service.response.server.ExportEndpoint;
+import io.mockx.service.response.server.ExportScene;
 import io.mockx.service.response.server.ExportedServerConfig;
 import io.mockx.service.response.server.ExportServerResponse;
 import io.mockx.service.response.server.PageServerResponseItem;
@@ -513,8 +513,8 @@ class ServerServiceTest {
 
         ExportedServerConfig config = new ExportedServerConfig("imported", null, null, null,
                 ProtocolEnum.HTTP.name(), "0.0.0.0", 8080, false, null);
-        SceneExportResponse importedScene = new SceneExportResponse("fallback", 45, new HashMap<>(), new HashMap<>());
-        EndpointExportResponse importedEndpoint = new EndpointExportResponse("endpoint", new HashMap<>(), null, null,
+        ExportScene importedScene = new ExportScene("fallback", 45, new HashMap<>(), new HashMap<>());
+        ExportEndpoint importedEndpoint = new ExportEndpoint("endpoint", new HashMap<>(), null, null,
                 ResponseModeEnum.SCENE.name(), null, null, Collections.singletonList(importedScene));
         when(serverRepository.findOccupiedPortsInRange(8080, 8180)).thenReturn(java.util.Set.of());
         when(serverRepository.save(any())).thenAnswer(invocation -> {
