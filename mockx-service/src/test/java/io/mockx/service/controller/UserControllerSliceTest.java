@@ -170,7 +170,7 @@ class UserControllerSliceTest {
     @Test
     void validPayloadReturnsEnvelopeWithOkCode() throws Exception {
         when(userService.create(any(CreateUserRequest.class)))
-                .thenReturn(new CreateUserResponse(new ListUserResponseItem(7L, "bob", "Bob", "USER", "ENABLED", Instant.now(), null)));
+                .thenReturn(new CreateUserResponse(7L, "bob", "Bob", "USER", "ENABLED", Instant.now()));
 
         mvc().perform(post("/api/users").with(withAuthorities(USER_CREATE))
                         .contentType(MediaType.APPLICATION_JSON)

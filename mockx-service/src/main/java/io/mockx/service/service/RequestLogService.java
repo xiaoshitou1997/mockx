@@ -154,7 +154,7 @@ public class RequestLogService implements RequestLogSink {
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(scopedWorkspaceId == null || Objects.equals(scopedWorkspaceId, entity.getWorkspaceId()),
                 RequestLogErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
-        return new GetRequestLogResponse(toResponse(entity, isServerAvailable(entity.getServerId())));
+        return new GetRequestLogResponse(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), isServerAvailable(entity.getServerId()), entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -164,7 +164,7 @@ public class RequestLogService implements RequestLogSink {
         }
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(Objects.equals(serverId, entity.getServerId()), RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
-        return new GetRequestLogResponse(toResponse(entity, true));
+        return new GetRequestLogResponse(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), true, entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
     }
 
     public GetRequestLogSettingsResponse getSettings() {

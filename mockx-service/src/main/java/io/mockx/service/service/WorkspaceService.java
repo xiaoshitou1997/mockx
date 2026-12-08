@@ -78,7 +78,7 @@ public class WorkspaceService {
         workspace.setName(StringUtils.trim(name));
         workspace.setUserId(SecurityUtils.currentUserId());
         workspaceRepository.save(workspace);
-        return new CreateWorkspaceResponse(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), "OWNER"));
+        return new CreateWorkspaceResponse(workspace.getId(), workspace.getName(), "OWNER");
     }
 
     @Transactional(readOnly = true)
@@ -143,7 +143,7 @@ public class WorkspaceService {
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         workspace.setName(StringUtils.trim(name));
         workspaceRepository.save(workspace);
-        return new RenameWorkspaceResponse(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), "OWNER"));
+        return new RenameWorkspaceResponse(workspace.getId(), workspace.getName(), "OWNER");
     }
 
     @Transactional(readOnly = true)

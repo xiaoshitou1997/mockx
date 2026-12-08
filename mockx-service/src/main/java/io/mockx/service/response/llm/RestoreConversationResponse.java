@@ -34,15 +34,4 @@ public class RestoreConversationResponse {
     @Schema(description = "最近更新时间")
     private Instant updatedAt;
 
-    public RestoreConversationResponse(ListUserConversationResponseItem conversation) {
-        this.id = conversation.getId();
-        this.serverId = conversation.getServerId();
-        this.serverName = conversation.getServerName();
-        this.endpointId = conversation.getEndpointId();
-        this.endpointName = conversation.getEndpointName();
-        this.title = conversation.getTitle();
-        this.status = conversation.getStatus();
-        this.createdAt = conversation.getCreatedAt();
-        this.updatedAt = conversation.getUpdatedAt();
-    }
 }

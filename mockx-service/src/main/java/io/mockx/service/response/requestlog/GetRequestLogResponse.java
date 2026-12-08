@@ -50,23 +50,4 @@ public class GetRequestLogResponse {
     @Schema(description = "请求记录时间")
     private Instant createdAt;
 
-    public GetRequestLogResponse(ListRequestLogResponseItem requestLog) {
-        this.id = requestLog.getId();
-        this.traceId = requestLog.getTraceId();
-        this.serverId = requestLog.getServerId();
-        this.workspaceId = requestLog.getWorkspaceId();
-        this.serverName = requestLog.getServerName();
-        this.endpointId = requestLog.getEndpointId();
-        this.endpointName = requestLog.getEndpointName();
-        this.sceneId = requestLog.getSceneId();
-        this.sceneName = requestLog.getSceneName();
-        this.serverAvailable = requestLog.isServerAvailable();
-        this.protocol = requestLog.getProtocol();
-        this.requestPayload = requestLog.getRequestPayload();
-        this.responsePayload = requestLog.getResponsePayload();
-        this.status = requestLog.getStatus();
-        this.errorMessage = requestLog.getErrorMessage();
-        this.durationMs = requestLog.getDurationMs();
-        this.createdAt = requestLog.getCreatedAt();
-    }
 }

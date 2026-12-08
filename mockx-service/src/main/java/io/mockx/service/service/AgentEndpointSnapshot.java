@@ -1,4 +1,4 @@
-package io.mockx.service.response.llm;
+package io.mockx.service.service;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -6,13 +6,15 @@ import lombok.Data;
 import java.util.List;
 import java.util.Map;
 
-import io.mockx.service.response.llm.SceneInfoResponse;
-
+/**
+ * agent 视角的端点快照
+ */
 @Data
 @AllArgsConstructor
-public class EndpointInfoResponse {
+class AgentEndpointSnapshot {
+
     private Long id;
     private String name;
     private Map<String, Object> route;
-    private List<SceneInfoResponse> scenes;
+    private List<AgentSceneSnapshot> scenes;
 }

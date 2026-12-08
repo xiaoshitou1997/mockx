@@ -23,13 +23,6 @@ public class ChatResponse {
     @Schema(description = "消息正文")
     private String content;
     @Schema(description = "消息关联的附件列表，无附件时为空列表")
-    private List<MessageAttachmentResponse> attachments;
+    private List<MessageAttachment> attachments;
 
-    public ChatResponse(ListMessageResponseItem message) {
-        this.id = message.getId();
-        this.agentRunId = message.getAgentRunId();
-        this.role = message.getRole();
-        this.content = message.getContent();
-        this.attachments = message.getAttachments();
-    }
 }

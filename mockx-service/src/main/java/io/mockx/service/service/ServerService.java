@@ -175,7 +175,7 @@ public class ServerService {
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
         audit(server, AuditActionEnum.CREATE);
-        return new CreateServerResponse(toResponse(server));
+        return new CreateServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
     }
 
     @Transactional
@@ -212,7 +212,7 @@ public class ServerService {
         if (restartRequired) {
             afterCommit(() -> serverManager.restart(server));
         }
-        return new UpdateServerResponse(toResponse(server));
+        return new UpdateServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
     }
 
     private boolean applyTlsChanges(ServerEntity server, UpdateServerRequest request, boolean running) {
@@ -288,7 +288,7 @@ public class ServerService {
     @Transactional(readOnly = true)
     public GetServerResponse get(Long id) {
         ServerEntity server = getOrThrow(id);
-        return new GetServerResponse(toResponse(server));
+        return new GetServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -491,7 +491,7 @@ public class ServerService {
         serverRepository.save(clone);
         audit(clone, AuditActionEnum.CREATE);
         cloneEndpoints(clone, endpointRepository.findByServerIdOrderByIdDesc(sourceId));
-        return new CloneServerResponse(toResponse(clone));
+        return new CloneServerResponse(clone.getId(), clone.getName(), clone.getDescription(), clone.getEnvironment(), clone.getTags(), clone.getProtocol(), clone.getHost(), clone.getPort(), Boolean.TRUE.equals(clone.getTlsEnabled()), !StringUtils.isBlank(clone.getCertPem()) && !StringUtils.isBlank(clone.getKeyPem()), clone.getStatus(), Boolean.TRUE.equals(clone.getRestartRequired()), clone.getUserId(), null, clone.getCreatedAt());
     }
 
     private void cloneEndpoints(ServerEntity clone, List<EndpointEntity> sourceEndpoints) {
@@ -595,7 +595,7 @@ public class ServerService {
         audit(server, AuditActionEnum.CREATE);
 
         importEndpoints(server, config.getEndpoints());
-        return new ImportServerResponse(toResponse(server));
+        return new ImportServerResponse(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
     }
 
     private void importEndpoints(ServerEntity server, List<EndpointExportResponse> endpoints) {

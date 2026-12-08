@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-import io.mockx.service.response.llm.MessageAttachmentResponse;
+import io.mockx.service.response.llm.MessageAttachment;
 
 @Data
 @AllArgsConstructor
@@ -21,5 +21,5 @@ public class ListMessageResponseItem {
     @Schema(description = "消息正文")
     private String content;
     @Schema(description = "消息关联的附件列表，无附件时为空列表")
-    private List<MessageAttachmentResponse> attachments;
+    private List<MessageAttachment> attachments;
 }

@@ -25,11 +25,4 @@ public class CreateConversationResponse {
     @Schema(description = "对话状态，可选值 ACTIVE/ARCHIVED")
     private ConversationStatusEnum status;
 
-    public CreateConversationResponse(ListConversationResponseItem conversation) {
-        this.id = conversation.getId();
-        this.serverId = conversation.getServerId();
-        this.endpointId = conversation.getEndpointId();
-        this.title = conversation.getTitle();
-        this.status = conversation.getStatus();
-    }
 }

@@ -26,12 +26,4 @@ public class UploadAttachmentResponse {
     @Schema(description = "附件大小，单位字节")
     private Long sizeBytes;
 
-    public UploadAttachmentResponse(ListAttachmentResponseItem attachment) {
-        this.id = attachment.getId();
-        this.serverId = attachment.getServerId();
-        this.name = attachment.getName();
-        this.objectKey = attachment.getObjectKey();
-        this.contentType = attachment.getContentType();
-        this.sizeBytes = attachment.getSizeBytes();
-    }
 }

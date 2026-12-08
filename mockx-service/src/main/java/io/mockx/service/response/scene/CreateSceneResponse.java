@@ -31,13 +31,4 @@ public class CreateSceneResponse {
     @Schema(description = "创建时间")
     private Instant createdAt;
 
-    public CreateSceneResponse(ListSceneResponseItem scene) {
-        this.id = scene.getId();
-        this.endpointId = scene.getEndpointId();
-        this.name = scene.getName();
-        this.priority = scene.getPriority();
-        this.condition = scene.getCondition();
-        this.responsePayload = scene.getResponsePayload();
-        this.createdAt = scene.getCreatedAt();
-    }
 }

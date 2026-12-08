@@ -100,7 +100,7 @@ public class UserService {
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
-        return new CreateUserResponse(toResponse(user));
+        return new CreateUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
     }
 
     private void applyRole(UserEntity user, String roleName) {
@@ -119,7 +119,7 @@ public class UserService {
             applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
-        return new UpdateUserResponse(toResponse(user));
+        return new UpdateUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
     }
 
     @Transactional
@@ -133,13 +133,15 @@ public class UserService {
     @Transactional
 
     public EnableUserResponse enable(Long id) {
-        return new EnableUserResponse(setStatus(id, true));
+        UserEntity user = setStatus(id, true);
+        return new EnableUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
     }
 
     public DisableUserResponse disable(Long id) {
-        return new DisableUserResponse(setStatus(id, false));
+        UserEntity user = setStatus(id, false);
+        return new DisableUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(), user.getStatus().name(), user.getCreatedAt());
     }
-    private ListUserResponseItem setStatus(Long id, boolean enabled) {
+    private UserEntity setStatus(Long id, boolean enabled) {
         UserEntity user = getByIdOrThrow(id);
         Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_CANNOT_DISABLE);
         user.setStatus(enabled ? UserStatusEnum.ENABLED : UserStatusEnum.DISABLED);
@@ -147,7 +149,7 @@ public class UserService {
         if (!enabled) {
             afterCommit(() -> serverManager.stopAllOfUser(id));
         }
-        return toResponse(user);
+        return user;
     }
 
     private void afterCommit(Runnable action) {

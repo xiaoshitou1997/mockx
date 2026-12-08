@@ -13,8 +13,6 @@ import io.mockx.service.request.endpoint.CreateEndpointRequest;
 import io.mockx.service.response.endpoint.ListEndpointResponseItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.integration.llm.OpenAiToolDefinition;
-import io.mockx.service.integration.llm.AgentEndpointResult;
-import io.mockx.service.integration.llm.AgentSceneResult;
 import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.scene.CreateSceneRequest;
 import io.mockx.service.response.scene.ListSceneResponseItem;
@@ -23,9 +21,6 @@ import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.enums.ResponseModeEnum;
-import io.mockx.service.response.llm.ServerInfoResponse;
-import io.mockx.service.response.llm.EndpointInfoResponse;
-import io.mockx.service.response.llm.SceneInfoResponse;
 import io.mockx.common.util.JsonUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -197,37 +192,37 @@ public class AgentToolHandler {
         Asserts.isTrue(inScope, EndpointErrorCodeEnum.ENDPOINT_FORBIDDEN);
     }
 
-    private ServerInfoResponse getServerInfo(long serverId) {
+    private AgentServerSnapshot getServerInfo(long serverId) {
         ServerEntity server = serverService.getOrThrow(serverId);
         List<ListEndpointResponseItem> endpoints = endpointService.listByServer(serverId).getItems();
         Map<Long, List<ListSceneResponseItem>> scenesByEndpoint = sceneService.listByEndpoints(
                 endpoints.stream().map(ListEndpointResponseItem::getId).collect(Collectors.toList()));
-        List<EndpointInfoResponse> epList = new ArrayList<>();
+        List<AgentEndpointSnapshot> epList = new ArrayList<>();
         for (ListEndpointResponseItem ep : endpoints) {
-            epList.add(new EndpointInfoResponse(ep.getId(), ep.getName(), ep.getRoute(),
+            epList.add(new AgentEndpointSnapshot(ep.getId(), ep.getName(), ep.getRoute(),
                     sceneInfos(scenesByEndpoint.getOrDefault(ep.getId(), List.of()))));
         }
-        return new ServerInfoResponse(
+        return new AgentServerSnapshot(
                 server.getId(), server.getName(), server.getProtocol().name(),
                 server.getPort(), server.getStatus().name(), epList);
     }
 
-    private List<SceneInfoResponse> sceneInfos(List<ListSceneResponseItem> scenes) {
-        List<SceneInfoResponse> infos = new ArrayList<>();
+    private List<AgentSceneSnapshot> sceneInfos(List<ListSceneResponseItem> scenes) {
+        List<AgentSceneSnapshot> infos = new ArrayList<>();
         for (ListSceneResponseItem sc : scenes) {
-            infos.add(new SceneInfoResponse(sc.getId(), sc.getName(), sc.getPriority(),
+            infos.add(new AgentSceneSnapshot(sc.getId(), sc.getName(), sc.getPriority(),
                     sc.getCondition(), sc.getResponsePayload()));
         }
         return infos;
     }
 
     @SuppressWarnings("unchecked")
-    private CreateEndpointResponse createEndpoint(Map<String, Object> args) {
+    private AgentEndpointReceipt createEndpoint(Map<String, Object> args) {
         long serverId = asLong(args.get("server_id"));
         Map<String, Object> route = routeOf(args);
         for (ListEndpointResponseItem endpoint : endpointService.listByServer(serverId).getItems()) {
             if (route.equals(endpoint.getRoute())) {
-                return new CreateEndpointResponse(endpoint);
+                return new AgentEndpointReceipt(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
             }
         }
         CreateEndpointRequest req = new CreateEndpointRequest(
@@ -235,7 +230,8 @@ public class AgentToolHandler {
                 (Map<String, Object>) args.get("request_schema"),
                 (Map<String, Object>) args.get("response_schema"),
                 ResponseModeEnum.SCENE, null, null);
-        return endpointService.create(serverId, req);
+        CreateEndpointResponse created = endpointService.create(serverId, req);
+        return new AgentEndpointReceipt(created.getId(), created.getName(), created.getRoute());
     }
 
     @SuppressWarnings("unchecked")
@@ -252,7 +248,7 @@ public class AgentToolHandler {
     }
 
     @SuppressWarnings("unchecked")
-    private UpdateEndpointResponse updateEndpoint(Map<String, Object> args) {
+    private AgentEndpointReceipt updateEndpoint(Map<String, Object> args) {
         long endpointId = asLong(args.get("endpoint_id"));
         EndpointEntity existing = endpointService.getOrThrow(endpointId);
         Map<String, Object> route = new LinkedHashMap<>(existing.getRoute());
@@ -270,7 +266,8 @@ public class AgentToolHandler {
                 args.containsKey("name") ? (String) args.get("name") : existing.getName(),
                 route, existing.getRequestSchema(), existing.getResponseSchema(),
                 existing.getResponseMode(), existing.getScriptLanguage(), existing.getScriptContent());
-        return endpointService.update(endpointId, req);
+        UpdateEndpointResponse updated = endpointService.update(endpointId, req);
+        return new AgentEndpointReceipt(updated.getId(), updated.getName(), updated.getRoute());
     }
 
     private Map<String, Object> deleteEndpoint(long endpointId) {
@@ -279,7 +276,7 @@ public class AgentToolHandler {
     }
 
     @SuppressWarnings("unchecked")
-    private CreateSceneResponse createScene(Map<String, Object> args) {
+    private AgentSceneReceipt createScene(Map<String, Object> args) {
         long endpointId = asLong(args.get("endpoint_id"));
         Integer priority = args.containsKey("priority") ? asInt(args.get("priority")) : 0;
         Map<String, Object> condition = args.containsKey("condition")
@@ -288,7 +285,7 @@ public class AgentToolHandler {
         for (ListSceneResponseItem scene : sceneService.listByEndpoint(endpointId).getItems()) {
             if (name.equals(scene.getName()) && priority.equals(scene.getPriority())
                     && condition.equals(scene.getCondition())) {
-                return new CreateSceneResponse(scene);
+                return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
             }
         }
         CreateSceneRequest req = new CreateSceneRequest();
@@ -296,11 +293,12 @@ public class AgentToolHandler {
         req.setPriority(priority);
         req.setCondition(condition);
         req.setResponsePayload((Map<String, Object>) args.get("response"));
-        return sceneService.create(endpointId, req);
+        CreateSceneResponse created = sceneService.create(endpointId, req);
+        return new AgentSceneReceipt(created.getId(), created.getName(), created.getPriority(), created.getCondition());
     }
 
     @SuppressWarnings("unchecked")
-    private UpdateSceneResponse updateScene(Map<String, Object> args) {
+    private AgentSceneReceipt updateScene(Map<String, Object> args) {
         long sceneId = asLong(args.get("scene_id"));
         SceneEntity existing = sceneService.getOrThrow(sceneId);
         UpdateSceneRequest req = new UpdateSceneRequest();
@@ -311,7 +309,8 @@ public class AgentToolHandler {
                 : existing.getCondition());
         req.setResponsePayload(args.containsKey("response") ? (Map<String, Object>) args.get("response")
                 : existing.getResponsePayload());
-        return sceneService.update(sceneId, req);
+        UpdateSceneResponse updated = sceneService.update(sceneId, req);
+        return new AgentSceneReceipt(updated.getId(), updated.getName(), updated.getPriority(), updated.getCondition());
     }
 
     private Map<String, Object> deleteScene(long sceneId) {
@@ -327,28 +326,20 @@ public class AgentToolHandler {
     }
 
 
-    private AgentEndpointResult endpointResult(CreateEndpointResponse endpoint) {
-        return new AgentEndpointResult(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
+    private AgentEndpointReceipt endpointResult(AgentEndpointReceipt endpoint) {
+        return new AgentEndpointReceipt(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
     }
 
-    private AgentEndpointResult endpointResult(UpdateEndpointResponse endpoint) {
-        return new AgentEndpointResult(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
+    private AgentSceneReceipt sceneResult(AgentSceneReceipt scene) {
+        return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
     }
 
-    private AgentSceneResult sceneResult(CreateSceneResponse scene) {
-        return new AgentSceneResult(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
+    private AgentEndpointReceipt endpointResult(ListEndpointResponseItem endpoint) {
+        return new AgentEndpointReceipt(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
     }
 
-    private AgentSceneResult sceneResult(UpdateSceneResponse scene) {
-        return new AgentSceneResult(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
-    }
-
-    private AgentEndpointResult endpointResult(ListEndpointResponseItem endpoint) {
-        return new AgentEndpointResult(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
-    }
-
-    private AgentSceneResult sceneResult(ListSceneResponseItem scene) {
-        return new AgentSceneResult(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
+    private AgentSceneReceipt sceneResult(ListSceneResponseItem scene) {
+        return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
     }
 
     private long asLong(Object v) {

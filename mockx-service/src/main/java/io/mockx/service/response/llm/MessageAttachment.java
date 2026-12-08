@@ -8,7 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Data
 @AllArgsConstructor
 @Schema(description = "消息附带的附件摘要")
-public class MessageAttachmentResponse {
+public class MessageAttachment {
     @Schema(description = "附件主键")
     private Long id;
     @Schema(description = "附件文件名")

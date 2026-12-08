@@ -49,21 +49,4 @@ public class UpdateServerResponse {
     @Schema(description = "创建时间")
     private Instant createdAt;
 
-    public UpdateServerResponse(ListServerResponseItem server) {
-        this.id = server.getId();
-        this.name = server.getName();
-        this.description = server.getDescription();
-        this.environment = server.getEnvironment();
-        this.tags = server.getTags();
-        this.protocol = server.getProtocol();
-        this.host = server.getHost();
-        this.port = server.getPort();
-        this.tlsEnabled = server.isTlsEnabled();
-        this.certificateConfigured = server.isCertificateConfigured();
-        this.status = server.getStatus();
-        this.restartRequired = server.isRestartRequired();
-        this.userId = server.getUserId();
-        this.userName = server.getUserName();
-        this.createdAt = server.getCreatedAt();
-    }
 }

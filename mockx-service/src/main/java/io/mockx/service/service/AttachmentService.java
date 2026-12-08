@@ -77,12 +77,14 @@ public class AttachmentService {
         entity.setObjectKey(objectKey(serverId, request.getName()));
         entity.setContentType(request.getContentType());
         entity.setSizeBytes(request.getSizeBytes());
-        return new CreateAttachmentResponse(toResponse(attachmentRepository.save(entity)));
+        AttachmentEntity saved = attachmentRepository.save(entity);
+        return new CreateAttachmentResponse(saved.getId(), saved.getServerId(), saved.getName(), saved.getObjectKey(), saved.getContentType(), saved.getSizeBytes());
     }
 
     public UploadAttachmentResponse uploadAttachment(Long serverId, MultipartFile file) {
         serverService.getWritableOrThrow(serverId);
-        return new UploadAttachmentResponse(upload(new AttachmentUploadRequest(serverId, null, null, List.of(file))));
+        AttachmentEntity saved = upload(new AttachmentUploadRequest(serverId, null, null, List.of(file)));
+        return new UploadAttachmentResponse(saved.getId(), saved.getServerId(), saved.getName(), saved.getObjectKey(), saved.getContentType(), saved.getSizeBytes());
     }
 
     public List<ListAttachmentResponseItem> uploadConversationAttachments(AttachmentUploadRequest request) {
@@ -90,6 +92,7 @@ public class AttachmentService {
         return request.files().stream()
                 .map(file -> upload(new AttachmentUploadRequest(request.serverId(), request.conversationId(),
                         request.messageId(), List.of(file))))
+                .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
@@ -98,7 +101,7 @@ public class AttachmentService {
         return uploadConversationAttachments(new AttachmentUploadRequest(serverId, conversationId, messageId, files));
     }
 
-    private ListAttachmentResponseItem upload(AttachmentUploadRequest request) {
+    private AttachmentEntity upload(AttachmentUploadRequest request) {
         MultipartFile file = request.files().get(0);
         Asserts.isTrue(file != null && !file.isEmpty() && file.getSize() <= MAX_UPLOAD_BYTES,
                 AttachmentErrorCodeEnum.ATTACHMENT_SIZE_LIMIT);
@@ -111,8 +114,8 @@ public class AttachmentService {
             attachmentParserService.detect(contentType, name, bytes);
             s3CompatibleClient.put(objectKey, contentType, bytes);
             uploaded = true;
-            return toResponse(attachmentTxService.saveAttachment(
-                    newAttachment(request, name, contentType, objectKey, bytes)));
+            return attachmentTxService.saveAttachment(
+                    newAttachment(request, name, contentType, objectKey, bytes));
         } catch (ServiceException e) {
             if (uploaded) {
                 s3CompatibleClient.remove(objectKey);

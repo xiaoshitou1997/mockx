@@ -1,17 +1,19 @@
-package io.mockx.service.response.llm;
+package io.mockx.service.service;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.util.Map;
 
-
+/**
+ * create/update scene 工具回执
+ */
 @Data
 @AllArgsConstructor
-public class SceneInfoResponse {
+class AgentSceneReceipt {
+
     private Long id;
     private String name;
     private Integer priority;
     private Map<String, Object> condition;
-    private Map<String, Object> responsePayload;
 }

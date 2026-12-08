@@ -20,9 +20,4 @@ public class CreateWorkspaceResponse {
     @Schema(description = "当前用户在该工作区中的角色，取值 OWNER/EDITOR/VIEWER")
     private String role;
 
-    public CreateWorkspaceResponse(ListWorkspaceResponseItem workspace) {
-        this.id = workspace.getId();
-        this.name = workspace.getName();
-        this.role = workspace.getRole();
-    }
 }

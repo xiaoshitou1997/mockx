@@ -1,16 +1,18 @@
-package io.mockx.service.integration.llm;
+package io.mockx.service.service;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.util.Map;
 
-
+/**
+ * create/update endpoint 工具回执
+ */
 @Data
 @AllArgsConstructor
-public class AgentSceneResult {
+class AgentEndpointReceipt {
+
     private Long id;
     private String name;
-    private Integer priority;
-    private Map<String, Object> condition;
+    private Map<String, Object> route;
 }

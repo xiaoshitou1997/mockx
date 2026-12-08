@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
  * 禁用用户响应载体
@@ -27,16 +26,5 @@ public class DisableUserResponse {
     private String status;
     @Schema(description = "账号创建时间")
     private Instant createdAt;
-    @Schema(description = "权限点编码列表，列表接口不返回该字段（为空）")
-    private List<String> permissions;
 
-    public DisableUserResponse(ListUserResponseItem user) {
-        this.id = user.getId();
-        this.username = user.getUsername();
-        this.name = user.getName();
-        this.role = user.getRole();
-        this.status = user.getStatus();
-        this.createdAt = user.getCreatedAt();
-        this.permissions = user.getPermissions();
-    }
 }

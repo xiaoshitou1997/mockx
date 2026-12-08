@@ -91,7 +91,7 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditActionEnum.CREATE);
         afterCommit(() -> serverManager.apply(server));
-        return new CreateSceneResponse(toResponse(scene));
+        return new CreateSceneResponse(scene.getId(), scene.getEndpointId(), scene.getName(), scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 
     @Transactional
@@ -109,7 +109,7 @@ public class SceneService {
         sceneRepository.save(scene);
         audit(server, scene, AuditActionEnum.UPDATE);
         afterCommit(() -> serverManager.apply(server));
-        return new UpdateSceneResponse(toResponse(scene));
+        return new UpdateSceneResponse(scene.getId(), scene.getEndpointId(), scene.getName(), scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 
     @Transactional
@@ -125,7 +125,7 @@ public class SceneService {
     @Transactional(readOnly = true)
     public GetSceneResponse get(Long id) {
         SceneEntity scene = getOrThrow(id);
-        return new GetSceneResponse(toResponse(scene));
+        return new GetSceneResponse(scene.getId(), scene.getEndpointId(), scene.getName(), scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 
     @Transactional(readOnly = true)

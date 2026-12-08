@@ -51,7 +51,9 @@ public class RoleService {
         role.setSystem(false);
         role.setPermissions(new HashSet<>(permissionRepository.findByCodeIn(codes)));
         Asserts.isTrue(role.getPermissions().size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
-        return new CreateRoleResponse(toResponse(roleRepository.save(role)));
+        RoleEntity savedRole = roleRepository.save(role);
+        List<String> resolvedCodes = savedRole.getPermissions().stream().map(PermissionEntity::getCode).sorted().collect(Collectors.toList());
+        return new CreateRoleResponse(savedRole.getId(), savedRole.getName(), savedRole.getDescription(), savedRole.getSystem(), resolvedCodes);
     }
 
     @Transactional
@@ -67,7 +69,9 @@ public class RoleService {
         if (description != null) {
             role.setDescription(description);
         }
-        return new RenameRoleResponse(toResponse(roleRepository.save(role)));
+        RoleEntity savedRole = roleRepository.save(role);
+        List<String> permissionCodes = savedRole.getPermissions().stream().map(PermissionEntity::getCode).sorted().collect(Collectors.toList());
+        return new RenameRoleResponse(savedRole.getId(), savedRole.getName(), savedRole.getDescription(), savedRole.getSystem(), permissionCodes);
     }
 
     @Transactional
@@ -114,7 +118,9 @@ public class RoleService {
         List<PermissionEntity> entities = permissionRepository.findByCodeIn(codes);
         Asserts.isTrue(entities.size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         role.setPermissions(new HashSet<>(entities));
-        return new UpdateRolePermissionsResponse(toResponse(roleRepository.save(role)));
+        RoleEntity savedRole = roleRepository.save(role);
+        List<String> permissionCodes = savedRole.getPermissions().stream().map(PermissionEntity::getCode).sorted().collect(Collectors.toList());
+        return new UpdateRolePermissionsResponse(savedRole.getId(), savedRole.getName(), savedRole.getDescription(), savedRole.getSystem(), permissionCodes);
     }
 
     private ListRoleResponseItem toResponse(RoleEntity role) {

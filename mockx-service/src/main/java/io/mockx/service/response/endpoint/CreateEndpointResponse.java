@@ -41,16 +41,4 @@ public class CreateEndpointResponse {
     @Schema(description = "创建时间")
     private Instant createdAt;
 
-    public CreateEndpointResponse(ListEndpointResponseItem endpoint) {
-        this.id = endpoint.getId();
-        this.serverId = endpoint.getServerId();
-        this.name = endpoint.getName();
-        this.route = endpoint.getRoute();
-        this.requestSchema = endpoint.getRequestSchema();
-        this.responseSchema = endpoint.getResponseSchema();
-        this.responseMode = endpoint.getResponseMode();
-        this.scriptLanguage = endpoint.getScriptLanguage();
-        this.scriptContent = endpoint.getScriptContent();
-        this.createdAt = endpoint.getCreatedAt();
-    }
 }

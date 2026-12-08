@@ -97,7 +97,7 @@ public class EndpointService {
         audit(server, endpoint, AuditActionEnum.CREATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
-        return new CreateEndpointResponse(toResponse(endpoint));
+        return new CreateEndpointResponse(endpoint.getId(), endpoint.getServerId(), endpoint.getName(), endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(), endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(), endpoint.getCreatedAt());
     }
 
     @Transactional
@@ -119,7 +119,7 @@ public class EndpointService {
         audit(server, endpoint, AuditActionEnum.UPDATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
-        return new UpdateEndpointResponse(toResponse(endpoint));
+        return new UpdateEndpointResponse(endpoint.getId(), endpoint.getServerId(), endpoint.getName(), endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(), endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(), endpoint.getCreatedAt());
     }
 
     @Transactional
@@ -151,7 +151,7 @@ public class EndpointService {
     @Transactional(readOnly = true)
     public GetEndpointResponse get(Long id) {
         EndpointEntity endpoint = getOrThrow(id);
-        return new GetEndpointResponse(toResponse(endpoint));
+        return new GetEndpointResponse(endpoint.getId(), endpoint.getServerId(), endpoint.getName(), endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(), endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(), endpoint.getCreatedAt());
     }
 
     private void ensureRouteAvailable(Long serverId, ProtocolEnum protocol, Map<String, Object> route, Long excludeId) {

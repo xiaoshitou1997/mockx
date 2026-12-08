@@ -25,11 +25,4 @@ public class UpdateRolePermissionsResponse {
     @Schema(description = "角色已绑定的权限点编码列表")
     private List<String> permissions;
 
-    public UpdateRolePermissionsResponse(ListRoleResponseItem role) {
-        this.id = role.getId();
-        this.name = role.getName();
-        this.description = role.getDescription();
-        this.system = role.getSystem();
-        this.permissions = role.getPermissions();
-    }
 }
