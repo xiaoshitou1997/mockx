@@ -10,13 +10,13 @@ import io.mockx.service.response.llm.ContinueChatResponse;
 import io.mockx.service.response.llm.CreateConversationResponse;
 import io.mockx.service.response.llm.ExecuteMockPlanResponse;
 import io.mockx.service.response.llm.GetUserConversationResponse;
-import io.mockx.service.response.llm.ListConversationResponseItem;
+import io.mockx.service.response.llm.PageConversationResponseItem;
 import io.mockx.service.request.llm.ListServerConversationsRequest;
 import io.mockx.service.request.llm.CreateConversationRequest;
 import io.mockx.service.response.llm.GetAgentRunResponse;
 import io.mockx.service.response.llm.GetMockPlanResponse;
 import io.mockx.service.request.llm.ListUserConversationsRequest;
-import io.mockx.service.response.llm.ListUserConversationResponseItem;
+import io.mockx.service.response.llm.PageUserConversationResponseItem;
 import io.mockx.service.request.llm.UpdateConversationRequest;
 import io.mockx.service.enums.AgentModeEnum;
 import io.mockx.service.service.ChatWithAttachmentsRequest;
@@ -75,7 +75,7 @@ public class ConversationController {
     @Operation(summary = "分页查询当前用户的对话列表")
     @GetMapping("/api/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<Page<ListUserConversationResponseItem>> pageUserConversations(
+    public Result<Page<PageUserConversationResponseItem>> pageUserConversations(
             @Valid @ModelAttribute ListUserConversationsRequest request) {
         return Result.success(conversationService.pageUserConversations(request.getPage(), request.getSize(), request.getKeyword(), request.getStatus()));
     }
@@ -130,7 +130,7 @@ public class ConversationController {
     @Operation(summary = "分页查询服务下的对话列表")
     @GetMapping("/api/servers/{serverId}/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<Page<ListConversationResponseItem>> pageConversations(@PathVariable Long serverId,
+    public Result<Page<PageConversationResponseItem>> pageConversations(@PathVariable Long serverId,
                                                        @Valid @ModelAttribute ListServerConversationsRequest request) {
         return Result.success(conversationService.pageConversations(serverId, request.getPage(), request.getSize()));
     }

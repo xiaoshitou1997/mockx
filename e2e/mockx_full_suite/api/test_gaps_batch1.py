@@ -449,7 +449,7 @@ class TestQuickWins:
             if isinstance(perms, list) else list(perms)
         # 读取当前权限
         try:
-            cur = user_role.get("permissions") or []
+            cur = user_role.get("permissionCodes") or []
             cur_ids = [p["id"] if isinstance(p, dict) else p for p in cur]
         except Exception:
             cur_ids = all_ids
@@ -457,7 +457,7 @@ class TestQuickWins:
             if all(isinstance(p, str) for p in cur_ids) else cur_ids
         try:
             r = admin_api.req("PUT", f"/api/roles/{user_role['id']}/permissions",
-                              json={"permissions": without_create})
+                              json={"permissionCodes": without_create})
             admin_api.ok(r, "update role perms")
             # USER（e2e）建服应 403/400
             rr = e2e_api.req("POST", "/api/servers", json={
@@ -467,4 +467,4 @@ class TestQuickWins:
         finally:
             # 恢复
             admin_api.req("PUT", f"/api/roles/{user_role['id']}/permissions",
-                          json={"permissions": cur_ids})
+                          json={"permissionCodes": cur_ids})

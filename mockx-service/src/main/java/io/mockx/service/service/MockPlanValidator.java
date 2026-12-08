@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
 import io.mockx.service.response.endpoint.GetEndpointResponse;
-import io.mockx.service.response.endpoint.ListEndpointResponseItem;
+import io.mockx.service.response.endpoint.PageEndpointResponseItem;
 import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.MockPlanEndpoint;
 import io.mockx.service.response.llm.MockPlanScene;

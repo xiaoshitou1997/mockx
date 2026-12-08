@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
 import io.mockx.common.web.Page;
-import io.mockx.service.response.audit.ListAuditLogResponseItem;
+import io.mockx.service.response.audit.PageAuditLogResponseItem;
 import io.mockx.service.entity.AuditLogEntity;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
@@ -73,7 +73,7 @@ class AuditLogServiceTest {
         when(auditLogRepository.findPage(5L, AuditActionEnum.UPDATE, AuditResourceTypeEnum.ENDPOINT,
                 "orders", pageable)).thenReturn(new PageImpl<>(Collections.singletonList(audit), pageable, 1));
 
-        Page<ListAuditLogResponseItem> result = service.page(5L, 1, 20, AuditActionEnum.UPDATE,
+        Page<PageAuditLogResponseItem> result = service.page(5L, 1, 20, AuditActionEnum.UPDATE,
                 AuditResourceTypeEnum.ENDPOINT, " orders ");
 
         verify(workspaceService).requireRead(5L);

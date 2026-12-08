@@ -23,7 +23,7 @@ import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.integration.llm.ChatToolCall;
 import io.mockx.service.integration.llm.ChatToolCallFunction;
 import io.mockx.service.request.llm.ChatRequest;
-import io.mockx.service.response.llm.ListConversationResponseItem;
+import io.mockx.service.response.llm.PageConversationResponseItem;
 import io.mockx.service.request.llm.CreateConversationRequest;
 import io.mockx.service.response.llm.ListMessageResponseItem;
 import io.mockx.service.response.llm.MessageAttachment;
@@ -31,7 +31,7 @@ import io.mockx.service.response.llm.ToolCallResponse;
 import io.mockx.service.response.llm.ToolResultResponse;
 import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.llm.UpdateConversationRequest;
-import io.mockx.service.response.llm.ListUserConversationResponseItem;
+import io.mockx.service.response.llm.PageUserConversationResponseItem;
 import io.mockx.service.config.LlmProperties;
 import io.mockx.service.entity.ConversationEntity;
 import io.mockx.service.entity.AgentRunEntity;
@@ -187,7 +187,7 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListConversationResponseItem> pageConversations(Long serverId, long page, long size) {
+    public Page<PageConversationResponseItem> pageConversations(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = conversationRepository
@@ -231,7 +231,7 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListUserConversationResponseItem> pageUserConversations(long page, long size, String keyword,
+    public Page<PageUserConversationResponseItem> pageUserConversations(long page, long size, String keyword,
                                                                    ConversationStatusEnum status) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = conversationRepository
@@ -243,7 +243,7 @@ public class ConversationService {
                 .collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
         Map<Long, String> serverNames = serverService.resolveNamesByIds(result.getContent().stream()
                 .map(ConversationEntity::getServerId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        List<ListUserConversationResponseItem> views = result.getContent().stream()
+        List<PageUserConversationResponseItem> views = result.getContent().stream()
                 .map(conversation -> userConversationView(conversation, endpointNames, serverNames))
                 .filter(Objects::nonNull).map(this::toItem).collect(Collectors.toList());
         return new Page<>(views, result.getTotalElements());
@@ -320,8 +320,8 @@ public class ConversationService {
                                         Instant createdAt, Instant updatedAt) {
     }
 
-    private ListUserConversationResponseItem toItem(UserConversationView view) {
-        return new ListUserConversationResponseItem(view.id(), view.serverId(), view.serverName(), view.endpointId(),
+    private PageUserConversationResponseItem toItem(UserConversationView view) {
+        return new PageUserConversationResponseItem(view.id(), view.serverId(), view.serverName(), view.endpointId(),
                 view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
     }
 
@@ -873,8 +873,8 @@ public class ConversationService {
         return agentRunService.create(conversation, mode, mockPlanId);
     }
 
-    private ListConversationResponseItem toResponse(ConversationEntity e) {
-        return new ListConversationResponseItem(e.getId(), e.getServerId(), e.getEndpointId(), e.getTitle(), e.getStatus());
+    private PageConversationResponseItem toResponse(ConversationEntity e) {
+        return new PageConversationResponseItem(e.getId(), e.getServerId(), e.getEndpointId(), e.getTitle(), e.getStatus());
     }
 
     private GetAgentRunResponse toResponse(AgentRunEntity run) {

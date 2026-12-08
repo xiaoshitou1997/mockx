@@ -6,7 +6,7 @@ import io.mockx.common.web.Result;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
 import io.mockx.service.request.user.CreateUserRequest;
-import io.mockx.service.response.user.ListUserResponseItem;
+import io.mockx.service.response.user.PageUserResponseItem;
 import io.mockx.service.security.ApiKeyAuthenticationFilter;
 import io.mockx.service.security.CsrfOriginGuardFilter;
 import io.mockx.service.security.JwtAuthenticationFilter;

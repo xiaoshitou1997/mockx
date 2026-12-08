@@ -11,6 +11,6 @@ import java.util.List;
 @Data
 public class UpdateRolePermissionsRequest {
     @Schema(description = "权限点编码列表，必填，全量覆盖原有授权；传空列表表示清空权限")
-    @NotNull(message = "{validation.rolePermissions.permissions.notNull}")
-    private List<String> permissions;
+    @NotNull(message = "{validation.rolePermissions.permissionCodes.notNull}")
+    private List<String> permissionCodes;
 }

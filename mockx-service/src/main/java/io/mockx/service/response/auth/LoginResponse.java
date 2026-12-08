@@ -26,7 +26,7 @@ public class LoginResponse {
     @Schema(description = "用户所属角色名称")
     private String role;
     @Schema(description = "角色解析后的权限点编码列表，按字典序排列")
-    private List<String> permissions;
+    private List<String> permissionCodes;
 
     @Schema(description = "该角色可见的导航入口列表")
     private List<NavigationEntry> navigation;

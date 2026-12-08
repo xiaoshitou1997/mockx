@@ -12,7 +12,7 @@ import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
-import io.mockx.service.response.endpoint.ListEndpointResponseItem;
+import io.mockx.service.response.endpoint.PageEndpointResponseItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.common.error.ServiceException;

@@ -27,7 +27,7 @@ import io.mockx.service.response.server.SceneExportResponse;
 import io.mockx.common.web.Page;
 import io.mockx.service.response.server.GetServerConnectionResponse;
 import io.mockx.service.request.server.CreateServerRequest;
-import io.mockx.service.response.server.ListServerResponseItem;
+import io.mockx.service.response.server.PageServerResponseItem;
 import io.mockx.service.request.server.UpdateServerRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -337,7 +337,7 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListServerResponseItem> page(ServerPageQuery query) {
+    public Page<PageServerResponseItem> page(ServerPageQuery query) {
         Long workspaceId = query.workspaceId();
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
@@ -358,7 +358,7 @@ public class ServerService {
                 StringUtils.trimToNull(query.tag()), SecurityUtils.isAdmin() ? null : workspaceId,
                 StringUtils.trimToNull(query.keyword()), pageable);
         Map<Long, String> userNames = resolveUserNames(result.getContent());
-        List<ListServerResponseItem> views = result.getContent().stream()
+        List<PageServerResponseItem> views = result.getContent().stream()
                 .map(s -> toResponse(s, userNames.get(s.getUserId())))
                 .collect(Collectors.toList());
         return new Page<>(views, result.getTotalElements());
@@ -445,12 +445,12 @@ public class ServerService {
         });
     }
 
-    public ListServerResponseItem toResponse(ServerEntity server) {
+    public PageServerResponseItem toResponse(ServerEntity server) {
         return toResponse(server, null);
     }
 
-    private ListServerResponseItem toResponse(ServerEntity server, String userName) {
-        return new ListServerResponseItem(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
+    private PageServerResponseItem toResponse(ServerEntity server, String userName) {
+        return new PageServerResponseItem(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
                 server.getTags(), server.getProtocol(), server.getHost(), server.getPort(),
                 Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()),
                 server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()),

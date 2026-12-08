@@ -61,7 +61,7 @@ public class RoleController {
     @PostMapping
     @PreAuthorize("hasAuthority('role:list:create')")
     public Result<CreateRoleResponse> create(@Valid @RequestBody CreateRoleRequest request) {
-        return Result.success(roleService.create(request.getName(), request.getDescription(), request.getPermissions()));
+        return Result.success(roleService.create(request.getName(), request.getDescription(), request.getPermissionCodes()));
     }
 
     @Operation(summary = "修改指定角色的名称与描述")

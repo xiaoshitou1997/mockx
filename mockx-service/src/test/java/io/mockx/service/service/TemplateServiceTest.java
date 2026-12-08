@@ -9,7 +9,7 @@ import io.mockx.common.web.Page;
 import io.mockx.service.response.template.EndpointTemplate;
 import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
-import io.mockx.service.response.template.ListTemplateResponseItem;
+import io.mockx.service.response.template.PageTemplateResponseItem;
 import io.mockx.service.response.template.GetTemplateResponse;
 import io.mockx.service.entity.TemplateEndpointEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -108,7 +108,7 @@ class TemplateServiceTest {
                 eq(TemplateScopeEnum.USER), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(mine)));
 
-        Page<ListTemplateResponseItem> result = service().page(
+        Page<PageTemplateResponseItem> result = service().page(
                 2, 25, " billing ", ProtocolEnum.HTTP, " web ", TemplateScopeEnum.USER);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
@@ -130,7 +130,7 @@ class TemplateServiceTest {
                 eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
-        Page<ListTemplateResponseItem> result = service().page(0, 0, null, null, null, null);
+        Page<PageTemplateResponseItem> result = service().page(0, 0, null, null, null, null);
 
         assertThat(result.items().size()).isEqualTo(1);
         ArgumentCaptor<Pageable> normalized = ArgumentCaptor.forClass(Pageable.class);

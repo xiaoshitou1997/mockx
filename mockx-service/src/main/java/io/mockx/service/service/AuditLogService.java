@@ -2,7 +2,7 @@ package io.mockx.service.service;
 
 import io.mockx.common.web.Page;
 import io.mockx.common.util.PageUtils;
-import io.mockx.service.response.audit.ListAuditLogResponseItem;
+import io.mockx.service.response.audit.PageAuditLogResponseItem;
 import io.mockx.service.entity.AuditLogEntity;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
@@ -48,7 +48,7 @@ public class AuditLogService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListAuditLogResponseItem> page(Long workspaceId, long page, long size, AuditActionEnum action,
+    public Page<PageAuditLogResponseItem> page(Long workspaceId, long page, long size, AuditActionEnum action,
                                          AuditResourceTypeEnum resourceType, String keyword) {
         Asserts.isTrue(workspaceId != null || SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         if (workspaceId != null) {
@@ -58,12 +58,12 @@ public class AuditLogService {
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
         var result = auditLogRepository.findPage(workspaceId, action, resourceType,
                 StringUtils.trimToNull(keyword), pageable);
-        List<ListAuditLogResponseItem> records = result.getContent().stream().map(this::toResponse).collect(Collectors.toList());
+        List<PageAuditLogResponseItem> records = result.getContent().stream().map(this::toResponse).collect(Collectors.toList());
         return new Page<>(records, result.getTotalElements());
     }
 
-    private ListAuditLogResponseItem toResponse(AuditLogEntity audit) {
-        return new ListAuditLogResponseItem(audit.getId(), audit.getWorkspaceId(), audit.getActorId(), audit.getActorName(),
+    private PageAuditLogResponseItem toResponse(AuditLogEntity audit) {
+        return new PageAuditLogResponseItem(audit.getId(), audit.getWorkspaceId(), audit.getActorId(), audit.getActorName(),
                 audit.getAction(), audit.getResourceType(), audit.getResourceId(), audit.getResourceName(),
                 audit.getCreatedAt());
     }

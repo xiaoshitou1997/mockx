@@ -26,7 +26,7 @@ class TestLogin:
         # 2026-09-20 裁决：admin 为纯管理角色——只有管理运营 + 只读浏览权限，无业务写权限
         d = admin_api.login(ADMIN_USER, ADMIN_PASS)
         assert d["role"] == "ADMIN"
-        perms = d.get("permissions", [])
+        perms = d.get("permissionCodes", [])
         assert "user:list" in perms
         assert "server:manage:view_all" in perms
         for business in ("server:list:create", "server:detail:start", "workspace:page:create",

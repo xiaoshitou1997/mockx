@@ -16,7 +16,7 @@ import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.response.template.TemplateDetailEndpointResponse;
 import io.mockx.service.response.template.TemplateDetailSceneResponse;
-import io.mockx.service.response.template.ListTemplateResponseItem;
+import io.mockx.service.response.template.PageTemplateResponseItem;
 import io.mockx.service.response.template.GetTemplateResponse;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -101,13 +101,13 @@ public class TemplateService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListTemplateResponseItem> page(Integer page, Integer size, String keyword, ProtocolEnum protocol,
+    public Page<PageTemplateResponseItem> page(Integer page, Integer size, String keyword, ProtocolEnum protocol,
                                            String category, TemplateScopeEnum scope) {
         return page(new TemplatePageQuery(page, size, keyword, protocol, category, scope));
     }
 
     @Transactional(readOnly = true)
-    public Page<ListTemplateResponseItem> page(TemplatePageQuery query) {
+    public Page<PageTemplateResponseItem> page(TemplatePageQuery query) {
         long normalizedPage = Math.max(1, query.getPage());
         long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.getSize()));
         Pageable pageable = PageRequest.of((int) (normalizedPage - 1), (int) normalizedSize,
@@ -119,12 +119,12 @@ public class TemplateService {
                 SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
                 StringUtils.trimToNull(query.keyword()), protocolFilter, StringUtils.trimToNull(query.category()),
                 scopeFilter, pageable);
-        List<ListTemplateResponseItem> rows = result.getContent().stream().map(this::toSummary).toList();
+        List<PageTemplateResponseItem> rows = result.getContent().stream().map(this::toSummary).toList();
         return new Page<>(rows, result.getTotalElements());
     }
 
-    ListTemplateResponseItem toSummary(TemplateEntity t) {
-        return new ListTemplateResponseItem(t.getId(), t.getName(), t.getDescription(),
+    PageTemplateResponseItem toSummary(TemplateEntity t) {
+        return new PageTemplateResponseItem(t.getId(), t.getName(), t.getDescription(),
                 t.getProtocol() == null ? null : t.getProtocol().name(), t.getCategory(), t.getVersion(),
                 t.getHost(), t.getPort(), t.getScope() == null ? null : t.getScope().name(), t.getSource().name());
     }
@@ -165,7 +165,7 @@ public class TemplateService {
                     e.getResponseMode() == null ? null : e.getResponseMode().name(),
                     e.getScriptLanguage(), e.getScriptContent(), sceneViews));
         }
-        ListTemplateResponseItem summary = toSummary(t);
+        PageTemplateResponseItem summary = toSummary(t);
         return new GetTemplateResponse(summary.getId(), summary.getName(), summary.getDescription(),
                 summary.getProtocol(), summary.getCategory(), summary.getVersion(), summary.getHost(),
                 summary.getPort(), summary.getScope(), summary.getSource(), endpointViews);

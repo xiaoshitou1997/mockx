@@ -9,7 +9,7 @@ import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.scene.CreateSceneRequest;
-import io.mockx.service.response.scene.ListSceneResponseItem;
+import io.mockx.service.response.scene.PageSceneResponseItem;
 import io.mockx.service.request.scene.UpdateSceneRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -134,11 +134,11 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public Map<Long, List<ListSceneResponseItem>> listByEndpoints(Collection<Long> endpointIds) {
+    public Map<Long, List<PageSceneResponseItem>> listByEndpoints(Collection<Long> endpointIds) {
         if (endpointIds == null || endpointIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        Map<Long, List<ListSceneResponseItem>> result = new HashMap<>();
+        Map<Long, List<PageSceneResponseItem>> result = new HashMap<>();
         for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
             result.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(toResponse(scene));
         }
@@ -146,7 +146,7 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListSceneResponseItem> pageByEndpoint(Long endpointId, long page, long size) {
+    public Page<PageSceneResponseItem> pageByEndpoint(Long endpointId, long page, long size) {
         endpointService.getOrThrow(endpointId);
         Pageable pageable = PageUtils.of(page, size,
                 Sort.by(Sort.Direction.DESC, "priority").and(Sort.by(Sort.Direction.ASC, "id")));
@@ -267,8 +267,8 @@ public class SceneService {
         return value instanceof Map ? (Map<String, Object>) value : Collections.emptyMap();
     }
 
-    public ListSceneResponseItem toResponse(SceneEntity scene) {
-        return new ListSceneResponseItem(scene.getId(), scene.getEndpointId(), scene.getName(),
+    public PageSceneResponseItem toResponse(SceneEntity scene) {
+        return new PageSceneResponseItem(scene.getId(), scene.getEndpointId(), scene.getName(),
                 scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 

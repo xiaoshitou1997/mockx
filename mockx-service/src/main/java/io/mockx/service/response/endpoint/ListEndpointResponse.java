@@ -12,5 +12,5 @@ import java.util.List;
 @AllArgsConstructor
 public class ListEndpointResponse {
     @Schema(description = "行元素列表")
-    private List<ListEndpointResponseItem> items;
+    private List<PageEndpointResponseItem> items;
 }

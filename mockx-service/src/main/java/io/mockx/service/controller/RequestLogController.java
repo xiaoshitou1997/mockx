@@ -5,7 +5,7 @@ import io.mockx.common.web.Page;
 import io.mockx.service.request.requestlog.ListRequestLogsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogResponse;
 import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
-import io.mockx.service.response.requestlog.ListRequestLogResponseItem;
+import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
 import io.mockx.service.service.RequestLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +34,7 @@ public class RequestLogController {
     @Operation(summary = "分页查询工作区内的请求日志")
     @GetMapping
     @PreAuthorize("hasAuthority('request_log:list')")
-    public Result<Page<ListRequestLogResponseItem>> page(
+    public Result<Page<PageRequestLogResponseItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute ListRequestLogsRequest request) {
         return Result.success(requestLogService.page(workspaceId, request));

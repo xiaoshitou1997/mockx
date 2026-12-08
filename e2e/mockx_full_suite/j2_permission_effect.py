@@ -63,7 +63,7 @@ with sync_playwright() as p:
         for _ in range(10):
             roles_now = requests.get(f"{API}/api/roles", headers=admin_headers(), timeout=10).json()["data"]["items"]
             user_role = next(r2 for r2 in roles_now if r2["name"] == "USER")
-            if "conversation:list:chat" not in user_role["permissions"]:
+            if "conversation:list:chat" not in user_role["permissionCodes"]:
                 removed = True
                 break
             time.sleep(0.5)

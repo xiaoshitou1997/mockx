@@ -4,7 +4,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import io.mockx.service.response.server.GetServerManagementResponse;
 import io.mockx.service.response.server.ServerSummary;
-import io.mockx.service.response.requestlog.ListRequestLogResponseItem;
+import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.protocol.ProtocolServer;
@@ -73,7 +73,7 @@ public class ManagementService {
                 server.getHost(), server.getPort(), server.getStatus().name(),
                 server.getSourceTemplateId());
 
-        List<ListRequestLogResponseItem> recent = requestLogService.listRecent(serverId, logLimit);
+        List<PageRequestLogResponseItem> recent = requestLogService.listRecent(serverId, logLimit);
         List<Map<String, Object>> sessions = sessionsSnapshot(serverId);
         List<Map<String, Object>> panels = parsePanels(server.getPanelsJson());
         if (panels.isEmpty() && !sessions.isEmpty()) {

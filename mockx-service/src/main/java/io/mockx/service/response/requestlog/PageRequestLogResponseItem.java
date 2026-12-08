@@ -13,7 +13,7 @@ import java.util.Map;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ListRequestLogResponseItem {
+public class PageRequestLogResponseItem {
 
     @Schema(description = "请求日志 ID")
     private Long id;

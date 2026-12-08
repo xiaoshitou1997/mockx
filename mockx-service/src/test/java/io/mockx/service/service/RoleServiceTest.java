@@ -70,7 +70,7 @@ class RoleServiceTest {
 
     private UpdateRolePermissionsRequest requestOf(String... codes) {
         UpdateRolePermissionsRequest request = new UpdateRolePermissionsRequest();
-        request.setPermissions(Arrays.asList(codes));
+        request.setPermissionCodes(Arrays.asList(codes));
         return request;
     }
 
@@ -212,7 +212,7 @@ class RoleServiceTest {
         when(permissionRepository.findAllByOrderBySortOrderAscIdAsc(any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(List.of(directory, page, action));
 
-        List<String> codes = service().listPermissions().getPermissions();
+        List<String> codes = service().listPermissions().getPermissionCodes();
 
         assertThat(codes).containsExactlyInAnyOrder(SERVER_LIST, ROLE_UPDATE);
     }

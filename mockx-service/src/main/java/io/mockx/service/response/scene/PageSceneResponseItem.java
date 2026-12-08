@@ -11,7 +11,7 @@ import java.util.Map;
 @Schema(description = "Scene 列表与详情的返回行")
 @Data
 @AllArgsConstructor
-public class ListSceneResponseItem {
+public class PageSceneResponseItem {
     @Schema(description = "Scene 主键 ID")
     private Long id;
     @Schema(description = "所属 Endpoint 的 ID")

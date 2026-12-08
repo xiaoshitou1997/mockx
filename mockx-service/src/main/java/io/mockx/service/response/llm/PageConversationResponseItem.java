@@ -9,7 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Data
 @AllArgsConstructor
 @Schema(description = "服务/接口维度下的对话行")
-public class ListConversationResponseItem {
+public class PageConversationResponseItem {
     @Schema(description = "对话主键")
     private Long id;
     @Schema(description = "所属服务主键，接口维度对话可为空")

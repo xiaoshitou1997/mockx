@@ -189,10 +189,10 @@ def user_and_role_tests(owner_name):
     if roles and permissions:
         role = roles[0]
         expect("roles: no-op permission update", call("PUT", f"/roles/{role['id']}/permissions", "admin",
-                                                        json={"permissions": role["permissions"]}),
-               predicate=lambda d: sorted(d["permissions"]) == sorted(role["permissions"]))
+                                                        json={"permissionCodes": role["permissionCodes"]}),
+               predicate=lambda d: sorted(d["permissionCodes"]) == sorted(role["permissionCodes"]))
         expect("roles: reject invalid permission", call("PUT", f"/roles/{role['id']}/permissions", "admin",
-                                                         json={"permissions": ["NOT_A_PERMISSION"]}), 400, 40000)
+                                                         json={"permissionCodes": ["NOT_A_PERMISSION"]}), 400, 40000)
     return users
 
 

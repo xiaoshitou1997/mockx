@@ -12,7 +12,7 @@ import java.time.Instant;
 @Schema(description = "操作审计日志行")
 @Data
 @AllArgsConstructor
-public class ListAuditLogResponseItem {
+public class PageAuditLogResponseItem {
 
     @Schema(description = "审计日志 ID")
     private Long id;

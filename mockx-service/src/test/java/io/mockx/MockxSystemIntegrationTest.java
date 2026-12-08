@@ -129,8 +129,8 @@ class MockxSystemIntegrationTest {
         mockMvc.perform(get(API_AUTH_ME).header(AUTHORIZATION, BEARER_PREFIX + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
-                .andExpect(jsonPath("$.data.permissions").isArray())
-                .andExpect(jsonPath("$.data.permissions").value(org.hamcrest.Matchers.hasItem(SERVER_CREATE)));
+                .andExpect(jsonPath("$.data.permissionCodes").isArray())
+                .andExpect(jsonPath("$.data.permissionCodes").value(org.hamcrest.Matchers.hasItem(SERVER_CREATE)));
 
         mockMvc.perform(get(API_USERS).header(AUTHORIZATION, BEARER_PREFIX + token))
                 .andExpect(status().isForbidden())
@@ -188,11 +188,11 @@ class MockxSystemIntegrationTest {
                 .map(PermissionEntity::getCode)
                 .collect(Collectors.toList());
         UpdateRolePermissionsRequest reducedRequest = new UpdateRolePermissionsRequest();
-        reducedRequest.setPermissions(originalPermissions.stream()
+        reducedRequest.setPermissionCodes(originalPermissions.stream()
                 .filter(permission -> !SERVER_CREATE.equals(permission))
                 .collect(Collectors.toList()));
         UpdateRolePermissionsRequest restoreRequest = new UpdateRolePermissionsRequest();
-        restoreRequest.setPermissions(originalPermissions);
+        restoreRequest.setPermissionCodes(originalPermissions);
         String adminToken = loginAndGetToken("system-admin", "system-admin-password");
 
         try {

@@ -25,5 +25,5 @@ public class CreateRoleRequest {
     private String description;
 
     @Schema(description = "授予该角色的权限点编码列表，选填，编码必须已存在")
-    private List<String> permissions;
+    private List<String> permissionCodes;
 }

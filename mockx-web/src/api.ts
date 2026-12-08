@@ -169,7 +169,7 @@ export const apiKeyApi = {
 }
 export interface LogoutResult { oidcEndSessionUrl?: string }
 /** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse 契约字段一一对应） */
-export interface SessionProfile { userId: number; username: string; name?: string; role: string; permissions?: string[]; navigation?: NavigationEntry[] }
+export interface SessionProfile { userId: number; username: string; name?: string; role: string; permissionCodes?: string[]; navigation?: NavigationEntry[] }
 /** 菜单条目 = 权限树的页面节点（后端下发，前端不再另立菜单树） */
 export interface NavigationEntry { code: string; route: string; labelKey: string; iconKey: string }
 
@@ -253,12 +253,14 @@ export interface TemplateDetail extends TemplateSummary {
     scenes: Array<{ id: number; name: string; sortOrder?: number; priority?: number; condition?: Record<string, unknown>; responsePayload?: Record<string, unknown> }>;
   }>;
 }
-export interface Role { id: number; name: string; description?: string; system: boolean; permissions: string[] }
+export interface Role { id: number; name: string; description?: string; system: boolean; permissionCodes: string[] }
+/** 权限树节点：后端 permissions 表是唯一事实源；labelKey 经前端 i18n 渲染，与导航同一契约 */
+export interface PermissionNode { code: string; parentCode?: string; nodeType: string; sortOrder: number; routePath?: string; labelKey?: string; iconKey?: string; children: PermissionNode[] }
 export const roleApi = {
   list: () => http.get('/roles') as Promise<ListResponse<Role>>,
-  permissions: () => http.get('/roles/permissions').then(pick<string[]>('permissions')) as Promise<string[]>,
-  updatePermissions: (id: number, permissions: string[]) => http.put(`/roles/${id}/permissions`, { permissions }) as Promise<void>,
-  create: (body: { name: string; description?: string; permissions: string[] }) => http.post('/roles', body) as Promise<{ id: number }>,
+  tree: () => http.get('/permissions/tree').then(pick<PermissionNode[]>('roots')) as Promise<PermissionNode[]>,
+  updatePermissions: (id: number, permissionCodes: string[]) => http.put(`/roles/${id}/permissions`, { permissionCodes }) as Promise<void>,
+  create: (body: { name: string; description?: string; permissionCodes: string[] }) => http.post('/roles', body) as Promise<{ id: number }>,
   rename: (id: number, body: { name?: string; description?: string }) => http.put(`/roles/${id}`, body) as Promise<void>,
   remove: (id: number) => http.delete(`/roles/${id}`) as Promise<void>,
 }

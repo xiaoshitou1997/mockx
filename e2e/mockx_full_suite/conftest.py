@@ -84,7 +84,7 @@ CARRIER_FIELDS = [
     (r"/api/roles/?(\?.*)?$", "POST", "role"),
     (r"/api/roles/\d+$", "PUT", "role"),
     (r"/api/roles/\d+/permissions$", "PUT", "role"),
-    (r"/api/roles/permissions$", "GET", "permissions"),
+    (r"/api/roles/permissions$", "GET", "permissionCodes"),
     (r"/api/workspaces/?(\?.*)?$", "POST", "workspace"),
     (r"/api/workspaces/\d+$", "PUT", "workspace"),
     (r"/api/request-logs/\d+$", "GET", "requestLog"),

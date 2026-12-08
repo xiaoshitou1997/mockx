@@ -20,7 +20,7 @@ import io.mockx.service.response.server.EndpointExportResponse;
 import io.mockx.service.response.server.SceneExportResponse;
 import io.mockx.service.response.server.ExportedServerConfig;
 import io.mockx.service.response.server.ExportServerResponse;
-import io.mockx.service.response.server.ListServerResponseItem;
+import io.mockx.service.response.server.PageServerResponseItem;
 import io.mockx.service.response.server.GetServerHealthResponse;
 import io.mockx.service.request.server.UpdateServerRequest;
 import io.mockx.service.entity.ServerEntity;
@@ -437,7 +437,7 @@ class ServerServiceTest {
         UserEntity u = new UserEntity(); u.setId(2L); u.setName("alice");
         when(userRepository.findByIdIn(Collections.singletonList(2L))).thenReturn(Collections.singletonList(u));
 
-        Page<ListServerResponseItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc"));
+        Page<PageServerResponseItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null, "createdAt", "desc"));
 
         assertThat(result.items().size()).isEqualTo(1);
         assertThat(result.items().get(0).getUserName()).isEqualTo("alice");

@@ -10,7 +10,7 @@ import io.mockx.service.request.template.ImportTemplateRequest;
 import io.mockx.service.response.template.ImportTemplateResponse;
 import io.mockx.service.request.template.InstantiateTemplateRequest;
 import io.mockx.service.response.template.InstantiateTemplateResponse;
-import io.mockx.service.response.template.ListTemplateResponseItem;
+import io.mockx.service.response.template.PageTemplateResponseItem;
 import io.mockx.service.service.TemplateInstantiationRequest;
 import io.mockx.service.service.TemplateService;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,7 +44,7 @@ public class TemplateController {
     @Operation(summary = "分页查询模板列表")
     @GetMapping
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<Page<ListTemplateResponseItem>> list(@Valid @ModelAttribute ListTemplatesRequest request) {
+    public Result<Page<PageTemplateResponseItem>> list(@Valid @ModelAttribute ListTemplatesRequest request) {
         return Result.success(templateService.page(new TemplatePageQuery(request.getPage(), request.getSize(), request.getKeyword(),
                 request.getProtocol(), request.getCategory(), request.getScope())));
     }

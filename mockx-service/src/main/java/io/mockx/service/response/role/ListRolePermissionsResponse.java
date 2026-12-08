@@ -11,5 +11,5 @@ import lombok.Data;
 @AllArgsConstructor
 public class ListRolePermissionsResponse {
     @Schema(description = "可分配给角色的权限点编码列表，按字典序排列")
-    private List<String> permissions;
+    private List<String> permissionCodes;
 }

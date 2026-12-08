@@ -14,7 +14,7 @@ import java.util.List;
 @Schema(description = "Server 列表与详情的返回行")
 @Data
 @AllArgsConstructor
-public class ListServerResponseItem {
+public class PageServerResponseItem {
     @Schema(description = "Server 主键 ID")
     private Long id;
     @Schema(description = "Server 名称")

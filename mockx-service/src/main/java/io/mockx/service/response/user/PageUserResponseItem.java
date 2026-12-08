@@ -13,7 +13,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ListUserResponseItem {
+public class PageUserResponseItem {
     @Schema(description = "用户主键 ID")
     private Long id;
     @Schema(description = "登录用户名")
@@ -27,5 +27,5 @@ public class ListUserResponseItem {
     @Schema(description = "账号创建时间")
     private Instant createdAt;
     @Schema(description = "权限点编码列表，列表接口不返回该字段（为空）")
-    private List<String> permissions;
+    private List<String> permissionCodes;
 }

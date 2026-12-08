@@ -11,7 +11,7 @@ import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.common.web.Page;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
-import io.mockx.service.response.endpoint.ListEndpointResponseItem;
+import io.mockx.service.response.endpoint.PageEndpointResponseItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -139,7 +139,7 @@ public class EndpointService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ListEndpointResponseItem> pageByServer(Long serverId, long page, long size) {
+    public Page<PageEndpointResponseItem> pageByServer(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = endpointRepository.findByServerId(serverId, pageable);
@@ -161,8 +161,8 @@ public class EndpointService {
         }
     }
 
-    public ListEndpointResponseItem toResponse(EndpointEntity endpoint) {
-        return new ListEndpointResponseItem(endpoint.getId(), endpoint.getServerId(), endpoint.getName(),
+    public PageEndpointResponseItem toResponse(EndpointEntity endpoint) {
+        return new PageEndpointResponseItem(endpoint.getId(), endpoint.getServerId(), endpoint.getName(),
                 endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(),
                 endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(),
                 endpoint.getCreatedAt());

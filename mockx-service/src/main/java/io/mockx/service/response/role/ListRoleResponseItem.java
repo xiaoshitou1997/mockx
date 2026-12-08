@@ -20,5 +20,5 @@ public class ListRoleResponseItem {
     @Schema(description = "是否系统内置角色，内置角色的改名、删除与权限调整均被禁止")
     private Boolean system;
     @Schema(description = "角色已绑定的权限点编码列表")
-    private List<String> permissions;
+    private List<String> permissionCodes;
 }

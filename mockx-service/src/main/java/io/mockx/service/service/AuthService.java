@@ -117,9 +117,9 @@ public class AuthService {
 
     public GetCurrentUserResponse getCurrentUser() {
         UserEntity user = userService.getByIdOrThrow(SecurityUtils.currentUserId());
-        List<String> permissions = permissionResolver.resolveGlobal(user.getRole()).stream().sorted().collect(Collectors.toList());
+        List<String> permissionCodes = permissionResolver.resolveGlobal(user.getRole()).stream().sorted().collect(Collectors.toList());
         return new GetCurrentUserResponse(user.getId(), user.getUsername(), user.getName(), user.getRole(),
-                user.getStatus(), user.getCreatedAt(), permissions, permissionTreeService.listNavigation(user.getRole()));
+                user.getStatus(), user.getCreatedAt(), permissionCodes, permissionTreeService.listNavigation(user.getRole()));
     }
 
     private boolean isThrottled(String key) {

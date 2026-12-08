@@ -6,7 +6,7 @@ import io.mockx.service.request.user.CreateUserRequest;
 import io.mockx.service.response.user.CreateUserResponse;
 import io.mockx.service.request.user.ResetPasswordRequest;
 import io.mockx.service.request.user.UpdateUserRequest;
-import io.mockx.service.response.user.ListUserResponseItem;
+import io.mockx.service.response.user.PageUserResponseItem;
 import io.mockx.service.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 
@@ -78,7 +78,7 @@ public class UserController {
     @Operation(summary = "分页查询用户列表")
     @GetMapping
     @PreAuthorize("hasAuthority('user:list')")
-    public Result<Page<ListUserResponseItem>> page(@Valid @ModelAttribute ListUsersRequest request) {
+    public Result<Page<PageUserResponseItem>> page(@Valid @ModelAttribute ListUsersRequest request) {
         return Result.success(userService.page(request.getPage(), request.getSize(), request.getStatus(), request.getKeyword()));
     }
 }

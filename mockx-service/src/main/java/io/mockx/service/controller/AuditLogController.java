@@ -3,7 +3,7 @@ import jakarta.validation.Valid;
 
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
-import io.mockx.service.response.audit.ListAuditLogResponseItem;
+import io.mockx.service.response.audit.PageAuditLogResponseItem;
 import io.mockx.service.service.AuditLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +30,7 @@ public class AuditLogController {
     @Operation(summary = "分页查询操作审计日志")
     @GetMapping
     @PreAuthorize("hasAuthority('audit:list')")
-    public Result<Page<ListAuditLogResponseItem>> page(
+    public Result<Page<PageAuditLogResponseItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute ListAuditLogsRequest request) {
         return Result.success(auditLogService.page(workspaceId, request.getPage(), request.getSize(), request.getAction(),

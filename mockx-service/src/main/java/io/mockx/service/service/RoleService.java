@@ -109,7 +109,7 @@ public class RoleService {
         RoleEntity role = Asserts.notNull(roleRepository.findById(id).orElse(null), RoleErrorCodeEnum.ROLE_NOT_FOUND);
         Asserts.isTrue(!(Boolean.TRUE.equals(role.getSystem()) && "ADMIN".equals(role.getName())),
                 RoleErrorCodeEnum.ROLE_PERMISSIONS_LOCKED);
-        Set<String> codes = parseCodes(request.getPermissions());
+        Set<String> codes = parseCodes(request.getPermissionCodes());
         List<PermissionEntity> entities = permissionRepository.findByCodeIn(codes);
         Asserts.isTrue(entities.size() == codes.size(), RoleErrorCodeEnum.INVALID_PERMISSION_CODE);
         role.setPermissions(new HashSet<>(entities));
@@ -117,10 +117,10 @@ public class RoleService {
     }
 
     private ListRoleResponseItem toResponse(RoleEntity role) {
-        List<String> permissions = role.getPermissions().stream()
+        List<String> permissionCodes = role.getPermissions().stream()
                 .map(permission -> permission.getCode())
                 .sorted()
                 .collect(Collectors.toList());
-        return new ListRoleResponseItem(role.getId(), role.getName(), role.getDescription(), role.getSystem(), permissions);
+        return new ListRoleResponseItem(role.getId(), role.getName(), role.getDescription(), role.getSystem(), permissionCodes);
     }
 }

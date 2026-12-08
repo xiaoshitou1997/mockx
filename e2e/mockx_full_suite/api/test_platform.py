@@ -154,13 +154,13 @@ class TestRoles:
     def test_admin_lists_roles_and_permissions(self, admin_api):
         d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["items"]
         assert len(records(d) if isinstance(d, list) is False else d) >= 2
-        perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"), "permissions")
+        perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"), "permissionCodes")
         assert perms  # 非空
 
     def test_user_cannot_manage_roles(self, e2e_api):
         r = e2e_api.req("GET", "/api/roles")
         assert r.status_code in (200, 403)
-        r2 = e2e_api.req("PUT", "/api/roles/1/permissions", json={"permissions": []})
+        r2 = e2e_api.req("PUT", "/api/roles/1/permissions", json={"permissionCodes": []})
         assert r2.status_code == 403
 
 
