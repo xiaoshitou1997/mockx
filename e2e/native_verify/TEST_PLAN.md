@@ -232,7 +232,7 @@
 
 ### 环境备注
 
-- 依赖设施全部通过 `SPRING_DATASOURCE_*` / `SPRING_DATA_REDIS_*` / `SPRING_AI_OPENAI_*` / `MOCKX_OSS_*` / `MOCKX_LLM_*` 环境变量注入（见仓库根 `.env.example`；本地一键设施可用 `docker-compose.infra.yml`）。
+- 依赖设施全部通过 `SPRING_DATASOURCE_*` / `SPRING_DATA_REDIS_*` / `SPRING_AI_OPENAI_*` / `SPRING_CLOUD_AWS_S3_ENDPOINT`、`SPRING_CLOUD_AWS_CREDENTIALS_*`、`MOCKX_OSS_BUCKET` / `MOCKX_LLM_*` 环境变量注入（见仓库根 `.env.example`；本地一键设施可用 `docker-compose.infra.yml`）。
 - Java 8 协议 wire 全量套件（`mvn test`，438 用例）与常驻后端共用同一 create-drop 库，须停后端独占执行；本轮已跑并产出 JaCoCo 基线。
 
 ## PostgreSQL 运行时复验（2026-10-19）

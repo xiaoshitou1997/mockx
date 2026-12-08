@@ -52,6 +52,20 @@ spring:
       chat:
         options:
           model: agnes-3.0-flash
+  cloud:
+    aws:
+      # 对象存储统一 S3 协议（spring-cloud-aws starter 官方装配 S3Client）；S3 兼容端点（MinIO/RustFS/公有云）只换 endpoint
+      region:
+        static: us-east-1
+      credentials:
+        # 凭据必须经环境变量注入（SPRING_CLOUD_AWS_CREDENTIALS_ACCESS_KEY / SPRING_CLOUD_AWS_CREDENTIALS_SECRET_KEY）；
+        # 缺省为空：附件上传/下载降级报错，其余不受影响
+        access-key:
+        secret-key:
+      s3:
+        endpoint: http://127.0.0.1:9000
+        path-style-access:
+          enabled: true
   servlet:
     multipart:
       max-file-size: 20MB
@@ -95,12 +109,8 @@ mockx:
       # 上下文窗口（提示词字符预算换算）；模型标识/凭据以 spring.ai.openai.* 为单一事实源
       context: 512000
   oss:
-    # 凭据必须经环境变量注入；本地开发用 .env 配 docker-compose.infra.yml 的 MinIO 默认值
-    endpoint: http://127.0.0.1:9000
-    access-key:
-    secret-key:
+    # 桶名为应用侧业务配置；endpoint/凭据/区域由官方属性 spring.cloud.aws.* 承载（本地开发用 .env 配 docker-compose.infra.yml 的 MinIO 默认值）
     bucket: mockx
-    region: us-east-1
 
 springdoc:
   api-docs:

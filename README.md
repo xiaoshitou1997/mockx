@@ -63,7 +63,7 @@ npx vite --port 9879 --host 127.0.0.1
 
 ### 配置
 
-所有外部依赖与敏感信息全部通过环境变量注入，变量名由配置 key 机械可导（点与连字符都转下划线、整体转大写），默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`SPRING_DATASOURCE_URL/USERNAME/PASSWORD`、`SPRING_DATA_REDIS_HOST/PORT/PASSWORD`、`SPRING_AI_OPENAI_BASE_URL/API_KEY/CHAT_OPTIONS_MODEL`、`MOCKX_OSS_ENDPOINT/ACCESS_KEY/SECRET_KEY/BUCKET`、`MOCKX_LLM_MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD_HASH`（BCrypt 哈希）、`MOCKX_CORS_ALLOWED_ORIGINS`（默认空=不注册 CORS 映射，跨域部署显式配白名单）。
+所有外部依赖与敏感信息全部通过环境变量注入，变量名由配置 key 机械可导（点与连字符都转下划线、整体转大写），默认值指向 `127.0.0.1`（见 [.env.example](.env.example)，复制为 `.env` 后填写，不要提交真实值）：`SPRING_DATASOURCE_URL/USERNAME/PASSWORD`、`SPRING_DATA_REDIS_HOST/PORT/PASSWORD`、`SPRING_AI_OPENAI_BASE_URL/API_KEY/CHAT_OPTIONS_MODEL`、`SPRING_CLOUD_AWS_S3_ENDPOINT`、`SPRING_CLOUD_AWS_CREDENTIALS_ACCESS_KEY/SECRET_KEY`、`MOCKX_OSS_BUCKET`、`MOCKX_LLM_MODEL_CONTEXT`、`MOCKX_JWT_SECRET`、`MOCKX_ADMIN_USERNAME/PASSWORD_HASH`（BCrypt 哈希）、`MOCKX_CORS_ALLOWED_ORIGINS`（默认空=不注册 CORS 映射，跨域部署显式配白名单）。
 
 数据库为 PostgreSQL 16+（数据源经 `SPRING_DATASOURCE_*` 覆盖）。e2e 直连数据库的用例默认 `MOCKX_DB_VENDOR=postgres`，并配合 `MOCKX_DB_HOST/PORT/USER/PASSWORD` 指定连接。
 
@@ -82,8 +82,8 @@ MOCKX_JWT_SECRET='<长随机串>' \
 MOCKX_ADMIN_PASSWORD_HASH='<BCrypt 哈希（生成命令见上节）>' \
 SPRING_DATASOURCE_PASSWORD='change-me' \
 SPRING_DATA_REDIS_PASSWORD='mockx-redis' \
-MOCKX_OSS_ACCESS_KEY='minioadmin' \
-MOCKX_OSS_SECRET_KEY='minioadmin' \
+SPRING_CLOUD_AWS_CREDENTIALS_ACCESS_KEY='minioadmin' \
+SPRING_CLOUD_AWS_CREDENTIALS_SECRET_KEY='minioadmin' \
 SPRING_AI_OPENAI_API_KEY='<你的LLM密钥>' \
 mvn -pl mockx-service -am spring-boot:run -Dspring-boot.run.jvmArguments='-XX:+HeapDumpOnOutOfMemoryError'
 ```
@@ -101,7 +101,7 @@ docker compose -f docker-compose.infra.yml up -d
 docker compose up -d --build
 ```
 
-生产部署请用 `SPRING_DATASOURCE_*`、`SPRING_DATA_REDIS_*`、`SPRING_AI_OPENAI_*`、`MOCKX_OSS_*`、`MOCKX_JWT_SECRET` 等指向真实设施，并修改默认密码与 JWT 密钥。访问 `http://localhost:9879`。可复制 `.env.example` 为本地 `.env` 后填写；不要提交真实密码。
+生产部署请用 `SPRING_DATASOURCE_*`、`SPRING_DATA_REDIS_*`、`SPRING_AI_OPENAI_*`、`SPRING_CLOUD_AWS_S3_ENDPOINT`、`SPRING_CLOUD_AWS_CREDENTIALS_*`、`MOCKX_OSS_BUCKET`、`MOCKX_JWT_SECRET` 等指向真实设施，并修改默认密码与 JWT 密钥。访问 `http://localhost:9879`。可复制 `.env.example` 为本地 `.env` 后填写；不要提交真实密码。
 
 Mock Server 监听端口需与宿主机映射一致：Compose 默认映射 `8081-8090`，使用其他端口时在 `docker-compose.yml` 的 `ports` 中补充映射（例如 `"9000-9099:9000-9099"`）。
 

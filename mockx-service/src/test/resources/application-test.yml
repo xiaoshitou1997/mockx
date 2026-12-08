@@ -8,6 +8,18 @@ spring:
       # MOCKX_LIVE_AGENT_TEST=true 的真机用例经环境覆盖指向真实网关
       api-key: test-key
       base-url: http://127.0.0.1:1
+  cloud:
+    aws:
+      # S3 客户端官方装配测试占位：区域/凭据/端点齐备即可离线建 bean，不触达真实对象存储
+      region:
+        static: us-east-1
+      credentials:
+        access-key: test-access-key
+        secret-key: test-secret-key
+      s3:
+        endpoint: http://localhost:9000
+        path-style-access:
+          enabled: true
   datasource:
     url: jdbc:h2:mem:mockx-system-test;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;DATABASE_TO_LOWER=TRUE
     driver-class-name: org.h2.Driver
@@ -35,7 +47,4 @@ mockx:
   request-log:
     retention-hours: 168
   oss:
-    endpoint: http://localhost:9000
-    access-key: test-access-key
-    secret-key: test-secret-key
     bucket: test-bucket

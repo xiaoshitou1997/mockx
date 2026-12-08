@@ -1,87 +1,67 @@
 package io.mockx.service.integration.oss;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.config.OssProperties;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import io.mockx.service.exception.OssErrorCodeEnum;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import software.amazon.awssdk.core.ResponseBytes;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
+import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.nio.charset.StandardCharsets;
+import java.util.function.Consumer;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
-import static com.github.tomakehurst.wiremock.client.WireMock.head;
-import static com.github.tomakehurst.wiremock.client.WireMock.put;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
-import io.mockx.service.exception.OssErrorCodeEnum;
-import io.mockx.service.integration.oss.OssClient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class OssClientTest {
 
     private static final String BUCKET = "mockx";
 
-    private WireMockServer objectStorage;
-
-    @BeforeEach
-    void startObjectStorage() {
-        objectStorage = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        objectStorage.start();
-        objectStorage.stubFor(WireMock.get(urlPathEqualTo("/" + BUCKET))
-                .willReturn(aResponse().withStatus(200)
-                        .withHeader("Content-Type", "application/xml")
-                        .withBody("<LocationConstraint xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">"
-                                + "us-east-1</LocationConstraint>")));
-    }
-
-    @AfterEach
-    void stopObjectStorage() {
-        objectStorage.stop();
-    }
-
     @Test
     void createsMissingBucketBeforeUploading() {
-        objectStorage.stubFor(head(urlEqualTo("/" + BUCKET)).willReturn(aResponse().withStatus(404)));
-        objectStorage.stubFor(put(urlEqualTo("/" + BUCKET)).willReturn(aResponse().withStatus(200)));
-        objectStorage.stubFor(put(urlEqualTo("/" + BUCKET + "/uploads/file.txt"))
-                .willReturn(aResponse().withStatus(200).withHeader("ETag", "\"mock-etag\"")));
-        objectStorage.stubFor(WireMock.get(urlEqualTo("/" + BUCKET + "/uploads/file.txt"))
-                .willReturn(aResponse().withStatus(200).withBody("hello")));
+        S3Client s3 = mock(S3Client.class);
+        when(s3.headBucket(anyHeadBucket())).thenThrow(NoSuchBucketException.builder().message("no bucket").build());
+        when(s3.getObjectAsBytes(anyGetObject())).thenReturn(responseBytes("hello"));
 
-        client().put("uploads/file.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+        client(s3).put("uploads/file.txt", "text/plain", bytes("hello"));
 
-        objectStorage.verify(WireMock.putRequestedFor(urlEqualTo("/" + BUCKET + "/uploads/file.txt")));
-        objectStorage.verify(WireMock.getRequestedFor(urlEqualTo("/" + BUCKET + "/uploads/file.txt")));
+        verify(s3).createBucket(anyCreateBucket());
+        verify(s3).putObject(anyPutObject(), anyBody());
+        verify(s3).getObjectAsBytes(anyGetObject());
     }
 
     @Test
     void doesNotCreateExistingBucket() {
-        objectStorage.stubFor(head(urlEqualTo("/" + BUCKET)).willReturn(aResponse().withStatus(200)));
-        objectStorage.stubFor(put(urlEqualTo("/" + BUCKET + "/uploads/file.txt"))
-                .willReturn(aResponse().withStatus(200).withHeader("ETag", "\"mock-etag\"")));
-        objectStorage.stubFor(WireMock.get(urlEqualTo("/" + BUCKET + "/uploads/file.txt"))
-                .willReturn(aResponse().withStatus(200).withBody("hello")));
+        S3Client s3 = mock(S3Client.class);
+        when(s3.getObjectAsBytes(anyGetObject())).thenReturn(responseBytes("hello"));
 
-        client().put("uploads/file.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+        client(s3).put("uploads/file.txt", "text/plain", bytes("hello"));
 
-        objectStorage.verify(0, WireMock.putRequestedFor(urlEqualTo("/" + BUCKET)));
+        verify(s3, never()).createBucket(anyCreateBucket());
+        verify(s3).putObject(anyPutObject(), anyBody());
     }
 
     @Test
     void readBackLengthMismatchIsReportedAsWriteFailure() {
-        objectStorage.stubFor(head(urlEqualTo("/" + BUCKET)).willReturn(aResponse().withStatus(200)));
-        objectStorage.stubFor(put(urlEqualTo("/" + BUCKET + "/uploads/file.txt"))
-                .willReturn(aResponse().withStatus(200)));
-        objectStorage.stubFor(WireMock.get(urlEqualTo("/" + BUCKET + "/uploads/file.txt"))
-                .willReturn(aResponse().withStatus(200).withBody("truncated")));
+        S3Client s3 = mock(S3Client.class);
+        when(s3.getObjectAsBytes(anyGetObject())).thenReturn(responseBytes("truncated"));
 
         ServiceException ex = catchThrowableOfType(
-                () -> client().put("uploads/file.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8)),
+                () -> client(s3).put("uploads/file.txt", "text/plain", bytes("hello")),
                 ServiceException.class);
 
         assertThat(ex).isNotNull();
@@ -90,10 +70,10 @@ class OssClientTest {
 
     @Test
     void readFailureIsReportedAsBusinessFailure() {
-        objectStorage.stubFor(WireMock.get(urlEqualTo("/" + BUCKET + "/uploads/missing.txt"))
-                .willReturn(aResponse().withStatus(404)));
+        S3Client s3 = mock(S3Client.class);
+        when(s3.getObjectAsBytes(anyGetObject())).thenThrow(NoSuchKeyException.builder().message("missing").build());
 
-        ServiceException ex = catchThrowableOfType(() -> client().get("uploads/missing.txt"), ServiceException.class);
+        ServiceException ex = catchThrowableOfType(() -> client(s3).get("uploads/missing.txt"), ServiceException.class);
 
         assertThat(ex).isNotNull();
         assertThat(ex.getErrorCode()).isEqualTo(OssErrorCodeEnum.OSS_READ_FAILED);
@@ -101,28 +81,55 @@ class OssClientTest {
 
     @Test
     void missingConfigurationIsReportedAsBusinessFailure() {
+        S3Client s3 = mock(S3Client.class);
         OssProperties properties = properties();
         properties.setBucket(null);
 
         ServiceException ex = catchThrowableOfType(
-                () -> new OssClient(properties).put("uploads/file.txt", "text/plain", new byte[]{1}),
+                () -> new OssClient(s3, properties).put("uploads/file.txt", "text/plain", new byte[]{1}),
                 ServiceException.class);
 
         assertThat(ex).isNotNull();
         assertThat(ex.getErrorCode()).isEqualTo(OssErrorCodeEnum.OSS_NOT_CONFIGURED);
+        verifyNoInteractions(s3);
     }
 
-    private OssClient client() {
-        return new OssClient(properties());
+    private OssClient client(S3Client s3) {
+        return new OssClient(s3, properties());
     }
 
     private OssProperties properties() {
         OssProperties properties = new OssProperties();
-        properties.setEndpoint(objectStorage.baseUrl());
-        properties.setAccessKey("access");
-        properties.setSecretKey("secret");
         properties.setBucket(BUCKET);
-        properties.setRegion("us-east-1");
         return properties;
+    }
+
+    private static Consumer<HeadBucketRequest.Builder> anyHeadBucket() {
+        return ArgumentMatchers.any();
+    }
+
+    private static Consumer<CreateBucketRequest.Builder> anyCreateBucket() {
+        return ArgumentMatchers.any();
+    }
+
+    private static Consumer<PutObjectRequest.Builder> anyPutObject() {
+        return ArgumentMatchers.any();
+    }
+
+    private static Consumer<GetObjectRequest.Builder> anyGetObject() {
+        return ArgumentMatchers.any();
+    }
+
+    private static RequestBody anyBody() {
+        return ArgumentMatchers.any();
+    }
+
+    private static byte[] bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static ResponseBytes<GetObjectResponse> responseBytes(String text) {
+        return ResponseBytes.fromByteArray(
+                GetObjectResponse.builder().build(), bytes(text));
     }
 }
