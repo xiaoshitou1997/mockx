@@ -5,7 +5,7 @@ import io.mockx.service.response.dashboard.GetDashboardResp;
 import io.mockx.service.response.dashboard.ProblemServer;
 import io.mockx.service.response.dashboard.ProtocolBreakdown;
 import io.mockx.service.response.dashboard.ProtocolOverview;
-import io.mockx.service.response.dashboard.RecentReq;
+import io.mockx.service.response.dashboard.RequestLogSummary;
 import io.mockx.service.response.dashboard.RequestStatusBreakdown;
 import io.mockx.service.response.dashboard.RequestTrend;
 import io.mockx.service.entity.EndpointEntity;
@@ -239,9 +239,9 @@ public class DashboardService {
                 .collect(Collectors.toList());
     }
 
-    private List<RecentReq> recentRequests(List<DashboardLog> logs, Map<Long, String> serverNames) {
+    private List<RequestLogSummary> recentRequests(List<DashboardLog> logs, Map<Long, String> serverNames) {
         return logs.stream().limit(RECENT_REQUEST_LIMIT)
-                .map(log -> new RecentReq(log.getId(), log.getServerId(),
+                .map(log -> new RequestLogSummary(log.getId(), log.getServerId(),
                         serverNames.getOrDefault(log.getServerId(), log.getServerName()),
                         log.getProtocol(), log.getStatus(), log.getDurationMs(), log.getCreatedAt()))
                 .collect(Collectors.toList());

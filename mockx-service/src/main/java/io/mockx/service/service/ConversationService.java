@@ -25,8 +25,6 @@ import io.mockx.service.response.llm.PageConversationItem;
 import io.mockx.service.request.llm.CreateConversationReq;
 import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.service.response.llm.MessageAttachment;
-import io.mockx.service.response.llm.ToolCallResp;
-import io.mockx.service.response.llm.ToolResultResp;
 import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.llm.UpdateConversationReq;
 import io.mockx.service.response.llm.PageUserConversationItem;
@@ -401,7 +399,7 @@ public class ConversationService {
     }
 
     private ConversationMessageEntity finishRun(ConversationEntity conversation, AgentRunEntity run, AgentResult result) {
-        run.setCompletedOperations(run.getCompletedOperations() + result.getToolCalls().size());
+        run.setCompletedOperations(run.getCompletedOperations() + result.toolCallCount);
         run.setSummary(result.getReply());
         if (!result.isCancelled()) {
             run.setStatus(AgentRunStatusEnum.COMPLETED);
@@ -457,9 +455,7 @@ public class ConversationService {
             }
             ToolOutcome outcome = executeToolCall(conversation, run, result, toolCall);
             completeOperation(outcome.operation(), outcome.status(), outcome.result());
-            result.getToolCalls().add(new ToolCallResp(toolCall.getId(), outcome.toolName(),
-                    toolCall.getFunction().getArguments()));
-            result.getToolResults().add(new ToolResultResp(toolCall.getId(), outcome.toolName(), outcome.result()));
+            result.toolCallCount++;
             addToolResult(history, toolCall.getId(), outcome.result());
         }
         return true;
@@ -470,7 +466,7 @@ public class ConversationService {
         String toolCallId = toolCall.getId();
         String fnName = toolCall.getFunction().getName();
         String fnArgs = toolCall.getFunction().getArguments();
-        AgentRunOperationEntity operation = startOperation(run, result.getToolCalls().size() + 1, fnName, toolCallId, fnArgs);
+        AgentRunOperationEntity operation = startOperation(run, result.toolCallCount + 1, fnName, toolCallId, fnArgs);
         if (AgentToolHandler.SUBMIT_MOCK_PLAN.equals(fnName)) {
             return new ToolOutcome(operation, fnName, submitMockPlanResult(conversation, fnArgs));
         }

@@ -10,7 +10,7 @@ import java.util.List;
 import io.mockx.service.response.dashboard.ProblemServer;
 import io.mockx.service.response.dashboard.ProtocolBreakdown;
 import io.mockx.service.response.dashboard.ProtocolOverview;
-import io.mockx.service.response.dashboard.RecentReq;
+import io.mockx.service.response.dashboard.RequestLogSummary;
 import io.mockx.service.response.dashboard.RequestStatusBreakdown;
 import io.mockx.service.response.dashboard.RequestTrend;
 
@@ -65,5 +65,5 @@ public class GetDashboardResp {
     private List<ProblemServer> problemServers;
 
     @Schema(description = "时间窗内最近的请求记录，按时间倒序限量返回，非趋势视图为空列表")
-    private List<RecentReq> recentRequests;
+    private List<RequestLogSummary> recentRequests;
 }

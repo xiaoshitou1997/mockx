@@ -12,7 +12,7 @@ import java.time.Instant;
 @Schema(description = "总览中的最近请求记录项")
 @Data
 @AllArgsConstructor
-public class RecentReq {
+public class RequestLogSummary {
 
     @Schema(description = "请求日志 ID")
     private Long id;
