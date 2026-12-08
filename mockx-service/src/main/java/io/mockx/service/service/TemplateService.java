@@ -12,6 +12,7 @@ import io.mockx.service.response.template.EndpointTemplate;
 import io.mockx.service.request.template.CreateTemplateFromServerRequest;
 import io.mockx.service.response.template.PanelTemplate;
 import io.mockx.service.response.template.SceneTemplate;
+import io.mockx.service.response.template.ExportTemplateResponse;
 import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.response.template.TemplateEndpoint;
 import io.mockx.service.response.template.TemplateScene;
@@ -171,7 +172,7 @@ public class TemplateService {
     }
 
     @Transactional(readOnly = true)
-    public ServerTemplate exportTemplate(Long id) {
+    public ExportTemplateResponse exportTemplate(Long id) {
         TemplateEntity template = getOrThrow(id);
         List<TemplateEndpointEntity> endpoints = templateEndpointRepository.findTop200ByTemplateIdOrderBySortOrderAscIdAsc(id);
         Map<Long, List<TemplateSceneEntity>> scenesByEndpoint = new HashMap<>();
@@ -181,7 +182,7 @@ public class TemplateService {
                 scenesByEndpoint.computeIfAbsent(scene.getTemplateEndpointId(), key -> new ArrayList<>()).add(scene);
             }
         }
-        ServerTemplate result = new ServerTemplate();
+        ExportTemplateResponse result = new ExportTemplateResponse();
         result.setName(template.getName());
         result.setDescription(template.getDescription());
         result.setProtocol(template.getProtocol().name());
