@@ -144,13 +144,13 @@ public class WorkspaceService {
         List<ListWorkspaceMemberResponseItem> views = new ArrayList<>();
         UserEntity owner = Asserts.notNull(usersById.get(workspace.getUserId()),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
-        views.add(memberView(owner.getId(), owner.getUsername(), owner.getName(), "OWNER"));
+        views.add(memberView(owner, "OWNER"));
         for (WorkspaceMemberEntity m : members) {
             UserEntity u = usersById.get(m.getUserId());
             if (u == null) {
                 continue;
             }
-            views.add(memberView(u.getId(), u.getUsername(), u.getName(), m.getRole().name()));
+            views.add(memberView(u, m.getRole().name()));
         }
         return new ListWorkspaceMemberResponse(views);
     }
@@ -218,8 +218,9 @@ public class WorkspaceService {
         workspaceRepository.delete(workspace);
     }
 
-    private ListWorkspaceMemberResponseItem memberView(Long userId, String username, String name, String role) {
-        return new ListWorkspaceMemberResponseItem(userId, username, name, role);
+    /** 成员行视图：实体到载体字段的派生收口（owner 与成员两处共用） */
+    private ListWorkspaceMemberResponseItem memberView(UserEntity user, String role) {
+        return new ListWorkspaceMemberResponseItem(user.getId(), user.getUsername(), user.getName(), role);
     }
 
     private void requireRole(Long workspaceId, WorkspaceMemberRoleEnum required, boolean adminReadBypass) {
