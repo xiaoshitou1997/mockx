@@ -13,14 +13,14 @@ import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.UserEntity;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.response.server.GetServerConnectionResponse;
 import io.mockx.service.request.server.CreateServerRequest;
 import io.mockx.service.response.server.ExportEndpoint;
 import io.mockx.service.response.server.ExportScene;
 import io.mockx.service.response.server.ExportedServerConfig;
 import io.mockx.service.response.server.ExportServerResponse;
-import io.mockx.service.response.server.PageServerResponseItem;
+import io.mockx.service.response.server.PageServerItem;
 import io.mockx.service.response.server.GetServerHealthResponse;
 import io.mockx.service.request.server.UpdateServerRequest;
 import io.mockx.service.entity.ServerEntity;
@@ -430,17 +430,16 @@ class ServerServiceTest {
     void pageReturnsViewsForAdminWithoutWorkspace() {
         authenticate(1L, true);
         ServerEntity s = server(1L, 2L, null, ServerStatusEnum.RUNNING);
-        Pageable pageable = PageRequest.of(0, 10, JpaSort.unsafe(Sort.Direction.DESC, "s.\"created_at\"")
-                .and(JpaSort.unsafe(Sort.Direction.ASC, "s.\"id\"")));
+        Pageable pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"));
         when(serverRepository.findPage(null, null, null, null, null, null, pageable))
                 .thenReturn(new PageImpl<>(Collections.singletonList(s), pageable, 1));
         UserEntity u = new UserEntity(); u.setId(2L); u.setName("alice");
         when(userRepository.findByIdIn(Collections.singletonList(2L))).thenReturn(Collections.singletonList(u));
 
-        Page<PageServerResponseItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null));
+        PageResp<PageServerItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null));
 
-        assertThat(result.items().size()).isEqualTo(1);
-        assertThat(result.items().get(0).getUserName()).isEqualTo("alice");
+        assertThat(result.getItems().size()).isEqualTo(1);
+        assertThat(result.getItems().get(0).getUserName()).isEqualTo("alice");
     }
 
     @Test

@@ -11,11 +11,11 @@ import io.mockx.service.response.server.ImportServerResponse;
 import io.mockx.service.request.server.RecordAllRequestsRequest;
 import io.mockx.service.response.server.RecordAllRequestsResponse;
 import io.mockx.service.response.server.ExportServerResponse;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.response.server.GetServerConnectionResponse;
 import io.mockx.service.request.server.CreateServerRequest;
 import io.mockx.service.response.server.GetServerResponse;
-import io.mockx.service.response.server.PageServerResponseItem;
+import io.mockx.service.response.server.PageServerItem;
 import io.mockx.service.response.server.GetServerHealthResponse;
 import io.mockx.service.request.server.UpdateServerRequest;
 import io.mockx.service.response.requestlog.VerifyServerRequestsResponse;
@@ -23,7 +23,7 @@ import io.mockx.service.request.requestlog.VerifyServerRequestsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogResponse;
 import io.mockx.service.response.requestlog.RecordRequestResponse;
 import io.mockx.service.request.requestlog.PageServerRequestLogsRequest;
-import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
+import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.service.ManagementService;
 import io.mockx.service.service.RequestLogPageQuery;
 import io.mockx.service.service.RequestLogService;
@@ -175,7 +175,7 @@ public class ServerController {
     @Operation(summary = "分页查询 Server 列表")
     @GetMapping
     @PreAuthorize("hasAuthority('server:list')")
-    public Result<Page<PageServerResponseItem>> page(
+    public Result<PageResp<PageServerItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute PageServersRequest request) {
         return Result.success(serverService.page(new ServerPageQuery(workspaceId, request.safePageNumber(), request.safePageSize(),
@@ -186,7 +186,7 @@ public class ServerController {
     @Operation(summary = "分页查询 Server 的请求日志")
     @GetMapping("/{id}/requests")
     @PreAuthorize("hasAuthority('request_log:list')")
-    public Result<Page<PageRequestLogResponseItem>> listRequestLogs(
+    public Result<PageResp<PageRequestLogItem>> pageRequestLogs(
             @PathVariable Long id,
             @Valid @ModelAttribute PageServerRequestLogsRequest request) {
         return Result.success(requestLogService.pageByServer(new RequestLogPageQuery(

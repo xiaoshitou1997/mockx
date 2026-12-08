@@ -9,7 +9,7 @@ import lombok.Data;
 @Schema(description = "查询导航入口响应载体")
 @Data
 @AllArgsConstructor
-public class ListNavigationResponse {
+public class GetNavigationResp {
     @Schema(description = "当前用户可见的导航入口列表")
     private List<NavigationEntry> entries;
 }

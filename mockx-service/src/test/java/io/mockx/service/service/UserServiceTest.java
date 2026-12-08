@@ -4,7 +4,7 @@ import io.mockx.service.response.user.CreateUserResponse;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.user.CreateUserRequest;
 import io.mockx.service.request.user.UpdateUserRequest;
-import io.mockx.service.response.user.PageUserResponseItem;
+import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.enums.UserStatusEnum;

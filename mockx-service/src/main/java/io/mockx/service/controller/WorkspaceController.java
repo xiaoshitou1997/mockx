@@ -1,8 +1,9 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.workspace.ListWorkspaceMemberResponse;
-import io.mockx.service.response.workspace.ListWorkspaceResponse;
+import io.mockx.common.web.PageResp;
 import io.mockx.common.web.Result;
+import io.mockx.service.response.workspace.PageWorkspaceItem;
+import io.mockx.service.response.workspace.PageWorkspaceMemberItem;
 
 import io.mockx.service.request.workspace.AddWorkspaceMemberRequest;
 import io.mockx.service.request.workspace.CreateWorkspaceRequest;
@@ -37,8 +38,8 @@ public class WorkspaceController {
 
     @Operation(summary = "查询当前用户可访问的工作区列表")
     @GetMapping
-    public Result<ListWorkspaceResponse> listMine() {
-        return Result.success(workspaceService.listMine());
+    public Result<PageResp<PageWorkspaceItem>> pageMine() {
+        return Result.success(workspaceService.pageMine());
     }
 
     @Operation(summary = "创建工作区")
@@ -59,8 +60,8 @@ public class WorkspaceController {
     @Operation(summary = "查询工作区成员列表")
     @GetMapping("/{id}/members")
     @PreAuthorize("hasAuthority('workspace:page')")
-    public Result<ListWorkspaceMemberResponse> listMembers(@PathVariable Long id) {
-        return Result.success(workspaceService.listMembers(id));
+    public Result<PageResp<PageWorkspaceMemberItem>> pageMembers(@PathVariable Long id) {
+        return Result.success(workspaceService.pageMembers(id));
     }
 
     @Operation(summary = "从工作区移除指定成员")

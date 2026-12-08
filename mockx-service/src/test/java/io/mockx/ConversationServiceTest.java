@@ -337,7 +337,7 @@ class ConversationServiceTest {
         ConversationService service = service(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService, mock(LlmClient.class));
 
-        assertThat(service.pageUserConversations(1, 10, " payments ", ConversationStatusEnum.ACTIVE) .items().get(0).getTitle()).isEqualTo("Paged conversation");
+        assertThat(service.pageUserConversations(1, 10, " payments ", ConversationStatusEnum.ACTIVE) .getItems().get(0).getTitle()).isEqualTo("Paged conversation");
     }
 
     @Test

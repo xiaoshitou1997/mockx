@@ -13,8 +13,8 @@ import java.util.Arrays;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.common.web.Page;
-import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
+import io.mockx.common.web.PageResp;
+import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.config.RequestLogProperties;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.repository.RequestLogRepository;
@@ -66,10 +66,10 @@ class RequestLogListTest {
                 .thenReturn(new PageImpl<>(Arrays.asList(log2, log1)));
 
         RequestLogService service = new RequestLogService(requestLogRepository, requestLogExecutor, null, null, null, null, null, requestLogProperties());
-        Page<PageRequestLogResponseItem> result = service.pageByServer(new RequestLogPageQuery(5L, 1, 20, null, null));
+        PageResp<PageRequestLogItem> result = service.pageByServer(new RequestLogPageQuery(5L, 1, 20, null, null));
 
-        assertThat(result.items().size()).isEqualTo(2);
-        assertThat(result.items().get(0).getId()).isEqualTo(2L);
+        assertThat(result.getItems().size()).isEqualTo(2);
+        assertThat(result.getItems().get(0).getId()).isEqualTo(2L);
     }
 
     @Test
@@ -93,7 +93,7 @@ class RequestLogListTest {
                 .thenReturn(new PageImpl<>(Collections.singletonList(log)));
 
         RequestLogService service = new RequestLogService(requestLogRepository, requestLogExecutor, null, null, null, null, null, requestLogProperties());
-        List<PageRequestLogResponseItem> result = service.listRecent(5L, 10);
+        List<PageRequestLogItem> result = service.listRecent(5L, 10);
         assertThat(result.size()).isEqualTo(1);
         assertThat(result.get(0).getId()).isEqualTo(1L);
     }

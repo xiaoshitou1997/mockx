@@ -12,7 +12,7 @@ import java.time.Instant;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class PageUserResponseItem {
+public class PageUserItem {
     @Schema(description = "用户主键 ID")
     private Long id;
     @Schema(description = "登录用户名")

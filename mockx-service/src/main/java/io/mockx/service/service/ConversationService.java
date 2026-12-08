@@ -1,13 +1,13 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.llm.PageMessageResponseItem;
+import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.service.response.llm.GetUserConversationResponse;
 import io.mockx.service.response.llm.ExecuteMockPlanResponse;
 import io.mockx.service.response.llm.CreateConversationResponse;
 import io.mockx.service.response.llm.ContinueChatResponse;
 import io.mockx.service.response.llm.ChatResponse;
 import org.springframework.util.CollectionUtils;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.integration.llm.AgentResult;
 import io.mockx.service.response.llm.GetAgentRunResponse;
 import io.mockx.service.response.llm.MockPlan;
@@ -21,15 +21,15 @@ import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.integration.llm.ChatToolCall;
 import io.mockx.service.integration.llm.ChatToolCallFunction;
 import io.mockx.service.request.llm.ChatRequest;
-import io.mockx.service.response.llm.PageConversationResponseItem;
+import io.mockx.service.response.llm.PageConversationItem;
 import io.mockx.service.request.llm.CreateConversationRequest;
-import io.mockx.service.response.llm.PageMessageResponseItem;
+import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.service.response.llm.MessageAttachment;
 import io.mockx.service.response.llm.ToolCallResponse;
 import io.mockx.service.response.llm.ToolResultResponse;
 import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.llm.UpdateConversationRequest;
-import io.mockx.service.response.llm.PageUserConversationResponseItem;
+import io.mockx.service.response.llm.PageUserConversationItem;
 import io.mockx.service.config.LlmProperties;
 import io.mockx.service.entity.ConversationEntity;
 import io.mockx.service.entity.AgentRunEntity;
@@ -175,12 +175,12 @@ public class ConversationService {
     private static final int MAX_AGENT_TOOL_ROUNDS = 24;
 
     @Transactional(readOnly = true)
-    public Page<PageConversationResponseItem> pageConversations(Long serverId, long page, long size) {
+    public PageResp<PageConversationItem> pageConversations(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = conversationRepository
                 .findByServerIdAndUserId(serverId, SecurityUtils.currentUserId(), pageable);
-        return new Page<>(result.getContent().stream().map(this::toResponse).collect(Collectors.toList()), result.getTotalElements());
+        return PageResp.of(result, this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -202,7 +202,7 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageUserConversationResponseItem> pageUserConversations(long page, long size, String keyword,
+    public PageResp<PageUserConversationItem> pageUserConversations(long page, long size, String keyword,
                                                                    ConversationStatusEnum status) {
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = conversationRepository
@@ -214,10 +214,10 @@ public class ConversationService {
                 .collect(Collectors.toMap(EndpointEntity::getId, EndpointEntity::getName));
         Map<Long, String> serverNames = serverService.resolveNamesByIds(result.getContent().stream()
                 .map(ConversationEntity::getServerId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        List<PageUserConversationResponseItem> views = result.getContent().stream()
+        List<PageUserConversationItem> views = result.getContent().stream()
                 .map(conversation -> userConversationView(conversation, endpointNames, serverNames))
                 .filter(Objects::nonNull).map(this::toItem).collect(Collectors.toList());
-        return new Page<>(views, result.getTotalElements());
+        return PageResp.of(result.getNumber() + 1, result.getSize(), result.getTotalElements(), views);
     }
 
     @Transactional
@@ -291,8 +291,8 @@ public class ConversationService {
                                         Instant createdAt, Instant updatedAt) {
     }
 
-    private PageUserConversationResponseItem toItem(UserConversationView view) {
-        return new PageUserConversationResponseItem(view.id(), view.serverId(), view.serverName(), view.endpointId(),
+    private PageUserConversationItem toItem(UserConversationView view) {
+        return new PageUserConversationItem(view.id(), view.serverId(), view.serverName(), view.endpointId(),
                 view.endpointName(), view.title(), view.status(), view.createdAt(), view.updatedAt());
     }
 
@@ -537,7 +537,7 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageMessageResponseItem> pageMessages(Long conversationId, long page, long size) {
+    public PageResp<PageMessageItem> pageMessages(Long conversationId, long page, long size) {
         conversationForCurrentUser(conversationId);
         var result = messageRepository.findByConversationIdOrderByIdDesc(conversationId, PageUtils.of(page, size));
         List<ConversationMessageEntity> messages = result.getContent();
@@ -552,9 +552,10 @@ public class ConversationService {
                             key -> new ArrayList<>()).add(new MessageAttachment(attachment.getId(), attachment.getName(),
                             attachment.getContentType(), attachment.getSizeBytes())));
         }
-        return new Page<>(messages.stream()
-                .map(message -> toResponse(message, attachmentsByMessage.getOrDefault(message.getId(), List.of())))
-                .collect(Collectors.toList()), result.getTotalElements());
+        return PageResp.of(result.getNumber() + 1, result.getSize(), result.getTotalElements(),
+                messages.stream()
+                        .map(message -> toResponse(message, attachmentsByMessage.getOrDefault(message.getId(), List.of())))
+                        .collect(Collectors.toList()));
     }
 
     private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentModeEnum mode) {
@@ -849,8 +850,8 @@ public class ConversationService {
         return agentRunService.create(conversation, mode, mockPlanId);
     }
 
-    private PageConversationResponseItem toResponse(ConversationEntity e) {
-        return new PageConversationResponseItem(e.getId(), e.getServerId(), e.getEndpointId(), e.getTitle(), e.getStatus());
+    private PageConversationItem toResponse(ConversationEntity e) {
+        return new PageConversationItem(e.getId(), e.getServerId(), e.getEndpointId(), e.getTitle(), e.getStatus());
     }
 
     private GetAgentRunResponse toResponse(AgentRunEntity run) {
@@ -922,12 +923,12 @@ public class ConversationService {
                 .collect(Collectors.toList());
     }
 
-    private PageMessageResponseItem toResponse(ConversationMessageEntity e) {
+    private PageMessageItem toResponse(ConversationMessageEntity e) {
         return toResponse(e, attachmentsOf(e));
     }
 
-    private PageMessageResponseItem toResponse(ConversationMessageEntity e, List<MessageAttachment> attachments) {
-        return new PageMessageResponseItem(e.getId(), e.getAgentRunId(), e.getRole().wireValue(), e.getContent(), attachments);
+    private PageMessageItem toResponse(ConversationMessageEntity e, List<MessageAttachment> attachments) {
+        return new PageMessageItem(e.getId(), e.getAgentRunId(), e.getRole().wireValue(), e.getContent(), attachments);
     }
 
 }

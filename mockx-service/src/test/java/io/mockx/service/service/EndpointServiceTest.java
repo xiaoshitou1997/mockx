@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 import io.mockx.service.response.endpoint.CreateEndpointResponse;
-import io.mockx.service.response.script.ListScriptLanguagesResponse;
+import io.mockx.service.response.script.GetScriptLanguagesResp;
 import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -11,7 +11,7 @@ import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
-import io.mockx.service.response.endpoint.PageEndpointResponseItem;
+import io.mockx.service.response.endpoint.PageEndpointItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.common.error.ServiceException;
@@ -137,7 +137,7 @@ class EndpointServiceTest {
         ServerEntity server = httpServer();
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
-        when(scriptEngineService.listSupportedLanguages()).thenReturn(new ListScriptLanguagesResponse(Collections.singletonList("js")));
+        when(scriptEngineService.getSupportedLanguages()).thenReturn(new GetScriptLanguagesResp(Collections.singletonList("js")));
 
         CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "x");
         ServiceException e = catchThrowableOfType(() -> service().create(1L, r), ServiceException.class);
@@ -150,7 +150,7 @@ class EndpointServiceTest {
         ServerEntity server = httpServer();
         when(serverService.getWritableOrThrow(1L)).thenReturn(server);
         when(endpointRepository.findByServerIdOrderByIdDesc(1L)).thenReturn(Collections.emptyList());
-        when(scriptEngineService.listSupportedLanguages()).thenReturn(new ListScriptLanguagesResponse(Arrays.asList("js", "python")));
+        when(scriptEngineService.getSupportedLanguages()).thenReturn(new GetScriptLanguagesResp(Arrays.asList("js", "python")));
         when(endpointRepository.save(any(EndpointEntity.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CreateEndpointRequest r = new CreateEndpointRequest("s", mapOf("path", "/s"), null, null, ResponseModeEnum.SCRIPT, "python", "print(1)");
@@ -178,7 +178,7 @@ class EndpointServiceTest {
         e.setResponseMode(ResponseModeEnum.SCENE);
         when(endpointRepository.findTop200ByServerIdOrderByIdDesc(1L)).thenReturn(Collections.singletonList(e));
 
-        List<PageEndpointResponseItem> views = service().listByServer(1L);
+        List<PageEndpointItem> views = service().listByServer(1L);
 
         assertThat(views.size()).isEqualTo(1);
         assertThat(views.get(0).getName()).isEqualTo("ep");

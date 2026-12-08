@@ -5,10 +5,10 @@ import org.apache.commons.lang3.StringUtils;
 import io.mockx.service.config.RequestLogProperties;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.common.util.PageUtils;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.request.requestlog.PageRequestLogsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
-import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
+import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -87,7 +87,7 @@ public class RequestLogService implements RequestLogSink {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageRequestLogResponseItem> pageByServer(RequestLogPageQuery query) {
+    public PageResp<PageRequestLogItem> pageByServer(RequestLogPageQuery query) {
         if (serverService != null) {
             serverService.getOrThrow(query.serverId());
         }
@@ -99,12 +99,12 @@ public class RequestLogService implements RequestLogSink {
                         ? requestLogRepository.findByServerIdAndStatusOrderByCreatedAtDesc(query.serverId(),
                                 query.status(), pageable)
                         : requestLogRepository.findByServerIdOrderByCreatedAtDesc(query.serverId(), pageable);
-        List<PageRequestLogResponseItem> rows = toRows(result.getContent());
-        return new Page<>(rows, result.getTotalElements());
+        return PageResp.of(result.getNumber() + 1, result.getSize(), result.getTotalElements(),
+                toRows(result.getContent()));
     }
 
     @Transactional(readOnly = true)
-    public Page<PageRequestLogResponseItem> page(Long workspaceId, PageRequestLogsRequest query) {
+    public PageResp<PageRequestLogItem> page(Long workspaceId, PageRequestLogsRequest query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         PageRequest pageable = PageUtils.of(query.safePageNumber(), query.safePageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
@@ -145,7 +145,8 @@ public class RequestLogService implements RequestLogSink {
             return builder.and(predicates.toArray(new Predicate[0]));
         };
         var result = requestLogRepository.findAll(specification, pageable);
-        return new Page<>(toRows(result.getContent()), result.getTotalElements());
+        return PageResp.of(result.getNumber() + 1, result.getSize(), result.getTotalElements(),
+                toRows(result.getContent()));
     }
 
     @Transactional(readOnly = true)
@@ -172,14 +173,14 @@ public class RequestLogService implements RequestLogSink {
     }
 
     @Transactional(readOnly = true)
-    public PageRequestLogResponseItem find(long id) {
+    public PageRequestLogItem find(long id) {
         return requestLogRepository.findById(id)
                 .map(entity -> toResponse(entity, isServerAvailable(entity.getServerId())))
                 .orElse(null);
     }
 
     @Transactional(readOnly = true)
-    public List<PageRequestLogResponseItem> listRecent(long serverId, int limit) {
+    public List<PageRequestLogItem> listRecent(long serverId, int limit) {
         if (serverService != null) {
             serverService.getOrThrow(serverId);
         }
@@ -190,8 +191,8 @@ public class RequestLogService implements RequestLogSink {
                 .stream().map(entity -> toResponse(entity, true)).collect(Collectors.toList());
     }
 
-    private PageRequestLogResponseItem toResponse(RequestLogEntity entity, boolean serverAvailable) {
-        return new PageRequestLogResponseItem(entity.getId(), entity.getTraceId(), entity.getServerId(),
+    private PageRequestLogItem toResponse(RequestLogEntity entity, boolean serverAvailable) {
+        return new PageRequestLogItem(entity.getId(), entity.getTraceId(), entity.getServerId(),
                 entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(),
                 entity.getSceneId(), entity.getSceneName(), serverAvailable, entity.getProtocol().name(),
                 entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(),
@@ -264,7 +265,7 @@ public class RequestLogService implements RequestLogSink {
                 RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
     }
 
-    private List<PageRequestLogResponseItem> toRows(List<RequestLogEntity> entities) {
+    private List<PageRequestLogItem> toRows(List<RequestLogEntity> entities) {
         Set<Long> availableServerIds = new HashSet<>();
         if (serverRepository != null) {
             List<Long> serverIds = entities.stream().map(RequestLogEntity::getServerId)

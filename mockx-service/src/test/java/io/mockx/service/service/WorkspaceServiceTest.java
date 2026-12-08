@@ -3,7 +3,7 @@ package io.mockx.service.service;
 import io.mockx.service.response.workspace.CreateWorkspaceResponse;
 import io.mockx.service.request.workspace.CreateWorkspaceRequest;
 import io.mockx.service.request.workspace.RenameWorkspaceRequest;
-import io.mockx.service.response.workspace.ListWorkspaceResponseItem;
+import io.mockx.service.response.workspace.PageWorkspaceItem;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
 import io.mockx.service.entity.WorkspaceMemberEntity;
@@ -328,7 +328,7 @@ class WorkspaceServiceTest {
         when(workspaceRepository.findAllById(Set.of(6L)))
                 .thenReturn(Collections.singletonList(ownedWorkspace(6L, 2L)));
 
-        List<ListWorkspaceResponseItem> views = service().listMine().getItems();
+        List<PageWorkspaceItem> views = service().pageMine().getItems();
 
         assertThat(views.size()).isEqualTo(2);
     }

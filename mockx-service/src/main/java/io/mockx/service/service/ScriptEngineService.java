@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.script.ListScriptLanguagesResponse;
+import io.mockx.service.response.script.GetScriptLanguagesResp;
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.web.RequestContext;
 import io.mockx.service.cache.ServerCache;
@@ -66,7 +66,7 @@ public class ScriptEngineService {
         this.engineFactories = new ArrayList<>(new ScriptEngineManager().getEngineFactories());
     }
 
-    public ListScriptLanguagesResponse listSupportedLanguages() {
+    public GetScriptLanguagesResp getSupportedLanguages() {
         List<String> languages = new ArrayList<>();
         for (ScriptEngineFactory factory : engineFactories) {
             for (String name : factory.getNames()) {
@@ -76,7 +76,7 @@ public class ScriptEngineService {
             }
         }
         Collections.sort(languages);
-        return new ListScriptLanguagesResponse(languages);
+        return new GetScriptLanguagesResp(languages);
     }
 
     public Map<String, Object> executeScript(String language, String script, String protocol,

@@ -1,6 +1,7 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.role.ListRoleResponse;
+import io.mockx.common.web.PageResp;
+import io.mockx.service.response.role.PageRoleItem;
 import io.mockx.common.web.Result;
 
 import io.mockx.service.request.role.CreateRoleRequest;
@@ -36,8 +37,8 @@ public class RoleController {
     @Operation(summary = "查询全部角色列表")
     @GetMapping
     @PreAuthorize("hasAuthority('role:list')")
-    public Result<ListRoleResponse> list() {
-        return Result.success(roleService.list());
+    public Result<PageResp<PageRoleItem>> page() {
+        return Result.success(roleService.page());
     }
 
     @Operation(summary = "全量覆盖指定角色的权限点")

@@ -88,7 +88,7 @@ class ApiKeyServiceTest {
         when(apiKeyRepository.findByUserIdOrderByIdDesc(org.mockito.ArgumentMatchers.eq(21L), any()))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(Collections.singletonList(key(1L, 21L, true))));
 
-        assertThat(service().page(0, 20).items().size()).isEqualTo(1);
+        assertThat(service().page(0, 20).getItems().size()).isEqualTo(1);
         verify(apiKeyRepository).findByUserIdOrderByIdDesc(org.mockito.ArgumentMatchers.eq(21L), any());
     }
 

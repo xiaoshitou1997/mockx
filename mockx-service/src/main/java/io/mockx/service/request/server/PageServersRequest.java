@@ -1,6 +1,6 @@
 package io.mockx.service.request.server;
 
-import io.mockx.common.web.Paging;
+import io.mockx.common.web.PageReq;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.ServerEnvironmentEnum;
 import io.mockx.service.enums.ServerStatusEnum;
@@ -12,7 +12,7 @@ import lombok.EqualsAndHashCode;
 @Schema(description = "Server 列表分页查询条件")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class PageServersRequest extends Paging {
+public class PageServersRequest extends PageReq {
 
         @Schema(description = "按协议筛选，取值为 ProtocolEnum 枚举名")
         private ProtocolEnum protocol;

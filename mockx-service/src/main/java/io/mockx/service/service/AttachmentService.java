@@ -2,9 +2,7 @@ package io.mockx.service.service;
 
 import io.mockx.service.response.llm.UploadAttachmentResponse;
 import io.mockx.service.response.llm.CreateAttachmentResponse;
-import io.mockx.service.response.llm.ListAttachmentResponseItem;
 import io.mockx.service.request.llm.CreateAttachmentRequest;
-import io.mockx.service.response.llm.ListUserAttachmentResponseItem;
 import io.mockx.service.entity.AttachmentEntity;
 import io.mockx.service.enums.AttachmentParseStatusEnum;
 import io.mockx.common.error.Asserts;
@@ -85,7 +83,7 @@ public class AttachmentService {
         return new UploadAttachmentResponse(saved.getId());
     }
 
-    public List<ListAttachmentResponseItem> uploadConversationAttachments(AttachmentUploadRequest request) {
+    public List<AttachmentReceipt> uploadConversationAttachments(AttachmentUploadRequest request) {
         serverService.getWritableOrThrow(request.serverId());
         return request.files().stream()
                 .map(file -> upload(new AttachmentUploadRequest(request.serverId(), request.conversationId(),
@@ -94,7 +92,7 @@ public class AttachmentService {
                 .collect(Collectors.toList());
     }
 
-    public List<ListAttachmentResponseItem> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
+    public List<AttachmentReceipt> uploadConversationAttachments(Long serverId, Long conversationId, Long messageId,
                                                               List<MultipartFile> files) {
         return uploadConversationAttachments(new AttachmentUploadRequest(serverId, conversationId, messageId, files));
     }
@@ -197,7 +195,7 @@ public class AttachmentService {
         return attachment;
     }
 
-    private ListAttachmentResponseItem toResponse(AttachmentEntity e) {
-        return new ListAttachmentResponseItem(e.getId(), e.getServerId(), e.getName(), e.getObjectKey(), e.getContentType(), e.getSizeBytes());
+    private AttachmentReceipt toResponse(AttachmentEntity e) {
+        return new AttachmentReceipt(e.getId(), e.getServerId(), e.getName(), e.getObjectKey(), e.getContentType(), e.getSizeBytes());
     }
 }

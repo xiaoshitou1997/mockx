@@ -1,20 +1,20 @@
 package io.mockx.service.controller;
 
-import io.mockx.service.response.llm.PageMessageResponseItem;
+import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.common.web.Result;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.request.llm.ChatRequest;
 import io.mockx.service.response.llm.ContinueChatResponse;
 import io.mockx.service.response.llm.CreateConversationResponse;
 import io.mockx.service.response.llm.ExecuteMockPlanResponse;
 import io.mockx.service.response.llm.GetUserConversationResponse;
-import io.mockx.service.response.llm.PageConversationResponseItem;
+import io.mockx.service.response.llm.PageConversationItem;
 import io.mockx.service.request.llm.PageServerConversationsRequest;
 import io.mockx.service.request.llm.CreateConversationRequest;
 import io.mockx.service.response.llm.GetAgentRunResponse;
 import io.mockx.service.response.llm.GetMockPlanResponse;
 import io.mockx.service.request.llm.PageUserConversationsRequest;
-import io.mockx.service.response.llm.PageUserConversationResponseItem;
+import io.mockx.service.response.llm.PageUserConversationItem;
 import io.mockx.service.request.llm.UpdateConversationRequest;
 import io.mockx.service.enums.AgentModeEnum;
 import io.mockx.service.service.ChatWithAttachmentsRequest;
@@ -66,7 +66,7 @@ public class ConversationController {
     @Operation(summary = "分页查询当前用户的对话列表")
     @GetMapping("/api/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<Page<PageUserConversationResponseItem>> pageUserConversations(
+    public Result<PageResp<PageUserConversationItem>> pageUserConversations(
             @Valid @ModelAttribute PageUserConversationsRequest request) {
         return Result.success(conversationService.pageUserConversations(request.safePageNumber(), request.safePageSize(), request.getKeyword(), request.getStatus()));
     }
@@ -114,7 +114,7 @@ public class ConversationController {
     @Operation(summary = "分页查询服务下的对话列表")
     @GetMapping("/api/servers/{serverId}/conversations/page")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<Page<PageConversationResponseItem>> pageConversations(@PathVariable Long serverId,
+    public Result<PageResp<PageConversationItem>> pageConversations(@PathVariable Long serverId,
                                                        @Valid @ModelAttribute PageServerConversationsRequest request) {
         return Result.success(conversationService.pageConversations(serverId, request.safePageNumber(), request.safePageSize()));
     }
@@ -122,7 +122,7 @@ public class ConversationController {
     @Operation(summary = "分页查询对话的消息列表（按 id 倒序，第 0 页为最新）")
     @GetMapping("/api/conversations/{id}/messages/page")
     @PreAuthorize("hasAuthority('conversation:list')")
-    public Result<Page<PageMessageResponseItem>> pageMessages(@PathVariable Long id,
+    public Result<PageResp<PageMessageItem>> pageMessages(@PathVariable Long id,
                                                               @RequestParam(defaultValue = "1") long page,
                                                               @RequestParam(defaultValue = "50") long size) {
         return Result.success(conversationService.pageMessages(id, page, size));

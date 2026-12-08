@@ -1,6 +1,6 @@
 package io.mockx.service.request.requestlog;
 
-import io.mockx.common.web.Paging;
+import io.mockx.common.web.PageReq;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -10,7 +10,7 @@ import lombok.EqualsAndHashCode;
 @Schema(description = "单服务器维度请求日志分页查询条件")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class PageServerRequestLogsRequest extends Paging {
+public class PageServerRequestLogsRequest extends PageReq {
 
         @Schema(description = "按请求状态过滤，取值 MATCHED/ENDPOINT_MISS/SCENE_MISS/ERROR，为空表示不限定状态")
         private RequestLogStatusEnum status;

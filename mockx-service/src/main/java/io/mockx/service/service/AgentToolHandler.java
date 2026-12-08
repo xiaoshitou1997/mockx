@@ -8,12 +8,12 @@ import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.error.ServiceException;
 
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
-import io.mockx.service.response.endpoint.PageEndpointResponseItem;
+import io.mockx.service.response.endpoint.PageEndpointItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.scene.CreateSceneRequest;
-import io.mockx.service.response.scene.PageSceneResponseItem;
+import io.mockx.service.response.scene.PageSceneItem;
 import io.mockx.service.request.scene.UpdateSceneRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -192,11 +192,11 @@ public class AgentToolHandler {
 
     private AgentServerSnapshot getServerInfo(long serverId) {
         ServerEntity server = serverService.getOrThrow(serverId);
-        List<PageEndpointResponseItem> endpoints = endpointService.listByServer(serverId);
-        Map<Long, List<PageSceneResponseItem>> scenesByEndpoint = sceneService.listByEndpoints(
-                endpoints.stream().map(PageEndpointResponseItem::getId).collect(Collectors.toList()));
+        List<PageEndpointItem> endpoints = endpointService.listByServer(serverId);
+        Map<Long, List<PageSceneItem>> scenesByEndpoint = sceneService.listByEndpoints(
+                endpoints.stream().map(PageEndpointItem::getId).collect(Collectors.toList()));
         List<AgentEndpointSnapshot> epList = new ArrayList<>();
-        for (PageEndpointResponseItem ep : endpoints) {
+        for (PageEndpointItem ep : endpoints) {
             epList.add(new AgentEndpointSnapshot(ep.getId(), ep.getName(), ep.getRoute(),
                     sceneInfos(scenesByEndpoint.getOrDefault(ep.getId(), List.of()))));
         }
@@ -205,9 +205,9 @@ public class AgentToolHandler {
                 server.getPort(), server.getStatus().name(), epList);
     }
 
-    private List<AgentSceneSnapshot> sceneInfos(List<PageSceneResponseItem> scenes) {
+    private List<AgentSceneSnapshot> sceneInfos(List<PageSceneItem> scenes) {
         List<AgentSceneSnapshot> infos = new ArrayList<>();
-        for (PageSceneResponseItem sc : scenes) {
+        for (PageSceneItem sc : scenes) {
             infos.add(new AgentSceneSnapshot(sc.getId(), sc.getName(), sc.getPriority(),
                     sc.getCondition(), sc.getResponsePayload()));
         }
@@ -218,7 +218,7 @@ public class AgentToolHandler {
     private AgentEndpointReceipt createEndpoint(Map<String, Object> args) {
         long serverId = asLong(args.get("server_id"));
         Map<String, Object> route = routeOf(args);
-        for (PageEndpointResponseItem endpoint : endpointService.listByServer(serverId)) {
+        for (PageEndpointItem endpoint : endpointService.listByServer(serverId)) {
             if (route.equals(endpoint.getRoute())) {
                 return new AgentEndpointReceipt(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
             }
@@ -280,7 +280,7 @@ public class AgentToolHandler {
         Map<String, Object> condition = args.containsKey("condition")
                 ? (Map<String, Object>) args.get("condition") : new LinkedHashMap<>();
         String name = (String) args.get("name");
-        for (PageSceneResponseItem scene : sceneService.listByEndpoint(endpointId)) {
+        for (PageSceneItem scene : sceneService.listByEndpoint(endpointId)) {
             if (name.equals(scene.getName()) && priority.equals(scene.getPriority())
                     && condition.equals(scene.getCondition())) {
                 return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
@@ -332,11 +332,11 @@ public class AgentToolHandler {
         return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
     }
 
-    private AgentEndpointReceipt endpointResult(PageEndpointResponseItem endpoint) {
+    private AgentEndpointReceipt endpointResult(PageEndpointItem endpoint) {
         return new AgentEndpointReceipt(endpoint.getId(), endpoint.getName(), endpoint.getRoute());
     }
 
-    private AgentSceneReceipt sceneResult(PageSceneResponseItem scene) {
+    private AgentSceneReceipt sceneResult(PageSceneItem scene) {
         return new AgentSceneReceipt(scene.getId(), scene.getName(), scene.getPriority(), scene.getCondition());
     }
 

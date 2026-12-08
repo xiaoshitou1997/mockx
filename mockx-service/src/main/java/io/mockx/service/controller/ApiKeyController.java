@@ -1,15 +1,17 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 
 import io.mockx.service.response.apikey.CreateApiKeyResponse;
 import io.mockx.service.request.apikey.CreateApiKeyRequest;
-import io.mockx.service.response.apikey.PageApiKeyResponseItem;
+import io.mockx.service.request.apikey.PageApiKeysRequest;
+import io.mockx.service.response.apikey.PageApiKeyItem;
 import io.mockx.service.service.ApiKeyService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,10 +44,10 @@ public class ApiKeyController {
     @Operation(summary = "分页查询当前用户的 API Key 列表")
     @GetMapping("/page")
     @PreAuthorize("hasAuthority('api_key:list')")
-    public Result<Page<PageApiKeyResponseItem>> page(@RequestParam(defaultValue = "1") long page,
-                                                     @RequestParam(defaultValue = "20") long size) {
-        return Result.success(apiKeyService.page(page, size));
+    public Result<PageResp<PageApiKeyItem>> page(@Valid @ModelAttribute PageApiKeysRequest request) {
+        return Result.success(apiKeyService.page(request.safePageNumber(), request.safePageSize()));
     }
+
 
     @Operation(summary = "吊销指定的 API Key")
     @DeleteMapping("/{id}")

@@ -1,6 +1,6 @@
 package io.mockx.service.request.endpoint;
 
-import io.mockx.common.web.Paging;
+import io.mockx.common.web.PageReq;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -9,6 +9,6 @@ import lombok.EqualsAndHashCode;
 @Schema(description = "Endpoint 列表分页查询条件")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class PageEndpointsRequest extends Paging {
+public class PageEndpointsRequest extends PageReq {
 
 }

@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.permission.ListNavigationResponse;
+import io.mockx.service.response.permission.GetNavigationResp;
 import io.mockx.service.response.permission.NavigationEntry;
 import io.mockx.service.response.permission.PermissionNode;
 import io.mockx.service.response.permission.GetPermissionTreeResponse;
@@ -45,12 +45,12 @@ public class PermissionTreeService {
     }
 
     @Transactional(readOnly = true)
-    public ListNavigationResponse listNavigation() {
-        return new ListNavigationResponse(listNavigation(SecurityUtils.current().getRole()));
+    public GetNavigationResp getNavigation() {
+        return new GetNavigationResp(getNavigation(SecurityUtils.current().getRole()));
     }
 
     @Transactional(readOnly = true)
-    public List<NavigationEntry> listNavigation(String roleName) {
+    public List<NavigationEntry> getNavigation(String roleName) {
         Set<String> granted = permissionResolver.resolveGlobal(roleName);
         List<PermissionEntity> points = permissionRepository.findAllByOrderBySortOrderAscIdAsc(PageRequest.of(0, PermissionRepository.MAX_PERMISSION_COUNT));
         Map<String, List<PermissionEntity>> byParent = new LinkedHashMap<>();

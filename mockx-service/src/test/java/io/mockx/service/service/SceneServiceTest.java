@@ -12,8 +12,8 @@ import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.request.scene.CreateSceneRequest;
-import io.mockx.service.response.scene.PageSceneResponseItem;
-import io.mockx.common.web.Page;
+import io.mockx.service.response.scene.PageSceneItem;
+import io.mockx.common.web.PageResp;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -220,9 +220,9 @@ class SceneServiceTest {
         when(sceneRepository.findByEndpointId(1L, pageable))
                 .thenReturn(new PageImpl<>(Collections.singletonList(scene), pageable, 1));
 
-        Page<PageSceneResponseItem> result = service().pageByEndpoint(1L, 1, 10);
+        PageResp<PageSceneItem> result = service().pageByEndpoint(1L, 1, 10);
 
-        assertThat(result.items().get(0).getPriority()).isEqualTo(50);
+        assertThat(result.getItems().get(0).getPriority()).isEqualTo(50);
         verify(sceneRepository).findByEndpointId(1L, pageable);
     }
 

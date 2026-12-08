@@ -7,7 +7,7 @@ import io.mockx.common.util.PageUtils;
 
 
 import tools.jackson.core.type.TypeReference;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.response.template.EndpointTemplate;
 import io.mockx.service.request.template.CreateTemplateFromServerRequest;
 import io.mockx.service.response.template.PanelTemplate;
@@ -15,7 +15,7 @@ import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.response.template.TemplateEndpoint;
 import io.mockx.service.response.template.TemplateScene;
-import io.mockx.service.response.template.PageTemplateResponseItem;
+import io.mockx.service.response.template.PageTemplateItem;
 import io.mockx.service.response.template.GetTemplateResponse;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -62,7 +62,6 @@ import io.mockx.service.service.WorkspaceService;
 @Service
 public class TemplateService {
 
-    private static final long MAX_PAGE_SIZE = PageUtils.MAX_PAGE_SIZE;
 
     private static final int DEFAULT_PORT = 8080;
 
@@ -100,16 +99,14 @@ public class TemplateService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageTemplateResponseItem> page(Integer page, Integer size, String keyword, ProtocolEnum protocol,
+    public PageResp<PageTemplateItem> page(Integer page, Integer size, String keyword, ProtocolEnum protocol,
                                            String category, TemplateScopeEnum scope) {
         return page(new TemplatePageQuery(page, size, keyword, protocol, category, scope));
     }
 
     @Transactional(readOnly = true)
-    public Page<PageTemplateResponseItem> page(TemplatePageQuery query) {
-        long normalizedPage = Math.max(1, query.pageNumber());
-        long normalizedSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize()));
-        Pageable pageable = PageRequest.of((int) (normalizedPage - 1), (int) normalizedSize,
+    public PageResp<PageTemplateItem> page(TemplatePageQuery query) {
+        Pageable pageable = PageRequest.of(query.pageNumber() - 1, query.pageSize(),
                 Sort.by(Sort.Order.asc("category"), Sort.Order.asc("name"), Sort.Order.asc("id")));
         ProtocolEnum protocolFilter = query.protocol();
         TemplateScopeEnum scopeFilter = query.scope();
@@ -118,12 +115,11 @@ public class TemplateService {
                 SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
                 StringUtils.trimToNull(query.keyword()), protocolFilter, StringUtils.trimToNull(query.category()),
                 scopeFilter, pageable);
-        List<PageTemplateResponseItem> rows = result.getContent().stream().map(this::toSummary).toList();
-        return new Page<>(rows, result.getTotalElements());
+        return PageResp.of(result, this::toSummary);
     }
 
-    PageTemplateResponseItem toSummary(TemplateEntity t) {
-        return new PageTemplateResponseItem(t.getId(), t.getName(), t.getDescription(),
+    PageTemplateItem toSummary(TemplateEntity t) {
+        return new PageTemplateItem(t.getId(), t.getName(), t.getDescription(),
                 t.getProtocol() == null ? null : t.getProtocol().name(), t.getCategory(), t.getVersion(),
                 t.getHost(), t.getPort(), t.getScope() == null ? null : t.getScope().name(), t.getSource().name());
     }
@@ -164,7 +160,7 @@ public class TemplateService {
                     e.getResponseMode() == null ? null : e.getResponseMode().name(),
                     e.getScriptLanguage(), e.getScriptContent(), sceneViews));
         }
-        PageTemplateResponseItem summary = toSummary(t);
+        PageTemplateItem summary = toSummary(t);
         return new GetTemplateResponse(summary.getId(), summary.getName(), summary.getDescription(),
                 summary.getProtocol(), summary.getCategory(), summary.getVersion(), summary.getHost(),
                 summary.getPort(), summary.getScope(), summary.getSource(), endpointViews);

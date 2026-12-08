@@ -1,9 +1,9 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.role.ListRoleResponse;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.role.CreateRoleRequest;
-import io.mockx.service.response.role.ListRoleResponseItem;
+import io.mockx.common.web.PageResp;
+import io.mockx.service.response.role.PageRoleItem;
 import io.mockx.service.request.role.UpdateRolePermissionsRequest;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.entity.RoleEntity;
@@ -208,7 +208,7 @@ class RoleServiceTest {
         when(roleRepository.findByOrderByIdAsc(org.springframework.data.domain.PageRequest.of(0, io.mockx.service.repository.RoleRepository.MAX_ROLE_COUNT)))
                 .thenReturn(Collections.singletonList(r));
 
-        ListRoleResponse views = service().list();
+        PageResp<PageRoleItem> views = service().page();
 
         assertThat(views.getItems()).hasSize(1);
         assertThat(views.getItems().get(0).getName()).isEqualTo("OPS");

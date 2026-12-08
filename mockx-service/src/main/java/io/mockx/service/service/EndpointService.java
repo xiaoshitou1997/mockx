@@ -7,10 +7,10 @@ import io.mockx.common.util.PageUtils;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.service.enums.ResponseModeEnum;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.request.endpoint.CreateEndpointRequest;
-import io.mockx.service.response.endpoint.PageEndpointResponseItem;
+import io.mockx.service.response.endpoint.PageEndpointItem;
 import io.mockx.service.request.endpoint.UpdateEndpointRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -131,18 +131,18 @@ public class EndpointService {
     }
 
     @Transactional(readOnly = true)
-    public List<PageEndpointResponseItem> listByServer(Long serverId) {
+    public List<PageEndpointItem> listByServer(Long serverId) {
         serverService.getOrThrow(serverId);
         return endpointRepository.findTop200ByServerIdOrderByIdDesc(serverId)
                 .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public Page<PageEndpointResponseItem> pageByServer(Long serverId, long page, long size) {
+    public PageResp<PageEndpointItem> pageByServer(Long serverId, long page, long size) {
         serverService.getOrThrow(serverId);
         Pageable pageable = PageUtils.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         var result = endpointRepository.findByServerId(serverId, pageable);
-        return new Page<>(result.getContent().stream().map(this::toResponse).collect(Collectors.toList()), result.getTotalElements());
+        return PageResp.of(result, this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -160,8 +160,8 @@ public class EndpointService {
         }
     }
 
-    public PageEndpointResponseItem toResponse(EndpointEntity endpoint) {
-        return new PageEndpointResponseItem(endpoint.getId(), endpoint.getServerId(), endpoint.getName(),
+    public PageEndpointItem toResponse(EndpointEntity endpoint) {
+        return new PageEndpointItem(endpoint.getId(), endpoint.getServerId(), endpoint.getName(),
                 endpoint.getRoute(), endpoint.getRequestSchema(), endpoint.getResponseSchema(),
                 endpoint.getResponseMode(), endpoint.getScriptLanguage(), endpoint.getScriptContent(),
                 endpoint.getCreatedAt());
@@ -173,7 +173,7 @@ public class EndpointService {
         }
         Asserts.isTrue(StringUtils.isNotBlank(scriptLanguage) && StringUtils.isNotBlank(scriptContent),
                 ScriptErrorCodeEnum.SCRIPT_REQUIRES_LANG_CONTENT);
-        Asserts.isTrue(scriptEngineService.listSupportedLanguages().getLanguages().contains(scriptLanguage),
+        Asserts.isTrue(scriptEngineService.getSupportedLanguages().getLanguages().contains(scriptLanguage),
                 ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, scriptLanguage);
     }
 

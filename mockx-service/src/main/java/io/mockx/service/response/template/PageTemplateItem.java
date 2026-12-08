@@ -9,7 +9,7 @@ import lombok.Data;
 @Schema(description = "模板列表与详情的摘要行")
 @Data
 @AllArgsConstructor
-public class PageTemplateResponseItem {
+public class PageTemplateItem {
     @Schema(description = "模板主键 ID")
     private Long id;
     @Schema(description = "模板名称")

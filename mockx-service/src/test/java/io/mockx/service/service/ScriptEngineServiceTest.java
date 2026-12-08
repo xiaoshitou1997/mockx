@@ -64,7 +64,7 @@ class ScriptEngineServiceTest {
 
     @Test
     void supportedLanguagesContainsJavaScript() {
-        List<String> languages = service().listSupportedLanguages().getLanguages();
+        List<String> languages = service().getSupportedLanguages().getLanguages();
         assertThat(languages.stream().anyMatch(name -> name.toLowerCase().contains("js"))).isTrue();
     }
 

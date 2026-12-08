@@ -1,6 +1,6 @@
 package io.mockx.service.request.llm;
 
-import io.mockx.common.web.Paging;
+import io.mockx.common.web.PageReq;
 import io.mockx.service.enums.ConversationStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -10,7 +10,7 @@ import lombok.EqualsAndHashCode;
 @Schema(description = "用户对话分页查询条件")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class PageUserConversationsRequest extends Paging {
+public class PageUserConversationsRequest extends PageReq {
 
         @Schema(description = "按对话标题模糊匹配的关键词，可为空")
         private String keyword;

@@ -11,7 +11,7 @@ import java.time.Instant;
 @Data
 @AllArgsConstructor
 @Schema(description = "当前用户视角的对话行，含所属服务与接口名称")
-public class PageUserConversationResponseItem {
+public class PageUserConversationItem {
     @Schema(description = "对话主键")
     private Long id;
     @Schema(description = "所属服务主键")

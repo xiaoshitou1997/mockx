@@ -9,7 +9,7 @@ import lombok.Data;
 @Schema(description = "查询脚本语言列表响应载体")
 @Data
 @AllArgsConstructor
-public class ListScriptLanguagesResponse {
+public class GetScriptLanguagesResp {
     @Schema(description = "脚本引擎支持的语言名称列表")
     private List<String> languages;
 }

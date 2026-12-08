@@ -12,7 +12,7 @@ import java.util.Map;
 @Schema(description = "Endpoint 列表与详情的返回行")
 @Data
 @AllArgsConstructor
-public class PageEndpointResponseItem {
+public class PageEndpointItem {
     @Schema(description = "Endpoint 主键 ID")
     private Long id;
     @Schema(description = "所属 Server 的 ID")

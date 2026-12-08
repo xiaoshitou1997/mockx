@@ -2,13 +2,8 @@ package io.mockx.common.web;
 
 import lombok.Data;
 
-/**
- * 列表入参基类（skills 立法：java-guide「列表机制分层各归其位」）：
- * 分页字段、归一 setter 与常量一次声明全继承，业务字段平铺子类。
- * 页码 1 基、size 上限 100；排序不入 API 入参（后端定序，默认 order by id desc）。
- */
 @Data
-public class Paging {
+public class PageReq {
 
     public static final int DEFAULT_PAGE_NUMBER = 1;
     public static final int DEFAULT_PAGE_SIZE = 20;

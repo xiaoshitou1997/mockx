@@ -2,7 +2,7 @@ package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
 import io.mockx.service.response.permission.GetPermissionTreeResponse;
-import io.mockx.service.response.permission.ListNavigationResponse;
+import io.mockx.service.response.permission.GetNavigationResp;
 import io.mockx.service.service.PermissionTreeService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,7 +30,7 @@ public class PermissionController {
 
     @Operation(summary = "查询当前用户可见的导航入口")
     @GetMapping("/navigation")
-    public Result<ListNavigationResponse> listNavigation() {
-        return Result.success(permissionTreeService.listNavigation());
+    public Result<GetNavigationResp> getNavigation() {
+        return Result.success(permissionTreeService.getNavigation());
     }
 }

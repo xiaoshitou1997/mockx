@@ -24,10 +24,10 @@ import io.mockx.service.response.server.ServerDiagnostic;
 import io.mockx.service.response.server.GetServerHealthResponse;
 import io.mockx.service.response.server.ExportEndpoint;
 import io.mockx.service.response.server.ExportScene;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.response.server.GetServerConnectionResponse;
 import io.mockx.service.request.server.CreateServerRequest;
-import io.mockx.service.response.server.PageServerResponseItem;
+import io.mockx.service.response.server.PageServerItem;
 import io.mockx.service.request.server.UpdateServerRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -334,14 +334,13 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageServerResponseItem> page(ServerPageQuery query) {
+    public PageResp<PageServerItem> page(ServerPageQuery query) {
         Long workspaceId = query.workspaceId();
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         } else {
             Asserts.isTrue(SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         }
-        // 排序退役：后端定序固定 id desc（java-guide「列表机制分层各归其位」）
         Pageable pageable = PageUtils.of(query.pageNumber(), query.pageSize(),
                 Sort.by(Sort.Direction.DESC, "id"));
         ServerStatusEnum serverStatus = query.status();
@@ -353,10 +352,7 @@ public class ServerService {
                 StringUtils.trimToNull(query.tag()), SecurityUtils.isAdmin() ? null : workspaceId,
                 StringUtils.trimToNull(query.keyword()), pageable);
         Map<Long, String> userNames = resolveUserNames(result.getContent());
-        List<PageServerResponseItem> views = result.getContent().stream()
-                .map(s -> toResponse(s, userNames.get(s.getUserId())))
-                .collect(Collectors.toList());
-        return new Page<>(views, result.getTotalElements());
+        return PageResp.of(result, s -> toResponse(s, userNames.get(s.getUserId())));
     }
 
     private Map<Long, String> resolveUserNames(List<ServerEntity> servers) {
@@ -440,12 +436,12 @@ public class ServerService {
         });
     }
 
-    public PageServerResponseItem toResponse(ServerEntity server) {
+    public PageServerItem toResponse(ServerEntity server) {
         return toResponse(server, null);
     }
 
-    private PageServerResponseItem toResponse(ServerEntity server, String userName) {
-        return new PageServerResponseItem(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
+    private PageServerItem toResponse(ServerEntity server, String userName) {
+        return new PageServerItem(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
                 server.getTags(), server.getProtocol(), server.getHost(), server.getPort(),
                 Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()),
                 server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()),

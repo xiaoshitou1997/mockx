@@ -1,11 +1,11 @@
 package io.mockx.service.service;
 
 import io.mockx.service.response.apikey.CreateApiKeyResponse;
-import io.mockx.service.response.apikey.PageApiKeyResponseItem;
+import io.mockx.service.response.apikey.PageApiKeyItem;
 import io.mockx.service.entity.ApiKeyEntity;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.util.PageUtils;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.repository.ApiKeyRepository;
 import io.mockx.service.security.SecurityUtils;
 import org.springframework.context.MessageSource;
@@ -64,14 +64,12 @@ public class ApiKeyService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageApiKeyResponseItem> page(long page, long size) {
+    public PageResp<PageApiKeyItem> page(long page, long size) {
         Long userId = SecurityUtils.currentUserId();
         org.springframework.data.domain.Page<ApiKeyEntity> result =
                 apiKeyRepository.findByUserIdOrderByIdDesc(userId, PageUtils.of(page, size));
-        return new Page<>(result.getContent().stream()
-                .map(entity -> new PageApiKeyResponseItem(entity.getId(), entity.getName(), entity.getKeyPrefix(),
-                        entity.getActive(), entity.getCreatedAt()))
-                .collect(Collectors.toList()), result.getTotalElements());
+        return PageResp.of(result, entity -> new PageApiKeyItem(entity.getId(), entity.getName(), entity.getKeyPrefix(),
+                entity.getActive(), entity.getCreatedAt()));
     }
 
     @Transactional

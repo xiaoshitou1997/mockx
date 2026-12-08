@@ -1,8 +1,8 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.role.ListRoleResponse;
 import io.mockx.service.response.role.CreateRoleResponse;
-import io.mockx.service.response.role.ListRoleResponseItem;
+import io.mockx.common.web.PageResp;
+import io.mockx.service.response.role.PageRoleItem;
 import io.mockx.service.request.role.UpdateRolePermissionsRequest;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.enums.PermissionNodeTypeEnum;
@@ -88,8 +88,8 @@ public class RoleService {
     }
 
     @Transactional(readOnly = true)
-    public ListRoleResponse list() {
-        return new ListRoleResponse(roleRepository.findByOrderByIdAsc(PageRequest.of(0, RoleRepository.MAX_ROLE_COUNT))
+    public PageResp<PageRoleItem> page() {
+        return PageResp.singlePage(roleRepository.findByOrderByIdAsc(PageRequest.of(0, RoleRepository.MAX_ROLE_COUNT))
                 .stream().map(this::toResponse).collect(Collectors.toList()));
     }
 
@@ -105,11 +105,11 @@ public class RoleService {
         roleRepository.save(role);
     }
 
-    private ListRoleResponseItem toResponse(RoleEntity role) {
+    private PageRoleItem toResponse(RoleEntity role) {
         List<String> permissionCodes = role.getPermissions().stream()
                 .map(permission -> permission.getCode())
                 .sorted()
                 .collect(Collectors.toList());
-        return new ListRoleResponseItem(role.getId(), role.getName(), role.getDescription(), role.getSystem(), permissionCodes);
+        return new PageRoleItem(role.getId(), role.getName(), role.getDescription(), role.getSystem(), permissionCodes);
     }
 }

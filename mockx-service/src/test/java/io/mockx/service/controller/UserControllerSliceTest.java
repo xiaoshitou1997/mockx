@@ -6,7 +6,7 @@ import io.mockx.common.web.Result;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
 import io.mockx.service.request.user.CreateUserRequest;
-import io.mockx.service.response.user.PageUserResponseItem;
+import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.security.ApiKeyAuthenticationFilter;
 import io.mockx.service.security.CsrfOriginGuardFilter;
 import io.mockx.service.security.JwtAuthenticationFilter;
@@ -201,13 +201,11 @@ class UserControllerSliceTest {
     }
 
     @Test
-    void oversizedPageSizeIsRejectedByBinding() throws Exception {
-        mvc().perform(get("/api/users").with(withAuthorities(USER_CREATE)).param("size", "1000"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_PARAM_INVALID.getCode()))
-                .andExpect(jsonPath("$.data[0].field").value("size"));
+    void oversizedPageSizeIsClampedToLimit() throws Exception {
+        mvc().perform(get("/api/users").with(withAuthorities(USER_CREATE, "user:list")).param("pageSize", "1000"))
+                .andExpect(status().isOk());
 
-        verify(userService, never()).page(anyLong(), anyLong(), any(), any());
+        verify(userService).page(1L, 100L, null, null);
     }
 
     @Test

@@ -8,7 +8,7 @@ import lombok.Data;
 @Schema(description = "工作区成员行")
 @Data
 @AllArgsConstructor
-public class ListWorkspaceMemberResponseItem {
+public class PageWorkspaceMemberItem {
 
     @Schema(description = "成员用户 ID")
     private Long userId;

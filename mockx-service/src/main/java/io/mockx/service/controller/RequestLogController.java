@@ -1,11 +1,11 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.request.requestlog.PageRequestLogsRequest;
 import io.mockx.service.response.requestlog.GetRequestLogResponse;
 import io.mockx.service.response.requestlog.GetRequestLogSettingsResponse;
-import io.mockx.service.response.requestlog.PageRequestLogResponseItem;
+import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.service.RequestLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +34,7 @@ public class RequestLogController {
     @Operation(summary = "分页查询工作区内的请求日志")
     @GetMapping
     @PreAuthorize("hasAuthority('request_log:list')")
-    public Result<Page<PageRequestLogResponseItem>> page(
+    public Result<PageResp<PageRequestLogItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute PageRequestLogsRequest request) {
         return Result.success(requestLogService.page(workspaceId, request));

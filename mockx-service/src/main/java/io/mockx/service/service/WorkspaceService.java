@@ -1,10 +1,9 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.workspace.ListWorkspaceResponse;
-import io.mockx.service.response.workspace.ListWorkspaceMemberResponse;
 import io.mockx.service.response.workspace.CreateWorkspaceResponse;
-import io.mockx.service.response.workspace.ListWorkspaceResponseItem;
-import io.mockx.service.response.workspace.ListWorkspaceMemberResponseItem;
+import io.mockx.common.web.PageResp;
+import io.mockx.service.response.workspace.PageWorkspaceItem;
+import io.mockx.service.response.workspace.PageWorkspaceMemberItem;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
@@ -65,14 +64,14 @@ public class WorkspaceService {
     }
 
     @Transactional(readOnly = true)
-    public ListWorkspaceResponse listMine() {
-        List<ListWorkspaceResponseItem> views = new ArrayList<>();
+    public PageResp<PageWorkspaceItem> pageMine() {
+        List<PageWorkspaceItem> views = new ArrayList<>();
         for (WorkspaceEntity workspace : workspaceRepository.findTop200ByUserId(SecurityUtils.currentUserId())) {
-            views.add(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), "OWNER"));
+            views.add(new PageWorkspaceItem(workspace.getId(), workspace.getName(), "OWNER"));
         }
         List<WorkspaceMemberEntity> memberships = memberRepository.findTop200ByUserId(SecurityUtils.currentUserId());
         if (memberships.isEmpty()) {
-            return new ListWorkspaceResponse(views);
+            return PageResp.singlePage(views);
         }
         Set<Long> workspaceIds = memberships.stream().map(WorkspaceMemberEntity::getWorkspaceId)
                 .filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
@@ -85,9 +84,9 @@ public class WorkspaceService {
             if (workspace == null) {
                 continue;
             }
-            views.add(new ListWorkspaceResponseItem(workspace.getId(), workspace.getName(), member.getRole().name()));
+            views.add(new PageWorkspaceItem(workspace.getId(), workspace.getName(), member.getRole().name()));
         }
-        return new ListWorkspaceResponse(views);
+        return PageResp.singlePage(views);
     }
 
     public void requireRead(Long workspaceId) {
@@ -129,7 +128,7 @@ public class WorkspaceService {
     }
 
     @Transactional(readOnly = true)
-    public ListWorkspaceMemberResponse listMembers(Long workspaceId) {
+    public PageResp<PageWorkspaceMemberItem> pageMembers(Long workspaceId) {
         requireOwner(workspaceId);
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
@@ -141,7 +140,7 @@ public class WorkspaceService {
         for (UserEntity u : userRepository.findAllById(userIds)) {
             usersById.put(u.getId(), u);
         }
-        List<ListWorkspaceMemberResponseItem> views = new ArrayList<>();
+        List<PageWorkspaceMemberItem> views = new ArrayList<>();
         UserEntity owner = Asserts.notNull(usersById.get(workspace.getUserId()),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         views.add(memberView(owner, "OWNER"));
@@ -152,7 +151,7 @@ public class WorkspaceService {
             }
             views.add(memberView(u, m.getRole().name()));
         }
-        return new ListWorkspaceMemberResponse(views);
+        return PageResp.singlePage(views);
     }
 
     @Transactional
@@ -219,8 +218,8 @@ public class WorkspaceService {
     }
 
     /** 成员行视图：实体到载体字段的派生收口（owner 与成员两处共用） */
-    private ListWorkspaceMemberResponseItem memberView(UserEntity user, String role) {
-        return new ListWorkspaceMemberResponseItem(user.getId(), user.getUsername(), user.getName(), role);
+    private PageWorkspaceMemberItem memberView(UserEntity user, String role) {
+        return new PageWorkspaceMemberItem(user.getId(), user.getUsername(), user.getName(), role);
     }
 
     private void requireRole(Long workspaceId, WorkspaceMemberRoleEnum required, boolean adminReadBypass) {

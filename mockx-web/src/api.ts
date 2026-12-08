@@ -2,7 +2,7 @@ import axios from 'axios'
 import { translate } from './i18n'
 
 // 列表端点固定分页结构（与后端 io.mockx.common.web.Page 同源）：items/total
-export interface Page<T> { total: number; items: T[] }
+export interface Page<T> { pageNumber?: number; pageSize?: number; total: number; items: T[] }
 // 非分页全量列表容器（与后端 List${Entity}Response 同源）：仅 items，不回显 total
 export interface ListResponse<T> { items: T[] }
 export enum UserRole { ADMIN = 'ADMIN', USER = 'USER' }

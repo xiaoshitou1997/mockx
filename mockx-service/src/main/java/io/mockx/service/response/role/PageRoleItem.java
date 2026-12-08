@@ -10,7 +10,7 @@ import java.util.List;
 @Schema(description = "角色列表行视图载体")
 @Data
 @AllArgsConstructor
-public class ListRoleResponseItem {
+public class PageRoleItem {
     @Schema(description = "角色主键 ID")
     private Long id;
     @Schema(description = "角色名称")

@@ -5,11 +5,11 @@ import tools.jackson.databind.SerializationFeature;
 import io.mockx.common.util.JsonUtils;
 import io.mockx.common.util.MatchUtils;
 
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.response.template.EndpointTemplate;
 import io.mockx.service.response.template.SceneTemplate;
 import io.mockx.service.response.template.ServerTemplate;
-import io.mockx.service.response.template.PageTemplateResponseItem;
+import io.mockx.service.response.template.PageTemplateItem;
 import io.mockx.service.response.template.GetTemplateResponse;
 import io.mockx.service.entity.TemplateEndpointEntity;
 import io.mockx.service.entity.ServerEntity;
@@ -108,16 +108,16 @@ class TemplateServiceTest {
                 eq(TemplateScopeEnum.USER), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(mine)));
 
-        Page<PageTemplateResponseItem> result = service().page(
+        PageResp<PageTemplateItem> result = service().page(
                 2, 25, " billing ", ProtocolEnum.HTTP, " web ", TemplateScopeEnum.USER);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
                 eq(TemplateScopeEnum.USER), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP), eq("web"),
                 eq(TemplateScopeEnum.USER), pageable.capture());
-        assertThat(result.total()).isEqualTo(1);
-        assertThat(result.items().get(0).getId()).isEqualTo(mine.getId());
-        assertThat(result.items().get(0).getName()).isEqualTo(mine.getName());
+        assertThat(result.getTotal()).isEqualTo(1);
+        assertThat(result.getItems().get(0).getId()).isEqualTo(mine.getId());
+        assertThat(result.getItems().get(0).getName()).isEqualTo(mine.getName());
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
         assertThat(pageable.getValue().getPageSize()).isEqualTo(25);
     }
@@ -130,14 +130,14 @@ class TemplateServiceTest {
                 eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
-        Page<PageTemplateResponseItem> result = service().page(0, 0, null, null, null, null);
+        PageResp<PageTemplateItem> result = service().page(0, 0, null, null, null, null);
 
-        assertThat(result.items().size()).isEqualTo(1);
+        assertThat(result.getItems().size()).isEqualTo(1);
         ArgumentCaptor<Pageable> normalized = ArgumentCaptor.forClass(Pageable.class);
         verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
                 eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
         assertThat(normalized.getValue().getPageNumber()).isEqualTo(0);
-        assertThat(normalized.getValue().getPageSize()).isEqualTo(1);
+        assertThat(normalized.getValue().getPageSize()).isEqualTo(20);
     }
 
     @Test

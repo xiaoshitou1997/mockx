@@ -3,10 +3,10 @@ import org.junit.jupiter.api.BeforeAll;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
 
-import io.mockx.service.response.endpoint.PageEndpointResponseItem;
+import io.mockx.service.response.endpoint.PageEndpointItem;
 import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.entity.EndpointEntity;
-import io.mockx.service.response.scene.PageSceneResponseItem;
+import io.mockx.service.response.scene.PageSceneItem;
 import io.mockx.service.enums.ResponseModeEnum;
 import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.enums.AgentModeEnum;
@@ -48,7 +48,7 @@ class AgentToolHandlerTest {
         Map<String, Object> route = new LinkedHashMap<>();
         route.put("method", "GET");
         route.put("path", "/payments");
-        PageEndpointResponseItem existing = new PageEndpointResponseItem(1L, 2L, "payments", route, null, null,
+        PageEndpointItem existing = new PageEndpointItem(1L, 2L, "payments", route, null, null,
                 ResponseModeEnum.SCENE, null, null, null);
         when(endpointService.listByServer(2L)).thenReturn(Collections.singletonList(existing));
         AgentToolHandler tools = new AgentToolHandler(null, mock(ServerService.class), endpointService, mock(SceneService.class));
@@ -63,7 +63,7 @@ class AgentToolHandlerTest {
     void createSceneReturnsExistingSceneWithoutCreatingDuplicate() {
         SceneService sceneService = mock(SceneService.class);
         Map<String, Object> condition = Collections.singletonMap("status", "SUCCESS");
-        PageSceneResponseItem existing = new PageSceneResponseItem(3L, 4L, "success", 0, condition,
+        PageSceneItem existing = new PageSceneItem(3L, 4L, "success", 0, condition,
                 Collections.singletonMap("code", "SUCCESS"), null);
         when(sceneService.listByEndpoint(4L)).thenReturn(Collections.singletonList(existing));
         EndpointService endpointService = mock(EndpointService.class);

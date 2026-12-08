@@ -1,6 +1,6 @@
 package io.mockx.service.request.requestlog;
 
-import io.mockx.common.web.Paging;
+import io.mockx.common.web.PageReq;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -13,7 +13,7 @@ import lombok.EqualsAndHashCode;
 @Schema(description = "请求日志分页查询条件")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class PageRequestLogsRequest extends Paging {
+public class PageRequestLogsRequest extends PageReq {
 
         @Schema(description = "按服务器 ID 过滤，为空表示不限定服务器")
         private Long serverId;

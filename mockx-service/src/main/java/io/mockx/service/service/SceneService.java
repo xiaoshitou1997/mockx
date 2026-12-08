@@ -6,9 +6,9 @@ import io.mockx.common.error.Asserts;
 import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.request.scene.CreateSceneRequest;
-import io.mockx.service.response.scene.PageSceneResponseItem;
+import io.mockx.service.response.scene.PageSceneItem;
 import io.mockx.service.request.scene.UpdateSceneRequest;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -126,18 +126,18 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public List<PageSceneResponseItem> listByEndpoint(Long endpointId) {
+    public List<PageSceneItem> listByEndpoint(Long endpointId) {
         endpointService.getOrThrow(endpointId);
         return sceneRepository.findTop200ByEndpointIdOrderByIdAsc(endpointId)
                 .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public Map<Long, List<PageSceneResponseItem>> listByEndpoints(Collection<Long> endpointIds) {
+    public Map<Long, List<PageSceneItem>> listByEndpoints(Collection<Long> endpointIds) {
         if (endpointIds == null || endpointIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        Map<Long, List<PageSceneResponseItem>> result = new HashMap<>();
+        Map<Long, List<PageSceneItem>> result = new HashMap<>();
         for (SceneEntity scene : sceneRepository.findByEndpointIdInOrderByIdAsc(endpointIds)) {
             result.computeIfAbsent(scene.getEndpointId(), key -> new ArrayList<>()).add(toResponse(scene));
         }
@@ -145,12 +145,12 @@ public class SceneService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PageSceneResponseItem> pageByEndpoint(Long endpointId, long page, long size) {
+    public PageResp<PageSceneItem> pageByEndpoint(Long endpointId, long page, long size) {
         endpointService.getOrThrow(endpointId);
         Pageable pageable = PageUtils.of(page, size,
                 Sort.by(Sort.Direction.DESC, "priority").and(Sort.by(Sort.Direction.ASC, "id")));
         var result = sceneRepository.findByEndpointId(endpointId, pageable);
-        return new Page<>(result.getContent().stream().map(this::toResponse).collect(Collectors.toList()), result.getTotalElements());
+        return PageResp.of(result, this::toResponse);
     }
 
     private void ensureNoDuplicateCondition(Long endpointId, Map<String, Object> condition, Long excludeId) {
@@ -266,8 +266,8 @@ public class SceneService {
         return value instanceof Map ? (Map<String, Object>) value : Collections.emptyMap();
     }
 
-    public PageSceneResponseItem toResponse(SceneEntity scene) {
-        return new PageSceneResponseItem(scene.getId(), scene.getEndpointId(), scene.getName(),
+    public PageSceneItem toResponse(SceneEntity scene) {
+        return new PageSceneItem(scene.getId(), scene.getEndpointId(), scene.getName(),
                 scene.getPriority(), scene.getCondition(), scene.getResponsePayload(), scene.getCreatedAt());
     }
 

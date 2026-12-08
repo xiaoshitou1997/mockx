@@ -2,7 +2,7 @@ package io.mockx.service.controller;
 
 import io.mockx.common.util.JsonUtils;
 import io.mockx.common.web.Result;
-import io.mockx.common.web.Page;
+import io.mockx.common.web.PageResp;
 import io.mockx.service.request.template.CreateTemplateFromServerRequest;
 import io.mockx.service.response.template.CreateTemplateFromServerResponse;
 import io.mockx.service.response.template.GetTemplateResponse;
@@ -11,7 +11,7 @@ import io.mockx.service.request.template.ImportTemplateRequest;
 import io.mockx.service.response.template.ImportTemplateResponse;
 import io.mockx.service.request.template.InstantiateTemplateRequest;
 import io.mockx.service.response.template.InstantiateTemplateResponse;
-import io.mockx.service.response.template.PageTemplateResponseItem;
+import io.mockx.service.response.template.PageTemplateItem;
 import io.mockx.service.service.TemplateInstantiationRequest;
 import io.mockx.service.service.TemplateService;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -51,7 +51,7 @@ public class TemplateController {
     @Operation(summary = "分页查询模板列表")
     @GetMapping
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<Page<PageTemplateResponseItem>> list(@Valid @ModelAttribute PageTemplatesRequest request) {
+    public Result<PageResp<PageTemplateItem>> page(@Valid @ModelAttribute PageTemplatesRequest request) {
         return Result.success(templateService.page(new TemplatePageQuery(request.safePageNumber(), request.safePageSize(), request.getKeyword(),
                 request.getProtocol(), request.getCategory(), request.getScope())));
     }
