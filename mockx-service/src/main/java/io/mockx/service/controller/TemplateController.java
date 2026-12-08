@@ -1,11 +1,12 @@
 package io.mockx.service.controller;
 
+import io.mockx.common.util.JsonUtils;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.Page;
 import io.mockx.service.request.template.CreateTemplateFromServerRequest;
 import io.mockx.service.response.template.CreateTemplateFromServerResponse;
 import io.mockx.service.response.template.GetTemplateResponse;
-import io.mockx.service.response.template.ExportTemplateResponse;
+import io.mockx.service.response.template.ServerTemplate;
 import io.mockx.service.request.template.ImportTemplateRequest;
 import io.mockx.service.response.template.ImportTemplateResponse;
 import io.mockx.service.request.template.InstantiateTemplateRequest;
@@ -27,7 +28,13 @@ import jakarta.validation.Valid;
 import io.mockx.service.request.template.ListTemplatesRequest;
 import io.mockx.service.service.TemplatePageQuery;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import io.swagger.v3.oas.annotations.Operation;
+
+import java.nio.charset.StandardCharsets;
 
 
 @RestController
@@ -56,11 +63,17 @@ public class TemplateController {
         return Result.success(templateService.detail(id));
     }
 
-    @Operation(summary = "导出模板定义")
+    @Operation(summary = "导出模板定义（下载 JSON 文件）")
     @GetMapping("/{id}/export")
     @PreAuthorize("hasAuthority('template:list')")
-    public Result<ExportTemplateResponse> exportTemplate(@PathVariable Long id) {
-        return Result.success(templateService.exportTemplate(id));
+    public ResponseEntity<byte[]> exportTemplate(@PathVariable Long id) {
+        ServerTemplate definition = templateService.exportTemplate(id);
+        byte[] body = JsonUtils.write(definition).getBytes(StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(definition.getName() + ".json", StandardCharsets.UTF_8).build().toString())
+                .body(body);
     }
 
     @Operation(summary = "从模板实例化新 Server")

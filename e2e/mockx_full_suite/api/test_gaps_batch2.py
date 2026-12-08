@@ -168,7 +168,7 @@ class TestTemplateManagement:
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
         items = lst.get("items") if isinstance(lst, dict) else lst
         builtin_id = items[0]["id"]
-        exp = e2e_api.ok(e2e_api.req("GET", f"/api/templates/{builtin_id}/export"))
+        exp = e2e_api.req("GET", f"/api/templates/{builtin_id}/export").json()
         d = e2e_api.ok(e2e_api.req("POST", "/api/templates/import", json={"template": exp}))
         tid = d.get("templateId") or d.get("id") or d.get("serverId")
         assert tid

@@ -255,8 +255,8 @@ class TestTemplates:
         tid = items[0]["id"]
         det = e2e_api.ok(e2e_api.req("GET", f"/api/templates/{tid}"), "detail")
         assert det
-        exp = e2e_api.ok(e2e_api.req("GET", f"/api/templates/{tid}/export"), "export")
-        assert exp
+        exp = e2e_api.req("GET", f"/api/templates/{tid}/export").json()
+        assert exp and exp.get("name"), "export downloads the JSON definition"
 
     def test_instantiate_template_creates_server(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/templates"))

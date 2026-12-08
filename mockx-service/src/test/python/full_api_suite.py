@@ -448,7 +448,10 @@ def template_tests(workspace, server_id):
     expect("templates: filtered list", call("GET", f"/templates?page=1&size=5&keyword={RUN}&protocol=HTTP&category=acceptance&scope=USER", "owner", workspace),
            predicate=lambda d: any(x["id"] == tid for x in d["records"]))
     expect("templates: detail", call("GET", f"/templates/{tid}", "owner", workspace), predicate=lambda d: d["id"] == tid)
-    exported = expect("templates: export", call("GET", f"/templates/{tid}/export", "owner", workspace))
+    exported_response = call("GET", f"/templates/{tid}/export", "owner", workspace)
+    exported = exported_response.json() if exported_response.ok else None
+    result("PASS" if (exported_response.status_code == 200 and isinstance(exported, dict) and exported.get("name")) else "FAIL",
+           "templates: export downloads JSON definition")
     instantiated = expect("templates: instantiate", call("POST", f"/templates/{tid}/instantiate", "owner", workspace,
                                                           json={"workspaceId": workspace, "serverName": RUN + "-instantiated", "port": free_port()}))
     if instantiated:
