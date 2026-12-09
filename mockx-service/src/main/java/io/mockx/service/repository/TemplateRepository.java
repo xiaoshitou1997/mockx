@@ -1,7 +1,6 @@
 package io.mockx.service.repository;
 
 import io.mockx.service.entity.TemplateEntity;
-import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.TemplateScopeEnum;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -31,19 +30,22 @@ public interface TemplateRepository extends JpaRepository<TemplateEntity, Long> 
 
     Optional<TemplateEntity> findByNameAndScope(String name, TemplateScopeEnum scope);
 
-    @Query("SELECT t FROM TemplateEntity t "
-            + "WHERE (t.scope IN :sharedScopes OR (t.scope = :ownedScope AND t.userId = :userId)) "
-            + "AND (:keyword IS NULL OR LOWER(t.name) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-            + "OR LOWER(COALESCE(t.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))) "
-            + "AND (:protocol IS NULL OR t.protocol = :protocol) "
-            + "AND (:category IS NULL OR LOWER(t.category) = LOWER(:category)) "
-            + "AND (:scope IS NULL OR t.scope = :scope)")
-    Page<TemplateEntity> findPage(@Param("sharedScopes") List<TemplateScopeEnum> sharedScopes,
-                                  @Param("ownedScope") TemplateScopeEnum ownedScope,
+    Optional<TemplateEntity> findByNameAndScopeAndUserId(String name, TemplateScopeEnum scope, Long userId);
+
+    @Query(value = "SELECT t.* FROM \"templates\" t "
+            + "WHERE (t.scope IN (:sharedScopes) OR (t.scope = :ownedScope AND t.user_id = CAST(:userId AS bigint))) "
+            + "AND (CAST(:keyword AS text) IS NULL OR LOWER(t.name) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%')) "
+            + "OR LOWER(COALESCE(t.description, '')) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%'))) "
+            + "AND (CAST(:protocol AS text) IS NULL OR t.\"protocol\" = CAST(:protocol AS text)) "
+            + "AND (CAST(:category AS text) IS NULL OR LOWER(t.category) = LOWER(CAST(:category AS text))) "
+            + "AND (CAST(:scope AS text) IS NULL OR t.scope = CAST(:scope AS text))",
+            nativeQuery = true)
+    Page<TemplateEntity> findPage(@Param("sharedScopes") List<String> sharedScopes,
+                                  @Param("ownedScope") String ownedScope,
                                   @Param("userId") Long userId,
                                   @Param("keyword") String keyword,
-                                  @Param("protocol") ProtocolEnum protocol,
+                                  @Param("protocol") String protocol,
                                   @Param("category") String category,
-                                  @Param("scope") TemplateScopeEnum scope,
+                                  @Param("scope") String scope,
                                   Pageable pageable);
 }

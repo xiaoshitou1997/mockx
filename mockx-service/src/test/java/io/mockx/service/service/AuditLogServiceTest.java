@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -58,8 +59,8 @@ class AuditLogServiceTest {
     void pageIsWorkspaceScopedAndMapsTypedFilters() {
         authenticate();
         AuditLogService service = new AuditLogService(auditLogRepository, workspaceService);
-        PageRequest pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt")
-                .and(Sort.by(Sort.Direction.DESC, "id")));
+        PageRequest pageable = PageRequest.of(0, 20,
+                JpaSort.unsafe(Sort.Direction.DESC, "a.\"created_at\"", "a.\"id\""));
         AuditLogEntity audit = new AuditLogEntity();
         audit.setId(1L);
         audit.setWorkspaceId(5L);
@@ -70,7 +71,7 @@ class AuditLogServiceTest {
         audit.setResourceId(7L);
         audit.setResourceName("orders");
         audit.setCreatedAt(Instant.now());
-        when(auditLogRepository.findPage(5L, AuditActionEnum.UPDATE, AuditResourceTypeEnum.ENDPOINT,
+        when(auditLogRepository.findPage(5L, AuditActionEnum.UPDATE.name(), AuditResourceTypeEnum.ENDPOINT.name(),
                 "orders", pageable)).thenReturn(new PageImpl<>(Collections.singletonList(audit), pageable, 1));
 
         PageResp<PageAuditLogItem> result = service.page(5L, 1, 20, AuditActionEnum.UPDATE,

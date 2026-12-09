@@ -108,13 +108,17 @@ public class TemplateService {
     public PageResp<PageTemplateItem> page(TemplatePageQuery query) {
         Pageable pageable = PageRequest.of(query.pageNumber() - 1, query.pageSize(),
                 Sort.by(Sort.Order.asc("category"), Sort.Order.asc("name"), Sort.Order.asc("id")));
+        // native 查询：枚举参数一律 String（native 不看 @Enumerated，ordinal 绑定会撞 CHECK）
         ProtocolEnum protocolFilter = query.protocol();
         TemplateScopeEnum scopeFilter = query.scope();
         var result = templateRepository.findPage(
-                Collections.singletonList(TemplateScopeEnum.SYSTEM), TemplateScopeEnum.USER,
+                Collections.singletonList(TemplateScopeEnum.SYSTEM.name()), TemplateScopeEnum.USER.name(),
                 SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
-                StringUtils.trimToNull(query.keyword()), protocolFilter, StringUtils.trimToNull(query.category()),
-                scopeFilter, pageable);
+                StringUtils.trimToNull(query.keyword()),
+                protocolFilter == null ? null : protocolFilter.name(),
+                StringUtils.trimToNull(query.category()),
+                scopeFilter == null ? null : scopeFilter.name(),
+                pageable);
         return PageResp.of(result, this::toSummary);
     }
 
@@ -133,8 +137,12 @@ public class TemplateService {
     }
 
     public TemplateEntity getOrThrow(Long id) {
-        return Asserts.notNull(templateRepository.findById(id).orElse(null),
+        TemplateEntity template = Asserts.notNull(templateRepository.findById(id).orElse(null),
                 TemplateErrorCodeEnum.TEMPLATE_NOT_FOUND);
+        Asserts.isTrue(template.getScope() != TemplateScopeEnum.USER
+                        || SecurityUtils.currentUserId().equals(template.getUserId()),
+                TemplateErrorCodeEnum.TEMPLATE_FORBIDDEN);
+        return template;
     }
 
     @Transactional(readOnly = true)
@@ -302,7 +310,7 @@ public class TemplateService {
 
     private Long doImportTemplate(ServerTemplate dto) {
         Long userId = SecurityUtils.currentUserId();
-        TemplateEntity existed = templateRepository.findByNameAndScope(dto.getName().trim(), TemplateScopeEnum.USER).orElse(null);
+        TemplateEntity existed = templateRepository.findByNameAndScopeAndUserId(dto.getName().trim(), TemplateScopeEnum.USER, userId).orElse(null);
         TemplateEntity t = existed != null ? existed : new TemplateEntity();
         t.setName(dto.getName().trim());
         t.setDescription(dto.getDescription());

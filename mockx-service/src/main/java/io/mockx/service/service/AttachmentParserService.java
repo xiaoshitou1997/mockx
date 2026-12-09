@@ -31,7 +31,7 @@ public class AttachmentParserService {
 
     private static final Logger log = LoggerFactory.getLogger(AttachmentParserService.class);
 
-    public enum ContentType {
+    public enum ContentTypeEnum {
         TEXT,
         PDF,
         IMAGE,
@@ -51,7 +51,7 @@ public class AttachmentParserService {
             (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1};
 
     public String parse(String declaredContentType, String name, byte[] bytes) {
-        ContentType contentType = detect(declaredContentType, name, bytes);
+        ContentTypeEnum contentType = detect(declaredContentType, name, bytes);
         switch (contentType) {
             case TEXT:
                 return new String(bytes, StandardCharsets.UTF_8);
@@ -72,11 +72,11 @@ public class AttachmentParserService {
         }
     }
 
-    public ContentType detect(String declaredContentType, String name, byte[] bytes) {
+    public ContentTypeEnum detect(String declaredContentType, String name, byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
             throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_EMPTY);
         }
-        ContentType detected = sniff(bytes);
+        ContentTypeEnum detected = sniff(bytes);
         if (detected == null) {
             detected = detectPlainText(bytes);
         }
@@ -92,21 +92,21 @@ public class AttachmentParserService {
         return detected;
     }
 
-    private ContentType sniff(byte[] bytes) {
+    private ContentTypeEnum sniff(byte[] bytes) {
         if (startsWith(bytes, PDF_MAGIC)) {
-            return ContentType.PDF;
+            return ContentTypeEnum.PDF;
         }
         if (startsWith(bytes, PNG_MAGIC)) {
-            return ContentType.IMAGE;
+            return ContentTypeEnum.IMAGE;
         }
         if (startsWith(bytes, JPEG_MAGIC)) {
-            return ContentType.IMAGE;
+            return ContentTypeEnum.IMAGE;
         }
         if (startsWith(bytes, GIF_MAGIC)) {
-            return ContentType.IMAGE;
+            return ContentTypeEnum.IMAGE;
         }
         if (startsWith(bytes, OLE2_MAGIC)) {
-            return ContentType.DOC;
+            return ContentTypeEnum.DOC;
         }
         if (startsWith(bytes, ZIP_MAGIC)) {
             return zipContentType(bytes);
@@ -114,24 +114,24 @@ public class AttachmentParserService {
         return null;
     }
 
-    private ContentType zipContentType(byte[] bytes) {
+    private ContentTypeEnum zipContentType(byte[] bytes) {
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 String name = entry.getName();
                 if ("word/document.xml".equals(name)) {
-                    return ContentType.DOCX;
+                    return ContentTypeEnum.DOCX;
                 }
                 if ("xl/workbook.xml".equals(name)) {
-                    return ContentType.XLSX;
+                    return ContentTypeEnum.XLSX;
                 }
                 if ("ppt/presentation.xml".equals(name)) {
-                    return ContentType.PPTX;
+                    return ContentTypeEnum.PPTX;
                 }
                 if ("mimetype".equals(name)) {
                     String mime = new String(zip.readAllBytes(), StandardCharsets.US_ASCII);
                     if (mime.contains("opendocument.text")) {
-                        return ContentType.DOC;
+                        return ContentTypeEnum.DOC;
                     }
                 }
             }
@@ -141,7 +141,7 @@ public class AttachmentParserService {
         return null;
     }
 
-    private ContentType detectPlainText(byte[] bytes) {
+    private ContentTypeEnum detectPlainText(byte[] bytes) {
         try {
             StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
@@ -160,37 +160,37 @@ public class AttachmentParserService {
                 return null;
             }
         }
-        return ContentType.TEXT;
+        return ContentTypeEnum.TEXT;
     }
 
-    private boolean isMismatch(String declaredContentType, ContentType detected) {
+    private boolean isMismatch(String declaredContentType, ContentTypeEnum detected) {
         if (declaredContentType == null || declaredContentType.isBlank()) {
             return false;
         }
         String declared = declaredContentType.toLowerCase(Locale.ROOT);
         if (declared.startsWith("text/")) {
-            return detected != ContentType.TEXT;
+            return detected != ContentTypeEnum.TEXT;
         }
         if (declared.startsWith("image/")) {
-            return detected != ContentType.IMAGE;
+            return detected != ContentTypeEnum.IMAGE;
         }
         if (declared.contains("pdf")) {
-            return detected != ContentType.PDF;
+            return detected != ContentTypeEnum.PDF;
         }
         if (declared.contains("wordprocessingml") || declared.contains("msword")) {
-            return detected != ContentType.DOCX && detected != ContentType.DOC;
+            return detected != ContentTypeEnum.DOCX && detected != ContentTypeEnum.DOC;
         }
         if (declared.contains("spreadsheetml") || declared.contains("ms-excel")) {
-            return detected != ContentType.XLSX;
+            return detected != ContentTypeEnum.XLSX;
         }
         if (declared.contains("presentationml") || declared.contains("ms-powerpoint")) {
-            return detected != ContentType.PPTX;
+            return detected != ContentTypeEnum.PPTX;
         }
         if (declared.contains("opendocument.text")) {
-            return detected != ContentType.DOC;
+            return detected != ContentTypeEnum.DOC;
         }
         if (declared.contains("officedocument")) {
-            return detected != ContentType.DOCX && detected != ContentType.XLSX && detected != ContentType.PPTX;
+            return detected != ContentTypeEnum.DOCX && detected != ContentTypeEnum.XLSX && detected != ContentTypeEnum.PPTX;
         }
         return false;
     }

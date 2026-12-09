@@ -56,13 +56,15 @@ public class CsrfOriginGuardFilter extends OncePerRequestFilter {
     private boolean isSameOrigin(String origin, HttpServletRequest request) {
         try {
             URI originUri = URI.create(origin);
-            String originAuthority = originUri.getHost() == null
-                    ? null
-                    : originUri.getPort() < 0
-                            ? originUri.getHost()
-                            : originUri.getHost() + ":" + originUri.getPort();
-            String hostHeader = request.getHeader("Host");
-            return originAuthority != null && originAuthority.equals(hostHeader);
+            URI hostUri = URI.create("http://" + request.getHeader("Host"));
+            String originHost = originUri.getHost();
+            String hostPart = hostUri.getHost();
+            if (originHost == null || hostPart == null || !originHost.equals(hostPart)) {
+                return false;
+            }
+            int originPort = originUri.getPort();
+            int hostPort = hostUri.getPort();
+            return originPort < 0 || hostPort < 0 || originPort == hostPort;
         } catch (IllegalArgumentException e) {
             return false;
         }

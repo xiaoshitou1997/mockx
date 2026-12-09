@@ -7,9 +7,11 @@ import io.mockx.service.enums.ProtocolEnum;
 import io.mockx.service.enums.TemplateScopeEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Collections;
 
@@ -17,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.mockx.service.repository.TemplateRepository;
 
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ActiveProfiles("test")
 @Import(JpaAuditingConfig.class)
 class TemplateRepositoryTest {
 
@@ -31,18 +35,31 @@ class TemplateRepositoryTest {
         save("Billing CoAP", "system template", ProtocolEnum.COAP, "iot", TemplateScopeEnum.SYSTEM, null);
 
         var firstPage = templateRepository.findPage(
-                Collections.singletonList(TemplateScopeEnum.SYSTEM), TemplateScopeEnum.USER, 7L,
-                "billing", ProtocolEnum.HTTP, "web", null, PageRequest.of(0, 1));
+                Collections.singletonList(TemplateScopeEnum.SYSTEM.name()), TemplateScopeEnum.USER.name(), 7L,
+                "billing", ProtocolEnum.HTTP.name(), "web", null, PageRequest.of(0, 1));
 
         assertThat(firstPage.getTotalElements()).isEqualTo(2);
         assertThat(firstPage.getContent().size()).isEqualTo(1);
 
         var personal = templateRepository.findPage(
-                Collections.singletonList(TemplateScopeEnum.SYSTEM), TemplateScopeEnum.USER, 7L,
-                "billing", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER, PageRequest.of(0, 10));
+                Collections.singletonList(TemplateScopeEnum.SYSTEM.name()), TemplateScopeEnum.USER.name(), 7L,
+                "billing", ProtocolEnum.HTTP.name(), "web", TemplateScopeEnum.USER.name(), PageRequest.of(0, 10));
 
         assertThat(personal.getTotalElements()).isEqualTo(1);
         assertThat(personal.getContent().get(0).getName()).isEqualTo("Personal API");
+    }
+
+    @Test
+    void findsSameNamedPersonalTemplateByOwner() {
+        save("shared name", "first", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER, 7L);
+        save("shared name", "second", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER, 8L);
+
+        assertThat(templateRepository.findByNameAndScopeAndUserId("shared name", TemplateScopeEnum.USER, 7L))
+                .get().extracting(TemplateEntity::getDescription).isEqualTo("first");
+        assertThat(templateRepository.findByNameAndScopeAndUserId("shared name", TemplateScopeEnum.USER, 8L))
+                .get().extracting(TemplateEntity::getDescription).isEqualTo("second");
+        assertThat(templateRepository.findByNameAndScopeAndUserId("shared name", TemplateScopeEnum.USER, 9L))
+                .isEmpty();
     }
 
     private void save(String name, String description, ProtocolEnum protocol, String category,

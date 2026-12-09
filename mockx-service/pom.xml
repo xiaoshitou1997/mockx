@@ -138,6 +138,12 @@
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
+        <!-- Boot 4 自动配置按技术模块拆分：只引 flyway-core 库不会装配 FlywayAutoConfiguration，
+             必须带 spring-boot-flyway 模块，spring.flyway.* 才生效（生产启动期迁移依赖此项） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-flyway</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>

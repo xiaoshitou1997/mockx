@@ -103,18 +103,18 @@ class TemplateServiceTest {
     void pageDelegatesFiltersAndPaginationForNonAdmin() {
         authenticate(2L, false);
         TemplateEntity mine = template(3L, "c", ProtocolEnum.HTTP, "web", TemplateScopeEnum.USER);
-        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
-                eq(TemplateScopeEnum.USER), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP), eq("web"),
-                eq(TemplateScopeEnum.USER), any(Pageable.class)))
+        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM.name())),
+                eq(TemplateScopeEnum.USER.name()), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP.name()), eq("web"),
+                eq(TemplateScopeEnum.USER.name()), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(mine)));
 
         PageResp<PageTemplateItem> result = service().page(
                 2, 25, " billing ", ProtocolEnum.HTTP, " web ", TemplateScopeEnum.USER);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
-                eq(TemplateScopeEnum.USER), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP), eq("web"),
-                eq(TemplateScopeEnum.USER), pageable.capture());
+        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM.name())),
+                eq(TemplateScopeEnum.USER.name()), eq(2L), eq("billing"), eq(ProtocolEnum.HTTP.name()), eq("web"),
+                eq(TemplateScopeEnum.USER.name()), pageable.capture());
         assertThat(result.getTotal()).isEqualTo(1);
         assertThat(result.getItems().get(0).getId()).isEqualTo(mine.getId());
         assertThat(result.getItems().get(0).getName()).isEqualTo(mine.getName());
@@ -126,18 +126,39 @@ class TemplateServiceTest {
     void pageUsesSystemOnlyVisibilityForAdmin() {
         authenticate(1L, true);
         TemplateEntity sys = template(1L, "a", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM);
-        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
-                eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
+        when(templateRepository.findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM.name())),
+                eq(TemplateScopeEnum.USER.name()), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
         PageResp<PageTemplateItem> result = service().page(0, 0, null, null, null, null);
 
         assertThat(result.getItems().size()).isEqualTo(1);
         ArgumentCaptor<Pageable> normalized = ArgumentCaptor.forClass(Pageable.class);
-        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM)),
-                eq(TemplateScopeEnum.USER), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
+        verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM.name())),
+                eq(TemplateScopeEnum.USER.name()), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
         assertThat(normalized.getValue().getPageNumber()).isEqualTo(0);
         assertThat(normalized.getValue().getPageSize()).isEqualTo(20);
+    }
+
+    @Test
+    void rejectsReadingAnotherUsersTemplate() {
+        authenticate(2L, false);
+        TemplateEntity other = template(7L, "private", ProtocolEnum.HTTP, null, TemplateScopeEnum.USER);
+        other.setUserId(1L);
+        when(templateRepository.findById(7L)).thenReturn(Optional.of(other));
+
+        assertThatThrownBy(() -> service().detail(7L))
+                .isInstanceOf(ServiceException.class)
+                .extracting(ex -> ((ServiceException) ex).getErrorCode())
+                .isEqualTo(TemplateErrorCodeEnum.TEMPLATE_FORBIDDEN);
+        assertThatThrownBy(() -> service().exportTemplate(7L))
+                .isInstanceOf(ServiceException.class)
+                .extracting(ex -> ((ServiceException) ex).getErrorCode())
+                .isEqualTo(TemplateErrorCodeEnum.TEMPLATE_FORBIDDEN);
+        assertThatThrownBy(() -> service().instantiate(7L, 5L, "server", null))
+                .isInstanceOf(ServiceException.class)
+                .extracting(ex -> ((ServiceException) ex).getErrorCode())
+                .isEqualTo(TemplateErrorCodeEnum.TEMPLATE_FORBIDDEN);
     }
 
     @Test
@@ -271,7 +292,7 @@ class TemplateServiceTest {
         sc.setName("s");
         ep.setScenes(Collections.singletonList(sc));
         dto.setEndpoints(Collections.singletonList(ep));
-        when(templateRepository.findByNameAndScope("imp", TemplateScopeEnum.USER)).thenReturn(Optional.empty());
+        when(templateRepository.findByNameAndScopeAndUserId("imp", TemplateScopeEnum.USER, 2L)).thenReturn(Optional.empty());
         when(templateRepository.save(any())).thenAnswer(inv -> {
             TemplateEntity t = inv.getArgument(0); t.setId(8L); return t;
         });
@@ -295,7 +316,7 @@ class TemplateServiceTest {
         dto.setName("imp"); dto.setProtocol("COAP");
         dto.setEndpoints(Collections.emptyList());
         TemplateEntity existed = template(8L, "imp", ProtocolEnum.HTTP, null, TemplateScopeEnum.USER);
-        when(templateRepository.findByNameAndScope("imp", TemplateScopeEnum.USER)).thenReturn(Optional.of(existed));
+        when(templateRepository.findByNameAndScopeAndUserId("imp", TemplateScopeEnum.USER, 2L)).thenReturn(Optional.of(existed));
         when(templateEndpointRepository.findByTemplateIdOrderBySortOrderAscIdAsc(8L)).thenReturn(Collections.emptyList());
 
         Long id = service().importTemplate(dto).getTemplateId();

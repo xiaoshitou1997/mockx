@@ -13,6 +13,7 @@ import io.mockx.service.security.UserPrincipal;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,9 +55,12 @@ public class AuditLogService {
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         }
+        // native 查询：排序用 JpaSort.unsafe 原样列片段；枚举参数一律 String（native ordinal 绑定会撞 CHECK）
         Pageable pageable = PageUtils.of(page, size,
-                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
-        var result = auditLogRepository.findPage(workspaceId, action, resourceType,
+                JpaSort.unsafe(Sort.Direction.DESC, "a.\"created_at\"", "a.\"id\""));
+        var result = auditLogRepository.findPage(workspaceId,
+                action == null ? null : action.name(),
+                resourceType == null ? null : resourceType.name(),
                 StringUtils.trimToNull(keyword), pageable);
         return PageResp.of(result, this::toResponse);
     }
