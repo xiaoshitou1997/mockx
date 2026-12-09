@@ -93,7 +93,7 @@ class TestIdorProtection:
                 ("PUT", f"/api/endpoints/{ep['id']}",
                  {"name": "hacked", "route": {"method": "GET", "path": "/hacked"}}),
                 ("DELETE", f"/api/endpoints/{ep['id']}", None),
-                ("GET", f"/api/endpoints/{ep['id']}/scenes", None),
+                ("GET", f"/api/endpoints/{ep['id']}/scenes/page?pageNumber=1&pageSize=5", None),
                 ("PUT", f"/api/scenes/{sc['id']}",
                  {"name": "hacked", "priority": 0, "condition": None,
                   "responsePayload": {"status_code": 200, "body": {"pwn": True}}}),

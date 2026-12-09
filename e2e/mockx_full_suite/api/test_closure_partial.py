@@ -45,26 +45,18 @@ class TestTemplateScopeFilter:
             assert len(sys_recs) >= 10, f"内置模板应 >=10, got {len(sys_recs)}"
             assert all(r["scope"] == "SYSTEM" for r in sys_recs)
 
-            # 建一个 USER 模板（from-server 真实链路）
-            sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
-                "name": f"{PREFIX}tpl-scope-{free_port}", "protocol": "HTTP",
-                "host": "0.0.0.0", "port": free_port, "tlsEnabled": False},
-                timeout=60))
-            try:
-                s.post(f"{API_BASE}/api/servers/{sv['id']}/endpoints", headers=h,
-                       json={"name": "e", "route": {"method": "GET", "path": "/e"}},
-                       timeout=60)
-                tpl_id = data_of(s.post(f"{API_BASE}/api/templates/from-server/{sv['id']}", headers=h,
-                                json={"name": f"{PREFIX}模板-范围-{free_port}",
-                                      "description": "scope 筛选验证"},
-                                timeout=60))["templateId"]  # 创建模板响应以 templateId 字段承载
-                assert tpl_id
+            # 建一个 USER 模板（导入链路：内置模板导出 → import 落为当前用户个人模板；
+            # from-server 受 template:list:create 孤儿权限管控，普通账号不可达）
+            exp = s.get(f"{API_BASE}/api/templates/{sys_recs[0]['id']}/export", headers=h, timeout=60).json()
+            tpl_id = data_of(s.post(f"{API_BASE}/api/templates/import", headers=h,
+                            json={"template": exp}, timeout=60))["templateId"]
+            assert tpl_id
 
                 user_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
                                   params={"scope": "USER", "pageSize": 100}, timeout=60))
                 assert all(r["scope"] == "USER" for r in user_list["items"])
                 assert any(r["id"] == tpl_id for r in user_list["items"]), \
-                    "from-server 创建的 USER 模板应被 scope=USER 筛出"
+                    "导入的 USER 模板应被 scope=USER 筛出"
 
                 # SYSTEM 筛选下不应出现该 USER 模板（互斥）
                 assert not any(r["id"] == tpl_id for r in sys_recs)
@@ -73,9 +65,7 @@ class TestTemplateScopeFilter:
                 bad = s.get(f"{API_BASE}/api/templates", headers=h,
                             params={"scope": "NOT_A_SCOPE"}, timeout=60)
                 assert bad.status_code == 400, f"非法 scope 应 400, got {bad.status_code}"
-            finally:
-                s.post(f"{API_BASE}/api/servers/{sv['id']}/stop", headers=h, timeout=60)
-                s.delete(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=60)
+                pass
         finally:
             if tpl_id:
                 s.delete(f"{API_BASE}/api/templates/{tpl_id}", headers=h, timeout=60)

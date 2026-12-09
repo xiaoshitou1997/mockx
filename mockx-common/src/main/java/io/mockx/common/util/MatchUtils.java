@@ -169,17 +169,22 @@ public class MatchUtils {
             case "equalToIgnoringCase":
                 return actStr != null && actStr.equalsIgnoreCase(expStr);
             case "matches":
-                return matchesPattern(expStr, actStr);
+                return Boolean.TRUE.equals(regexMatches(expStr, actStr));
             case "contains":
                 return actStr != null && actStr.contains(expStr);
             case "doesNotContain":
                 return actStr == null || !actStr.contains(expStr);
             case "doesNotMatch":
-                return actStr == null || !matchesPattern(expStr, actStr);
+                if (actStr == null) {
+                    return true;
+                }
+                Boolean m = regexMatches(expStr, actStr);
+                // 正则不可求值（配置错误）时条件不成立，不能当成取反放行
+                return m != null && !m;
             case "greaterThan":
-                return compareNum(actual, expected) > 0;
+                return compareNum(actual, expected, true);
             case "lessThan":
-                return compareNum(actual, expected) < 0;
+                return compareNum(actual, expected, false);
             case "before":
             case "after":
                 return compareDate(actual, expected, "after".equals(op));
@@ -188,27 +193,31 @@ public class MatchUtils {
         }
     }
 
-    private static boolean matchesPattern(String pattern, String value) {
+    /** 正则求值三态：TRUE/FALSE = 匹配结果；null = 正则不合法（配置错误，调用方按条件不成立处理）。 */
+    private static Boolean regexMatches(String pattern, String value) {
         if (value == null) {
-            return false;
+            return null;
         }
         try {
             return Pattern.compile(pattern).matcher(value).matches();
         } catch (Exception e) {
-            log.warn("Scene condition regex is invalid: pattern={}, cause={}", pattern, e.getClass().getSimpleName());
-            throw new IllegalStateException("Scene condition regex is invalid: " + pattern, e);
+            // 匹配期正则不合法 = 该场景不匹配（落空继续），不中断匹配链、不炸 wire 请求；告警暴露配置问题
+            log.warn("Scene condition regex is invalid, treated as non-match: pattern={}, cause={}", pattern, e.getClass().getSimpleName());
+            return null;
         }
     }
 
-    private static int compareNum(Object actual, Object expected) {
+    private static boolean compareNum(Object actual, Object expected, boolean greater) {
         if (actual == null || expected == null) {
-            throw new IllegalStateException("Scene condition numeric comparison has a missing value");
+            return false;
         }
         try {
-            return new BigDecimal(String.valueOf(actual)).compareTo(new BigDecimal(String.valueOf(expected)));
+            int c = new BigDecimal(String.valueOf(actual)).compareTo(new BigDecimal(String.valueOf(expected)));
+            return greater ? c > 0 : c < 0;
         } catch (Exception e) {
-            log.warn("Scene condition numeric comparison failed: actual={}, expected={}", actual, expected);
-            throw new IllegalStateException("Scene condition numeric comparison failed", e);
+            // 类型不符（如 greaterThan 撞字符串）= 条件不成立，落空继续匹配（不抛异常炸 wire 请求）
+            log.debug("Scene condition numeric comparison not applicable: actual={}, expected={}", actual, expected);
+            return false;
         }
     }
 
@@ -219,8 +228,8 @@ public class MatchUtils {
         ZonedDateTime a = parseDate(String.valueOf(actual));
         ZonedDateTime e = parseDate(String.valueOf(expected));
         if (a == null || e == null) {
-            log.warn("Scene condition date comparison failed: actual={}, expected={}", actual, expected);
-            throw new IllegalStateException("Scene condition date comparison failed");
+            log.debug("Scene condition date comparison not applicable: actual={}, expected={}", actual, expected);
+            return false;
         }
         return strictAfter ? a.isAfter(e) : a.isBefore(e);
     }

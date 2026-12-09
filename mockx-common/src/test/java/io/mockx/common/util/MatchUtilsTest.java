@@ -110,10 +110,9 @@ class MatchUtilsTest {
     }
 
     @Test
-    void matchesOperatorRejectsInvalidRegex() {
-        assertThatThrownBy(() -> MatchUtils.matches(mapOf("matches", "["), "abc"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Scene condition regex is invalid");
+    void matchesOperatorTreatsInvalidRegexAsNonMatch() {
+        // 2026-12-10 语义修正：匹配期正则不合法按不匹配落空继续，不抛异常炸 wire 请求
+        assertThat(MatchUtils.matches(mapOf("matches", "["), "abc")).isFalse();
     }
 
     @Test
@@ -135,10 +134,9 @@ class MatchUtilsTest {
     }
 
     @Test
-    void doesNotMatchOperatorRejectsInvalidRegex() {
-        assertThatThrownBy(() -> MatchUtils.matches(mapOf("doesNotMatch", "["), "abc"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Scene condition regex is invalid");
+    void doesNotMatchOperatorTreatsInvalidRegexAsNonMatch() {
+        // doesNotMatch 语义：正则不合法时「不匹配判定不成立」返回 false（不能把非法正则当成全取反放行）
+        assertThat(MatchUtils.matches(mapOf("doesNotMatch", "["), "abc")).isFalse();
     }
 
     @Test
@@ -168,17 +166,14 @@ class MatchUtilsTest {
     }
 
     @Test
-    void beforeOperatorRejectsUnparsableExpectedDate() {
-        assertThatThrownBy(() -> MatchUtils.matches(mapOf("before", "bad-date"), "2026-01-01T00:00:00Z"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Scene condition date comparison failed");
+    void beforeOperatorTreatsUnparsableExpectedDateAsNonMatch() {
+        // 2026-12-10 语义修正：日期解析失败按不匹配落空继续，不抛异常炸 wire 请求
+        assertThat(MatchUtils.matches(mapOf("before", "bad-date"), "2026-01-01T00:00:00Z")).isFalse();
     }
 
     @Test
-    void beforeOperatorRejectsUnparsableActualDate() {
-        assertThatThrownBy(() -> MatchUtils.matches(mapOf("before", "2026-01-01T00:00:00Z"), "not-a-date"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Scene condition date comparison failed");
+    void beforeOperatorTreatsUnparsableActualDateAsNonMatch() {
+        assertThat(MatchUtils.matches(mapOf("before", "2026-01-01T00:00:00Z"), "not-a-date")).isFalse();
     }
 
     @Test

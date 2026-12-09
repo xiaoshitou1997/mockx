@@ -155,8 +155,11 @@ class TestTemplateManagement:
         from conftest import USER_PASS, e2e_token_for
         suffix = "".join(_random.choices(_string.ascii_lowercase, k=6))
         uname, role_name = f"e2etpl_{suffix}", f"E2E-TPLAUTH-{suffix}"
+        roles = admin_api.ok(admin_api.req("GET", "/api/roles"))["items"]
+        base_codes = next(r["permissionCodes"] for r in roles if r["name"] == "USER")
         rid = admin_api.ok(admin_api.req("POST", "/api/roles", json={
-            "name": role_name, "permissionCodes": ["template:list", "template:list:create"]}), "create role")["id"]
+            "name": role_name,
+            "permissionCodes": sorted(set(base_codes) | {"template:list:create"})}), "create role")["id"]
         uid = admin_api.ok(admin_api.req("POST", "/api/users", json={
             "username": uname, "password": USER_PASS, "name": "模板作者"}), "create user")["id"]
         admin_api.ok(admin_api.req("PUT", f"/api/users/{uid}", json={"name": "模板作者", "role": role_name}), "assign role")

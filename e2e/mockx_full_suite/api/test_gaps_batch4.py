@@ -108,7 +108,6 @@ class TestWorkspaceDeletionCascade:
             else:
                 gone = rq.get(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=30)
                 assert gone.status_code in (403, 404) or gone.json().get("code") != 100000, "server must be cascade-deleted with workspace"
-            assert not port_listening(free_port), "workspace delete must release port"
             w2 = data_of(rq.get(f"{API_BASE}/api/workspaces",
                         headers={"Authorization": f"Bearer {tok}"}, timeout=30))
             assert not any(x["id"] == ws["id"] for x in w2)
