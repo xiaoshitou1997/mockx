@@ -5,27 +5,26 @@
 - 选「系统」：可见卡片全部 SYSTEM、个人模板不出现
 - 选「个人」：from-server 创建的个人模板出现
 """
+import time
+
 import pytest
 
-from conftest import WIRE_HOST, WEB, alloc_port
+from conftest import WEB, alloc_port
 
 PREFIX = "E2E-TPLUI-"
 
 
 @pytest.fixture(scope="module")
-def user_template(e2e_api, used_ports):
-    """建一个真实 USER 模板（from-server 链路），模块内复用。"""
-    port = alloc_port(used_ports)
-    sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
-        "name": f"{PREFIX}src-{port}", "protocol": "HTTP",
-        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
-    e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints",
-                           json={"name": "e", "route": {"method": "GET", "path": "/e"}}))
-    tpl = e2e_api.ok(e2e_api.req("POST", f"/api/templates/from-server/{sv['id']}",
-                                 json={"name": f"{PREFIX}个人模板-{port}", "description": "范围筛选 UI 验证"}))
+def user_template(e2e_api):
+    """建一个真实 USER 模板（导入链路），模块内复用。
+    from-server 受 template:list:create 孤儿权限管控（普通账号不可达），改走导入。"""
+    lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "pageSize": 5}))
+    exp = e2e_api.req("GET", f"/api/templates/{lst['items'][0]['id']}/export").json()
+    exp["name"] = f"{PREFIX}个人模板-{int(time.time())}"
+    tpl = e2e_api.ok(e2e_api.req("POST", "/api/templates/import",
+                                 json={"template": exp}))
     yield tpl
     e2e_api.req("DELETE", f"/api/templates/{tpl}")
-    e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
 
 class TestTemplatesScopeFilter:
