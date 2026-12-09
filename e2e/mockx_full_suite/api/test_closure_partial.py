@@ -52,20 +52,18 @@ class TestTemplateScopeFilter:
                             json={"template": exp}, timeout=60))["templateId"]
             assert tpl_id
 
-                user_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
-                                  params={"scope": "USER", "pageSize": 100}, timeout=60))
-                assert all(r["scope"] == "USER" for r in user_list["items"])
-                assert any(r["id"] == tpl_id for r in user_list["items"]), \
-                    "导入的 USER 模板应被 scope=USER 筛出"
+            user_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
+                              params={"scope": "USER", "pageSize": 100}, timeout=60))
+            assert all(r["scope"] == "USER" for r in user_list["items"])
+            assert any(r["id"] == tpl_id for r in user_list["items"]), "导入的 USER 模板应被 scope=USER 筛出"
 
-                # SYSTEM 筛选下不应出现该 USER 模板（互斥）
-                assert not any(r["id"] == tpl_id for r in sys_recs)
+            # SYSTEM 筛选下不应出现该 USER 模板（互斥）
+            assert not any(r["id"] == tpl_id for r in sys_recs)
 
-                # 非法 scope → 400
-                bad = s.get(f"{API_BASE}/api/templates", headers=h,
-                            params={"scope": "NOT_A_SCOPE"}, timeout=60)
-                assert bad.status_code == 400, f"非法 scope 应 400, got {bad.status_code}"
-                pass
+            # 非法 scope → 400
+            bad = s.get(f"{API_BASE}/api/templates", headers=h,
+                        params={"scope": "NOT_A_SCOPE"}, timeout=60)
+            assert bad.status_code == 400, f"非法 scope 应 400, got {bad.status_code}"
         finally:
             if tpl_id:
                 s.delete(f"{API_BASE}/api/templates/{tpl_id}", headers=h, timeout=60)
