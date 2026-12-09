@@ -30,7 +30,7 @@ const varAlpha = (color: string, a: number) => {
   return `rgba(${r},${g},${b},${a})`;
 };
 
-/** minimal theme-config.ts palette（免费版原色） */
+/** minimal theme-config.ts palette（minimals.cc 付费版 v7.7 实测值，明暗共用同一灰阶） */
 const lightGrey = {
   50: "#FCFDFD",
   100: "#F9FAFB",
@@ -44,21 +44,8 @@ const lightGrey = {
   900: "#141A21",
 };
 
-const darkGrey = {
-  50: "#171A20",
-  100: "#1A1E25",
-  200: "#1F242D",
-  300: "#2B323E",
-  400: "#3B4453",
-  500: "#5C697A",
-  600: "#8895A7",
-  700: "#B0BAC8",
-  800: "#D6DCE5",
-  900: "#EEF1F5",
-};
-
-/** minimal 主色（minimals.cc 实测 #00A76F 绿）。深色模式反转明度以保持对比。 */
-const primaryLight = { lighter: "#C8FACD", light: "#5BE49B", main: "#00A76F", dark: "#007B55", darker: "#005249" };
+/** minimal 主色（minimals.cc 付费版 v7.7 实测值；明暗两态共用同一主色，暗色对比由组件层用 light/darker 变体承载） */
+const primaryLight = { lighter: "#C8FAD6", light: "#5BE49B", main: "#00A76F", dark: "#007867", darker: "#004B50" };
 const secondaryLight = { lighter: "#EFD6FF", light: "#C684FF", main: "#8E33FF", dark: "#5119B7", darker: "#27097A" };
 const infoColor = { lighter: "#CAFDF5", light: "#61F3F3", main: "#00B8D9", dark: "#006C9C", darker: "#003768" };
 const successColor = { lighter: "#D3FCD2", light: "#77ED8B", main: "#22C55E", dark: "#118D57", darker: "#065E49" };
@@ -91,29 +78,34 @@ function createShadows(channelHex: string, dark: boolean): Shadows {
   return list as unknown as Shadows;
 }
 
-/** minimal typography.ts：双字体 + 响应式 h1-h3 + fontWeightSemiBold */
+/** minimal typography.ts：双字体 + h1-h3 用 Barlow（minimals 付费版实测 800/800/700） */
 const FONT_PRIMARY = '"Public Sans Variable", "Public Sans", "DM Sans Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const FONT_SECONDARY = '"Public Sans Variable", "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const FONT_DISPLAY = '"Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 const pxToRem = (px: number, base = 16) => `${px / base}rem`;
 
 const makeTheme = (mode: PaletteMode) => {
   const dark = mode === "dark";
-  const g = dark ? darkGrey : lightGrey;
-  const p = dark ? { lighter: "#072E22", light: "#007B55", main: "#5BE49B", dark: "#5BE49B", darker: "#C8FACD" } : primaryLight;
-  const s = dark ? { lighter: "#27097A", light: "#5119B7", main: "#C684FF", dark: "#C684FF", darker: "#EFD6FF" } : secondaryLight;
+  const g = lightGrey;
+  const p = primaryLight;
+  const s = secondaryLight;
 
   return createTheme({
     palette: {
       mode,
-      primary: { ...p, contrastText: dark ? "#005249" : "#FFFFFF" },
-      secondary: { ...s, contrastText: dark ? "#27097A" : "#FFFFFF" },
-      info: { main: dark ? "#61F3F3" : infoColor.main, dark: infoColor.dark, light: infoColor.lighter, contrastText: "#FFFFFF" },
-      success: { main: dark ? "#77ED8B" : successColor.main, dark: successColor.dark, light: successColor.lighter, contrastText: "#ffffff" },
-      warning: { main: dark ? "#FFD666" : warningColor.main, dark: warningColor.dark, light: warningColor.lighter, contrastText: dark ? darkGrey[800] : "#1C252E" },
-      error: { main: dark ? "#FFAC82" : errorColor.main, dark: errorColor.dark, light: errorColor.lighter, contrastText: "#FFFFFF" },
-      background: { default: dark ? darkGrey[100] : lightGrey[100], paper: dark ? darkGrey[50] : "#FFFFFF" },
-      text: { primary: dark ? darkGrey[900] : lightGrey[800], secondary: dark ? darkGrey[600] : lightGrey[600], disabled: dark ? darkGrey[500] : lightGrey[500] },
+      primary: { ...p, contrastText: "#FFFFFF" },
+      secondary: { ...s, contrastText: "#FFFFFF" },
+      info: { ...infoColor, contrastText: "#FFFFFF" },
+      success: { ...successColor, contrastText: "#ffffff" },
+      warning: { ...warningColor, contrastText: "#1C252E" },
+      error: { ...errorColor, contrastText: "#FFFFFF" },
+      background: { default: dark ? lightGrey[900] : "#FFFFFF", paper: dark ? lightGrey[800] : "#FFFFFF" },
+      text: {
+        primary: dark ? "#FFFFFF" : lightGrey[800],
+        secondary: dark ? lightGrey[500] : lightGrey[600],
+        disabled: dark ? lightGrey[600] : lightGrey[500],
+      },
       divider: varAlpha(g[500], 0.2),
       action: {
         hover: varAlpha(g[500], 0.08),
@@ -132,18 +124,9 @@ const makeTheme = (mode: PaletteMode) => {
       fontWeightRegular: "400",
       fontWeightMedium: "500",
       fontWeightBold: "700",
-      h1: { fontFamily: FONT_SECONDARY, fontWeight: 800, lineHeight: 80 / 64, fontSize: pxToRem(40),
-        "@media (min-width: 600px)": { fontSize: pxToRem(52) },
-        "@media (min-width: 900px)": { fontSize: pxToRem(58) },
-        "@media (min-width: 1200px)": { fontSize: pxToRem(64) } },
-      h2: { fontFamily: FONT_SECONDARY, fontWeight: 800, lineHeight: 64 / 48, fontSize: pxToRem(32),
-        "@media (min-width: 600px)": { fontSize: pxToRem(40) },
-        "@media (min-width: 900px)": { fontSize: pxToRem(44) },
-        "@media (min-width: 1200px)": { fontSize: pxToRem(48) } },
-      h3: { fontFamily: FONT_SECONDARY, fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(24),
-        "@media (min-width: 600px)": { fontSize: pxToRem(26) },
-        "@media (min-width: 900px)": { fontSize: pxToRem(30) },
-        "@media (min-width: 1200px)": { fontSize: pxToRem(32) } },
+      h1: { fontFamily: FONT_DISPLAY, fontWeight: 800, lineHeight: 1.25, fontSize: pxToRem(40) },
+      h2: { fontFamily: FONT_DISPLAY, fontWeight: 800, lineHeight: 1.3333, fontSize: pxToRem(32) },
+      h3: { fontFamily: FONT_DISPLAY, fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(24) },
       h4: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(20),
         "@media (min-width: 900px)": { fontSize: pxToRem(24) } },
       h5: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(19) },
@@ -157,18 +140,21 @@ const makeTheme = (mode: PaletteMode) => {
       button: { fontWeight: 700, lineHeight: 24 / 14, fontSize: "0.875rem", textTransform: "unset" },
     },
     components: {
-      /** minimal components.tsx 覆写集合 */
-      // 工作表单紧凑档（40px，与工具栏/按钮协调）；登录/注册页显式 size="medium" 保留 56px 大字段档
-      MuiTextField: { defaultProps: { size: "small" } },
+      /** minimal components.tsx 覆写集合（minimals 付费版实测：字段全线 56px 中档，密集编辑器行内仍显式 size="small"） */
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { minHeight: 40, borderRadius: 8, transition: "background-color 150ms ease, color 150ms ease" },
-          contained: { boxShadow: "none", "&:hover": { boxShadow: "none" }, padding: "8px 16px" },
+          root: { minHeight: 36, borderRadius: 8, transition: "background-color 150ms ease, color 150ms ease" },
+          contained: { padding: "6px 12px" },
+          containedPrimary: {
+            boxShadow: `0 8px 16px ${varAlpha("#00A76F", 0.24)}`,
+            "&:hover": { boxShadow: `0 8px 16px ${varAlpha("#00A76F", 0.24)}` },
+          },
           containedInherit: {
             color: "#FFFFFF",
             backgroundColor: lightGrey[800],
-            "&:hover": { color: "#FFFFFF", backgroundColor: lightGrey[900] },
+            boxShadow: "none",
+            "&:hover": { color: "#FFFFFF", backgroundColor: lightGrey[700], boxShadow: "none" },
           },
           sizeLarge: { minHeight: 48 },
           sizeSmall: { minHeight: 34, padding: "4px 10px" },
@@ -204,7 +190,15 @@ const makeTheme = (mode: PaletteMode) => {
         },
       },
       MuiPopover: {
-        styleOverrides: { paper: { borderRadius: 1.5 } },
+        styleOverrides: {
+          paper: {
+            borderRadius: 1.25,
+            backgroundImage: "none",
+            backgroundColor: dark ? varAlpha(lightGrey[800], 0.9) : varAlpha("#FFFFFF", 0.9),
+            backdropFilter: "blur(6px)",
+            boxShadow: `0 0 2px 0 ${varAlpha(g[500], 0.24)}, -20px 20px 40px -4px ${varAlpha(g[500], 0.24)}`,
+          },
+        },
       },
       MuiCheckbox: {
         defaultProps: {
@@ -259,54 +253,64 @@ const makeTheme = (mode: PaletteMode) => {
           },
         },
       },
-      MuiInputBase: { styleOverrides: { root: { minHeight: 40 } } },
-      MuiMenuItem: { styleOverrides: { root: { fontSize: "0.875rem", lineHeight: "22px" } } },
+      MuiInputBase: { styleOverrides: { root: { minHeight: 56 } } },
+      MuiMenuItem: { styleOverrides: { root: { fontSize: "0.875rem", lineHeight: "22px", borderRadius: 0.75, minHeight: 34, paddingLeft: 8 } } },
       MuiLink: { defaultProps: { underline: "hover" } },
       MuiTableCell: {
         styleOverrides: {
           head: {
             fontSize: "0.875rem",
-            color: dark ? darkGrey[600] : lightGrey[600],
+            color: dark ? lightGrey[500] : lightGrey[600],
             fontWeight: 600,
-            backgroundColor: dark ? darkGrey[200] : lightGrey[200],
+            backgroundColor: dark ? "#28323D" : lightGrey[200],
             height: 56,
           },
           body: { height: 69, fontSize: "0.875rem" },
-          root: { borderBottomColor: varAlpha(g[500], 0.12), padding: "16px" },
+          root: { borderBottomColor: varAlpha(g[500], 0.2), padding: "16px" },
         },
       },
       MuiTableRow: {
         styleOverrides: {
           root: {
             transition: "background-color 120ms ease",
-            "&.MuiTableRow-hover:hover": { backgroundColor: varAlpha(g[500], 0.04) },
+            "&.MuiTableRow-hover:hover": { backgroundColor: varAlpha(g[500], 0.08) },
           },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: { minHeight: 42, fontWeight: 500, "&.Mui-selected": { fontWeight: 600 } },
+        },
+      },
+      MuiListSubheader: {
+        styleOverrides: {
+          root: { fontSize: 11, fontWeight: 700, lineHeight: "16.5px", color: "text.secondary", backgroundColor: "transparent" },
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { borderRadius: 6, fontWeight: 600 },
-          sizeSmall: { height: 22, fontSize: "0.6875rem" },
-          /** minimal soft 风格：柔和底色 + 色系文字（替代 MUI 默认实心 pill） */
+          root: { borderRadius: 10, fontWeight: 600 },
+          sizeSmall: { height: 24, fontSize: "0.75rem" },
+          /** minimal soft 风格（付费版实测：底=main @16% 双态一致，暗色文字用 light 变体） */
           colorPrimary: {
-            backgroundColor: varAlpha(p.main, dark ? 0.16 : 0.08),
-            color: dark ? p.main : primaryLight.dark,
+            backgroundColor: varAlpha(primaryLight.main, 0.16),
+            color: dark ? primaryLight.light : primaryLight.dark,
           },
           colorSuccess: {
-            backgroundColor: varAlpha(dark ? "#77ED8B" : successColor.main, dark ? 0.16 : 0.08),
-            color: dark ? "#77ED8B" : successColor.dark,
+            backgroundColor: varAlpha(successColor.main, 0.16),
+            color: dark ? successColor.light : successColor.dark,
           },
           colorWarning: {
-            backgroundColor: varAlpha(dark ? "#FFD666" : warningColor.main, dark ? 0.16 : 0.08),
-            color: dark ? "#FFD666" : warningColor.dark,
+            backgroundColor: varAlpha(warningColor.main, 0.16),
+            color: dark ? warningColor.light : warningColor.dark,
           },
           colorError: {
-            backgroundColor: varAlpha(dark ? "#FFAC82" : errorColor.main, dark ? 0.16 : 0.08),
-            color: dark ? "#FFAC82" : errorColor.dark,
+            backgroundColor: varAlpha(errorColor.main, 0.16),
+            color: dark ? errorColor.light : errorColor.dark,
           },
           colorInfo: {
-            backgroundColor: varAlpha(dark ? "#61F3F3" : infoColor.main, dark ? 0.16 : 0.08),
-            color: dark ? "#61F3F3" : infoColor.dark,
+            backgroundColor: varAlpha(infoColor.main, 0.16),
+            color: dark ? infoColor.light : infoColor.dark,
           },
         },
       },
@@ -325,18 +329,45 @@ const makeTheme = (mode: PaletteMode) => {
       },
       MuiListItemIcon: { styleOverrides: { root: { minWidth: 36, color: "inherit" } } },
       MuiSelect: {
-        defaultProps: { size: "small" },
         styleOverrides: {
           outlined: { "& .MuiOutlinedInput-notchedOutline": { borderColor: varAlpha(g[500], 0.2) } },
         },
       },
       MuiAlert: {
         styleOverrides: {
-          standardInfo: { backgroundColor: varAlpha(p.lighter, 0.6), color: dark ? darkGrey[900] : lightGrey[800] },
+          standardInfo: { backgroundColor: varAlpha(p.lighter, 0.6), color: dark ? "#FFFFFF" : lightGrey[800] },
           outlined: { borderColor: varAlpha(g[500], 0.2) },
         },
       },
       MuiFormControlLabel: { styleOverrides: { label: { fontSize: "0.875rem", lineHeight: "22px" } } },
+      /** 分页圆码（minimals 实测：选中 32px 全圆 ink 底、白字，未选中 hover 灰） */
+      MuiPaginationItem: {
+        styleOverrides: {
+          root: {
+            borderRadius: "50%",
+            minWidth: 32,
+            height: 32,
+            margin: "0 2px",
+            fontWeight: 500,
+            fontSize: "0.8125rem",
+            "&:hover": { backgroundColor: varAlpha(g[500], 0.08) },
+          },
+          sizeSmall: { minWidth: 28, height: 28 },
+          selected: {
+            backgroundColor: dark ? "#FFFFFF" : lightGrey[800],
+            color: dark ? lightGrey[900] : "#FFFFFF",
+            "&:hover": { backgroundColor: dark ? "#FFFFFF" : lightGrey[800] },
+          },
+        },
+      },
+      MuiTablePagination: {
+        styleOverrides: {
+          toolbar: { minHeight: 52, paddingLeft: 8, paddingRight: 4 },
+          selectLabel: { fontSize: "0.8125rem", color: "text.secondary" },
+          displayedRows: { fontSize: "0.8125rem", color: "text.secondary" },
+          select: { fontSize: "0.8125rem", "&:focus": { backgroundColor: "transparent" } },
+        },
+      },
       MuiBackdrop: {
         styleOverrides: {
           root: { backgroundColor: varAlpha("#141A21", dark ? 0.8 : 0.64) },
@@ -374,5 +405,5 @@ export function useColorMode() {
   return value;
 }
 
-export { varAlpha, FONT_PRIMARY, FONT_SECONDARY };
+export { varAlpha, FONT_PRIMARY, FONT_SECONDARY, FONT_DISPLAY };
 export type { Theme };

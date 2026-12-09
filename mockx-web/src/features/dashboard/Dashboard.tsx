@@ -11,7 +11,7 @@ import Chart from "react-apexcharts";
 import { useNavigate } from "react-router-dom";
 import { DashboardResponse, dashboardApi, RequestLogStatus } from "../../api";
 import { useAuth } from "../../auth";
-import { useColorMode, varAlpha } from "../../theme";
+import { useColorMode } from "../../theme";
 import { useI18n } from "../../i18n";
 import { LoadError, Metric, notify } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
@@ -67,18 +67,17 @@ export function Dashboard() {
   const rangeLabel = rangeHours === 24 ? t("Last 24 hours") : rangeHours === 168 ? t("Last 7 days") : t("Last 30 days");
 
   return (
-    <Box className="dashboard-overview">
+    <Box className="dashboard-overview" sx={{ "&&": { mt: 0 } }}>
       <Box
         className="dashboard-hero"
         sx={(theme) => ({
           mb: 4, p: { xs: 3, md: 5 }, borderRadius: 4, position: "relative", overflow: "hidden",
+          minHeight: { md: 288 }, display: "flex", alignItems: "center",
           color: "common.white",
-          // 品牌渐变取自主题主色的深暗档（minimal 绿基线），不绕开设计令牌（规范条款9）
-          backgroundImage: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 55%, ${theme.palette.primary.light} 100%)`,
-          border: `1px solid ${varAlpha(theme.palette.primary.main, 0.24)}`,
+          bgcolor: theme.palette.mode === "light" ? theme.palette.text.primary : theme.palette.background.paper,
         })}
       >
-        <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={3}>
+        <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={3} sx={{ width: 1 }}>
           <Box sx={{ position: "relative", zIndex: 1 }}>
             <Typography variant="h4" gutterBottom sx={{ color: "common.white" }}>{t("Hi, Welcome back")} 👋</Typography>
             <Typography variant="h6" sx={{ color: "common.white", mb: 1 }}>

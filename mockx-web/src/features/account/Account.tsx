@@ -82,6 +82,7 @@ export function Users() {
       action={
         <Button
           variant="contained"
+          color="inherit"
           startIcon={<Add />}
           onClick={() => setForm({ username: "", name: "", password: "", role: "USER" })}
         >
@@ -89,22 +90,24 @@ export function Users() {
         </Button>
       }
     >
-      <Box className="server-toolbar">
-        <TextField
-          size="small"
-          placeholder={t("Search users")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          sx={{ flex: "1 1 220px", maxWidth: 320, bgcolor: "background.paper" }}
-          slotProps={{
-            input: { startAdornment: (
-              <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment>
-            ) },
-            htmlInput: { "aria-label": t("Search users") },
-          }}
-        />
-      </Box>
       <Paper variant="outlined" className="list-card">
+        <Box className="list-card-toolbar">
+          <Box className="server-toolbar">
+            <TextField
+              size="small"
+              placeholder={t("Search users")}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              sx={{ flex: "1 1 220px", maxWidth: 260, bgcolor: "background.paper" }}
+              slotProps={{
+                input: { startAdornment: (
+                  <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment>
+                ) },
+                htmlInput: { "aria-label": t("Search users") },
+              }}
+            />
+          </Box>
+        </Box>
       <TableContainer className="embedded-table-wrap">
         <Table size="small">
           <TableHead>

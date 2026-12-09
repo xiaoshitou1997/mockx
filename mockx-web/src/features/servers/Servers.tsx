@@ -297,7 +297,7 @@ export function Servers() {
     {can("server:list:import") && canWrite && <Button component="label" variant="outlined" startIcon={<UploadFile />}>
       {t("Import")}<input hidden type="file" accept="application/json,.json" onChange={importServer} />
     </Button>}
-    {can("server:list:create") && canWrite && <Button variant="contained" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
+    {can("server:list:create") && canWrite && <Button variant="contained" color="inherit" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
   </Stack>}>
     {view !== "table" && toolbar}
 
@@ -309,7 +309,7 @@ export function Servers() {
       : !rows?.length ? <Paper variant="outlined" className="server-empty">
       <Typography variant="h6">{query.keyword || query.protocol || query.status || query.environment || query.tag ? t("No servers match these filters.") : t("Create your first mock server")}</Typography>
       <Typography color="text.secondary">{query.keyword || query.protocol || query.status || query.environment || query.tag ? t("Try clearing search or filters.") : t("Choose a protocol, define endpoints, and start sending traffic.")}</Typography>
-      {!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && can("server:list:create") && canWrite && <Button variant="contained" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
+      {!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && can("server:list:create") && canWrite && <Button variant="contained" color="inherit" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
     </Paper> : view === "cards" ? <Box className="server-grid" ref={gridRef}>
       {(rows || []).map((server) => <Paper variant="outlined" className="server-card" key={server.id}>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>

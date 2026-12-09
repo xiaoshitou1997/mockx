@@ -104,10 +104,10 @@ http.interceptors.response.use(
     // 网络错误（无响应）≠ 未登录：打标供上层保留会话，并给出明确的"服务不可用"提示
     const networkError = !error.response
     const message = error.response?.data?.message
-      || (networkError
-        ? translate('Cannot reach the server. It may be temporarily unavailable — please retry.')
-        : error.code === 'ECONNABORTED'
-          ? translate('Request timed out. The operation may still be processing — confirm the result later.')
+      || (error.code === 'ECONNABORTED'
+        ? translate('Request timed out. The operation may still be processing — confirm the result later.')
+        : networkError
+          ? translate('Cannot reach the server. It may be temporarily unavailable — please retry.')
           : error.message)
       || translate('Request failed')
     const wrapped = new Error(message) as WrappedError

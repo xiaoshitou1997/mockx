@@ -43,7 +43,9 @@ function Shell({ children }: { children: ReactNode }) {
   const nav = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  // 折叠状态持久化（minimals 付费版实测：刷新保持）
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("mockx_nav_collapsed") === "1");
+  useEffect(() => { localStorage.setItem("mockx_nav_collapsed", collapsed ? "1" : "0"); }, [collapsed]);
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
 
@@ -96,7 +98,7 @@ function Shell({ children }: { children: ReactNode }) {
                     color: "text.secondary", minHeight: 44,
                     ...(active && {
                       fontWeight: 600,
-                      color: "primary.main",
+                      color: mode === "dark" ? "primary.light" : "primary.main",
                       bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.08),
                       "&:hover": { bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.16) },
                     }),
@@ -153,7 +155,7 @@ function Shell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <Box className="app-shell">
+    <Box className="app-shell" sx={{ "&&": { bgcolor: (theme) => theme.palette.mode === "light" ? theme.palette.background.paper : theme.palette.background.default } }}>
       <GlobalStyles
         styles={{
           body: {
@@ -185,8 +187,8 @@ function Shell({ children }: { children: ReactNode }) {
           position: "fixed", flexDirection: "column",
           zIndex: (theme) => theme.zIndex.drawer + 1,
           width: "var(--layout-nav-vertical-width)",
-          borderRight: (theme) => `1px solid ${varAlpha(theme.palette.grey[500], 0.12)}`,
-          bgcolor: "background.paper",
+          borderRight: (theme) => `1px solid ${varAlpha(theme.palette.grey[500], 0.08)}`,
+          bgcolor: "background.default",
         }}
       >
         {navContent(undefined, collapsed)}
@@ -237,7 +239,7 @@ function Shell({ children }: { children: ReactNode }) {
           {t("Skip to main content")}
         </Box>
 
-        <Box component="main" id="main-content" className="main">
+        <Box component="main" id="main-content" className="main" sx={{ px: { xs: 2, lg: 5 }, pt: 1, pb: 8 }}>
           {/* 2026-09-20 裁决：admin 为纯管理角色——无工作区时不显示建工作区引导，直接进入全平台只读浏览 */}
         {!workspace && can("workspace:page:create") ? (
             <Stack alignItems="center" justifyContent="center" sx={{ minHeight: "70vh", p: 3 }}>

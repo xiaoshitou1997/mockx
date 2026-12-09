@@ -1,11 +1,9 @@
 import { Search as SearchIcon, ExpandMore } from "@mui/icons-material";
 import {
-  Avatar, Box, ButtonBase, Divider, IconButton, Input, InputAdornment, MenuItem, menuItemClasses,
-  MenuList, Paper, Popover, Stack, Typography,
+  Avatar, Box, ButtonBase, Dialog, Divider, IconButton, Input, InputAdornment, MenuItem, menuItemClasses,
+  MenuList, Popover, Typography,
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
-import ClickAwayListener from "@mui/material/ClickAwayListener";
-import Slide from "@mui/material/Slide";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
@@ -97,7 +95,7 @@ export function WorkspacesPopover({ onManage }: { onManage?: () => void }) {
   );
 }
 
-/* ---------------- Searchbar（minimal searchbar 原版形态：图标 → 整页下拉遮罩） ---------------- */
+/* ---------------- Searchbar（minimals ⌘K 搜索：头部胶囊触发 + 600px 模态对话框） ---------------- */
 
 export function Searchbar() {
   const { t } = useI18n();
@@ -106,63 +104,59 @@ export function Searchbar() {
   const [query, setQuery] = useState("");
   const { workspaces, can } = useAuth();
 
-  const handleOpen = () => setOpen((prev) => !prev);
   const handleClose = () => { setOpen(false); setQuery(""); };
 
-  // 快捷键与按钮上的 ⌘K 提示保持一致（macOS ⌘K / Windows/Linux Ctrl+K）
+  // 快捷键与按钮上的 ⌘K 提示保持一致（macOS ⌘K / Windows/Linux Ctrl+K）；Esc 由对话框原生处理
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen(true);
-      } else if (event.key === "Escape") {
-        setOpen(false);
-        setQuery("");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const hits = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const pages = [
-      { label: t("Dashboard"), to: "/dashboard", ok: true },
-      { label: t("Servers"), to: "/servers", ok: true },
-      { label: t("Request logs"), to: "/requests", ok: can("request_log:list") },
-      { label: t("Audit logs"), to: "/audit", ok: can("audit:list") },
-      { label: t("Conversations"), to: "/conversations", ok: can("conversation:list") },
-      { label: t("Templates"), to: "/templates", ok: true },
-    ].filter((item) => item.ok && item.label.toLowerCase().includes(q));
-    const ws = workspaces
-      .filter((item) => item.name.toLowerCase().includes(q))
-      .map((item) => ({ label: item.name, to: "/servers" }));
-    return [...ws, ...pages].slice(0, 6);
-  }, [query, t, workspaces]);
+  const pages = [
+    { label: t("Dashboard"), to: "/dashboard" },
+    { label: t("Servers"), to: "/servers" },
+    { label: t("Request logs"), to: "/requests", ok: can("request_log:list") },
+    { label: t("Audit logs"), to: "/audit", ok: can("audit:list") },
+    { label: t("Conversations"), to: "/conversations", ok: can("conversation:list") },
+    { label: t("Templates"), to: "/templates" },
+  ].filter((item) => item.ok !== false);
+
+  const q = query.trim().toLowerCase();
+  const pageHits = pages.filter((item) => !q || item.label.toLowerCase().includes(q));
+  const wsHits = workspaces.filter((item) => item.name.toLowerCase().includes(q));
+  const hasHits = pageHits.length + wsHits.length > 0;
+
+  const go = (to: string) => { nav(to); handleClose(); };
 
   return (
-    <ClickAwayListener onClickAway={handleClose}>
-      {/* position: relative 让搜索结果面板锚定在搜索入口下方，而不是头部左缘 */}
-      <Box sx={{ display: { xs: "none", sm: "block" }, position: "relative" }}>
-        {!open && (
-          <ButtonBase
-            onClick={handleOpen}
-            aria-label={t("Search…")}
-            title={t("Search…")}
-            sx={(theme) => ({
-              height: 40, px: 1.25, gap: 0.75, borderRadius: 1,
-              border: `1px solid ${varAlpha(theme.palette.grey[500], 0.24)}`,
-              color: "text.disabled",
-            })}
-          >
-            <SearchIcon sx={{ fontSize: 20 }} />
-            <Box component="kbd" sx={{ px: 0.5, py: 0.25, border: 1, borderColor: "divider", borderRadius: 0.5, fontSize: 12, fontFamily: "inherit", bgcolor: "background.paper" }}>⌘K</Box>
-          </ButtonBase>
-        )}
-        <Slide direction="down" in={open} mountOnEnter unmountOnExit>
+    <>
+      <ButtonBase
+        onClick={() => setOpen(true)}
+        aria-label={t("Search…")}
+        title={t("Search…")}
+        sx={(theme) => ({
+          height: 36, px: 1.25, gap: 1, borderRadius: 1,
+          bgcolor: "action.hover",
+          color: "text.disabled",
+          display: { xs: "none", sm: "flex" },
+        })}
+      >
+        <SearchIcon sx={{ fontSize: 20 }} />
+        <Box component="span" sx={{ typography: "body2", display: { xs: "none", md: "inline" } }}>{t("Search…")}</Box>
+        <Box component="kbd" sx={{ px: 0.5, py: 0.25, border: 1, borderColor: "divider", borderRadius: 0.5, fontSize: 12, fontFamily: "inherit" }}>⌘K</Box>
+      </ButtonBase>
+
+      <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm" disableRestoreFocus>
+        <Box sx={(theme) => ({ p: 1, pt: 1.5, bgcolor: varAlpha(theme.palette.grey[500], 0.04) })}>
           <Input
             autoFocus
+            fullWidth
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("Search…")}
@@ -172,22 +166,50 @@ export function Searchbar() {
                 <SearchIcon sx={{ color: "text.disabled", fontSize: 20 }} />
               </InputAdornment>
             }
-            sx={{ fontWeight: 700, width: 260 }}
+            endAdornment={
+              <InputAdornment position="end">
+                <Box component="kbd" sx={{ px: 0.5, py: 0.25, border: 1, borderColor: "divider", borderRadius: 0.5, fontSize: 12, fontFamily: "inherit" }}>ESC</Box>
+              </InputAdornment>
+            }
+            sx={{ fontWeight: 700, fontSize: 16 }}
           />
-        </Slide>
-        {open && hits.length > 0 && (
-          <Paper sx={{ position: "absolute", top: 48, left: 0, zIndex: 99, p: 0.5, minWidth: 260 }}>
-            <MenuList sx={{ [`& .${menuItemClasses.root}`]: { px: 1, gap: 2, borderRadius: 0.75, fontSize: 14 } }}>
-              {hits.map((hit) => (
-                <MenuItem key={hit.to + hit.label} onClick={() => { nav(hit.to); handleClose(); }}>
-                  <Box component="span" sx={{ flexGrow: 1 }}>{hit.label}</Box>
-                </MenuItem>
-              ))}
-            </MenuList>
-          </Paper>
+        </Box>
+        <Divider sx={{ borderStyle: "dashed" }} />
+        {hasHits ? (
+          <Box sx={{ p: 1, maxHeight: 420, overflowY: "auto" }}>
+            {pageHits.length > 0 && (
+              <>
+                <Typography variant="caption" sx={{ px: 1, color: "text.secondary", fontWeight: 700 }}>{t("Pages")}</Typography>
+                <MenuList sx={{ [`& .${menuItemClasses.root}`]: { px: 1, gap: 1.5, borderRadius: 0.75, fontSize: 14 } }}>
+                  {pageHits.map((hit) => (
+                    <MenuItem key={hit.to} onClick={() => go(hit.to)}>
+                      <Box component="span" sx={{ flexGrow: 1 }}>{hit.label}</Box>
+                      <Box component="span" sx={{ typography: "caption", color: "text.disabled" }}>{hit.to}</Box>
+                    </MenuItem>
+                  ))}
+                </MenuList>
+              </>
+            )}
+            {wsHits.length > 0 && (
+              <>
+                <Typography variant="caption" sx={{ px: 1, color: "text.secondary", fontWeight: 700 }}>{t("Workspaces")}</Typography>
+                <MenuList sx={{ [`& .${menuItemClasses.root}`]: { px: 1, gap: 1.5, borderRadius: 0.75, fontSize: 14 } }}>
+                  {wsHits.map((item) => (
+                    <MenuItem key={item.id} onClick={() => go("/servers")}>
+                      <Box component="span" sx={{ flexGrow: 1 }}>{item.name}</Box>
+                    </MenuItem>
+                  ))}
+                </MenuList>
+              </>
+            )}
+          </Box>
+        ) : (
+          <Box sx={{ p: 3, textAlign: "center" }}>
+            <Typography variant="body2" color="text.secondary">{t("No results found")}</Typography>
+          </Box>
         )}
-      </Box>
-    </ClickAwayListener>
+      </Dialog>
+    </>
   );
 }
 

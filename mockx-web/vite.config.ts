@@ -27,9 +27,15 @@ export default defineConfig({
     port: 9879,
     proxy: {
       '/api': {
-        target: 'http://localhost:9878',
-        changeOrigin: true
-      }
+        // 默认指向 WSL 完整栈（当前运行环境）；本地后端时设 MOCKX_API_ORIGIN 覆盖。
+        // changeOrigin 改写 Host；再剥掉跨源 Origin——后端 CsrfOriginGuardFilter 对无 Origin 请求放行
+        target: process.env.MOCKX_API_ORIGIN || 'http://10.7.30.48:9890',
+        changeOrigin: true,
+        headers: { origin: '' }
+      },
+      // SSO 登录入口与 OIDC 回调同属后端（Spring Security oauth2Login）
+      '/oauth2': { target: process.env.MOCKX_API_ORIGIN || 'http://10.7.30.48:9890', changeOrigin: true },
+      '/login/oauth2': { target: process.env.MOCKX_API_ORIGIN || 'http://10.7.30.48:9890', changeOrigin: true }
     }
   },
   test: {

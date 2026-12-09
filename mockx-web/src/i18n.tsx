@@ -67,6 +67,8 @@ const zhCN: Record<string, string> = {
   "To": "结束时间",
   "Search resources or errors": "搜索资源或错误",
   "Search…": "搜索…",
+  "Pages": "页面",
+  "No results found": "未找到结果",
   "Language": "语言",
   "Agent is running. Sending is disabled until it finishes.": "Agent 正在执行，完成后才能继续发送消息。",
   "Collapse": "折叠侧栏",

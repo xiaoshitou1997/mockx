@@ -43,15 +43,27 @@ export function AuthPage() {
   };
 
   return (
-    <Box className="auth-split">
+    <Box className="auth-split" sx={{ position: "relative", bgcolor: "background.paper" }}>
       {/* 左侧：动态品牌插画栏 */}
-      <Box className="auth-visual-pane" aria-hidden="true">
+      <Box
+        className="auth-visual-pane"
+        aria-hidden="true"
+        sx={{
+          "&&": { flex: "0 0 480px", bgcolor: "background.default", backgroundImage: "none" },
+          "& .auth-visual-aurora, & .auth-visual-grid": { display: "none" },
+          "& .auth-float-icon": { color: "primary.main", opacity: 0.12, animation: "none" },
+          "& .auth-visual-copy": { top: "18%", bottom: "auto", textAlign: "center", alignItems: "center" },
+          "& .auth-visual-copy .MuiTypography-root": { color: (theme) => `${theme.palette.text.primary} !important` },
+          "& .auth-feature-item": { justifyContent: "center" },
+          "& .auth-feature-item .MuiSvgIcon-root": { color: "primary.main" },
+        }}
+      >
         <Box className="auth-visual-aurora" />
         <Box className="auth-visual-grid" />
-        <Box className="auth-float-icon" sx={{ left: "14%", top: "10%", fontSize: 120, animationDuration: "7s" }}>
+        <Box className="auth-float-icon" sx={{ left: "14%", top: "44%", fontSize: 120, animationDuration: "7s" }}>
           <StorageOutlined sx={{ fontSize: "inherit" }} />
         </Box>
-        <Box className="auth-float-icon" sx={{ right: "12%", top: "30%", fontSize: 100, animationDuration: "9s", animationDelay: "1.2s" }}>
+        <Box className="auth-float-icon" sx={{ right: "12%", top: "55%", fontSize: 100, animationDuration: "9s", animationDelay: "1.2s" }}>
           <RouteOutlined sx={{ fontSize: "inherit" }} />
         </Box>
         <Box className="auth-float-icon" sx={{ left: "20%", bottom: "14%", fontSize: 88, animationDuration: "8s", animationDelay: "0.6s" }}>
@@ -83,12 +95,12 @@ export function AuthPage() {
       </Box>
 
       {/* 右侧：表单栏（交互热区） */}
-      <Box className="auth-form-pane auth-fade-up">
-        <Box component="header" sx={{ mb: 4 }}>
+      <Box className="auth-form-pane auth-fade-up" sx={{ "&&": { flex: 1, bgcolor: "background.paper" } }}>
+        <Box component="header" sx={{ mb: 4, position: { xs: "static", md: "absolute" }, top: 24, left: 24, zIndex: 1 }}>
           <Logo />
         </Box>
         <Box component="main" sx={{ display: "flex", flex: "1 1 auto", flexDirection: "column", justifyContent: "center" }}>
-          <Box component="form" onSubmit={submit} className="auth-content" sx={{ maxWidth: 440, width: 1, mx: "auto" }}>
+          <Box component="form" onSubmit={submit} className="auth-content" sx={{ "&&": { maxWidth: 420, width: 1, mx: "auto", p: 0, bgcolor: "transparent", boxShadow: "none" } }}>
             <Stack spacing={1} mb={4}>
               <Typography variant="h3">
                 {t("Hi, Welcome back")} 👋
