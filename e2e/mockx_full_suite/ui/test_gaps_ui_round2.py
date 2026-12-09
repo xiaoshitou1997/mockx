@@ -35,7 +35,7 @@ class TestWorkspaceSwitchAndRename:
             page.wait_for_timeout(1000)
             page.locator("[aria-label='工作区'], [aria-label='Workspace']").first.click()
             page.wait_for_timeout(600)
-            page.get_by_role("menuitem", name=ws_name]).first.click()
+            page.get_by_role("menuitem", name=ws_name).first.click()
             page.wait_for_timeout(1200)
             page.goto(f"{WEB}/servers", wait_until="networkidle")
             page.wait_for_timeout(1200)
@@ -60,7 +60,7 @@ class TestWorkspaceSwitchAndRename:
             page.wait_for_timeout(1000)
             page.locator("[aria-label='工作区'], [aria-label='Workspace']").first.click()
             page.wait_for_timeout(600)
-            page.get_by_role("menuitem", name=ws_name]).first.click()
+            page.get_by_role("menuitem", name=ws_name).first.click()
             page.wait_for_timeout(800)
             renamed = f"{PREFIX}rn2-{int(time.time())}"
             api.ok(api.req("PUT", f"/api/workspaces/{ws['id']}", json={"name": renamed}))
