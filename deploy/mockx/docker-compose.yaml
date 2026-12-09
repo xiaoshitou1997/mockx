@@ -1,6 +1,6 @@
 # MockX 生产单机栈（腾讯云 101.43.30.100）
 # 部署：cd mockx && docker compose up -d ；配置经同目录 .env 注入（600 权限，不入 Git）
-# 中间件（PostgreSQL/Redis/MinIO）只在栈内网络暴露，不发布宿主端口
+# 中间件（PostgreSQL/Redis/RustFS）只在栈内网络暴露，不发布宿主端口
 
 services:
   postgres:
@@ -46,18 +46,19 @@ services:
     logging: *logging
     restart: unless-stopped
 
-  minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: ["server", "/data", "--console-address", ":9001"]
+  rustfs:
+    # MinIO Docker Hub 发布 tag 已下架（2025 迁仓 quay.io，原 tag denied），改用 RustFS——
+    # 项目 S3 兼容端点（application.yml 既列 MinIO/RustFS），只换 endpoint 不换应用配置
+    image: rustfs/rustfs:1.0.7
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER}
+      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
     volumes:
-      - minio-data:/data
+      - rustfs-data:/data
     networks: [default]
-    # 控制台 9001 不发布；桶由后端启动时自动创建
+    # 控制台不启用；桶由后端启动时自动创建
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/health"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -83,7 +84,9 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
-      SPRING_CLOUD_AWS_S3_ENDPOINT: http://minio:9000
+      SPRING_CLOUD_AWS_S3_ENDPOINT: http://rustfs:9000
+      # RustFS 是桶寻址（virtual-host 会把 bucket 拼进主机名导致 mockx.rustfs 解析失败），必须 path-style
+      SPRING_CLOUD_AWS_S3_PATH_STYLE_ACCESS_ENABLED: "true"
       SPRING_CLOUD_AWS_CREDENTIALS_ACCESS_KEY: ${MINIO_ROOT_USER}
       SPRING_CLOUD_AWS_CREDENTIALS_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MOCKX_OSS_BUCKET: mockx
@@ -93,9 +96,22 @@ services:
       SPRING_AI_OPENAI_BASE_URL: ${SPRING_AI_OPENAI_BASE_URL:-}
       SPRING_AI_OPENAI_API_KEY: ${SPRING_AI_OPENAI_API_KEY:-}
       SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL: ${SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL:-}
+      # SSO（Logto）凭据经 .env 注入；issuer 为 TLS 网关地址（自签证书，信任库见下）
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_LOGTO_CLIENT_ID: ${LOGTO_CLIENT_ID:-unset}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_LOGTO_CLIENT_SECRET: ${LOGTO_CLIENT_SECRET:-unset}
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_LOGTO_ISSUER_URI: ${LOGTO_ISSUER_URI:-}
+      # JVM 信任库 = 默认 cacerts + Logto 自签证书（正式部署换真证书后可撤）
+      JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/etc/mockx/tls/mockx-truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
       TZ: Asia/Shanghai
+    volumes:
+      # 只读挂载合并信任库（内含默认 CA + logto-tls）
+      - ${MOCKX_TLS_TRUSTSTORE:-./tls/mockx-truststore.jks}:/etc/mockx/tls/mockx-truststore.jks:ro
     ports:
-      - "9878:9878"   # API 直连（Mock Server 动态端口后续按需追加）
+      - "9878:9878"   # API 直连
+      # Mock 运行时端口段：mock server 是产品本体功能，调用方（被测系统/E2E）在栈外，
+      # 必须直达宿主端口；TCP 与 UDP 都要发布（SNMP/CoAP/RADIUS 走 UDP），段与测试约定端口池一致
+      - "18100-18599:18100-18599"
+      - "18100-18599:18100-18599/udp"
     networks: [default]
     # readiness 端点同时是交付门禁探活地址：聚合数据库等关键依赖，失败即摘除流量（容器自身端口 9878）
     healthcheck:
@@ -109,7 +125,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
+      rustfs:
         condition: service_healthy
     deploy:
       resources:
@@ -146,4 +162,4 @@ networks:
 volumes:
   postgres-data:
   redis-data:
-  minio-data:
+  rustfs-data:
