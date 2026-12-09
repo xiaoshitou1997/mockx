@@ -37,6 +37,9 @@ public class AdminInitializer implements ApplicationRunner {
     private void upsertAdminAccount() {
         String username = adminProperties.getUsername();
         String passwordHash = adminProperties.getPasswordHash();
+        if (username == null || username.isBlank()) {
+            throw new IllegalStateException("MOCKX_ADMIN_USERNAME not configured: the initial admin username must be injected via environment variable, refusing to start");
+        }
         UserEntity existing = userRepository.findByUsername(username);
         if (existing == null) {
             if (passwordHash == null || passwordHash.isBlank()) {
