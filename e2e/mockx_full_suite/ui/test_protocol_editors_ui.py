@@ -12,7 +12,7 @@
 """
 import pytest
 
-from conftest import WEB
+from conftest import WIRE_HOST, WEB
 
 PREFIX = "E2E-ED-"
 
@@ -77,7 +77,7 @@ EXCLUSIVE = {
 def seed_server(api, protocol, port):
     return api.ok(api.req("POST", "/api/servers", json={
         "name": f"{PREFIX}{protocol}-{port}", "protocol": protocol,
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
 
 
 def seed_endpoint(api, sid, protocol, route):

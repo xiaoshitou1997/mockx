@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import WEB, login_via_ui
+from conftest import WIRE_HOST, WEB, login_via_ui
 
 PREFIX = "E2E-UI-"
 
@@ -12,7 +12,7 @@ PREFIX = "E2E-UI-"
 def seed(api, port):
     sv = api.ok(api.req("POST", "/api/servers", json={
         "name": f"{PREFIX}epd-{port}", "protocol": "HTTP",
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
     ep = api.ok(api.req("POST", f"/api/servers/{sv['id']}/endpoints",
                         json={"name": "pay", "route": {"method": "POST", "path": "/pay"}}))
     return sv, ep

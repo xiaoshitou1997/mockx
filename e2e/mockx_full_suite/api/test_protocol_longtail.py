@@ -17,7 +17,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import WIRE_HOST, API_BASE
 
 PREFIX = "E2E-"
 
@@ -27,7 +27,7 @@ PREFIX = "E2E-"
 def create_server(api, name, protocol, port):
     return api.ok(api.req("POST", "/api/servers", json={
         "name": name, "protocol": protocol,
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}), f"create {name}")
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}), f"create {name}")
 
 
 def make_endpoint(api, sid, name, route, **extra):
@@ -69,7 +69,7 @@ def wait_port_listening(port, timeout=10):
     for _ in range(timeout * 2):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(0.5)
-            if s.connect_ex(("127.0.0.1", port)) == 0:
+            if s.connect_ex((WIRE_HOST, port)) == 0:
                 return True
         time.sleep(0.5)
     return False
@@ -107,7 +107,7 @@ class TestSnmpWire:
                 _snmp_engine_deps()
 
             async def _get():
-                tgt = await UdpTransportTarget.create(("127.0.0.1", free_port), timeout=3, retries=1)
+                tgt = await UdpTransportTarget.create((WIRE_HOST, free_port), timeout=3, retries=1)
                 ei, es, eidx, binds = await get_cmd(
                     SnmpEngine(), CommunityData("public"), tgt,
                     ContextData(), ObjectType(ObjectIdentity("1.3.6.1.2.1.1.5.0")))
@@ -133,7 +133,7 @@ class TestSnmpWire:
             from pysnmp.proto import rfc1902
 
             async def _set():
-                tgt = await UdpTransportTarget.create(("127.0.0.1", free_port), timeout=3, retries=1)
+                tgt = await UdpTransportTarget.create((WIRE_HOST, free_port), timeout=3, retries=1)
                 ei, es, eidx, binds = await set_cmd(
                     SnmpEngine(), CommunityData("public"), tgt,
                     ContextData(), ObjectType(ObjectIdentity("1.3.6.1.2.1.1.5.0"), rfc1902.OctetString("renamed")))
@@ -156,7 +156,7 @@ class TestSnmpWire:
                 _snmp_engine_deps()
 
             async def _bulk():
-                tgt = await UdpTransportTarget.create(("127.0.0.1", free_port), timeout=3, retries=1)
+                tgt = await UdpTransportTarget.create((WIRE_HOST, free_port), timeout=3, retries=1)
                 # pysnmp 7 bulk_cmd 返回 4 元组（v6 为 5 元组，末位为重复请求 binds）
                 res = await bulk_cmd(
                     SnmpEngine(), CommunityData("public"), tgt,
@@ -180,7 +180,7 @@ def _coap_request(port, method, path, payload=None, timeout=6):
         ctx = await aiocoap.Context.create_client_context()
         try:
             code = getattr(aiocoap, method)
-            msg = aiocoap.Message(code=code, uri=f"coap://127.0.0.1:{port}{path}")
+            msg = aiocoap.Message(code=code, uri=f"coap://{WIRE_HOST}:{port}{path}")
             if payload is not None:
                 msg.payload = json.dumps(payload).encode()
             resp = await asyncio.wait_for(ctx.request(msg).response, timeout)
@@ -195,7 +195,7 @@ def _coap_observe(port, path, seconds=4):
         import aiocoap
         ctx = await aiocoap.Context.create_client_context()
         try:
-            msg = aiocoap.Message(code=aiocoap.GET, uri=f"coap://127.0.0.1:{port}{path}")
+            msg = aiocoap.Message(code=aiocoap.GET, uri=f"coap://{WIRE_HOST}:{port}{path}")
             msg.opt.observe = 0
             pr = ctx.request(msg)
             resp = await asyncio.wait_for(pr.response, timeout=6)
@@ -266,10 +266,10 @@ class TestLdapWire:
             wait_port_listening(free_port)
 
             from ldap3 import Server, Connection
-            ok = Connection(Server("127.0.0.1", port=free_port), user="cn=alice,dc=mockx,dc=io",
+            ok = Connection(Server(WIRE_HOST, port=free_port), user="cn=alice,dc=mockx,dc=io",
                             password="secret", raise_exceptions=False)
             assert ok.bind(), f"bind with secret should succeed: {ok.result}"
-            bad = Connection(Server("127.0.0.1", port=free_port), user="cn=alice,dc=mockx,dc=io",
+            bad = Connection(Server(WIRE_HOST, port=free_port), user="cn=alice,dc=mockx,dc=io",
                              password="wrong", raise_exceptions=False)
             assert not bad.bind(), "bind with wrong password should be rejected (49)"
         finally:
@@ -289,7 +289,7 @@ class TestLdapWire:
             wait_port_listening(free_port)
 
             from ldap3 import Server, Connection
-            c = Connection(Server("127.0.0.1", port=free_port), user="cn=any,dc=mockx,dc=io",
+            c = Connection(Server(WIRE_HOST, port=free_port), user="cn=any,dc=mockx,dc=io",
                            password="any", raise_exceptions=False)
             assert c.bind()
             found = c.search("dc=mockx,dc=io", "(uid=alice)", attributes=["cn", "mail"])
@@ -327,7 +327,7 @@ def _radius_send(port, packet, timeout=5):
     import socket
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(timeout)
-        s.sendto(packet, ("127.0.0.1", port))
+        s.sendto(packet, (WIRE_HOST, port))
         data, _ = s.recvfrom(4096)
         return data
 
@@ -452,10 +452,10 @@ class TestEightProtocolsRunning:
         import socket
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(3)
-            assert s.connect_ex(("127.0.0.1", port)) == 0, f"{proto} TCP liveness failed on {port}"
+            assert s.connect_ex((WIRE_HOST, port)) == 0, f"{proto} TCP liveness failed on {port}"
 
     def _ping_http(self, port):
-        r = rq.get(f"http://127.0.0.1:{port}/ping", timeout=6)
+        r = rq.get(f"http://{WIRE_HOST}:{port}/ping", timeout=6)
         assert r.status_code == 200 and r.json() == {"ok": True}
 
     def _ping_coap(self, port):
@@ -466,7 +466,7 @@ class TestEightProtocolsRunning:
         CommunityData, ContextData, ObjectIdentity, ObjectType, SnmpEngine, UdpTransportTarget, get_cmd, _, _ =             _snmp_engine_deps()
 
         async def _get():
-            tgt = await UdpTransportTarget.create(("127.0.0.1", port), timeout=3, retries=1)
+            tgt = await UdpTransportTarget.create((WIRE_HOST, port), timeout=3, retries=1)
             return await get_cmd(SnmpEngine(), CommunityData("public"), tgt,
                                  ContextData(), ObjectType(ObjectIdentity("1.3.6.1.2.1.1.5.0")))
         ei, es, _eidx, binds = asyncio.run(_get())
@@ -474,7 +474,7 @@ class TestEightProtocolsRunning:
 
     def _ping_ldap(self, port):
         from ldap3 import Server, Connection
-        c = Connection(Server("127.0.0.1", port=port), user="cn=n9,dc=mockx,dc=io",
+        c = Connection(Server(WIRE_HOST, port=port), user="cn=n9,dc=mockx,dc=io",
                        password="any", raise_exceptions=False)
         assert c.bind(), f"LDAP ping failed: {c.result}"
 
@@ -507,7 +507,7 @@ class TestSnmpTrapInform:
             _snmp_ntforg_deps()
 
         async def _run():
-            tgt = await UdpTransportTarget.create(("127.0.0.1", port), timeout=timeout, retries=1)
+            tgt = await UdpTransportTarget.create((WIRE_HOST, port), timeout=timeout, retries=1)
             err_i, *_ = await send_notification(
                 SnmpEngine(), CommunityData("public"), tgt, ContextData(),
                 notify_type, NotificationType(ObjectIdentity(trap_oid)))

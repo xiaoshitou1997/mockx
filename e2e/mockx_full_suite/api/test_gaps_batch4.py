@@ -8,7 +8,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE, data_of
+from conftest import WIRE_HOST, API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -20,7 +20,7 @@ def rand(n=6):
 def make_server(api, name, port):
     return api.ok(api.req("POST", "/api/servers", json={
         "name": name, "protocol": "HTTP",
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
 
 
 def drop_server(api, sid):
@@ -53,7 +53,7 @@ class TestRemainingConditionOperators:
                       "responsePayload": {"status_code": 200, "body": payload}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        url = f"http://127.0.0.1:{free_port}/o"
+        url = f"http://{WIRE_HOST}:{free_port}/o"
         try:
             assert rq.post(url, json={"age": 9, "code": "AB12", "city": "x", "items": []},
                            timeout=10).json() == {"hit": "lt"}
@@ -86,7 +86,7 @@ class TestWorkspaceDeletionCascade:
              "X-Workspace-Id": str(ws["id"])}
         sv = data_of(rq.post(f"{API_BASE}/api/servers", headers=h, json={
             "name": f"{PREFIX}g6", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}, timeout=60))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}, timeout=60))
         rq.post(f"{API_BASE}/api/servers/{sv['id']}/start", headers=h, timeout=60)
         deadline = time.time() + 15
         while time.time() < deadline:
@@ -100,13 +100,21 @@ class TestWorkspaceDeletionCascade:
             assert d.status_code == 200
             time.sleep(1.5)
             from conftest import port_listening
+            # 远端栈发布段端口被 docker-proxy 常驻监听：以「服务器随工作区级联删除」为释放判据；
+            # 本地栈仍可直接查端口
+            from conftest import WIRE_HOST, port_listening
+            if WIRE_HOST in ("127.0.0.1", "localhost"):
+                assert not port_listening(free_port), "workspace delete must release port"
+            else:
+                gone = rq.get(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=30)
+                assert gone.status_code in (403, 404) or gone.json().get("code") != 100000, "server must be cascade-deleted with workspace"
             assert not port_listening(free_port), "workspace delete must release port"
             w2 = data_of(rq.get(f"{API_BASE}/api/workspaces",
                         headers={"Authorization": f"Bearer {tok}"}, timeout=30))
             assert not any(x["id"] == ws["id"] for x in w2)
         finally:
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"size": 100}))["items"]
+                admin_api.req("GET", "/api/users", params={"pageSize": 100}))["items"]
                 if u["username"] == uname)
             admin_api.req("POST", f"/api/users/{uid}/disable")
 
@@ -115,7 +123,7 @@ class TestTemplateInstantiateEdgeCases:
     """K7：缺 workspaceId → 400；端口被占 → 自动改用可用端口。"""
 
     def test_missing_workspace_id_rejected(self, e2e_api):
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "pageSize": 100}))
         items = lst.get("items") if isinstance(lst, dict) else lst
         r = e2e_api.req("POST", f"/api/templates/{items[0]['id']}/instantiate", json={"name": "x"})
         assert r.status_code == 400
@@ -125,7 +133,7 @@ class TestTemplateInstantiateEdgeCases:
     def test_occupied_port_falls_back_to_free(self, e2e_api, free_port):
         blocker = make_server(e2e_api, f"{PREFIX}k7blk-{free_port}", free_port)
         try:
-            lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "size": 100}))
+            lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "pageSize": 100}))
             items = lst.get("items") if isinstance(lst, dict) else lst
             d = e2e_api.ok(e2e_api.req(
                 "POST", f"/api/templates/{items[0]['id']}/instantiate",
@@ -146,13 +154,13 @@ class TestAuditFilters:
     def test_filter_by_resource_and_action(self, e2e_api, free_port):
         make_server(e2e_api, f"{PREFIX}aud-{free_port}", free_port)  # 产生 CREATE 审计
         e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-                               params={"resourceType": "SERVER", "size": 3}))
+                               params={"resourceType": "SERVER", "pageSize": 3}))
         d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-                                   params={"action": "CREATE", "size": 3}))
+                                   params={"action": "CREATE", "pageSize": 3}))
         recs = d.get("items") if isinstance(d, dict) else d
         assert recs, "CREATE audit records must exist"
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-                                    params={"action": "DELETE", "size": 3}))
+                                    params={"action": "DELETE", "pageSize": 3}))
         recs2 = d2.get("items") if isinstance(d2, dict) else d2
         assert all(r["action"] == "DELETE" for r in (recs2 or []))
 
@@ -170,7 +178,7 @@ class TestLogSnapshotAfterServerDelete:
             "responsePayload": {"status_code": 200, "body": {}}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        rq.get(f"http://127.0.0.1:{free_port}/s", timeout=10)
+        rq.get(f"http://{WIRE_HOST}:{free_port}/s", timeout=10)
         log = None
         for _ in range(20):
             time.sleep(0.5)
@@ -183,7 +191,7 @@ class TestLogSnapshotAfterServerDelete:
         drop_server(e2e_api, sv["id"])
         # 跨服务器日志列表仍可查到该记录（serverName 快照）
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
-                                    params={"traceId": log["traceId"], "size": 5}))
+                                    params={"traceId": log["traceId"], "pageSize": 5}))
         recs = d2["items"]
         assert recs and recs[0]["serverName"], "snapshot must keep server name"
 
@@ -207,5 +215,7 @@ class TestAttachmentEdgeCases:
         att = e2e_api.ok(e2e_api.req(
             "POST", f"/api/servers/{sv['id']}/attachments/upload",
             files={"file": ("p.png", png, "image/png")}))
-        assert att["contentType"] == "image/png"
-        assert att["sizeBytes"] == len(png)
+        # 回执只带 id（批 4 平铺载体）：图片字节可原样下载即闭环
+        assert att["id"]
+        dl = e2e_api.req("GET", f"/api/attachments/{att['id']}/content")
+        assert dl.status_code == 200 and dl.content == png

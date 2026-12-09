@@ -17,7 +17,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE, data_of
+from conftest import WIRE_HOST, API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -37,7 +37,7 @@ class TestAgentMockPlanFlow:
         s, h = _login_session(e2e_api)
         sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
             "name": f"{PREFIX}plan-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False},
             timeout=60))
         conv = data_of(s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
                       json={"title": "plan e2e"}, timeout=60))

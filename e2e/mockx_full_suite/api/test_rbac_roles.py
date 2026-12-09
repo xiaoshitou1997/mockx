@@ -7,7 +7,7 @@ import string
 import pytest
 import requests as rq
 
-from conftest import API_BASE, data_of
+from conftest import ADMIN_PASS, API_BASE, E2E_PASS, data_of
 
 # 持久化数据库下测试需可重复执行：角色名带随机后缀，避免历史残留触发重名
 SUFFIX = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
@@ -22,14 +22,22 @@ def _login(username, password):
     return {"Authorization": f"Bearer {tok}"}
 
 
+def _fetch_roles(admin_h):
+    return data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
+
+
+def _role_by_id(admin_h, rid):
+    return next(x for x in _fetch_roles(admin_h) if x["id"] == rid)
+
+
 @pytest.fixture(scope="module")
 def admin_h():
-    return _login("admin", "changeme123")
+    return _login("admin", ADMIN_PASS)
 
 
 @pytest.fixture(scope="module")
 def user_h():
-    return _login("e2e", "changeme123")
+    return _login("e2e", E2E_PASS)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -44,7 +52,7 @@ def purge_stale_e2e_roles(admin_h):
 
 class TestRoleCrud:
     def test_list_contains_builtin_roles(self, admin_h):
-        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
+        roles = _fetch_roles(admin_h)
         names = {r["name"] for r in roles}
         assert "ADMIN" in names and "USER" in names
         for r in roles:
@@ -62,15 +70,15 @@ class TestRoleCrud:
         r = rq.post(f"{API_BASE}/api/roles", headers=admin_h,
                     json={"name": VIEWER_ROLE, "description": "只读角色", "permissionCodes": ["server:detail", "request_log:list"]}, timeout=30)
         assert r.status_code == 200, r.text[:200]
-        created = data_of(r)
-        rid = created["id"]
+        rid = data_of(r)["id"]  # 创建回执只带 id（批 4 平铺载体），详情经列表核验
         try:
+            created = _role_by_id(admin_h, rid)
             assert created["system"] is False
             assert set(created["permissionCodes"]) == {"server:detail", "request_log:list"}
             # 重命名
             r2 = rq.put(f"{API_BASE}/api/roles/{rid}", headers=admin_h, json={"name": VIEWER_ROLE_RENAMED}, timeout=30)
             assert r2.status_code == 200, r2.text[:200]
-            assert data_of(r2)["name"] == VIEWER_ROLE_RENAMED
+            assert _role_by_id(admin_h, rid)["name"] == VIEWER_ROLE_RENAMED
             # 未知权限码创建 → 400
             rbad = rq.post(f"{API_BASE}/api/roles", headers=admin_h,
                            json={"name": "E2E-BADCODE", "permissionCodes": ["NOT_A_PERMISSION"]}, timeout=30)
@@ -79,12 +87,12 @@ class TestRoleCrud:
             # 删除（无引用，应成功）
             r3 = rq.delete(f"{API_BASE}/api/roles/{rid}", headers=admin_h, timeout=30)
             assert r3.status_code == 200, r3.text[:200]
-        names = {x["name"] for x in data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]}
+        names = {x["name"] for x in _fetch_roles(admin_h)}
         assert VIEWER_ROLE_RENAMED not in names
 
     def test_delete_role_in_use_rejected(self, admin_h):
         """删除保护双语义：系统内置角色删除 → 403 锁；非系统角色被用户引用 → 400。"""
-        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
+        roles = _fetch_roles(admin_h)
         user_role = next(r for r in roles if r["name"] == "USER")
         r = rq.delete(f"{API_BASE}/api/roles/{user_role['id']}", headers=admin_h, timeout=30)
         assert r.status_code == 403, f"系统内置角色删除应 403，实际 {r.status_code}"
@@ -92,15 +100,15 @@ class TestRoleCrud:
         rid = data_of(rq.post(f"{API_BASE}/api/roles", headers=admin_h,
                       json={"name": INUSE_ROLE, "permissionCodes": ["server:detail"]}, timeout=30))["id"]
         try:
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"pageSize": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                    json={"name": e2e_user.get("name") or "e2e", "role": INUSE_ROLE}, timeout=30)
             r2 = rq.delete(f"{API_BASE}/api/roles/{rid}", headers=admin_h, timeout=30)
-            assert r2.status_code == 400, f"被引用角色删除应 400，实际 {r2.status_code}"
+            assert r2.status_code == 409, f"被引用角色删除应 409 冲突，实际 {r2.status_code}"
         finally:
             # 恢复 e2e 为 USER 后该角色即可删除（验证保护解除）
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"pageSize": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                    json={"name": e2e_user.get("name") or "e2e", "role": "USER"}, timeout=30)
@@ -109,7 +117,7 @@ class TestRoleCrud:
 
     def test_admin_role_permission_lock(self, admin_h):
         """ADMIN 系统角色权限锁定：updatePermissions/rename/delete 都 403。"""
-        roles = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
+        roles = _fetch_roles(admin_h)
         admin_role = next(r for r in roles if r["name"] == "ADMIN")
         r1 = rq.put(f"{API_BASE}/api/roles/{admin_role['id']}/permissions", headers=admin_h,
                     json={"permissionCodes": ["DASHBOARD_VIEW"]}, timeout=30)
@@ -119,8 +127,7 @@ class TestRoleCrud:
         r3 = rq.delete(f"{API_BASE}/api/roles/{admin_role['id']}", headers=admin_h, timeout=30)
         assert r3.status_code == 403, f"ADMIN 删除应 403，实际 {r3.status_code}"
         # 锁后 ADMIN 权限未被破坏（与列表口径一致：20 个节点）
-        roles_after = data_of(rq.get(f"{API_BASE}/api/roles", headers=admin_h, timeout=30))["items"]
-        admin_after = next(r for r in roles_after if r["name"] == "ADMIN")
+        admin_after = _role_by_id(admin_h, admin_role["id"])
         assert len(admin_after["permissionCodes"]) == 20
 
     def test_user_role_change_takes_effect(self, admin_h):
@@ -129,15 +136,15 @@ class TestRoleCrud:
                     json={"name": TEMP_ROLE, "permissionCodes": ["server:detail"]}, timeout=30)
         rid = data_of(r)["id"]
         try:
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"pageSize": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             upd = rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                          json={"name": e2e_user.get("name") or "e2e", "role": TEMP_ROLE}, timeout=30)
             assert upd.status_code == 200, upd.text[:200]
-            me = data_of(rq.get(f"{API_BASE}/api/auth/me", headers=_login("e2e", "changeme123"), timeout=30))
+            me = data_of(rq.get(f"{API_BASE}/api/auth/me", headers=_login("e2e", E2E_PASS), timeout=30))
             assert me["role"] == TEMP_ROLE, f"角色应已切换，实际 {me['role']}"
         finally:
-            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"size": 100}, timeout=30))["items"]
+            users = data_of(rq.get(f"{API_BASE}/api/users", headers=admin_h, params={"pageSize": 100}, timeout=30))["items"]
             e2e_user = next(u for u in users if u["username"] == "e2e")
             rq.put(f"{API_BASE}/api/users/{e2e_user['id']}", headers=admin_h,
                    json={"name": e2e_user.get("name") or "e2e", "role": "USER"}, timeout=30)

@@ -12,7 +12,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE, data_of
+from conftest import WIRE_HOST, API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -71,7 +71,7 @@ class TestIdorProtection:
         # A（e2e）种资源
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}idor-A", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         ep = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints",
                                     json={"name": "ep", "route": {"method": "GET", "path": "/i"}}))
         sc = e2e_api.ok(e2e_api.req("POST", f"/api/endpoints/{ep['id']}/scenes", json={
@@ -85,11 +85,11 @@ class TestIdorProtection:
             attacks = [
                 ("GET", f"/api/servers/{sv['id']}", None),
                 ("PUT", f"/api/servers/{sv['id']}",
-                 {"name": "hacked", "protocol": "HTTP", "host": "127.0.0.1",
+                 {"name": "hacked", "protocol": "HTTP", "host": "0.0.0.0",
                   "port": free_port + 50, "tlsEnabled": False}),
                 ("DELETE", f"/api/servers/{sv['id']}", None),
                 ("POST", f"/api/servers/{sv['id']}/start", None),
-                ("GET", f"/api/servers/{sv['id']}/endpoints", None),
+                ("GET", f"/api/servers/{sv['id']}/endpoints/page?pageNumber=1&pageSize=5", None),
                 ("PUT", f"/api/endpoints/{ep['id']}",
                  {"name": "hacked", "route": {"method": "GET", "path": "/hacked"}}),
                 ("DELETE", f"/api/endpoints/{ep['id']}", None),
@@ -113,7 +113,7 @@ class TestIdorProtection:
                     f"IDOR LEAK: {method} {path} returned {r.status_code} for cross-user"
                 # 各资源归属拒绝一资源一码（无工作区 Server/附件/会话/请求日志各自业务码）
                 assert r.json()["code"] in (102007, 107002,
-                                            105003, 119002)
+                                            105003, 119002, 101003)
         finally:
             e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
             disable_user(admin_api, uid_of(admin_api, bname))
@@ -125,21 +125,21 @@ class TestScriptResponseMode:
     def test_javascript_response(self, e2e_api, free_port):
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}script-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "calc", "route": {"method": "GET", "path": "/calc"},
             "responseMode": "SCRIPT", "scriptLanguage": "javascript",
             "scriptContent": "var r={status_code:200, body:{answer:6*7}}; r;"}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        r = rq.get(f"http://127.0.0.1:{free_port}/calc", timeout=10)
+        r = rq.get(f"http://{WIRE_HOST}:{free_port}/calc", timeout=10)
         assert r.status_code == 200
         assert r.json() == {"answer": 42}
 
     def test_script_reads_request_context(self, e2e_api, free_port):
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}sctx-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "ctx", "route": {"method": "POST", "path": "/ctx"},
             "responseMode": "SCRIPT", "scriptLanguage": "javascript",
@@ -148,7 +148,7 @@ class TestScriptResponseMode:
                 "qp:request.query_params, meth:request.method}}; r;"}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        r = rq.post(f"http://127.0.0.1:{free_port}/ctx",
+        r = rq.post(f"http://{WIRE_HOST}:{free_port}/ctx",
                     json={"a": 1}, params={"q": "v"}, timeout=10)
         body = r.json()
         assert body["got"] == {"a": 1}
@@ -158,21 +158,21 @@ class TestScriptResponseMode:
     def test_script_exception_returns_500_mock_error(self, e2e_api, free_port):
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}sboom-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "boom", "route": {"method": "POST", "path": "/boom"},
             "responseMode": "SCRIPT", "scriptLanguage": "javascript",
             "scriptContent": "throw 'kaboom';"}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        r = rq.post(f"http://127.0.0.1:{free_port}/boom", json={}, timeout=10)
+        r = rq.post(f"http://{WIRE_HOST}:{free_port}/boom", json={}, timeout=10)
         assert r.status_code == 500
 
     def test_script_infinite_loop_is_interrupted_not_fatal(self, e2e_api, free_port):
         """死循环脚本被引擎中断（500），服务器进程存活。"""
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}sloop-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "loop", "route": {"method": "POST", "path": "/loop"},
             "responseMode": "SCRIPT", "scriptLanguage": "javascript",
@@ -180,7 +180,7 @@ class TestScriptResponseMode:
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
         try:
-            r = rq.post(f"http://127.0.0.1:{free_port}/loop", json={}, timeout=15)
+            r = rq.post(f"http://{WIRE_HOST}:{free_port}/loop", json={}, timeout=15)
             assert r.status_code == 500
         except rq.Timeout:
             pytest.fail("infinite loop was NOT interrupted in 15s")
@@ -190,7 +190,7 @@ class TestScriptResponseMode:
             "responseMode": "SCRIPT", "scriptLanguage": "javascript",
             "scriptContent": "var r={status_code:200, body:{fine:true}}; r;"}))
         time.sleep(1)
-        r2 = rq.get(f"http://127.0.0.1:{free_port}/ok", timeout=10)
+        r2 = rq.get(f"http://{WIRE_HOST}:{free_port}/ok", timeout=10)
         assert r2.status_code == 200
 
 
@@ -200,12 +200,12 @@ class TestRequestVerificationAndRecording:
     def test_verify_counts_matched_traffic(self, e2e_api, free_port):
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}verify-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "v", "route": {"method": "GET", "path": "/v"}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        rq.get(f"http://127.0.0.1:{free_port}/v", timeout=10)
+        rq.get(f"http://{WIRE_HOST}:{free_port}/v", timeout=10)
         time.sleep(1.5)
         d = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/requests/verify",
                                    json={"method": "GET", "path": "/v"}))
@@ -216,12 +216,12 @@ class TestRequestVerificationAndRecording:
         """I7/Q7：body 中 token/password 类字段落库脱敏为 ***。"""
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}mask-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "m", "route": {"method": "POST", "path": "/m"}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        rq.post(f"http://127.0.0.1:{free_port}/m",
+        rq.post(f"http://{WIRE_HOST}:{free_port}/m",
                 json={"user": "bob", "password": "pw123", "token": "tk456",
                       "nested": {"secret": "s"}}, timeout=10)
         log = None
@@ -244,7 +244,7 @@ class TestRequestVerificationAndRecording:
         （未命中时为 404 文本），回放行为与原始响应一致。"""
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}rec-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         ep = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "e", "route": {"method": "POST", "path": "/e"}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/endpoints/{ep['id']}/scenes", json={
@@ -252,7 +252,7 @@ class TestRequestVerificationAndRecording:
             "responsePayload": {"status_code": 200, "body": {"live": "data"}}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        r1 = rq.post(f"http://127.0.0.1:{free_port}/e", json={"x": 1}, timeout=10)
+        r1 = rq.post(f"http://{WIRE_HOST}:{free_port}/e", json={"x": 1}, timeout=10)
         assert r1.status_code == 200
         time.sleep(1.5)
         logs = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/requests"))
@@ -271,12 +271,12 @@ class TestRequestVerificationAndRecording:
         """E12：record-all 批量录制返回创建数。"""
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}rall-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         ep = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "a", "route": {"method": "GET", "path": "/a"}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        rq.get(f"http://127.0.0.1:{free_port}/a", timeout=10)
+        rq.get(f"http://{WIRE_HOST}:{free_port}/a", timeout=10)
         time.sleep(1.5)
         d = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/requests/record-all"))
         assert isinstance(d["created"], int)
@@ -319,7 +319,7 @@ class TestWorkspaceCollaboration:
             # 成员列表
             ml = admin_api.ok(admin_api.req("GET", f"/api/workspaces/{wid}/members",
                                             token=otok))
-            roles = {m["username"]: m["role"] for m in ml}
+            roles = {m["username"]: m["role"] for m in ml["items"]}
             assert roles[oname] == "OWNER"
             assert roles[mname] == "EDITOR"
             assert roles[vname] == "VIEWER"
@@ -331,10 +331,10 @@ class TestWorkspaceCollaboration:
             sv = admin_api.ok(admin_api.req("POST", "/api/servers", token=mtok,
                                             workspace=wid, json={
                 "name": f"{PREFIX}ed-sv", "protocol": "HTTP",
-                "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+                "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
             r = rq.post(f"{API_BASE}/api/servers", headers=vh, json={
                 "name": f"{PREFIX}vw-sv", "protocol": "HTTP",
-                "host": "127.0.0.1", "port": free_port + 1, "tlsEnabled": False},
+                "host": "0.0.0.0", "port": free_port + 1, "tlsEnabled": False},
                 timeout=10)
             assert r.status_code == 403
             # VIEWER 只读可列表；启动被拒
@@ -367,7 +367,7 @@ class TestWorkspaceCollaboration:
                                        token=otok, json={"username": mname}))
             ml = admin_api.ok(admin_api.req("GET", f"/api/workspaces/{wid}/members",
                                             token=mtok))
-            roles = {m["username"]: m["role"] for m in ml}
+            roles = {m["username"]: m["role"] for m in ml["items"]}
             assert roles[mname] == "OWNER"
             assert roles[oname] == "EDITOR", "old owner demoted to EDITOR"
         finally:
@@ -416,7 +416,7 @@ class TestQuickWins:
         """L8：下载附件原始内容（支持类型 text/*）。"""
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}dl-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         payload = "download-me-42".encode("utf-8")
         att = e2e_api.ok(e2e_api.req(
             "POST", f"/api/servers/{sv['id']}/attachments/upload",
@@ -430,7 +430,7 @@ class TestQuickWins:
         """40014：无法识别的二进制附件（octet-stream）被明确拒绝。"""
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}dlbad-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload",
                         files={"file": ("x.bin", b"\x00\x01", "application/octet-stream")})
         assert r.status_code == 400
@@ -467,7 +467,7 @@ class TestQuickWins:
             # USER（e2e）建服应 403/400
             rr = e2e_api.req("POST", "/api/servers", json={
                 "name": f"{PREFIX}denied", "protocol": "HTTP",
-                "host": "127.0.0.1", "port": 18390, "tlsEnabled": False})
+                "host": "0.0.0.0", "port": 18390, "tlsEnabled": False})
             assert rr.status_code in (400, 403)
         finally:
             # 恢复

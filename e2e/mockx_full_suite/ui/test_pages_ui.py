@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import WEB, login_via_ui
+from conftest import WIRE_HOST, WEB, login_via_ui
 
 PREFIX = "E2E-UI-"
 
@@ -12,7 +12,7 @@ PREFIX = "E2E-UI-"
 def seed_http_server(api, name, port):
     return api.ok(api.req("POST", "/api/servers", json={
         "name": name, "protocol": "HTTP",
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
 
 
 class TestDashboardPage:
@@ -77,7 +77,7 @@ class TestRequestLogsPage:
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         for _ in range(20):
             try:
-                if rq.get(f"http://127.0.0.1:{free_port}/h", timeout=5).status_code == 200:
+                if rq.get(f"http://{WIRE_HOST}:{free_port}/h", timeout=5).status_code == 200:
                     break
             except Exception:
                 pass
@@ -106,7 +106,7 @@ class TestRequestLogsPage:
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         for _ in range(20):
             try:
-                if rq.get(f"http://127.0.0.1:{free_port}/h2", timeout=5).status_code == 200:
+                if rq.get(f"http://{WIRE_HOST}:{free_port}/h2", timeout=5).status_code == 200:
                     break
             except Exception:
                 pass
@@ -180,7 +180,7 @@ class TestTemplatesPage:
         # 成功后跳到新服务器详情页
         page.wait_for_url("**/servers/*", timeout=15000)
         # 清理：按 E2E 前缀名删除实例化产物，避免污染其他用例
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"keyword": f"{PREFIX}tplui", "size": 20}))
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"keyword": f"{PREFIX}tplui", "pageSize": 20}))
         for row in (lst.get("items") or []):
             e2e_api.req("DELETE", f"/api/servers/{row['id']}")
 

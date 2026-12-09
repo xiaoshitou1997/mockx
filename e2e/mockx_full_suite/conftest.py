@@ -15,6 +15,8 @@ import requests
 
 API_BASE = os.environ.get("MOCKX_API_BASE", "http://127.0.0.1:9878").rstrip("/")
 WEB = os.environ.get("MOCKX_WEB", "http://127.0.0.1:9879").rstrip("/")
+# Mock 运行时端口可达主机：被测栈部署在容器/远端时经 MOCKX_WIRE_HOST 指向宿主可达地址
+WIRE_HOST = os.environ.get("MOCKX_WIRE_HOST", "127.0.0.1")
 E2E_USER = os.environ.get("MOCKX_E2E_USERNAME", "e2e")
 E2E_PASS = os.environ.get("MOCKX_E2E_PASSWORD", "changeme123")
 ADMIN_USER = os.environ.get("MOCKX_ADMIN_USERNAME", "admin")
@@ -179,7 +181,33 @@ class Api:
         body = r.json() if r.content else {}
         assert r.status_code == 200, f"{msg} http={r.status_code} body={r.text[:300]}"
         assert body.get("code") == self.SUCCESS_CODE, f"{msg} code={body.get('code')} msg={body.get('message')}"
-        return unwrap_carrier(r, body.get("data"))
+        data = unwrap_carrier(r, body.get("data"))
+        # 批 4 载体翻案后创建类接口只回执 {"id":N}：对存在单查端点的资源跟进 GET 还原实体视图
+        if (getattr(getattr(r, "request", None), "method", None) == "POST"
+                and isinstance(data, dict) and set(data.keys()) == {"id"}):
+            resolved = self._resolve_created(data["id"])
+            if resolved is not None:
+                return resolved
+        return data
+
+    # 创建路径 → 单查路径（仅覆盖存在 GET /{id} 的资源；users/workspaces/messages 无单查端点不还原）
+    _CREATE_TO_GET = [
+        (r"^/api/servers/?$", "/api/servers/{id}"),
+        (r"^/api/servers/\d+/endpoints$", "/api/endpoints/{id}"),
+        (r"^/api/endpoints/\d+/scenes$", "/api/scenes/{id}"),
+        (r"^/api/servers/\d+/conversations$", "/api/conversations/{id}"),
+        (r"^/api/endpoints/\d+/conversations$", "/api/conversations/{id}"),
+    ]
+
+    def _resolve_created(self, new_id):
+        path = re.sub(r"\?.*$", "", self.last.url).replace(API_BASE, "")
+        for pattern, template in self._CREATE_TO_GET:
+            if re.search(pattern, path):
+                r = self.req("GET", template.format(id=new_id))
+                if r.status_code != 200:
+                    return None
+                return unwrap_carrier(r, r.json().get("data"))
+        return None
 
     def expect(self, r, http=200, code=None, msg=""):
         body = r.json() if r.content else {}
@@ -193,7 +221,7 @@ class Api:
         """删除测试产生的服务器。按名字前缀识别，避免误删用户数据。"""
         token = token or self.token
         try:
-            r = self.req("GET", "/api/servers", params={"size": 100}, token=token)
+            r = self.req("GET", "/api/servers", params={"pageSize": 100}, token=token)
             data = r.json().get("data") or {}
             items = data.get("items") if isinstance(data, dict) else data
             for sv in items or []:
@@ -230,30 +258,42 @@ def port_listening(port):
 
 
 def alloc_port(used):
-    """在端口池中顺序分配未占用端口：查会话已用 + OS 监听 + **DB 实时占用**
-    （后端对 DB 中已存在端口一律 409，含 STOPPED；session 级快照不够）。"""
-    import socket
-    import subprocess
-    try:
-        # 同上：GBK 输出按 utf-8 解码会让 reader 线程崩溃、stdout 变 None
-        out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace").stdout
-    except Exception:
-        out = ""
+    """在端口池中顺序分配未占用端口：查会话已用 + **DB 实时占用**
+    （后端对 DB 中已存在端口一律 409，含 STOPPED；session 级快照不够）。
+    本地栈（WIRE_HOST=127.0.0.1）额外查 OS 监听与本地 bind；远端栈（容器/WSL，
+    发布段端口在宿主常驻监听）本地探测无意义——netstat 会把整个发布段判成占用，
+    只按 DB 占用与会话已用分配，后端端口唯一性由 DB 保证。"""
     db_ports = _db_used_ports()
-    for p in range(PORT_RANGE[0], PORT_RANGE[1]):
-        if p in used or f":{p} " in out or p in db_ports:
-            continue
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            try:
-                s.bind(("127.0.0.1", p))
-            except OSError:
+    remote = WIRE_HOST not in ("127.0.0.1", "localhost")
+    out = ""
+    if not remote:
+        import socket
+        import subprocess
+        try:
+            # GBK 输出按 utf-8 解码会让 reader 线程崩溃、stdout 变 None
+            out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace").stdout or ""
+        except Exception:
+            out = ""
+        for p in range(PORT_RANGE[0], PORT_RANGE[1]):
+            if p in used or p in db_ports or f":{p} " in out:
                 continue
-        used.add(p)
-        return p
-    # 全池耗尽：回收「标记已用但 OS/DB 均已释放」的端口重试一轮
-    freed = {p for p in used if f":{p} " not in out and p not in db_ports}
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                try:
+                    s.bind(("127.0.0.1", p))
+                except OSError:
+                    continue
+            used.add(p)
+            return p
+    else:
+        for p in range(PORT_RANGE[0], PORT_RANGE[1]):
+            if p in used or p in db_ports:
+                continue
+            used.add(p)
+            return p
+    # 全池耗尽：回收「标记已用但 DB 均已释放」的端口重试一轮
+    freed = {p for p in used if p not in db_ports and (remote or f":{p} " not in out)}
     if freed:
         used -= freed
         for p in sorted(freed):
@@ -349,7 +389,7 @@ def used_ports(e2e_api):
     """启动时把库里已占用的端口标记为已用，避免幽灵 409。"""
     used = set()
     try:
-        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 200}))
+        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"pageSize": 200}))
         for sv in (d.get("items") or []):
             if sv.get("port"):
                 used.add(sv["port"])

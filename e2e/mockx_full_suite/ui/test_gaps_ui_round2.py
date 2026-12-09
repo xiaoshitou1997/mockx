@@ -8,14 +8,14 @@ import time
 
 import pytest
 
-from conftest import WEB, login_via_ui
+from conftest import WIRE_HOST, WEB, login_via_ui
 
 PREFIX = "E2E-UI2-"
 
 
 def seed_http_server(api, name, port):
     return api.ok(api.req("POST", "/api/servers", json={
-        "name": name, "protocol": "HTTP", "host": "127.0.0.1",
+        "name": name, "protocol": "HTTP", "host": "0.0.0.0",
         "port": port, "tlsEnabled": False}))
 
 
@@ -129,7 +129,7 @@ class TestRequestLogsFiltersAndExport:
         api.ok(api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(1)
         import requests as rq
-        rq.get(f"http://127.0.0.1:{free_port}/ping", timeout=10)
+        rq.get(f"http://{WIRE_HOST}:{free_port}/ping", timeout=10)
         time.sleep(1.5)
         try:
             page.get_by_role("button", name="请求日志").first.click()

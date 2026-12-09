@@ -8,6 +8,7 @@
 import time
 
 import requests as rq
+from conftest import WIRE_HOST
 
 PREFIX = "E2E-"
 
@@ -15,7 +16,7 @@ PREFIX = "E2E-"
 def create_server(api, name, protocol, port):
     return api.ok(api.req("POST", "/api/servers", json={
         "name": name, "protocol": protocol,
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}), f"create {name}")
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}), f"create {name}")
 
 
 def make_endpoint(api, sid, name, route, **extra):
@@ -104,7 +105,8 @@ class TestSceneCrud:
         vip = make_scene(e2e_api, ep["id"], "vip",
                          {"type": "jsonpath", "path": "$.user.level", "op": "eq", "value": "vip"},
                          {"status_code": 200, "body": {"r": "vip"}}, priority=10)
-        d = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes"))
+        d = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes/page",
+                                   params={"pageNumber": 1, "pageSize": 200}))
         assert len(as_list(d)) == 2
         # 更新优先级
         e2e_api.ok(e2e_api.req("PUT", f"/api/scenes/{vip['id']}", json={
@@ -113,7 +115,8 @@ class TestSceneCrud:
             "responsePayload": {"status_code": 200, "body": {"r": "vip20"}}}), "update scene")
         # 删除默认场景
         e2e_api.ok(e2e_api.req("DELETE", f"/api/scenes/{default['id']}"), "delete scene")
-        d = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes"))
+        d = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes/page",
+                                   params={"pageNumber": 1, "pageSize": 200}))
         assert len(as_list(d)) == 1
         teardown_server(e2e_api, sid)
 
@@ -135,18 +138,18 @@ class TestHttpMockLoop:
         make_scene(e2e_api, ep["id"], "default", None,
                    {"status_code": 200, "body": {"msg": "hi"}, "headers": {"X-Mock": "yes"}})
         start_server(e2e_api, sid)
-        resp = rq.get(f"http://127.0.0.1:{free_port}/hello", timeout=10)
+        resp = rq.get(f"http://{WIRE_HOST}:{free_port}/hello", timeout=10)
         assert resp.status_code == 200
         assert resp.json() == {"msg": "hi"}
         assert resp.headers.get("X-Mock") == "yes"
         # 未配置路由 → 404
-        assert rq.get(f"http://127.0.0.1:{free_port}/nope", timeout=10).status_code == 404
+        assert rq.get(f"http://{WIRE_HOST}:{free_port}/nope", timeout=10).status_code == 404
         # 请求日志异步落库
         logs = []
         for _ in range(20):
             time.sleep(0.5)
             d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sid}/requests",
-                                       params={"size": 10}))
+                                       params={"pageSize": 10}))
             logs = d.get("items") or []
             if logs:
                 break
@@ -166,10 +169,10 @@ class TestHttpMockLoop:
         make_scene(e2e_api, ep["id"], "default", None,
                    {"status_code": 200, "body": {"r": "normal"}})
         start_server(e2e_api, sid)
-        r1 = rq.post(f"http://127.0.0.1:{free_port}/pay",
+        r1 = rq.post(f"http://{WIRE_HOST}:{free_port}/pay",
                      json={"user": {"level": "vip"}}, timeout=10)
         assert r1.json() == {"r": "vip"}
-        r2 = rq.post(f"http://127.0.0.1:{free_port}/pay",
+        r2 = rq.post(f"http://{WIRE_HOST}:{free_port}/pay",
                      json={"user": {"level": "normal"}}, timeout=10)
         assert r2.json() == {"r": "normal"}
         teardown_server(e2e_api, sid)
@@ -187,11 +190,11 @@ class TestHttpMockLoop:
         make_scene(e2e_api, ep["id"], "default", None,
                    {"status_code": 200, "body": {"r": "plain"}})
         start_server(e2e_api, sid)
-        r1 = rq.get(f"http://127.0.0.1:{free_port}/api?ver=beta", timeout=10)
+        r1 = rq.get(f"http://{WIRE_HOST}:{free_port}/api?ver=beta", timeout=10)
         assert r1.json() == {"r": "beta"}
-        r2 = rq.get(f"http://127.0.0.1:{free_port}/api", headers={"User-Agent": "curl/8.0"}, timeout=10)
+        r2 = rq.get(f"http://{WIRE_HOST}:{free_port}/api", headers={"User-Agent": "curl/8.0"}, timeout=10)
         assert r2.json() == {"r": "curl"}
-        r3 = rq.get(f"http://127.0.0.1:{free_port}/api", timeout=10)
+        r3 = rq.get(f"http://{WIRE_HOST}:{free_port}/api", timeout=10)
         assert r3.json() == {"r": "plain"}
         teardown_server(e2e_api, sid)
 
@@ -202,7 +205,7 @@ class TestHttpMockLoop:
         make_scene(e2e_api, ep["id"], "default", None,
                    {"status_code": 200, "body": {"id": "{{path_variables.id}}"}})
         start_server(e2e_api, sid)
-        resp = rq.get(f"http://127.0.0.1:{free_port}/users/42", timeout=10)
+        resp = rq.get(f"http://{WIRE_HOST}:{free_port}/users/42", timeout=10)
         assert resp.status_code == 200
         body = resp.json()
         assert body.get("id") in ("42", 42) or "id" in body
@@ -215,7 +218,7 @@ class TestHttpMockLoop:
         make_scene(e2e_api, ep["id"], "teapot", None,
                    {"status_code": 418, "body": {"e": "teapot"}})
         start_server(e2e_api, sid)
-        resp = rq.get(f"http://127.0.0.1:{free_port}/err", timeout=10)
+        resp = rq.get(f"http://{WIRE_HOST}:{free_port}/err", timeout=10)
         assert resp.status_code == 418
         teardown_server(e2e_api, sid)
 
@@ -226,9 +229,10 @@ class TestHttpMockLoop:
         make_scene(e2e_api, ep["id"], "default", None,
                    {"status_code": 200, "body": {"msg": "v1"}})
         start_server(e2e_api, sid)
-        assert rq.get(f"http://127.0.0.1:{free_port}/hello", timeout=10).json() == {"msg": "v1"}
+        assert rq.get(f"http://{WIRE_HOST}:{free_port}/hello", timeout=10).json() == {"msg": "v1"}
         # 改场景后重启
-        d = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes"))
+        d = e2e_api.ok(e2e_api.req("GET", f"/api/endpoints/{ep['id']}/scenes/page",
+                                   params={"pageNumber": 1, "pageSize": 200}))
         sc = as_list(d)[0]
         e2e_api.ok(e2e_api.req("PUT", f"/api/scenes/{sc['id']}", json={
             "name": "default", "priority": 0, "condition": None,
@@ -239,7 +243,7 @@ class TestHttpMockLoop:
             if s.get("status") == "RUNNING":
                 break
             time.sleep(0.5)
-        resp = rq.get(f"http://127.0.0.1:{free_port}/hello", timeout=10)
+        resp = rq.get(f"http://{WIRE_HOST}:{free_port}/hello", timeout=10)
         assert resp.json() == {"msg": "v2"}, "config change must take effect after restart"
         teardown_server(e2e_api, sid)
 

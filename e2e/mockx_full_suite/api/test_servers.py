@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import MOCK_PROTOCOLS, alloc_port, data_of
+from conftest import WIRE_HOST, MOCK_PROTOCOLS, alloc_port, data_of
 
 PREFIX = "E2E-"
 
@@ -16,7 +16,7 @@ def make_server(api, name, protocol="HTTP", port=None, **extra):
         "environment": "DEVELOPMENT",
         "tags": ["e2e"],
         "protocol": protocol,
-        "host": "127.0.0.1",
+        "host": "0.0.0.0",
         "port": port,
         "tlsEnabled": False,
     }
@@ -71,14 +71,14 @@ class TestServerCrud:
         # V2.8 协议范围收敛：MQTT 已移出白名单，创建须显式 400（PROTOCOL_NOT_SUPPORTED）
         r = e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}mqtt-reject-{free_port}", "protocol": "MQTT",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False})
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False})
         assert r.status_code == 400
         assert r.json()["code"] == 102010
 
     def test_create_unknown_protocol_rejected(self, e2e_api, free_port):
         r = e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}unknown-proto-{free_port}", "protocol": "X400",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False})
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False})
         assert r.status_code == 400
         assert r.json()["code"] == 102010
 
@@ -86,7 +86,7 @@ class TestServerCrud:
         name = f"{PREFIX}dup-{free_port}"
         sv = make_server(e2e_api, name, port=free_port)
         r = e2e_api.req("POST", "/api/servers", json={
-            "name": name, "protocol": "HTTP", "host": "127.0.0.1",
+            "name": name, "protocol": "HTTP", "host": "0.0.0.0",
             "port": free_port + 100, "tlsEnabled": False
         })
         assert r.status_code == 409
@@ -97,7 +97,7 @@ class TestServerCrud:
         s1 = make_server(e2e_api, f"{PREFIX}dport-a-{free_port}", port=free_port)
         r = e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}dport-b-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False
         })
         assert r.status_code == 409
         assert r.json()["code"] == 102006
@@ -106,7 +106,7 @@ class TestServerCrud:
     def test_create_invalid_protocol_rejected(self, e2e_api, free_port):
         r = e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}badproto", "protocol": "GOPHER",
-            "host": "127.0.0.1", "port": free_port
+            "host": "0.0.0.0", "port": free_port
         })
         assert r.status_code in (400, 403, 404, 500)
 
@@ -115,7 +115,7 @@ class TestServerCrud:
         for bad in (0, 65536, -1, 99999999):
             r = e2e_api.req("POST", "/api/servers", json={
                 "name": f"{PREFIX}badport", "protocol": "HTTP",
-                "host": "127.0.0.1", "port": bad
+                "host": "0.0.0.0", "port": bad
             })
             if r.status_code != 200 or r.json().get("code") != 100000:
                 rejected = True
@@ -128,7 +128,7 @@ class TestServerCrud:
         r = e2e_api.req("PUT", f"/api/servers/{sv['id']}", json={
             "name": f"{PREFIX}upd2-{free_port}", "description": "updated",
             "environment": "TEST", "tags": ["e2e", "upd"],
-            "protocol": "HTTP", "host": "127.0.0.1",
+            "protocol": "HTTP", "host": "0.0.0.0",
             "port": free_port, "tlsEnabled": False
         })
         e2e_api.ok(r, "update")
@@ -188,7 +188,7 @@ class TestServerLifecycle:
         wait_status(e2e_api, s1["id"], "RUNNING")
         r = e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}conf-b-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False
         })
         assert r.status_code == 409
         assert r.json()["code"] == 102006
@@ -246,7 +246,7 @@ class TestServerExportImport:
         # V2.8 协议范围收敛：MQTT 导入须显式 400（PROTOCOL_NOT_SUPPORTED），不得静默重建
         payload = {"server": {
             "name": f"{PREFIX}mqtt-imp-{free_port}", "protocol": "MQTT",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False},
             "endpoints": []}
         r = e2e_api.req("POST", "/api/servers/import", json=payload)
         assert r.status_code == 400

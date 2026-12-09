@@ -6,14 +6,14 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE, data_of
+from conftest import WIRE_HOST, API_BASE, data_of
 
 PREFIX = "E2E-"
 
 
 def make_server(api, name, port, **extra):
     body = {"name": name, "protocol": "HTTP",
-            "host": "127.0.0.1", "port": port, "tlsEnabled": False}
+            "host": "0.0.0.0", "port": port, "tlsEnabled": False}
     body.update(extra)
     return api.ok(api.req("POST", "/api/servers", json=body))
 
@@ -37,7 +37,7 @@ class TestAdminCrossWorkspaceView:
         try:
             r = rq.get(f"{API_BASE}/api/servers",
                        headers={"Authorization": f"Bearer {admin_api.token}"},
-                       params={"size": 100}, timeout=10)
+                       params={"pageSize": 100}, timeout=10)
             assert r.status_code == 200, "admin without ws header must see all servers"
             recs = data_of(r)["items"]
             assert any(s["id"] == sv["id"] for s in recs), "must include e2e's server"
@@ -85,7 +85,7 @@ class TestLogAdvancedFilters:
             "responsePayload": {"status_code": 200, "body": {}}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        rq.get(f"http://127.0.0.1:{free_port}/t", timeout=10)
+        rq.get(f"http://{WIRE_HOST}:{free_port}/t", timeout=10)
         log = None
         for _ in range(20):
             time.sleep(0.5)
@@ -96,7 +96,7 @@ class TestLogAdvancedFilters:
                 break
         assert log, "log must be recorded"
         d = e2e_api.ok(e2e_api.req(
-            "GET", "/api/request-logs", params={"traceId": log["traceId"], "size": 5}))
+            "GET", "/api/request-logs", params={"traceId": log["traceId"], "pageSize": 5}))
         recs = d["items"]
         assert recs and all(l["traceId"] == log["traceId"] for l in recs)
 
@@ -107,17 +107,17 @@ class TestLogAdvancedFilters:
         d1 = e2e_api.ok(e2e_api.req(
             "GET", "/api/request-logs",
             params={"from": (now - timedelta(hours=24)).isoformat(),
-                    "to": now.isoformat(), "size": 3}))
+                    "to": now.isoformat(), "pageSize": 3}))
         assert isinstance(d1["total"], int)
         d2 = e2e_api.ok(e2e_api.req(
             "GET", "/api/request-logs",
             params={"from": (now - timedelta(days=365)).isoformat(),
-                    "to": (now - timedelta(days=364)).isoformat(), "size": 3}))
+                    "to": (now - timedelta(days=364)).isoformat(), "pageSize": 3}))
         assert d2["total"] == 0, "one-year-ago window must be empty"
 
     def test_protocol_filter(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/request-logs",
-                                   params={"protocol": "HTTP", "size": 3}))
+                                   params={"protocol": "HTTP", "pageSize": 3}))
         assert all(l["protocol"] == "HTTP" for l in d["items"])
 
 
@@ -130,7 +130,7 @@ class TestDeepMasking:
                                json={"name": "n", "route": {"method": "POST", "path": "/n"}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(2)
-        rq.post(f"http://127.0.0.1:{free_port}/n", json={
+        rq.post(f"http://{WIRE_HOST}:{free_port}/n", json={
             "a": {"b": {"password": "deep", "keep": 1}},
             "list": [{"token": "in-list"}]}, timeout=10)
         log = None
@@ -173,7 +173,7 @@ class TestWorkspaceMemberRemoval:
             assert rq.get(f"{API_BASE}/api/servers", headers=mh, timeout=10).status_code == 200
             # owner 移除成员
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"size": 100}))["items"]
+                admin_api.req("GET", "/api/users", params={"pageSize": 100}))["items"]
                 if u["username"] == mname)
             admin_api.ok(admin_api.req("DELETE", f"/api/workspaces/{wid}/members/{uid}",
                                        token=otok))
@@ -183,7 +183,7 @@ class TestWorkspaceMemberRemoval:
             for n in (oname, mname):
                 try:
                     u = next(u["id"] for u in admin_api.ok(
-                        admin_api.req("GET", "/api/users", params={"size": 100}))["items"]
+                        admin_api.req("GET", "/api/users", params={"pageSize": 100}))["items"]
                         if u["username"] == n)
                     admin_api.req("POST", f"/api/users/{u}/disable")
                 except StopIteration:
@@ -202,7 +202,7 @@ class TestSixProtocolsRunning:
         for proto, port in zip(protos, ports):
             sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
                 "name": f"{PREFIX}all6-{proto}", "protocol": proto,
-                "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+                "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
             ids[proto] = sv["id"]
             e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
         time.sleep(3)

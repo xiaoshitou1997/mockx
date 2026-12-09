@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from conftest import WEB, login_via_ui
+from conftest import WIRE_HOST, WEB, login_via_ui
 
 PREFIX = "E2E-UI-"
 
@@ -17,7 +17,7 @@ PREFIX = "E2E-UI-"
 def seed_server(api, name, port, protocol="HTTP"):
     return api.ok(api.req("POST", "/api/servers", json={
         "name": name, "protocol": protocol,
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
 
 
 def drop_server(api, sid):
@@ -57,7 +57,7 @@ class TestServersListPage:
                 break
         assert page.get_by_text(name).count() >= 1
         # 通过 API 按名清理，避免响应对象误用
-        lst = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"keyword": name, "size": 10}))
+        lst = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"keyword": name, "pageSize": 10}))
         for row in (lst.get("items") or []):
             drop_server(e2e_api, row["id"])
 

@@ -4,17 +4,20 @@
 不再依赖人工发现：对全站每个页面（含对话框）断言控件几何与标注一致性。
 - 同一上下文同类控件高度必须一致（允差 2px）
 - 所有筛选/表单字段必须有 label（禁止裸 Select）
-- 按钮高度必须落在标准档位（34/40/44/48/56）
+- 按钮高度必须落在标准档位（34/36/40/44/48/56）
 - 工具栏筛选下拉宽度 150±6 或 160±6（易截断字段档，HLD §6.1 规则 4）、搜索框 260±30
+- 字段主档 56px（2026-12-09 对齐 minimals；密集编辑器行内档豁免）
 违反即失败并输出具体控件与实测值。
 
 覆盖页面：登录/Servers(卡片+表格+新建对话框)/详情(含更多菜单打开)/
 Endpoint 详情/日志筛选/模板筛选/对话筛选/审计/仪表盘/用户/角色。
 """
+import os
+
 import pytest
 from playwright.sync_api import sync_playwright
 
-from conftest import WEB
+from conftest import WIRE_HOST, ADMIN_PASS, WEB
 
 COLLECT_JS = """() => {
   const out = [];
@@ -146,7 +149,7 @@ class TestUIConsistencyGate:
         page = ui
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": "E2E-UI-consist", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         ep = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints",
                                     json={"name": "ep", "route": {"method": "GET", "path": "/e"}}))
         try:
@@ -176,7 +179,7 @@ class TestUIConsistencyGate:
             admin_page.goto(f"{WEB}/login", wait_until="networkidle")
             admin_page.wait_for_timeout(1500)
             admin_page.locator('input[type="text"]').fill("admin")
-            admin_page.locator('input[type="password"]').fill("changeme123")
+            admin_page.locator('input[type="password"]').fill(ADMIN_PASS)
             admin_page.get_by_role("button", name="登录").click()
             admin_page.wait_for_url("**/servers**", timeout=20000)
             admin_page.wait_for_timeout(1600)

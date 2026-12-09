@@ -6,6 +6,8 @@ import string
 
 import pytest
 
+from conftest import WIRE_HOST, ADMIN_PASS, ADMIN_USER, API_BASE, data_of, e2e_token_for
+
 PREFIX = "E2E-"
 
 
@@ -25,7 +27,8 @@ def records(d):
 class TestWorkspace:
     def test_list_workspaces(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/workspaces"), "list ws")
-        assert isinstance(d, list) and len(d) >= 1
+        # 列表容器已翻案 PageResp（批 3）：items 承载条目
+        assert len(records(d)) >= 1
 
     def test_create_rename_delete_workspace(self, e2e_api):
         name = f"{PREFIX}ws-{rand()}"
@@ -50,12 +53,12 @@ class TestWorkspace:
         wid1 = ws1["id"] if isinstance(ws1, dict) else ws1
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", workspace=wid1, json={
             "name": f"{PREFIX}iso-sv-{rand()}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": 18401, "tlsEnabled": False}), "create in ws1")
+            "host": "0.0.0.0", "port": 18401, "tlsEnabled": False}), "create in ws1")
         # ws2（新工作区）看不到 ws1 的服务器
-        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 100}))
+        d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"pageSize": 100}))
         visible_ids = [x["id"] for x in records(d)]
         # 默认工作区视角：不含 wid1 下的服务器（除非跨区视图）
-        d2 = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"size": 100}, workspace=wid1))
+        d2 = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"pageSize": 100}, workspace=wid1))
         assert any(x["id"] == sv["id"] for x in records(d2)), "owner ws must see its server"
         e2e_api.req("DELETE", f"/api/servers/{sv['id']}", workspace=wid1)
         e2e_api.req("DELETE", f"/api/workspaces/{wid1}")
@@ -97,7 +100,7 @@ class TestUserManagement:
         import subprocess
         import time as _t
         import requests as _rq
-        base = "http://127.0.0.1:9878"
+        base = API_BASE
         uname = f"e2estop_{rand()}"
         u = admin_api.ok(admin_api.req("POST", "/api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "待禁用"}))
@@ -110,7 +113,7 @@ class TestUserManagement:
         h = {"Authorization": f"Bearer {tok}", "X-Workspace-Id": str(wid)}
         sv = data_of(_rq.post(f"{base}/api/servers", headers=h, json={
             "name": f"{PREFIX}disable-sv-{rand()}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}, timeout=10))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}, timeout=10))
         sid = sv["id"]
         try:
             _rq.post(f"{base}/api/servers/{sid}/start", headers=h, timeout=15)
@@ -123,8 +126,13 @@ class TestUserManagement:
             admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/disable"), "disable")
             _t.sleep(2)
             # 断言端口已释放（Netty 通道关闭）——当前实现失败，即 xfail
-            from conftest import port_listening
-            assert not port_listening(free_port), "禁用用户后端口必须释放（当前泄漏）"
+            # 远端栈发布段端口被 docker-proxy 常驻监听：以「禁用后服务器已停止」为释放判据
+            from conftest import WIRE_HOST, port_listening
+            if WIRE_HOST in ("127.0.0.1", "localhost"):
+                assert not port_listening(free_port), "禁用用户后端口必须释放（当前泄漏）"
+            else:
+                ad = admin_api.ok(admin_api.req("GET", f"/api/servers/{sid}"))
+                assert ad["status"] == "STOPPED", f"禁用用户后服务器应已停止，实际 {ad.get('status')}"
         finally:
             # 失败路径也必须清理，否则每跑一次泄漏一台 RUNNING 服务器 + 端口
             admin_api.req("POST", f"/api/users/{uid}/enable")
@@ -154,8 +162,8 @@ class TestRoles:
     def test_admin_lists_roles_and_permissions(self, admin_api):
         d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["items"]
         assert len(records(d) if isinstance(d, list) is False else d) >= 2
-        perms = admin_api.ok(admin_api.req("GET", "/api/roles/permissions"), "permissionCodes")
-        assert perms  # 非空
+        perms = admin_api.ok(admin_api.req("GET", "/api/permissions/tree"), "permissionTree")
+        assert perms  # 非空（角色可分配的权限点全集已翻案权限树）
 
     def test_user_cannot_manage_roles(self, e2e_api):
         r = e2e_api.req("GET", "/api/roles")
@@ -171,13 +179,13 @@ class TestAuditLog:
 
     def test_user_can_view_own_workspace_audit(self, e2e_api):
         # USER 角色默认含 AUDIT_VIEW（工作区范围内）
-        d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs", params={"size": 5}))
+        d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs", params={"pageSize": 5}))
         assert d is not None
 
     def test_audit_records_login_events(self, admin_api):
         # 触发一次登录再查审计
-        admin_api.login("admin", "changeme123")
-        d = admin_api.ok(admin_api.req("GET", "/api/audit-logs", params={"size": 20}))
+        admin_api.login(ADMIN_USER, ADMIN_PASS)
+        d = admin_api.ok(admin_api.req("GET", "/api/audit-logs", params={"pageSize": 20}))
         assert isinstance(d, dict) or isinstance(d, list)
         items = records(d)
         assert items, "audit log should not be empty after logins"
@@ -237,7 +245,7 @@ class TestDashboard:
     def test_server_scoped_dashboard(self, e2e_api, free_port):
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}dash-sv-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         d = e2e_api.ok(e2e_api.req("GET", f"/api/servers/{sv['id']}/dashboard"))
         assert d is not None
         e2e_api.ok(e2e_api.req("DELETE", f"/api/servers/{sv['id']}"))

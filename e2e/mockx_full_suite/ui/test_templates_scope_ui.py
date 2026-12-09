@@ -7,7 +7,7 @@
 """
 import pytest
 
-from conftest import WEB, alloc_port
+from conftest import WIRE_HOST, WEB, alloc_port
 
 PREFIX = "E2E-TPLUI-"
 
@@ -18,7 +18,7 @@ def user_template(e2e_api, used_ports):
     port = alloc_port(used_ports)
     sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
         "name": f"{PREFIX}src-{port}", "protocol": "HTTP",
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
     e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints",
                            json={"name": "e", "route": {"method": "GET", "path": "/e"}}))
     tpl = e2e_api.ok(e2e_api.req("POST", f"/api/templates/from-server/{sv['id']}",

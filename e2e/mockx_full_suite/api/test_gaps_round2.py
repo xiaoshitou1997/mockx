@@ -12,13 +12,13 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 import requests as rq
 
-from conftest import API_BASE
+from conftest import WIRE_HOST, API_BASE
 
 PREFIX = "E2E-"
 
 
 def create_server(api, name, protocol, port, **extra):
-    body = {"name": name, "protocol": protocol, "host": "127.0.0.1", "port": port, "tlsEnabled": False}
+    body = {"name": name, "protocol": protocol, "host": "0.0.0.0", "port": port, "tlsEnabled": False}
     body.update(extra)
     return api.ok(api.req("POST", "/api/servers", json=body), f"create {name}")
 
@@ -129,8 +129,8 @@ class TestMalformedInputSweep:
 
     def test_wrong_type_fields_rejected(self, e2e_api, free_port):
         # port 用字符串数组 → 400；protocol 用数字 → 400；缺 name → 400
-        for bad in [{"name": ["x"], "protocol": "HTTP", "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
-                    {"name": "E2E-badtype", "protocol": 123, "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
+        for bad in [{"name": ["x"], "protocol": "HTTP", "host": "0.0.0.0", "port": free_port, "tlsEnabled": False},
+                    {"name": "E2E-badtype", "protocol": 123, "host": "0.0.0.0", "port": free_port, "tlsEnabled": False},
                     {"protocol": "HTTP", "port": free_port, "tlsEnabled": False}]:
             r = e2e_api.req("POST", "/api/servers", json=bad)
             assert r.status_code == 400, f"bad payload {bad} -> {r.status_code}"
@@ -150,7 +150,7 @@ class TestConcurrency:
             port = base + 100 + i
             r = e2e_api.req("POST", "/api/servers", json={
                 "name": f"{PREFIX}par-{free_port}-{i}", "protocol": "HTTP",
-                "host": "127.0.0.1", "port": port, "tlsEnabled": False})
+                "host": "0.0.0.0", "port": port, "tlsEnabled": False})
             return r.status_code, (r.json().get("data") or {}).get("id")
         with ThreadPoolExecutor(max_workers=8) as ex:
             results = list(ex.map(create, range(8)))
@@ -189,7 +189,7 @@ class TestConcurrency:
             time.sleep(0.5)
 
             def hit(_):
-                r = rq.get(f"http://127.0.0.1:{free_port}/hi", timeout=10)
+                r = rq.get(f"http://{WIRE_HOST}:{free_port}/hi", timeout=10)
                 return r.status_code, r.json()
             with ThreadPoolExecutor(max_workers=10) as ex:
                 res = list(ex.map(hit, range(30)))
@@ -225,7 +225,7 @@ class TestInjectionInputs:
                        {"body": {"token": self.PAYLOADS[0]}}, {"status_code": 200, "body": {"hit": True}})
             start_server(e2e_api, sv["id"])
             time.sleep(0.3)
-            r = rq.post(f"http://127.0.0.1:{free_port}/inj", json={"token": self.PAYLOADS[0]}, timeout=10)
+            r = rq.post(f"http://{WIRE_HOST}:{free_port}/inj", json={"token": self.PAYLOADS[0]}, timeout=10)
             assert r.status_code == 200 and r.json() == {"hit": True}
         finally:
             teardown_server(e2e_api, sv["id"])

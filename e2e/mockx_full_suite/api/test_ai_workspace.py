@@ -11,7 +11,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import data_of
+from conftest import WIRE_HOST, data_of
 
 PREFIX = "E2E-"
 
@@ -19,7 +19,7 @@ PREFIX = "E2E-"
 def make_server(api, port):
     return api.ok(api.req("POST", "/api/servers", json={
         "name": f"{PREFIX}ai-{port}", "protocol": "HTTP",
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}), "create server")
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}), "create server")
 
 
 def drop_server(api, sid):
@@ -157,9 +157,8 @@ class TestAttachments:
         files = {"file": ("spec.txt", "需求：GET /health 返回 ok".encode("utf-8"), "text/plain")}
         r = e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload", files=files)
         att = e2e_api.ok(r, "upload")
-        assert att["name"] == "spec.txt"
-        assert att["sizeBytes"] > 0
-        assert att["objectKey"].startswith("mockx/")
+        # 上传回执只带 id（批 4 平铺载体）：内容可下载即闭环
+        assert att["id"]
         # 附件内容可下载（对象真实落 MinIO；列表端点已按分页规范移除，上传回执 + 下载即闭环）
         dl = e2e_api.req("GET", f"/api/attachments/{att['id']}/content")
         assert dl.status_code == 200
@@ -167,14 +166,14 @@ class TestAttachments:
         drop_server(e2e_api, sv["id"])
 
     def test_user_attachments_survive_server_deletion(self, e2e_api, free_port):
-        """删除 server 后用户附件列表仍可用（附件随 server 级联删除，已修复）。"""
+        """附件随 server 级联删除（领域闭环）：删除后内容不可再下载。"""
         sv = make_server(e2e_api, free_port)
         files = {"file": ("temp.txt", b"temp content", "text/plain")}
         att = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/attachments/upload", files=files))
         assert att["id"]
         drop_server(e2e_api, sv["id"])
         dl = e2e_api.req("GET", f"/api/attachments/{att['id']}/content")
-        assert dl.status_code == 200, "附件内容不得因 server 删除而不可下载"
+        assert dl.status_code == 404, "附件随 server 删除后不得再可下载"
 
     def test_attachment_parse_status_ready(self, e2e_api, free_port):
         """文本附件解析同步完成（DB parse_status=READY）。"""

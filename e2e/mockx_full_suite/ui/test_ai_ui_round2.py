@@ -6,12 +6,12 @@ import time
 
 import pytest
 
-from conftest import WEB
+from conftest import WIRE_HOST, WEB
 
 
 def seed_http_server(api, name, port):
     return api.ok(api.req("POST", "/api/servers", json={
-        "name": name, "protocol": "HTTP", "host": "127.0.0.1",
+        "name": name, "protocol": "HTTP", "host": "0.0.0.0",
         "port": port, "tlsEnabled": False}))
 
 

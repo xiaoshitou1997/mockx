@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from conftest import WEB, login_via_ui
+from conftest import WIRE_HOST, WEB, login_via_ui
 
 PREFIX = "E2E-UI-"
 
@@ -13,7 +13,7 @@ PREFIX = "E2E-UI-"
 def seed_conv(api, port, title="UI 对话"):
     sv = api.ok(api.req("POST", "/api/servers", json={
         "name": f"{PREFIX}conv-{port}", "protocol": "HTTP",
-        "host": "127.0.0.1", "port": port, "tlsEnabled": False}))
+        "host": "0.0.0.0", "port": port, "tlsEnabled": False}))
     c = api.ok(api.req("POST", f"/api/servers/{sv['id']}/conversations", json={"title": title}))
     return sv, c
 

@@ -9,7 +9,7 @@ import zlib
 import pytest
 import requests as rq
 
-from conftest import API_BASE, data_of
+from conftest import WIRE_HOST, API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -47,7 +47,7 @@ class TestMultipartAndMultimodal:
     def _setup(self, e2e_api, free_port):
         s, h = _login(e2e_api)
         sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
-            "name": f"{PREFIX}ai-mm-{free_port}", "protocol": "HTTP", "host": "127.0.0.1",
+            "name": f"{PREFIX}ai-mm-{free_port}", "protocol": "HTTP", "host": "0.0.0.0",
             "port": free_port, "tlsEnabled": False}, timeout=30))
         conv = data_of(s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
                       json={"title": f"{PREFIX}ai-mm-conv"}, timeout=30))
@@ -105,7 +105,7 @@ class TestMultipartAndMultimodal:
                        files={"file": ("doc.pdf", PDF_MIN, "application/pdf")}, timeout=60)
             assert r.status_code == 200, f"pdf upload failed: {r.status_code} {r.text[:200]}"
             att = data_of(r)
-            assert att["name"] == "doc.pdf" and att["objectKey"].startswith("mockx/")
+            assert att["id"]  # 上传回执只带 id（批 4 平铺载体）
             deadline = time.time() + 30
             status = None
             while time.time() < deadline:

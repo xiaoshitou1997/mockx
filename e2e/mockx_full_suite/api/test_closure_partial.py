@@ -16,7 +16,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import API_BASE, data_of
+from conftest import WIRE_HOST, API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -40,7 +40,7 @@ class TestTemplateScopeFilter:
         try:
             # SYSTEM：内置模板全部命中且 scope 一致
             sys_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
-                             params={"scope": "SYSTEM", "size": 100}, timeout=60))
+                             params={"scope": "SYSTEM", "pageSize": 100}, timeout=60))
             sys_recs = sys_list["items"]
             assert len(sys_recs) >= 10, f"内置模板应 >=10, got {len(sys_recs)}"
             assert all(r["scope"] == "SYSTEM" for r in sys_recs)
@@ -48,7 +48,7 @@ class TestTemplateScopeFilter:
             # 建一个 USER 模板（from-server 真实链路）
             sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
                 "name": f"{PREFIX}tpl-scope-{free_port}", "protocol": "HTTP",
-                "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
+                "host": "0.0.0.0", "port": free_port, "tlsEnabled": False},
                 timeout=60))
             try:
                 s.post(f"{API_BASE}/api/servers/{sv['id']}/endpoints", headers=h,
@@ -61,7 +61,7 @@ class TestTemplateScopeFilter:
                 assert tpl_id
 
                 user_list = data_of(s.get(f"{API_BASE}/api/templates", headers=h,
-                                  params={"scope": "USER", "size": 100}, timeout=60))
+                                  params={"scope": "USER", "pageSize": 100}, timeout=60))
                 assert all(r["scope"] == "USER" for r in user_list["items"])
                 assert any(r["id"] == tpl_id for r in user_list["items"]), \
                     "from-server 创建的 USER 模板应被 scope=USER 筛出"
@@ -88,7 +88,7 @@ class TestDashboardReconciliation:
         MATCHED_N, MISS_N = 3, 2
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}dash-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False}))
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         ep = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
             "name": "demo", "route": {"method": "GET", "path": "/demo"}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/endpoints/{ep['id']}/scenes", json={
@@ -100,9 +100,9 @@ class TestDashboardReconciliation:
         try:
             codes_hit, codes_miss = [], []
             for _ in range(MATCHED_N):
-                codes_hit.append(rq.get(f"http://127.0.0.1:{free_port}/demo", timeout=10).status_code)
+                codes_hit.append(rq.get(f"http://{WIRE_HOST}:{free_port}/demo", timeout=10).status_code)
             for _ in range(MISS_N):
-                codes_miss.append(rq.get(f"http://127.0.0.1:{free_port}/missing", timeout=10).status_code)
+                codes_miss.append(rq.get(f"http://{WIRE_HOST}:{free_port}/missing", timeout=10).status_code)
             assert codes_hit == [200] * MATCHED_N, codes_hit
             assert codes_miss == [404] * MISS_N, codes_miss
             time.sleep(1)  # 日志异步落库余量
@@ -158,7 +158,7 @@ class TestAgentRunCancel:
     def _plan_draft(self, s, h, free_port):
         sv = data_of(s.post(f"{API_BASE}/api/servers", headers=h, json={
             "name": f"{PREFIX}cancel-{free_port}", "protocol": "HTTP",
-            "host": "127.0.0.1", "port": free_port, "tlsEnabled": False},
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False},
             timeout=60))
         conv = data_of(s.post(f"{API_BASE}/api/servers/{sv['id']}/conversations", headers=h,
                       json={"title": "cancel e2e"}, timeout=60))
