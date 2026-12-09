@@ -2,6 +2,11 @@
 
 > 面向开发/维护者。产品语义（定位、用户故事、权限矩阵）见 [docs/PRD.md](PRD.md)；启动与运行见 [README.md](../README.md)；测试套件见 [e2e/mockx_full_suite/README.md](../e2e/mockx_full_suite/README.md)。
 
+## 修订记录
+
+- V2.10（2026-12-09）：个人模板读取按所有者校验，同名导入限定当前用户。
+- V2.11（2026-12-09 夜间）：minimals 还原批次 A/B（56px 字段、⌘K 搜索、Barlow 标题、soft 徽标、分页圆码、筛选叠加 Clear）；SSO 依赖落位 Logto 独立栈 + TLS 网关（§4）；mock 运行时端口段对栈外发布（§4）；登记 `template:list:create` 孤儿权限（§3）。
+
 ## 1. 总体架构
 
 ### 1.1 分层模型
@@ -40,7 +45,7 @@ mockx
 
 ## 2. 领域模型与数据隔离
 
-- **三级资源**：Server → Endpoint → Scene，全部归属 Workspace；模板可实例化为 Server。
+- **三级资源**：Server → Endpoint → Scene，全部归属 Workspace；模板可实例化为 Server。个人模板的详情、导出、实例化和删除在服务层校验所有者；导入按名称、USER 范围及当前用户查找已有模板。
 - **多租户工作区**：非 admin 用户所有数据按 `X-Workspace-Id` 头隔离；admin 跨工作区只读。
 - **配置生效语义**：HTTP/WebSocket/DIAMETER/SMPP/LDAP/RADIUS 支持配置热加载；CoAP/SNMP 为启动快照，Endpoint/Scene 变更需重启生效（UI 显式提示，见 PRD F07）。
 - **用户 / 角色**：**权限树**（`permissions` 表，版本化种子数据，见 `V11__seed_permissions_and_roles.sql`）是核心——三层结构「域目录 → 页面 → 操作」：页面节点 = 一个页面的读权限且**同时是菜单节点**（前端导航由后端下发，不再另立菜单树），操作节点 = 一个写操作（一接口一点）；权限码形如 `server:detail:update`，前后端共用同一标识，后端入口层统一 `@PreAuthorize("hasAuthority('…')")`、前端 `can('…')`；授权判定为**精确匹配**，不递归祖先节点。原先的 `Permission` 枚举已下线（权限点改为种子数据，不再由代码枚举维护）。角色是实体（`roles` 表，`User.role` 字符串挂接），ADMIN / USER 为系统内置（`V11` 迁移播种，锁定），自定义角色支持 CRUD（删除/改名有引用保护，防止存量用户 role 悬空）；权限变更对角色用户下次请求即时生效。Workspace 成员角色枚举仅 EDITOR / VIEWER，Owner 由 `Workspace.creator` 派生、不入成员表。
@@ -61,6 +66,7 @@ mockx
 - **删除保护**：被引用实体拒绝删除（角色被用户引用）；系统内置实体（`is_system`）加锁（后端 403 双保险）。
 - 前端入口级：无权限不渲染（`Protected` / `can(permission)`）。
 - **权限点组织**：权限点为一棵三层树（域目录 `DIRECTORY` → 页面 `PAGE` → 操作 `ACTION`），页面节点即控制台菜单项，前端导航由 `GET /api/auth/me` 的 `navigation` 字段驱动；种子数据版本化（Flyway `V11` 幂等 upsert，新增权限点一律追加新脚本），无运行时管理入口。
+- **孤儿权限登记**：`template:list:create`（存为模板）当前无任何种子角色持有——ADMIN/USER 均不含该码，功能对存量账号不可达（服务端 `@PreAuthorize` 守卫 + 前端入口不渲染，行为自洽）。需要该能力时经自定义角色授予；e2e 对应用例走「自定义角色授权」链路验证。
 
 ## 4. 环境依赖与集成
 
@@ -72,6 +78,7 @@ mockx
 | Redis | `127.0.0.1:6379（示例）` | token 黑名单、Server 缓存 |
 | OSS/MinIO | `http://127.0.0.1:9000（示例）` | 附件上传；`S3CompatibleClient` 为 RestClient + 自封装 SigV4（无 MinIO SDK），首次写入前 ensureBucket，上传后回读长度确认 |
 | LLM | 默认本地 LiteLLM 网关 `http://127.0.0.1:4000`（根地址，Spring AI 自动拼 `/v1/chat/completions`） | 兼容 OpenAI 协议；`SPRING_AI_OPENAI_BASE_URL` / `SPRING_AI_OPENAI_API_KEY` / `SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL` 覆盖 |
+| Logto OIDC（独立栈 `deploy/logto/`） | issuer `https://<host>:3443/oidc`，console `https://<host>:3444` | SSO 登录；与 mockx 栈零共享组件。Logto SPA 有 secure context 硬性检查，经 TLS 网关（自签证书，`gateway.conf`）发布；`ENDPOINT/ADMIN_ENDPOINT` 指向网关地址，自签证书需加入 mockx-service JVM 信任库（正式部署换真证书）。SSO 接线：`SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_LOGTO_CLIENT_ID/CLIENT_SECRET` + `PROVIDER_LOGTO_ISSUER_URI` |
 
 **LLM 语义**：默认模型 `agnes-3.0-flash`（文本+图像双模态，vision 开箱即用）；图片输入是默认能力，应用侧不再维护模型能力声明，上游不支持时按 `LLM_UPSTREAM_*` 业务码暴露。上游瞬时故障（408/409/429/5xx）重试由 OpenAI SDK 客户端内置执行（`spring.ai.openai.chat.max-retries`，默认 3，指数退避无抖动；应用侧不自研重试循环——spring-guide「不重复实现其已有的重试」）；参数错误与鉴权失败不重试；异常按场景一次性映射为业务码返回（`LLM_UPSTREAM_RATE_LIMITED/UNAVAILABLE/TIMEOUT/AUTH_FAILED`），不落 500。
 
@@ -81,7 +88,9 @@ mockx
 
 **协议范围迁移**：MQTT 服务端 Mock 移出范围后，其存量资源由版本化迁移 `V4__delete_mqtt_servers.sql` 幂等清除：servers/endpoints/scenes/request_logs/attachments（DB 行，OSS 对象不清，与既有删除行为一致）及关联 conversations/conversation_messages/agent_runs/agent_run_operations/mock_plans，并删除 `protocol='MQTT'` 的 templates。AI 域各表 `server_id` 为 NOT NULL、无引用可置空，故随级联删除。白名单外协议（含 MQTT）的拒绝语义统一为 400/`PROTOCOL_NOT_SUPPORTED`(40029)：创建/更新走协议枚举 JSON 绑定失败映射（`GlobalExceptionHandler`），导入/列表筛选/模板导入为显式校验。
 
-端口约定：后端 9878、前端 9879；e2e 动态端口池 18100-18599。
+端口约定：后端 9878、前端 9879；e2e 动态端口池 18100-18599。容器交付时该端口段以 TCP+UDP 全段对栈外发布（mock server 是产品本体功能，调用方/被测系统在栈外；SNMP/CoAP/RADIUS 走 UDP）；Logto TLS 网关 3443（OIDC）/3444（console）。
+
+OSS 兼容端点注意：RustFS/MinIO 为桶寻址目标时必须启用 path-style（`SPRING_CLOUD_AWS_S3_PATH_STYLE_ACCESS_ENABLED=true`）——virtual-host 风格会把 bucket 拼进主机名（`mockx.rustfs`）导致解析失败。
 
 **存活探测**：`GET /api/health` 无需认证，返回 `{"code":"0","message":"OK","data":{"status":"UP"}}`；不访问数据库、Redis、OSS 或 LLM，供容器编排与监控探活使用。
 
@@ -125,9 +134,10 @@ mockx
    - ❌ 反例：登录表单里塞"多协议 MOCK 平台"分隔线 + 8 协议列表（产品宣传混进表单）
 2. 表单下方只允许条款链接或留白；产品介绍只出现在营销区（登录页插画栏）。
 3. 必填未满足时**禁用主按钮**；字段错误用字段下红字，不用 toast 报字段错。
-4. 控件高度分三档：**工具栏/工作对话框字段 40px**（`MuiTextField/MuiSelect` 主题默认 `size:"small"`）· **登录/注册大字段档 56px**（AuthPage 显式 `size="medium"`，低频仪式感页面保留 minimals 大字段语法）· **密集编辑器（dense-editor）行内紧凑档**。宽度：下拉 150（易截断的长枚举字段用 160，如协议参数 PDU、COAP 方法）· 搜索 260 · 日期 180。（2026-10-21 调整：下拉新增 160 档——SNMP PDU/COAP 方法等长枚举在 150px 实测截断；2026-10-06 调整：原「对话框 56px 主档」按用户反馈改为 40px 紧凑档——工作对话框是高频效率工具，非展示页。）
-5. 对话框的宽度与布局以**视觉效果为验收标准**（2026-10-07 修订，替代原「宽度跟内容走」）：打开第一眼应当是一张饱满、有节奏的卡片——无大片空白、无细长条、行列有节奏。字段分析（短字段语义配对、长内容整行）是**手段**，视觉均衡才是**标准**；默认参考值 sm(600)/md(960) 仅作起点，允许按观感调整，走查以截图为准。反例：960px 单列排 40px 小字段（细长条）；反之，两三个字段的表单若 600px 下留白均衡，也无需强配对。
+4. 控件高度：**全线 56px 主档**（`MuiTextField/MuiSelect` 主题中档，`MuiInputBase minHeight:56`；minimals 付费版实测全线 56px，2026-12-09 用户裁决切换）· **密集编辑器（dense-editor）行内紧凑档**（组件内显式 `size="small"`，仅限编辑器行内）。宽度：下拉 150（易截断的长枚举字段用 160，如协议参数 PDU、COAP 方法）· 搜索 260 · 日期 180。（2026-12-09 修订：对齐 minimals 付费版，废除 2026-10-06 的 40px 紧凑主档；2026-10-21 调整：下拉 160 档保留；2026-10-06 调整：原「对话框 56px 主档」改 40px——本轮再改回 56px 主档。）
+5. 对话框的宽度与布局以**视觉效果为验收标准**（2026-10-07 修订，替代原「宽度跟内容走」）：打开第一眼应当是一张饱满、有节奏的卡片——无大片空白、无细长条、行列有节奏。字段分析（短字段语义配对、长内容整行）是**手段**，视觉均衡才是**标准**；默认参考值 sm(600)/md(960) 仅作起点，允许按观感调整，走查以截图为准。反例：960px 单列排小字段（细长条）；反之，两三个字段的表单若 600px 下留白均衡，也无需强配对。
 6. 搜索类输入一律 placeholder+图标，**不用浮动 label**。
+7. 全局搜索 = **⌘K 模态对话框**（2026-12-09 定案，对齐 minimals）：头部搜索胶囊（图标+"搜索…"+⌘K 徽标）触发 600px 对话框，按「页面/工作区」分组展示层级路径，Esc 关闭，Meta/Ctrl+K 快捷键打开；替代原头部内展开输入形态。
 
 ### 6.2 状态 × 操作矩阵（有状态实体必定义）
 
