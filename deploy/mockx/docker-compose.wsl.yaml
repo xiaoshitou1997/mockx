@@ -1,0 +1,17 @@
+# WSL 本地栈覆盖：本机无宿主统一反代（proxy-net 为生产专用 external 网络），
+# web 由本覆盖文件改挂默认栈内网络并直接发布端口；生产栈不受本文件影响。
+# 用法：cd deploy/mockx && docker compose -f docker-compose.yaml -f docker-compose.wsl.yaml up -d
+services:
+  mockx-web:
+    networks: !override
+      - default
+    ports:
+      # WSL 本地无反代，web 直接发布；宿主端口 9890 避开 Windows 侧 9879 dev server（偏离注释）
+      - "9890:80"
+
+  mockx-service:
+    environment:
+      # WSL 本地无部署流水线：按 application-prod.yml 注释启用应用启动期 Flyway 迁移（官方覆盖开关）
+      SPRING_FLYWAY_ENABLED: "true"
+      # WSL 本地访问入口为 localhost:9890，链接生成基址随之调整
+      MOCKX_APP_BASE_URL: http://localhost:9890
