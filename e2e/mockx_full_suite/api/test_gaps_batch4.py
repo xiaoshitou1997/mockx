@@ -110,7 +110,7 @@ class TestWorkspaceDeletionCascade:
                 assert gone.status_code in (403, 404) or gone.json().get("code") != 100000, "server must be cascade-deleted with workspace"
             w2 = data_of(rq.get(f"{API_BASE}/api/workspaces",
                         headers={"Authorization": f"Bearer {tok}"}, timeout=30))
-            assert not any(x["id"] == ws["id"] for x in w2)
+            assert not any(x["id"] == ws["id"] for x in (w2.get("items") or [])), "workspace 应已删除"
         finally:
             uid = next(u["id"] for u in admin_api.ok(
                 admin_api.req("GET", "/api/users", params={"pageSize": 100}))["items"]

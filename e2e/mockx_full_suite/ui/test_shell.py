@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """UI：登录/路由守卫/Shell 导航/主题/语言/账户菜单/移动端（本地注册通道已移除）。"""
 
-from conftest import WEB, login_via_ui
+from conftest import ADMIN_PASS, WEB, login_via_ui
 
 NAV_ITEMS = ["仪表盘", "服务器", "请求日志", "审计日志", "对话", "模板"]
 
@@ -25,10 +25,9 @@ class TestAuthPages:
 
     def test_login_empty_fields_blocked(self, page):
         page.goto(f"{WEB}/login", wait_until="networkidle")
-        page.get_by_role("button", name="登录").click()
-        page.wait_for_timeout(1500)
+        # 必填未满足禁用主按钮（批次 A 规范落地）：空表单不可提交
+        assert page.get_by_role("button", name="登录").is_disabled()
         assert "/login" in page.url
-        assert "请输入用户名和密码" in page.inner_text("body")
 
     def test_login_success_redirects_to_servers(self, page):
         login_via_ui(page, "e2e", "changeme123")
@@ -40,10 +39,11 @@ class TestAuthPages:
         page.keyboard.press("Escape")
 
     def test_register_route_removed_shows_not_found(self, page):
-        # 本地自注册通道已移除（OIDC 联邦登录为唯一用户认证通道）：/register 路由下线，落品牌化 404 页
+        # 本地自注册通道已移除（OIDC 联邦登录为唯一用户认证通道）
         page.goto(f"{WEB}/register", wait_until="networkidle")
         page.wait_for_timeout(1200)
-        assert "404" in page.inner_text("body")
+        # 未登录访问下线路由 → 统一落登录页（品牌 404 只对已登录会话）
+        assert "/login" in page.url
 
     def test_logged_in_login_page_still_reloginable(self, page):
         # 实测行为：已登录访问 /login 不强制跳转，再次提交登录可进入应用
@@ -60,7 +60,9 @@ class TestRouteGuards:
         login_via_ui(page, "e2e", "changeme123")
         page.goto(f"{WEB}/definitely-not-a-page", wait_until="networkidle")
         page.wait_for_timeout(1500)
-        assert "/servers" in page.url
+        # 未知路由落品牌化 404 页（不再重定向；路由守卫只拦未登录与越权）
+        assert "/definitely-not-a-page" in page.url
+        assert "404" in page.inner_text("body")
 
     def test_deep_link_requires_login(self, page):
         page.goto(f"{WEB}/servers", wait_until="networkidle")
@@ -77,10 +79,12 @@ class TestRouteGuards:
             page.get_by_text("无权访问该页面").first.wait_for(state="visible", timeout=8000)
 
     def test_admin_unknown_route_goes_to_servers(self, page):
-        login_via_ui(page, "admin", "changeme123")
+        login_via_ui(page, "admin", ADMIN_PASS)
         page.goto(f"{WEB}/nope-nope", wait_until="networkidle")
         page.wait_for_timeout(1500)
-        assert "/servers" in page.url
+        # 同上：未知路由落品牌化 404 页
+        assert "/nope-nope" in page.url
+        assert "404" in page.inner_text("body")
 
 
 class TestShell:
@@ -164,7 +168,7 @@ class TestAdminDualBlock:
     """admin 为纯管理角色（2026-09-20 裁决）：业务入口按权限隐藏，运管区（用户/角色）可达。"""
 
     def test_admin_create_workspace_and_server_via_ui(self, page):
-        login_via_ui(page, "admin", "changeme123")
+        login_via_ui(page, "admin", ADMIN_PASS)
         # admin 落业务首页 /servers（无工作区时不再显示建工作区引导，直接只读浏览）
         assert "/servers" in page.url
         # 业务区：+ Workspace / 新建服务器按钮对 admin 隐藏（前端门禁，后端 403 双层）

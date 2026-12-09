@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from conftest import WIRE_HOST, WEB, login_via_ui
+from conftest import ADMIN_PASS, WIRE_HOST, WEB, login_via_ui
 
 PREFIX = "E2E-UI2-"
 
@@ -28,13 +28,14 @@ class TestWorkspaceSwitchAndRename:
         seed = seed_http_server(api, f"{PREFIX}iso-{int(time.time())}", 18301)
         try:
             # 建第二个工作区（API 建，UI 切）
-            ws = api.ok(api.req("POST", "/api/workspaces", json={"name": f"{PREFIX}ws-{int(time.time())}"}))
+            ws_name = f"{PREFIX}ws-{int(time.time())}"
+            ws = api.ok(api.req("POST", "/api/workspaces", json={"name": ws_name}))
             # popover 列表是登录时加载的内存态，API 新建后需 reload 刷新
             page.reload(wait_until="networkidle")
             page.wait_for_timeout(1000)
             page.locator("[aria-label='工作区'], [aria-label='Workspace']").first.click()
             page.wait_for_timeout(600)
-            page.get_by_role("menuitem", name=ws["name"]).first.click()
+            page.get_by_role("menuitem", name=ws_name]).first.click()
             page.wait_for_timeout(1200)
             page.goto(f"{WEB}/servers", wait_until="networkidle")
             page.wait_for_timeout(1200)
@@ -52,13 +53,14 @@ class TestWorkspaceSwitchAndRename:
     def test_rename_workspace_reflected_in_ui(self, ui, e2e_api):
         page = ui
         api = e2e_api
-        ws = api.ok(api.req("POST", "/api/workspaces", json={"name": f"{PREFIX}rn-{int(time.time())}"}))
+        ws_name = f"{PREFIX}rn-{int(time.time())}"
+        ws = api.ok(api.req("POST", "/api/workspaces", json={"name": ws_name}))
         try:
             page.reload(wait_until="networkidle")
             page.wait_for_timeout(1000)
             page.locator("[aria-label='工作区'], [aria-label='Workspace']").first.click()
             page.wait_for_timeout(600)
-            page.get_by_role("menuitem", name=ws["name"]).first.click()
+            page.get_by_role("menuitem", name=ws_name]).first.click()
             page.wait_for_timeout(800)
             renamed = f"{PREFIX}rn2-{int(time.time())}"
             api.ok(api.req("PUT", f"/api/workspaces/{ws['id']}", json={"name": renamed}))
@@ -79,7 +81,7 @@ class TestUsersPageInteractions:
     @pytest.fixture()
     def admin_ui(self, page, admin_api):
         page.api = admin_api  # noqa
-        login_via_ui(page, "admin", "changeme123")
+        login_via_ui(page, "admin", ADMIN_PASS)
         return page
 
     def test_user_create_search_disable_enable(self, admin_ui):

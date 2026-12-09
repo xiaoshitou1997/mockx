@@ -99,7 +99,7 @@ class TestIdorProtection:
                   "responsePayload": {"status_code": 200, "body": {"pwn": True}}}),
                 ("DELETE", f"/api/scenes/{sc['id']}", None),
                 ("GET", f"/api/conversations/{conv['id']}", None),
-                ("GET", f"/api/conversations/{conv['id']}/messages", None),
+                ("GET", f"/api/conversations/{conv['id']}/messages/page?pageNumber=1&pageSize=5", None),
                 ("DELETE", f"/api/conversations/{conv['id']}", None),
                 ("GET", f"/api/attachments/{att['id']}/content", None),
                 ("GET", f"/api/servers/{sv['id']}/requests", None),

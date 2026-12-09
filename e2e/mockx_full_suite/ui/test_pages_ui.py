@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import WIRE_HOST, WEB, login_via_ui
+from conftest import ADMIN_PASS, WIRE_HOST, WEB, login_via_ui
 
 PREFIX = "E2E-UI-"
 
@@ -215,7 +215,7 @@ class TestSettingsDialog:
 
 class TestAdminPages:
     def test_admin_can_open_users_page(self, page):
-        login_via_ui(page, "admin", "changeme123")
+        login_via_ui(page, "admin", ADMIN_PASS)
         page.goto(f"{WEB}/users", wait_until="networkidle")
         page.wait_for_timeout(1200)
         # 用户列表加载有快有慢（批量运行时首帧可能空表），轮询等待数据行
@@ -228,7 +228,7 @@ class TestAdminPages:
         assert "admin" in body or "e2e" in body
 
     def test_admin_roles_page(self, page):
-        login_via_ui(page, "admin", "changeme123")
+        login_via_ui(page, "admin", ADMIN_PASS)
         page.goto(f"{WEB}/roles", wait_until="networkidle")
         page.wait_for_timeout(1500)
         body = page.inner_text("body")
