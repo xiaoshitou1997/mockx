@@ -43,7 +43,7 @@ export function Logo({ sx, href }: { sx?: object; href?: string }) {
       sx={{ display: "inline-flex", alignItems: "center", gap: 1.25, flexShrink: 0, textDecoration: "none", ...sx }}
     >
       <Box sx={{ width: 36, height: 36 }}>{mark}</Box>
-      <Typography component="span" sx={{ fontFamily: "'Barlow', sans-serif", fontWeight: 800, fontSize: 22, letterSpacing: "-0.02em", color: "text.primary", lineHeight: 1 }}>
+      <Typography component="span" className="logo-wordmark" sx={{ fontFamily: "'Barlow', sans-serif", fontWeight: 800, fontSize: 22, letterSpacing: "-0.02em", color: "text.primary", lineHeight: 1 }}>
         mock<span style={{ color: "#00A76F" }}>x</span>
       </Typography>
     </Box>

@@ -431,3 +431,112 @@ class TestFocusVisible:
             if not ok["ok"]:
                 bad.append(f"{route}: {ok['what']}")
         assert not bad, "Tab 首焦点无可见指示: " + "; ".join(bad)
+
+
+# ================= 批次 4 立法（2026-12-10）：文字排版档 / hover 反馈 / 禁用态语义 =================
+
+# minimals 实测排版档（restoration-spec §1.3）：variant → 允许 fontSize(px) 集
+TYPO_SCALE = {
+    "h4": [20, 24],        # 20=卡片标题；24=页头标题（批次 3 修正）
+    "h5": [18], "h6": [17],
+    "subtitle1": [16], "subtitle2": [14],
+    "body1": [16], "body2": [14],
+    "caption": [11, 12],   # 12=正文注脚；11=图表轴标档
+    "overline": [12],
+}
+TYPO_WEIGHT = {"h4": 700, "h5": 700, "h6": 600, "subtitle1": 600, "subtitle2": 600}
+
+TYPO_JS = """() => {
+  const out = [];
+  document.querySelectorAll('.MuiTypography-root').forEach(el => {
+    if (!el.offsetParent) return;
+    const variant = Array.from(el.classList).find(c => c.startsWith('MuiTypography-') && c !== 'MuiTypography-root');
+    if (!variant) return;
+    // 语义豁免：品牌字标（Logo）与 minimals 同款分组标题（11px/700 灰）
+    if (el.closest('.logo-wordmark') || el.closest('.nav-section-label')) return;
+    const cs = getComputedStyle(el);
+    out.push({v: variant.replace('MuiTypography-', ''), size: Math.round(parseFloat(cs.fontSize)), w: parseInt(cs.fontWeight) || 400});
+  });
+  return out;
+}"""
+
+
+class TestTypographyScale:
+    """文字排版档：Typography 变体的实际渲染必须落在 minimals 排版表上（±1px/±100）。"""
+
+    def test_variants_render_on_scale(self, ui):
+        page = ui
+        bad = {}
+        for route in ROUTES:
+            page.goto(f"{WEB}/{route}", wait_until="networkidle")
+            page.wait_for_timeout(900)
+            for it in page.evaluate(TYPO_JS):
+                scale = TYPO_SCALE.get(it["v"])
+                if not scale:
+                    continue
+                if not any(abs(it["size"] - s) <= 1 for s in scale):
+                    bad.setdefault(it["v"] + "@" + str(it["size"]), route)
+                need_w = TYPO_WEIGHT.get(it["v"])
+                if need_w and abs(it["w"] - need_w) > 100:
+                    bad.setdefault(f"{it['v']}@w{it['w']}", route)
+        assert not bad, "排版偏离 minimals 档: " + "; ".join(f"{k} @{v}" for k, v in list(bad.items())[:15])
+
+
+class TestHoverFeedback:
+    """正文区按钮 hover 必须有可见反馈（背景/阴影/边框变化）；跳过头部与会弹层的按钮。"""
+
+    def test_body_buttons_have_hover_state(self, ui):
+        page = ui
+        bad = []
+        for route in ROUTES:
+            page.goto(f"{WEB}/{route}", wait_until="networkidle")
+            page.wait_for_timeout(800)
+            checked = page.evaluate(
+                """() => {
+                  const btns = Array.from(document.querySelectorAll('main button'))
+                    .filter(b => b.offsetParent && !b.disabled && !b.hasAttribute('aria-haspopup')
+                                 && !b.closest('.app-header'));
+                  return btns.slice(0, 5).map((b, i) => {
+                    const r = b.getBoundingClientRect();
+                    return {i, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2)};
+                  });
+                }"""
+            )
+            for b in checked:
+                before = page.evaluate(
+                    "([x,y]) => { const el = document.elementFromPoint(x, y)?.closest('button'); if (!el) return null;"
+                    " const cs = getComputedStyle(el); return cs.backgroundColor + '|' + cs.boxShadow; }", [b["x"], b["y"]])
+                page.mouse.move(b["x"], b["y"])
+                page.wait_for_timeout(180)
+                after = page.evaluate(
+                    "([x,y]) => { const el = document.elementFromPoint(x, y)?.closest('button'); if (!el) return null;"
+                    " const cs = getComputedStyle(el); return cs.backgroundColor + '|' + cs.boxShadow; }", [b["x"], b["y"]])
+                page.mouse.move(8, 300)  # 移出防弹层
+                page.wait_for_timeout(120)
+                if before and after and before == after:
+                    bad.append(f"{route}: 按钮#{b['i']} hover 无反馈")
+        assert not bad, "hover 无可见反馈: " + "; ".join(bad[:12])
+
+
+class TestDisabledSemantics:
+    """可见的禁用按钮必须真 disabled 且视觉弱化（透明度<1 或 not-allowed 光标）。"""
+
+    def test_disabled_buttons_muted(self, ui):
+        page = ui
+        bad = []
+        for route in ROUTES:
+            page.goto(f"{WEB}/{route}", wait_until="networkidle")
+            page.wait_for_timeout(800)
+            issues = page.evaluate(
+                """() => Array.from(document.querySelectorAll('main button:disabled'))
+                    .filter(b => b.offsetParent)
+                    .filter(b => {
+                      const cs = getComputedStyle(b);
+                      const cursorOk = cs.cursor === 'not-allowed' || cs.pointerEvents === 'none';
+                      return !(parseFloat(cs.opacity) < 1 || cursorOk || cs.color !== getComputedStyle(document.body).color);
+                    })
+                    .map(b => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 16))"""
+            )
+            for what in issues:
+                bad.append(f"{route}: '{what}'")
+        assert not bad, "禁用按钮未弱化: " + "; ".join(bad[:12])
