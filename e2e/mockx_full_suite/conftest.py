@@ -218,7 +218,7 @@ class Api:
 
     # ---- 资源清理 ----
     def cleanup(self, token=None):
-        """删除测试产生的服务器。按名字前缀识别，避免误删用户数据。"""
+        """删除测试产生的服务器。按名字前缀识别，避免误删用户数据。（个人模板见 cleanup_templates）"""
         token = token or self.token
         try:
             r = self.req("GET", "/api/servers", params={"pageSize": 100}, token=token)
@@ -234,6 +234,24 @@ class Api:
                             pass
                     try:
                         self.req("DELETE", f"/api/servers/{sv['id']}", token=token)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    def cleanup_templates(self, token=None):
+        """删除测试产生的个人模板。只在会话首尾调用——模块级 fixture 建的模板要跨用例存活，
+        不能进每个用例前后都跑的 cleanup()；这里兜住用例中断或 fixture 清理失效留下的残留，
+        不让它堆进后续页面与像素基线。按名字前缀识别，且只列得到自己的，避免误删用户数据。"""
+        token = token or self.token
+        try:
+            r = self.req("GET", "/api/templates", params={"scope": "USER", "pageSize": 100}, token=token)
+            data = r.json().get("data") or {}
+            items = data.get("items") if isinstance(data, dict) else data
+            for tpl in items or []:
+                if (tpl.get("name") or "").startswith("E2E-"):
+                    try:
+                        self.req("DELETE", f"/api/templates/{tpl['id']}", token=token)
                     except Exception:
                         pass
         except Exception:
@@ -370,8 +388,10 @@ def e2e_api(admin_api):
     a = Api()
     a.login(E2E_USER, E2E_PASS)
     a.cleanup()
+    a.cleanup_templates()
     yield a
     a.cleanup()
+    a.cleanup_templates()
 
 
 @pytest.fixture(scope="session")

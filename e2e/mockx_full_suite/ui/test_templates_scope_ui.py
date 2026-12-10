@@ -16,7 +16,7 @@ PREFIX = "E2E-TPLUI-"
 
 @pytest.fixture(scope="module")
 def user_template(e2e_api):
-    """建一个真实 USER 模板（导入链路），模块内复用。
+    """建一个真实 USER 模板（导入链路），模块内复用，用完必须删干净（删除走 ok 断言）。
     from-server 受 template:list:create 孤儿权限管控（普通账号不可达），改走导入。"""
     lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "pageSize": 5}))
     exp = e2e_api.req("GET", f"/api/templates/{lst['items'][0]['id']}/export").json()
@@ -24,7 +24,10 @@ def user_template(e2e_api):
     tpl = e2e_api.ok(e2e_api.req("POST", "/api/templates/import",
                                  json={"template": exp}))
     yield tpl
-    e2e_api.req("DELETE", f"/api/templates/{tpl}")
+    # 导入回执是对象（ImportTemplateResp），删除要取其中的 id。此前把整个回执拼进 URL、又不断言结果，
+    # 删除一直静默失败：每跑一次漏一个个人模板，还会把像素基线的模板页带偏。
+    tid = (tpl.get("templateId") or tpl.get("id")) if isinstance(tpl, dict) else tpl
+    e2e_api.ok(e2e_api.req("DELETE", f"/api/templates/{tid}"), "删除用例个人模板")
 
 
 class TestTemplatesScopeFilter:
