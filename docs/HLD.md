@@ -6,6 +6,7 @@
 
 - V2.10（2026-12-09）：个人模板读取按所有者校验，同名导入限定当前用户。
 - V2.11（2026-12-09 夜间）：minimals 还原批次 A/B（56px 字段、⌘K 搜索、Barlow 标题、soft 徽标、分页圆码、筛选叠加 Clear）；SSO 依赖落位 Logto 独立栈 + TLS 网关（§4）；mock 运行时端口段对栈外发布（§4）；登记 `template:list:create` 孤儿权限（§3）。
+- V2.12（2026-12-10）：图表体系专项——`components/chart` 唯一入口 + `useChart` 基线 + tooltip 皮肤，仪表盘按 minimals 版式重排（环形图与堆叠柱图同排），主题补业务阴影/中性面令牌与 h4–h6 响应式排版档（§5、§6.10）；控件档位定为「56 主档 + 40 密集档」（§6.1）。
 
 ## 1. 总体架构
 
@@ -106,7 +107,8 @@ OSS 兼容端点注意：RustFS/MinIO 为桶寻址目标时必须启用 path-sty
 | `mockx-web/src/theme.tsx` | 色板/字体/阴影/组件覆写（minimal 绿 `#00A76F` 体系，Public Sans） |
 | `mockx-web/src/app/Shell.tsx` | 布局外壳（侧栏/头部/工作区空态） |
 | `mockx-web/src/app/HeaderPopovers.tsx` | 工作区/搜索/账户/语言四个 popover |
-| `mockx-web/src/components/Minimal.tsx` | Logo/Scrollbar/Sparkline/通知中心 |
+| `mockx-web/src/components/Minimal.tsx` | Logo/Scrollbar/通知中心 |
+| `mockx-web/src/components/chart/` | 图表体系唯一入口：`Chart`（懒加载 + tooltip 皮肤）/ `ChartLegends` / `useChart`（全站基线）/ `chartClasses`（稳定类名，门禁与皮肤按它定位）；规范见 §6.10 |
 | `mockx-web/src/styles.css` | 全局 CSS（含大量旧页面样式类） |
 | `mockx-web/src/i18n.tsx` | 全中文词条（含 aria-label） |
 
@@ -136,7 +138,7 @@ OSS 兼容端点注意：RustFS/MinIO 为桶寻址目标时必须启用 path-sty
    - ❌ 反例：登录表单里塞"多协议 MOCK 平台"分隔线 + 8 协议列表（产品宣传混进表单）
 2. 表单下方只允许条款链接或留白；产品介绍只出现在营销区（登录页插画栏）。
 3. 必填未满足时**禁用主按钮**；字段错误用字段下红字，不用 toast 报字段错。
-4. 控件高度：**全线 56px 主档**（`MuiTextField/MuiSelect` 主题中档，`MuiInputBase minHeight:56`；minimals 付费版实测全线 56px，2026-12-09 用户裁决切换）· **密集编辑器（dense-editor）行内紧凑档**（组件内显式 `size="small"`，仅限编辑器行内）。宽度：下拉 150（易截断的长枚举字段用 160，如协议参数 PDU、COAP 方法）· 搜索 260 · 日期 180。（2026-12-09 修订：对齐 minimals 付费版，废除 2026-10-06 的 40px 紧凑主档；2026-10-21 调整：下拉 160 档保留；2026-10-06 调整：原「对话框 56px 主档」改 40px——本轮再改回 56px 主档。）
+4. 控件高度：**全线 56px 主档**（`MuiTextField/MuiSelect` 主题中档，`MuiInputBase minHeight:56`；minimals 付费版实测全线 56px，2026-12-09 用户裁决切换）· **40px 密集档**（组件内显式 `size="small"`，即 MUI 原生 small 档；用于密集编辑器行内与表格分页行数选择器——2026-12-10 双档定案：minimals 没定的回退 MUI 原生档位）。宽度：下拉 150（易截断的长枚举字段用 160，如协议参数 PDU、COAP 方法）· 搜索 260 · 日期 180。（2026-12-09 修订：对齐 minimals 付费版，废除 2026-10-06 的 40px 紧凑主档；2026-10-21 调整：下拉 160 档保留；2026-10-06 调整：原「对话框 56px 主档」改 40px——本轮再改回 56px 主档。）
 5. 对话框的宽度与布局以**视觉效果为验收标准**（2026-10-07 修订，替代原「宽度跟内容走」）：打开第一眼应当是一张饱满、有节奏的卡片——无大片空白、无细长条、行列有节奏。字段分析（短字段语义配对、长内容整行）是**手段**，视觉均衡才是**标准**；默认参考值 sm(600)/md(960) 仅作起点，允许按观感调整，走查以截图为准。反例：960px 单列排小字段（细长条）；反之，两三个字段的表单若 600px 下留白均衡，也无需强配对。
 6. 搜索类输入一律 placeholder+图标，**不用浮动 label**。
 7. 全局搜索 = **⌘K 模态对话框**（2026-12-09 定案，对齐 minimals）：头部搜索胶囊（图标+"搜索…"+⌘K 徽标）触发 600px 对话框，按「页面/工作区」分组展示层级路径，Esc 关闭，Meta/Ctrl+K 快捷键打开；替代原头部内展开输入形态。
@@ -238,13 +240,27 @@ OSS 兼容端点注意：RustFS/MinIO 为桶寻址目标时必须启用 path-sty
 改前：① 定位基准 token 实测值 → ② 确认改动在主题层还是调用点 → ③ 列出受影响测试锚点
 改后：① 一致性门禁 + 相关页面套件 → ② 令牌深扫无新漂移 → ③ 像素门禁 `--update` 核准 → ④ 明暗双模式截图人工过目
 
+### 6.10 图表体系规范（2026-12-10）
+
+基准来源：开源仓库 `src/components/chart`（实现写法）+ minimals 付费版预览的**运行态配置实测**（从页面 React fiber 的 hook ref 读出每张图的完整 options，2026-12-10）。付费版跑的同样是 apexcharts 6.x / react-apexcharts 2.x，所以基线移植后柱形、堆叠圆角、tooltip 机制与基准同源。
+
+1. **唯一入口**：页面只用 `components/chart` 导出的 `Chart` / `ChartLegends` / `useChart`；不得直接引入 `react-apexcharts`/`apexcharts`，不得在图表模块外写 `apexcharts-` 选择器。`options` 必须出自 `useChart({ ...差异项 })`（以全站基线为底深合并，数组整体替换）。机检：`TestChartEntry`。
+2. **基线**（`useChart.ts`，页面只写差异项）：网格 divider 色 1px 虚线（`strokeDashArray: 3`、无竖线）；轴标 text.disabled（y 11px / x 12px）、y 轴 5 档；柱顶圆角 4px、列宽 48%；**填充类图形不描边**（柱图/环形图/迷你图 `stroke.width: 0`）；tooltip 非 shared、无箭头、`theme: "false"`（让 apexcharts 内置两套主题规则都不命中）；响应式列宽（窗口 <900 60%、<600 80%）。
+3. **tooltip 皮肤**（只收口在 `Chart.tsx`）：背景色 @90% + 背景模糊 6px、圆角 10、dropdown 阴影、无边框无内距、最小宽 80；标题条 12/700 居中、text.secondary 字、neutral 底、内距 6 下间距 4；系列组内距 `4px 12px`、16×16 圆点右距 8、系列名 12/400、数值 12/600。暗色只换表面色（背景 `rgba(20,26,33,.9)`、标题条 `#28323D`、黑基阴影）。
+4. **图例**：`ChartLegends`——12px 圆点、点标间距 6、标签 13/500、数值 18/600；两个及以上系列的图必须带图例（系列身份不靠颜色单独承载），数值写进图例让读者不必悬停就能读到汇总。
+5. **无障碍**：数据图必须给 `description`（apexcharts 无障碍模式：图表可聚焦、方向键逐点导航并播报）；信息已由旁边文字完整给出的装饰图（指标卡迷你图）显式 `decorative`（对读屏隐藏、不进键盘导航）。
+6. **轴标**：桶数 > 12 时稀疏轴标（24 桶 12 个、30 桶 10 个；窄屏 6 / 4 个），桌面宽度关掉 apexcharts 的自动斜排——它按「全部桶的标签宽度」判断，与 tickAmount 无关。
+7. **色彩**：系列色跟实体走（请求状态 → 已命中=主色、端点未命中=警示色、场景未命中=信息色、错误=错误色），不从下标取色；暗色模式系列色不变。
+8. **仪表盘版式**（与付费版「环形 + 柱图」同排的节奏一致）：首排欢迎卡（lg4）+ 指标卡 2×2（lg8）；第二排状态分布环形图（lg4，240×240、中心总量、悬停切扇区名）+ 请求趋势堆叠柱图（lg8）；第三排最近活动（lg7）+ 右列上下两张（lg5）。指标卡：标签 14/600、数值 Barlow 700 响应式 24/26/30/32、说明行 14/400、右侧 60×40 柱状迷你图（≤12 根柱，无请求的桶留缺口不画成 0）；整卡可点时渲染为链接。机检：`TestChartRendering`（造真实流量后明暗两态逐项核对）。
+9. **配套主题令牌**：`theme.customShadows`（card / dropdown / dialog 三档，`MuiCard` / `MuiPopover` / `MuiDialog` 消费）、`palette.background.neutral`（弹层标题条、表头底色）、h4–h6 响应式字号（h4 ≥900 为 24；h5 ≥600 为 19；h6 ≥600 为 18）、`MuiCardHeader` 标题默认 h6 / 副标 body2 / 内距 `24px 24px 0`。
+
 ## 7. 测试体系
 
 | 套件 | 位置 | 定位 |
 |------|------|------|
 | Java JUnit | `mockx-service/src/test` | 协议 wire 级闭环（8 协议真实客户端回环 + 故障注入/代理/长尾），`mvn test` |
 | Python e2e | `e2e/mockx_full_suite` | API 控制面 + Playwright UI + 一致性门禁 + 核心旅程走查，清单见 [TEST_CASES.md](../e2e/mockx_full_suite/TEST_CASES.md) |
-| 一致性/像素门禁 | `e2e/mockx_full_suite/ui` | 几何/标注一致性（三档制）+ 像素基线回归，详见 e2e README |
+| 一致性/像素门禁 | `e2e/mockx_full_suite/ui` | 几何/标注一致性（三档制）+ UI 系统门禁（`test_ui_system_gate.py`：i18n、控件档位、排版档、图表体系等静态与运行时机检）+ 像素基线回归，详见 e2e README |
 | Node 原生验证 | `e2e/native_verify` | 零依赖全链路验证（功能/运行时/集成/质量 + AI 全链路），`node e2e/native_verify/run.mjs` |
 
 关键约定：测试数据一律 `E2E-` 前缀（名字 + 工作区），会话级 fixture 自动清理；端口池 18100-18599，`alloc_port` 实时查 DB + netstat + bind 三重防冲突；LLM 相关测试 429 时自动 skip。运行方式见 [e2e README](../e2e/mockx_full_suite/README.md)。

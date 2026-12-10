@@ -195,6 +195,7 @@ const zhCN: Record<string, string> = {
   "All healthy": "运行状况良好",
   "{failed} of {requests} need attention": "{requests} 个请求中有 {failed} 个需要关注",
   "Status breakdown": "状态分布",
+  "Total": "总计",
   "Protocol breakdown": "协议分布",
   "No workspace": "暂无工作区",
   "Server #{id}": "服务器 #{id}",

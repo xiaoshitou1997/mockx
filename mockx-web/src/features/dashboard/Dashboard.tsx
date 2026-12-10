@@ -1,23 +1,28 @@
+import { ApiOutlined, ArrowForward, CheckCircleOutline, RouteOutlined, StorageOutlined, WarningAmberOutlined } from "@mui/icons-material";
 import {
-  Box, Button, Chip, CircularProgress, FormControl, Grid2 as Grid, MenuItem, Paper, Select, Stack, Typography,
-  useTheme,
+  Box, Button, Card, CardHeader, CircularProgress, Divider, FormControl, Grid2 as Grid, MenuItem, Paper, Select, Stack,
+  Typography, useMediaQuery, useTheme,
 } from "@mui/material";
-import {
-  ApiOutlined, ArrowForward, CheckCircleOutline, HubOutlined, PeopleAltOutlined, RouteOutlined,
-  StorageOutlined, TimelineOutlined, WarningAmberOutlined,
-} from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
-import Chart from "react-apexcharts";
 import { useNavigate } from "react-router-dom";
 import { DashboardResponse, dashboardApi, RequestLogStatus } from "../../api";
 import { useAuth } from "../../auth";
-import { useColorMode, varAlpha } from "../../theme";
+import { Chart, ChartLegends, useChart } from "../../components/chart";
 import { useI18n } from "../../i18n";
 import { LoadError, Metric, notify } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 import { usePageTitle } from "../../shared/usePageTitle";
+import { sparkFrom, type TrendPoint } from "./spark";
+import { varAlpha } from "../../theme";
 
 const RANGE_OPTIONS = [24, 168, 720];
+/** 状态 → 系列色：跟实体走而非跟下标走（命中=主色，与趋势图「已命中」同色；其余依次为警示/信息/错误色）。 */
+const STATUS_COLORS: Record<RequestLogStatus, "primary" | "warning" | "info" | "error"> = {
+  MATCHED: "primary",
+  ENDPOINT_MISS: "warning",
+  SCENE_MISS: "info",
+  ERROR: "error",
+};
 
 export function Dashboard() {
   const { locale, t } = useI18n();
@@ -59,7 +64,6 @@ export function Dashboard() {
   }
 
   const rate = data.requests ? Math.round((data.matchedRequests * 10000) / data.requests) / 100 : 0;
-  const maxTrend = Math.max(...data.requestTrend.map((point) => point.requests), 1);
   const maxProtocol = Math.max(...data.protocolBreakdown.map((item) => item.count), 1);
   const filteredRecent = data.recentRequests.filter((item) =>
     (statusFilter === "ALL" || item.status === statusFilter)
@@ -68,116 +72,117 @@ export function Dashboard() {
 
   return (
     <Box className="dashboard-overview" sx={{ "&&": { mt: 0 } }}>
-      {/* 首排双列（规格 §四）：welcome 深色渐变卡（lg4）+ 指标卡 2×2（lg8）；趋势图回全宽次行 */}
+      {/* 首排（规格 §四）：welcome 深色渐变卡（lg4）+ 指标卡 2×2（lg8） */}
       <Grid container spacing={3}>
-      <Grid size={{ xs: 12, lg: 4 }}>
-      <Box
-        className="dashboard-hero"
-        sx={(theme) => ({
-          p: { xs: 3, md: 4 }, borderRadius: 4, position: "relative", overflow: "hidden",
-          minHeight: { md: 288 }, height: "100%", display: "flex", alignItems: "center",
-          color: "common.white",
-          bgcolor: theme.palette.mode === "light" ? theme.palette.text.primary : theme.palette.background.paper,
-          backgroundImage: `linear-gradient(200deg, ${varAlpha(theme.palette.primary.main, 0.32)} 0%, ${varAlpha(theme.palette.primary.dark, 0.24)} 78%)`,
-        })}
-      >
-        <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={3} sx={{ width: 1 }}>
-          <Box sx={{ position: "relative", zIndex: 1 }}>
-            <Typography variant="h4" gutterBottom sx={{ color: "common.white" }}>{t("Hi, Welcome back")} 👋</Typography>
-            <Typography variant="h6" sx={{ color: "common.white", mb: 1 }}>
-              {user?.name || user?.username} · {isAdmin ? t("All workspaces") : workspace?.name}
-            </Typography>
-            {/* 介绍性文案不进工作界面；CTA = 各自角色的高频下一步：admin 开账号管权限，用户造桩 */}
-            <Stack direction="row" spacing={1} mt={3} flexWrap="wrap" useFlexGap>
-              {isAdmin ? (
-                <>
-                  <Button variant="contained" onClick={() => navigate("/users")}>{t("Users")}</Button>
-                  <Button color="inherit" variant="outlined" onClick={() => navigate("/roles")} endIcon={<ArrowForward />}
-                    sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
-                    {t("Roles")}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<ArrowForward />}
-                    sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
-                    {t("Browse templates")}
-                  </Button>
-                  <Button variant="contained" onClick={() => navigate("/servers")}>{t("View servers")}</Button>
-                </>
-              )}
-            </Stack>
-          </Box>
-          <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", xl: "block" } }}>
-            <StorageOutlined sx={{ position: "absolute", right: 130, top: 28, fontSize: 116, color: "rgba(255,255,255,0.10)" }} />
-            <RouteOutlined sx={{ position: "absolute", right: 28, top: 96, fontSize: 96, color: "rgba(255,255,255,0.14)" }} />
-            <ApiOutlined sx={{ position: "absolute", right: 150, bottom: 20, fontSize: 72, color: "rgba(255,255,255,0.12)" }} />
-          </Box>
-        </Stack>
-      </Box>
-      </Grid>
-      <Grid size={{ xs: 12, lg: 8 }}>
-      <Grid container spacing={3}>
-        {/* 指标白名单：每张卡必须回答「看到之后做什么」——规模计数没有动作出口，不上仪表盘 */}
-        {([
-            ...(isAdmin ? [{ label: t("Users"), value: data.users, note: t("Login accounts"), icon: <PeopleAltOutlined />, color: "secondary" as const, to: "/users", spark: undefined as number[] | undefined }] : []),
-            { label: t("Servers"), value: data.servers, note: t("{count} running", { count: data.runningServers }), icon: <StorageOutlined />, color: "primary" as const, to: "/servers", spark: undefined as number[] | undefined },
-            { label: t("Missed or failed requests"), value: data.failedRequests, note: t("Open request logs to investigate"), icon: <WarningAmberOutlined />, color: "warning" as const, to: "/requests", spark: undefined as number[] | undefined },
-            { label: t("Hit rate"), value: `${rate}%`, note: t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), icon: <ApiOutlined />, color: "info" as const, to: "/requests", spark: (data.requestTrend || []).map((point) => point.matched || 0) as number[] | undefined },
-          ])
-            .map((card) => (
-            <Grid size={{ xs: 12, sm: 6, lg: 6 }} key={String(card.label)}>
-              <Metric label={card.label} value={card.value} note={card.note} icon={card.icon} color={card.color}
-                spark={card.spark} onClick={() => navigate(card.to)} />
-            </Grid>
-          ))}
-      </Grid>
-      </Grid>
-      </Grid>
-
-      <Paper className="section dashboard-signal">
-        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }} spacing={2}>
-          <Box>
-            <Typography variant="h6" color="text.primary">{t("Request trend")}</Typography>
-            <Typography variant="body2" color="text.secondary">{rangeLabel}</Typography>
-          </Box>
-          <FormControl size="small">
-            <Select value={rangeHours} onChange={(event) => setRangeHours(Number(event.target.value))} aria-label={t("Time range")}>
-              {RANGE_OPTIONS.map((hours) => <MenuItem key={hours} value={hours}>{hours === 24 ? t("Last 24 hours") : hours === 168 ? t("Last 7 days") : t("Last 30 days")}</MenuItem>)}
-            </Select>
-          </FormControl>
-        </Stack>
-        <TrendChart trend={data.requestTrend} rangeHours={rangeHours} locale={locale} ariaLabel={t("Request trend")} />
-        <Stack direction="row" spacing={2} className="trend-legend">
-          <Typography variant="caption"><i className="legend-match" />{t("Matched")}</Typography>
-          <Typography variant="caption"><i className="legend-failed" />{t("Missed or failed")}</Typography>
-        </Stack>
-      </Paper>
-
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12, lg: 7 }}>
-          <Paper className="section insight-panel">
-            <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={2}>
-              <Box>
-                <Typography variant="h6" color="text.primary">{t("Recent activity")}</Typography>
-                <Typography variant="body2" color="text.secondary">{t("Latest requests in this range")}</Typography>
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <Box
+            className="dashboard-hero"
+            sx={(theme) => ({
+              // lg 窄段（1200–1439）卡宽只有 257 左右：内距收到 24，标题行与身份行才不被挤成两行
+              p: { xs: 3, md: 4, lg: 3, xl: 4 }, borderRadius: 4, position: "relative", overflow: "hidden",
+              minHeight: { md: 288 }, height: "100%", display: "flex", alignItems: "center",
+              color: "common.white",
+              bgcolor: theme.palette.mode === "light" ? theme.palette.text.primary : theme.palette.background.paper,
+              backgroundImage: `linear-gradient(200deg, ${varAlpha(theme.palette.primary.main, 0.32)} 0%, ${varAlpha(theme.palette.primary.dark, 0.24)} 78%)`,
+            })}
+          >
+            <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={3} sx={{ width: 1 }}>
+              <Box sx={{ position: "relative", zIndex: 1 }}>
+                <Typography variant="h4" gutterBottom sx={{ color: "common.white" }}>{t("Hi, Welcome back")} 👋</Typography>
+                <Typography variant="h6" sx={{ color: "common.white", mb: 1 }}>
+                  {user?.name || user?.username} · {isAdmin ? t("All workspaces") : workspace?.name}
+                </Typography>
+                {/* 介绍性文案不进工作界面；CTA = 各自角色的高频下一步：admin 开账号管权限，用户造桩 */}
+                <Stack direction="row" spacing={1} mt={3} flexWrap="wrap" useFlexGap>
+                  {isAdmin ? (
+                    <>
+                      <Button variant="contained" onClick={() => navigate("/users")}>{t("Users")}</Button>
+                      <Button color="inherit" variant="outlined" onClick={() => navigate("/roles")} endIcon={<ArrowForward />}
+                        sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
+                        {t("Roles")}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<ArrowForward />}
+                        sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
+                        {t("Browse templates")}
+                      </Button>
+                      <Button variant="contained" onClick={() => navigate("/servers")}>{t("View servers")}</Button>
+                    </>
+                  )}
+                </Stack>
               </Box>
-              <Stack direction="row" spacing={1}>
-                <FormControl size="small">
-                  <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as RequestLogStatus | "ALL")} aria-label={t("Status")}>
-                    <MenuItem value="ALL">{t("All statuses")}</MenuItem>
-                    {data.statusBreakdown.map((item) => <MenuItem key={item.status} value={item.status}>{statusLabel(item.status, t)}</MenuItem>)}
-                  </Select>
-                </FormControl>
-                <FormControl size="small">
-                  <Select value={protocolFilter} onChange={(event) => setProtocolFilter(event.target.value)} aria-label={t("Protocol")}>
-                    <MenuItem value="ALL">{t("All protocols")}</MenuItem>
-                    {data.protocolBreakdown.map((item) => <MenuItem key={item.protocol} value={item.protocol}>{item.protocol}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              </Stack>
+              <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", xl: "block" } }}>
+                <StorageOutlined sx={{ position: "absolute", right: 130, top: 28, fontSize: 116, color: "rgba(255,255,255,0.10)" }} />
+                <RouteOutlined sx={{ position: "absolute", right: 28, top: 96, fontSize: 96, color: "rgba(255,255,255,0.14)" }} />
+                <ApiOutlined sx={{ position: "absolute", right: 150, bottom: 20, fontSize: 72, color: "rgba(255,255,255,0.12)" }} />
+              </Box>
             </Stack>
-            <Box className="activity-list">
+          </Box>
+        </Grid>
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <Grid container spacing={3}>
+            {/* 指标白名单：每张卡必须回答「看到之后做什么」——规模计数没有动作出口，不上仪表盘 */}
+            {([
+              ...(isAdmin ? [{ label: t("Users"), value: data.users, note: t("Login accounts"), color: "secondary" as const, to: "/users" }] : []),
+              { label: t("Servers"), value: data.servers, note: t("{count} running", { count: data.runningServers }), color: "primary" as const, to: "/servers" },
+              { label: t("Missed or failed requests"), value: data.failedRequests, note: t("Open request logs to investigate"), color: "warning" as const, to: "/requests",
+                spark: sparkFrom(data.requestTrend, "failed", locale) },
+              { label: t("Hit rate"), value: `${rate}%`, note: t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), color: "info" as const, to: "/requests",
+                spark: sparkFrom(data.requestTrend, "rate", locale) },
+            ]).map((card) => (
+              <Grid size={{ xs: 12, sm: 6, lg: 6 }} key={String(card.label)}>
+                <Metric {...card} />
+              </Grid>
+            ))}
+          </Grid>
+        </Grid>
+      </Grid>
+
+      {/* 第二排：状态分布环形图（lg4）+ 请求趋势堆叠柱图（lg8）——与付费版「环形 + 柱图」同排的版式一致。
+          上下相接的 Grid 容器之间没有行距，每排显式给出 24（同卡片间距） */}
+      <Grid container spacing={3} sx={{ mt: 3 }}>
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <StatusDonutCard data={data} rangeLabel={rangeLabel} locale={locale} />
+        </Grid>
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <TrendCard trend={data.requestTrend} rangeHours={rangeHours} rangeLabel={rangeLabel} locale={locale}
+            value={rangeHours} onChange={setRangeHours} />
+        </Grid>
+      </Grid>
+
+      {/* 第三排：最近活动（lg7）+ 右列上下两张（问题服务器 / 协议分布，lg5） */}
+      <Grid container spacing={3} sx={{ mt: 3 }}>
+        <Grid size={{ xs: 12, lg: 7 }}>
+          <Card className="insight-panel" sx={{ height: 1 }}>
+            <CardHeader
+              title={t("Recent activity")}
+              subheader={t("Latest requests in this range")}
+              sx={{
+                // 窄屏：筛选行落到标题下方（与标题并排会把标题挤成竖排）
+                flexDirection: { xs: "column", sm: "row" },
+                "& .MuiCardHeader-content": { minWidth: 0, alignSelf: { xs: "stretch", sm: "auto" } },
+                "& .MuiCardHeader-action": { mt: { xs: 1.5, sm: 0 }, mb: { xs: 2, sm: 0 } },
+              }}
+              action={
+                <Stack direction="row" spacing={1} sx={{ pt: 0.25 }}>
+                  <FormControl size="small">
+                    <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as RequestLogStatus | "ALL")} aria-label={t("Status")}>
+                      <MenuItem value="ALL">{t("All statuses")}</MenuItem>
+                      {data.statusBreakdown.map((item) => <MenuItem key={item.status} value={item.status}>{statusLabel(item.status, t)}</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                  <FormControl size="small">
+                    <Select value={protocolFilter} onChange={(event) => setProtocolFilter(event.target.value)} aria-label={t("Protocol")}>
+                      <MenuItem value="ALL">{t("All protocols")}</MenuItem>
+                      {data.protocolBreakdown.map((item) => <MenuItem key={item.protocol} value={item.protocol}>{item.protocol}</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                </Stack>
+              }
+            />
+            <Box className="activity-list" sx={{ px: 2.5, pb: 1.5 }}>
               {!filteredRecent.length && <Typography color="text.secondary">{t("No requests in this range")}</Typography>}
               {filteredRecent.map((item) => <Button className="activity-row" key={item.id} onClick={() => navigate(`/requests?serverId=${item.serverId}`)}>
                 <Box className={`activity-state ${item.status === "MATCHED" ? "is-match" : "is-problem"}`}>
@@ -194,45 +199,32 @@ export function Dashboard() {
                 <ArrowForward />
               </Button>)}
             </Box>
-          </Paper>
+          </Card>
         </Grid>
-
         <Grid size={{ xs: 12, lg: 5 }}>
-          <Paper className="section insight-panel">
-            <Typography variant="h6" color="text.primary">{t("Problem servers")}</Typography>
-            <Typography variant="body2" color="text.secondary">{rangeLabel}</Typography>
-            <Box className="problem-list">
-              {!data.problemServers.length && <Box className="healthy-state"><CheckCircleOutline /><Typography>{t("All healthy")}</Typography></Box>}
-              {data.problemServers.map((server) => <Button key={server.serverId} onClick={() => navigate(`/servers/${server.serverId}`)}>
-                <Box><Typography fontWeight={700}>{server.serverName || t("Server #{id}", { id: server.serverId })}</Typography><Typography variant="caption">{t("{failed} of {requests} need attention", { failed: server.failedRequests, requests: server.requests })}</Typography></Box>
-                <ArrowForward />
-              </Button>)}
-            </Box>
-          </Paper>
-        </Grid>
-      </Grid>
-
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Paper className="section breakdown-panel">
-            <Typography variant="h6" color="text.primary">{t("Status breakdown")}</Typography>
-            <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1} mt={2}>
-              {data.statusBreakdown.map((item) => <Chip key={item.status} label={`${statusLabel(item.status, t)} · ${item.count}`} color={item.status === "MATCHED" ? "success" : item.count ? "warning" : "default"} variant="outlined" />)}
-            </Stack>
-          </Paper>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Paper className="section breakdown-panel">
-            <Typography variant="h6" color="text.primary">{t("Protocol breakdown")}</Typography>
-            <Stack spacing={1.5} mt={2}>
-              {!data.protocolBreakdown.length && <Typography color="text.secondary">{t("No requests in this range")}</Typography>}
-              {data.protocolBreakdown.map((item) => <Box className="protocol-row" key={item.protocol}>
-                <Typography variant="body2">{item.protocol}</Typography>
-                <Box className="protocol-track"><Box sx={{ width: `${(item.count / maxProtocol) * 100}%` }} /></Box>
-                <Typography variant="body2" fontWeight={700}>{item.count}</Typography>
-              </Box>)}
-            </Stack>
-          </Paper>
+          <Stack spacing={3} sx={{ height: 1 }}>
+            <Card className="insight-panel" sx={{ flex: "1 1 auto" }}>
+              <CardHeader title={t("Problem servers")} subheader={rangeLabel} />
+              <Box className="problem-list" sx={{ px: 2.5, pb: 1.5 }}>
+                {!data.problemServers.length && <Box className="healthy-state"><CheckCircleOutline /><Typography>{t("All healthy")}</Typography></Box>}
+                {data.problemServers.map((server) => <Button key={server.serverId} onClick={() => navigate(`/servers/${server.serverId}`)}>
+                  <Box><Typography fontWeight={700}>{server.serverName || t("Server #{id}", { id: server.serverId })}</Typography><Typography variant="caption">{t("{failed} of {requests} need attention", { failed: server.failedRequests, requests: server.requests })}</Typography></Box>
+                  <ArrowForward />
+                </Button>)}
+              </Box>
+            </Card>
+            <Card className="breakdown-panel" sx={{ flex: "1 1 auto" }}>
+              <CardHeader title={t("Protocol breakdown")} />
+              <Stack spacing={1.5} sx={{ p: 3, pt: 2 }}>
+                {!data.protocolBreakdown.length && <Typography color="text.secondary">{t("No requests in this range")}</Typography>}
+                {data.protocolBreakdown.map((item) => <Box className="protocol-row" key={item.protocol}>
+                  <Typography variant="body2">{item.protocol}</Typography>
+                  <Box className="protocol-track"><Box sx={{ width: `${(item.count / maxProtocol) * 100}%` }} /></Box>
+                  <Typography variant="body2" fontWeight={700}>{item.count}</Typography>
+                </Box>)}
+              </Stack>
+            </Card>
+          </Stack>
         </Grid>
       </Grid>
     </Box>
@@ -246,38 +238,105 @@ function statusLabel(status: RequestLogStatus, t: (key: string) => string) {
   return t("Error");
 }
 
-
-/** minimal apexcharts 柱状趋势图（虚线网格 + 圆角柱 + 轴标签），替代 CSS 手绘柱。 */
-function TrendChart({ trend, rangeHours, locale, ariaLabel }: { trend: DashboardResponse["requestTrend"]; rangeHours: number; locale: string; ariaLabel: string }) {
-  const { mode } = useColorMode();
+/** 请求趋势：已命中 + 未命中或失败 堆叠柱图（口径同仪表盘指标：failed = requests - matched）。 */
+function TrendCard({ trend, rangeHours, rangeLabel, locale, value, onChange }: {
+  trend: TrendPoint[]; rangeHours: number; rangeLabel: string; locale: string; value: number; onChange: (hours: number) => void;
+}) {
+  const { t } = useI18n();
   const theme = useTheme();
-  // 图表色取自主题令牌（primary.light=dark 模式主色、warning.main、text.secondary），不硬编码（规范条款9）
-  const matchedColor = theme.palette.primary.light;
-  const failedColor = theme.palette.warning.main;
-  const axisColor = theme.palette.text.secondary;
-  const categories = (trend || []).map((point) => new Date(point.bucketStart).toLocaleString(locale, rangeHours === 24
+  const narrow = useMediaQuery(theme.breakpoints.down("sm"));
+  const matchedLabel = t("Matched");
+  const failedLabel = t("Missed or failed");
+  const format = (amount: number) => amount.toLocaleString(locale);
+  const categories = trend.map((point) => new Date(point.bucketStart).toLocaleString(locale, rangeHours === 24
     ? { hour: "2-digit", minute: "2-digit" }
     : { month: "short", day: "numeric" }));
-  const matched = (trend || []).map((point) => (point.requests || 0) - (point.failed || 0));
-  const failed = (trend || []).map((point) => point.failed || 0);
+  const matched = trend.map((point) => point.requests - point.failed);
+  const failed = trend.map((point) => point.failed);
+  // 桶多时稀疏轴标（24 桶显示 12 个、30 桶显示 10 个；窄屏再收一档为 6 / 4 个）。
+  // 桌面宽度同时关掉斜排——apexcharts 按「全部桶的标签宽度」判断是否斜排，与 tickAmount 无关，不关会空着位置却斜排；
+  // 窄屏保留它默认的斜排兜底
+  const count = categories.length;
+  const tickAmount = count > 24 ? (narrow ? 6 : 10) : count > 12 ? (narrow ? 4 : 12) : undefined;
+  const options = useChart({
+    chart: { stacked: true },
+    // 填充类图形不描边（付费版预览实测：柱图 stroke.width = 0）
+    stroke: { width: 0 },
+    plotOptions: { bar: { columnWidth: "40%" } },
+    xaxis: { categories, tickAmount, ...(tickAmount && !narrow ? { labels: { rotate: 0 } } : {}) },
+    tooltip: { y: { formatter: (amount: number) => format(amount) } },
+  });
+  const series = [{ name: matchedLabel, data: matched }, { name: failedLabel, data: failed }];
   return (
-    <div role="img" aria-label={ariaLabel} style={{ marginTop: 24 }}>
-      <Chart
-        type="bar"
-        height={280}
-        series={[{ name: "matched", data: matched }, { name: "failed", data: failed }]}
-        options={{
-          chart: { type: "bar", stacked: true, toolbar: { show: false }, fontFamily: "inherit" },
-          colors: [matchedColor, failedColor],
-          plotOptions: { bar: { columnWidth: "40%", borderRadius: 4, borderRadiusApplication: "end" } },
-          dataLabels: { enabled: false },
-          legend: { show: false },
-          grid: { strokeDashArray: 3, borderColor: axisColor },
-          xaxis: { categories, axisBorder: { show: false }, axisTicks: { show: false }, labels: { style: { fontSize: "11px", colors: axisColor } } },
-          yaxis: { labels: { style: { fontSize: "11px", colors: axisColor } } },
-          tooltip: { theme: mode === "dark" ? "dark" : "light" },
-        }}
+    <Card className="dashboard-signal" sx={{ height: 1, display: "flex", flexDirection: "column" }}>
+      <CardHeader
+        title={t("Request trend")}
+        subheader={rangeLabel}
+        action={
+          <FormControl size="small">
+            <Select value={value} onChange={(event) => onChange(Number(event.target.value))} aria-label={t("Time range")}>
+              {RANGE_OPTIONS.map((hours) => <MenuItem key={hours} value={hours}>{hours === 24 ? t("Last 24 hours") : hours === 168 ? t("Last 7 days") : t("Last 30 days")}</MenuItem>)}
+            </Select>
+          </FormControl>
+        }
       />
-    </div>
+      <ChartLegends labels={[matchedLabel, failedLabel]} colors={options.colors as string[]}
+        values={[format(matched.reduce((sum, amount) => sum + amount, 0)), format(failed.reduce((sum, amount) => sum + amount, 0))]}
+        sx={{ px: 3, mt: 3, gap: 3 }} />
+      <Chart type="bar" series={series} options={options} description={`${t("Request trend")}，${rangeLabel}`}
+        sx={{ flexGrow: 1, minHeight: 320, py: 2.5, pl: 1, pr: 2.5 }} />
+    </Card>
+  );
+}
+
+/** 状态分布环形图：中心显示总量；悬停扇区时 apexcharts 自动把中心切为该状态名（扇区色）+ 数值。 */
+function StatusDonutCard({ data, rangeLabel, locale }: { data: DashboardResponse; rangeLabel: string; locale: string }) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const labels = data.statusBreakdown.map((item) => statusLabel(item.status, t));
+  const counts = data.statusBreakdown.map((item) => item.count);
+  const colors = data.statusBreakdown.map((item) => theme.palette[STATUS_COLORS[item.status]].main);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const format = (amount: number) => amount.toLocaleString(locale);
+  const options = useChart({
+    chart: { sparkline: { enabled: true } },
+    colors,
+    labels,
+    stroke: { width: 0 },
+    plotOptions: {
+      pie: {
+        donut: {
+          size: "72%",
+          labels: { total: { label: t("Total"), formatter: () => format(total) }, value: { formatter: (amount: number) => format(amount) } },
+        },
+      },
+    },
+    tooltip: { y: { formatter: (amount: number) => Number(amount).toLocaleString(locale) } },
+  });
+  return (
+    <Card className="breakdown-panel" sx={{ height: 1 }}>
+      <CardHeader title={t("Status breakdown")} subheader={rangeLabel} />
+      {total > 0 ? (
+        <Chart type="donut" series={counts} options={options} description={`${t("Status breakdown")}，${rangeLabel}`}
+          sx={{ width: 240, height: 240, my: 6, mx: "auto" }} />
+      ) : (
+        <Box sx={{ width: 240, height: 240, my: 6, mx: "auto", display: "grid", placeItems: "center" }}>
+          <Typography variant="body2" color="text.secondary">{t("No requests in this range")}</Typography>
+        </Box>
+      )}
+      <Divider />
+      <Box sx={{ p: 3 }}>
+        {/* 状态名带计数较长、一行放不下：按内容自适应列数的居中网格（1440 宽为 2×2、窄卡单列、宽卡一行） */}
+        <ChartLegends labels={labels} colors={colors} sublabels={counts.map(format)}
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 7rem), max-content))",
+            justifyContent: "center",
+            justifyItems: "center",
+            columnGap: 3,
+            rowGap: 2,
+          }} />
+      </Box>
+    </Card>
   );
 }

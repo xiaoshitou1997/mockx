@@ -1,9 +1,11 @@
 import { ErrorOutlineOutlined, InboxOutlined } from "@mui/icons-material";
-import { Box, Button, Chip, Paper, Stack, TableCell, TableRow, Typography } from "@mui/material";
-import { Sparkline } from "../../components/Minimal";
+import { Box, Button, Card, Chip, Paper, Stack, TableCell, TableRow, Typography, useTheme } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
 import { ReactNode } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import { useI18n } from "../../i18n";
-import { varAlpha, type Theme } from "../../theme";
+import { FONT_DISPLAY } from "../../theme";
+import { Chart, useChart } from "../../components/chart";
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -45,61 +47,72 @@ export const notify = <T,>(
   onError?.();
   notifyError(e instanceof Error ? e.message : String(e));
 });
-const SPARK_COLORS: Record<string, string> = {
-  primary: "#007B55", secondary: "#5119B7", info: "#006C9C", warning: "#B76E00",
-};
+/** 指标卡迷你图数据：逐点数值（null = 该点无数据，迷你图留缺口，不画成 0）；format 供悬浮层显示该点数值。 */
+export type MetricSpark = { data: (number | null)[]; format: (value: number) => string };
 
-/** minimals.cc 指标卡版式：白卡 + 顶部标题 + 大数字 + 右下迷你图 + 彩色图标块。 */
+type MetricColor = "primary" | "secondary" | "info" | "warning";
+
+/**
+ * 指标卡（版式为 minimals 付费版预览 2026-12-10 实测）：标签 14/600、数值 Barlow 700（响应式 24/26/30/32）、
+ * 说明行 14/400 灰字（行高 24）；右侧 60×40 柱状迷你图与整卡垂直居中。整卡可点时渲染为链接（键盘可达）。
+ */
 type MetricProps = {
   label: string;
   value: string | number;
   note?: string;
-  icon?: React.ReactNode;
-  color?: "primary" | "secondary" | "info" | "warning";
-  spark?: number[];
-  /** 点击整卡跳转（仪表盘指标的动作出口） */
-  onClick?: () => void;
+  color?: MetricColor;
+  spark?: MetricSpark;
+  /** 整卡跳转目标——仪表盘指标的动作出口（看到数字之后去哪儿） */
+  to?: string;
 };
 
-export function Metric({ label, value, note, icon, color = "primary", spark, onClick }: MetricProps) {
-  return (
-    <Paper
-      className="metric"
-      onClick={onClick}
-      sx={(theme: Theme) => {
-        return {
-          ...(onClick ? { cursor: "pointer" } : {}),
-          p: 3, position: "relative", overflow: "hidden", display: "block",
-          border: `1px solid ${varAlpha(theme.palette.grey[500], 0.16)}`,
-          boxShadow: "none !important", borderRadius: 4,
-          bgcolor: "background.paper",
-        };
-      }}
-    >
-      <Box
-        aria-hidden="true"
-        sx={(theme: Theme) => {
-          const key = ["primary", "secondary", "warning", "info"].includes(color) ? color : "primary";
-          const tone = (name: string) => ((theme.palette as unknown as Record<string, Record<string, string>>)[key] || theme.palette.primary)[name] || theme.palette.primary.main;
-          return {
-            width: 40, height: 40, mb: 3, display: "grid", placeItems: "center", borderRadius: 2,
-            color: tone("dark"), bgcolor: `${tone("main")}1F`,
-          };
-        }}
-      >
-        {icon}
-      </Box>
-      <Box sx={{ mb: 1, typography: "subtitle2", color: "text.primary" }}>{label}</Box>
-      <Box sx={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 1 }}>
-        <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ typography: "h4", fontSize: "2rem", fontWeight: 700, color: "text.primary" }}>{value}</Box>
-          {note ? <Box sx={{ typography: "caption", mt: 0.5, color: "text.secondary" }}>{note}</Box> : null}
+export function Metric({ label, value, note, color = "primary", spark, to }: MetricProps) {
+  const theme = useTheme();
+  const sparkOptions = useChart({
+    colors: [theme.palette[color].main],
+    chart: { sparkline: { enabled: true } },
+    // 迷你图柱：列宽 64%、顶角 1.5px、不描边（付费版预览实测：60×40 内 8 根柱、柱宽 4.8px、柱距 2.7px）
+    stroke: { width: 0 },
+    plotOptions: { bar: { columnWidth: "64%", borderRadius: 1.5 } },
+    tooltip: { y: { formatter: (val: number) => (spark ? spark.format(val) : String(val)) } },
+  });
+  // 可点卡片 = 链接：去掉下划线，悬停用透明度反馈（同开源版 src/sections/product/product-cart-widget.tsx 的可点卡片）
+  const linkCardSx = ({ transitions }: Theme) => ({
+    p: 3,
+    display: "flex",
+    alignItems: "center",
+    textDecoration: "none",
+    transition: transitions.create("opacity"),
+    "&:hover": { opacity: 0.72 },
+  });
+  const body = (
+    <>
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Box sx={{ typography: "subtitle2" }}>{label}</Box>
+        <Box
+          sx={{
+            fontFamily: FONT_DISPLAY,
+            fontWeight: 700,
+            lineHeight: 1.5,
+            fontSize: { xs: 24, sm: 26, md: 30, lg: 32 },
+            mt: 1.5,
+            mb: 1,
+          }}
+        >
+          {value}
         </Box>
-        {spark && spark.length > 1 && (
-          <Sparkline data={spark} color={SPARK_COLORS[color] || "#007B55"} width={84} height={56} />
-        )}
+        {/* 说明行行高 24：付费版预览多视口实测卡高 162/159/153/150，反推该行为 24（body2 默认 22） */}
+        {note ? <Box sx={{ typography: "body2", lineHeight: 24 / 14, color: "text.secondary" }}>{note}</Box> : null}
       </Box>
-    </Paper>
+      {spark && spark.data.length > 1 && (
+        <Chart type="bar" decorative series={[{ data: spark.data as number[] }]} options={sparkOptions} sx={{ width: 60, height: 40 }} />
+      )}
+    </>
+  );
+  return to ? (
+    <Card className="metric" component={RouterLink} to={to} sx={linkCardSx}>{body}</Card>
+  ) : (
+    <Card className="metric" sx={{ p: 3, display: "flex", alignItems: "center" }}>{body}</Card>
   );
 }
 export function Page({ title, action, children }: { title: ReactNode; action?: ReactNode; children?: ReactNode }) {

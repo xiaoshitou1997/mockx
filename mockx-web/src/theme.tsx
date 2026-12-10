@@ -1,11 +1,11 @@
 import { CssBaseline, SvgIcon, ThemeProvider, createTheme, Shadows, Theme } from "@mui/material";
 import { zhCN } from "@mui/material/locale";
-import { PaletteMode, alpha } from "@mui/material/styles";
+import { PaletteMode } from "@mui/material/styles";
 import { ReactNode, createContext, useContext, useLayoutEffect, useMemo, useState } from "react";
 
 /**
  * 主题核心移植自 minimal-ui-kit/material-kit-react (MIT) 的 src/theme/，
- * 适配 MUI 6 CSS 变量模式 + MockX 的明暗双模式。
+ * 适配 MUI 6（非 CSS 变量模式）+ MockX 的明暗双模式。
  */
 
 const STORAGE_KEY = "mockx_color_mode";
@@ -29,6 +29,27 @@ const varAlpha = (color: string, a: number) => {
   const b = parseInt(color.slice(5, 7), 16);
   return `rgba(${r},${g},${b},${a})`;
 };
+
+/** minimals 业务阴影三档（同 minimal theme core/custom-shadows；数值为付费版预览 2026-12-10 实测） */
+type CustomShadows = { card: string; dropdown: string; dialog: string };
+
+declare module "@mui/material/styles" {
+  interface Theme {
+    customShadows: CustomShadows;
+  }
+  interface ThemeOptions {
+    customShadows?: CustomShadows;
+  }
+  /** minimals 色阶在 MUI 的 light/main/dark 之外还有 lighter/darker 两档（同开源版 theme/core/extend-theme-types.d.ts） */
+  interface PaletteColor {
+    lighter?: string;
+    darker?: string;
+  }
+  /** 中性面：弹层标题条、表头等「纸面上再压一层」的底色（同 minimal palette background.neutral） */
+  interface TypeBackground {
+    neutral: string;
+  }
+}
 
 /** minimal theme-config.ts palette（minimals.cc 付费版 v7.7 实测值，明暗共用同一灰阶） */
 const lightGrey = {
@@ -79,19 +100,33 @@ function createShadows(channelHex: string, dark: boolean): Shadows {
 }
 
 /** minimal typography.ts：双字体 + h1-h3 用 Barlow（minimals 付费版实测 800/800/700） */
-const FONT_PRIMARY = '"Public Sans Variable", "Public Sans", "DM Sans Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+// 正文字体栈取付费版预览的运行态实测值（图表 fontFamily 即主题 typography.fontFamily，2026-12-10）：
+// 首选 Public Sans Variable，其后是系统栈与 emoji 字体
+const FONT_PRIMARY = '"Public Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"';
 const FONT_SECONDARY = '"Public Sans Variable", "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const FONT_DISPLAY = '"Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 const pxToRem = (px: number, base = 16) => `${px / base}rem`;
+
+const createCustomShadows = (dark: boolean): CustomShadows => {
+  // 暗色用黑基、浅色用 grey-500 基
+  const c = (a: number) => varAlpha(dark ? "#000000" : lightGrey[500], a);
+  return {
+    card: `0 0 2px 0 ${c(0.2)}, 0 12px 24px -4px ${c(0.12)}`,
+    dropdown: `0 0 2px 0 ${c(0.24)}, -20px 20px 40px -4px ${c(0.24)}`,
+    dialog: `-40px 40px 80px -8px ${varAlpha("#000000", 0.24)}`,
+  };
+};
 
 const makeTheme = (mode: PaletteMode) => {
   const dark = mode === "dark";
   const g = lightGrey;
   const p = primaryLight;
   const s = secondaryLight;
+  const customShadows = createCustomShadows(dark);
 
   return createTheme({
+    customShadows,
     palette: {
       mode,
       primary: { ...p, contrastText: "#FFFFFF" },
@@ -100,7 +135,7 @@ const makeTheme = (mode: PaletteMode) => {
       success: { ...successColor, contrastText: "#ffffff" },
       warning: { ...warningColor, contrastText: "#1C252E" },
       error: { ...errorColor, contrastText: "#FFFFFF" },
-      background: { default: dark ? lightGrey[900] : "#FFFFFF", paper: dark ? lightGrey[800] : "#FFFFFF" },
+      background: { default: dark ? lightGrey[900] : "#FFFFFF", paper: dark ? lightGrey[800] : "#FFFFFF", neutral: dark ? "#28323D" : lightGrey[200] },
       text: {
         primary: dark ? "#FFFFFF" : lightGrey[800],
         secondary: dark ? lightGrey[500] : lightGrey[600],
@@ -129,8 +164,10 @@ const makeTheme = (mode: PaletteMode) => {
       h3: { fontFamily: FONT_DISPLAY, fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(24) },
       h4: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(20),
         "@media (min-width: 900px)": { fontSize: pxToRem(24) } },
-      h5: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(19) },
-      h6: { fontWeight: 600, lineHeight: 28 / 18, fontSize: pxToRem(17) },
+      // h4–h6 响应式档（同 minimal typography responsiveFontSizes；付费版预览多视口实测 2026-12-10：
+      // h4 ≥900=24、h5 ≥600=19/以下 18、h6 ≥600=18/以下 17）
+      h5: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(18), "@media (min-width: 600px)": { fontSize: pxToRem(19) } },
+      h6: { fontWeight: 600, lineHeight: 28 / 18, fontSize: pxToRem(17), "@media (min-width: 600px)": { fontSize: pxToRem(18) } },
       subtitle1: { fontWeight: 600, lineHeight: 1.5, fontSize: "1rem" },
       subtitle2: { fontWeight: 600, lineHeight: 22 / 14, fontSize: "0.875rem" },
       body1: { lineHeight: 1.5, fontSize: "1rem" },
@@ -172,7 +209,7 @@ const makeTheme = (mode: PaletteMode) => {
           root: {
             zIndex: 0,
             position: "relative",
-            boxShadow: `0 0 2px 0 ${varAlpha(g[500], 0.2)}, 0 12px 24px -4px ${varAlpha(g[500], 0.12)}`,
+            boxShadow: customShadows.card,
             borderRadius: 16,
           },
         },
@@ -185,7 +222,7 @@ const makeTheme = (mode: PaletteMode) => {
         styleOverrides: {
           paper: {
             borderRadius: 16,
-            boxShadow: `-40px 40px 80px -8px ${varAlpha("#000000", 0.24)}`,
+            boxShadow: customShadows.dialog,
           },
         },
       },
@@ -194,9 +231,9 @@ const makeTheme = (mode: PaletteMode) => {
           paper: {
             borderRadius: 1.25,
             backgroundImage: "none",
-            backgroundColor: dark ? varAlpha(lightGrey[800], 0.9) : varAlpha("#FFFFFF", 0.9),
+            backgroundColor: varAlpha(dark ? lightGrey[800] : "#FFFFFF", 0.9),
             backdropFilter: "blur(6px)",
-            boxShadow: `0 0 2px 0 ${varAlpha(g[500], 0.24)}, -20px 20px 40px -4px ${varAlpha(g[500], 0.24)}`,
+            boxShadow: customShadows.dropdown,
           },
         },
       },
@@ -314,13 +351,14 @@ const makeTheme = (mode: PaletteMode) => {
             "&.Mui-checked": { transform: "translateX(18px)" },
           },
           thumb: { width: 14, height: 14 },
-          track: ({ theme }) => ({
+          // 关闭轨道用 minimals 灰阶 grey-500（此前取的是 MUI 默认 grey #9E9E9E，与 minimal #919EAB 不同色）
+          track: {
             height: 28,
             width: 46,
             borderRadius: 14,
             opacity: 1,
-            backgroundColor: alpha(theme.palette.grey[500], 0.48),
-          }),
+            backgroundColor: varAlpha(g[500], 0.48),
+          },
         },
       },
       MuiChip: {

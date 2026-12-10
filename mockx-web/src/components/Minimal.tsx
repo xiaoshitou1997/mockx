@@ -2,13 +2,12 @@ import { NotificationsNoneOutlined, NotificationImportantOutlined } from "@mui/i
 import { Box, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Typography } from "@mui/material";
 import { useId, useRef, useState } from "react";
 import SimpleBar from "simplebar-react";
-import Chart from "react-apexcharts";
 import { useNavigate } from "react-router-dom";
 import { auditApi } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
 
-/** Logo / Scrollbar / Chart / Notifications 移植自 minimal-ui-kit (MIT) src/components/。 */
+/** Logo / Scrollbar / Notifications 移植自 minimal-ui-kit (MIT) src/components/；图表另见 components/chart。 */
 
 /* ---------------- Logo（minimal logo.tsx 渐变标 + mockx 字标） ---------------- */
 
@@ -57,29 +56,6 @@ export function Scrollbar({ children, sx }: { children?: React.ReactNode; sx?: o
     <Box sx={{ minHeight: 0, flex: "1 1 auto", overflow: "hidden", ...sx }}>
       <SimpleBar style={{ maxHeight: "100%", height: "100%" }}>{children}</SimpleBar>
     </Box>
-  );
-}
-
-/* ---------------- Chart（minimal useChart 精简版：sparkline/柱图通用） ---------------- */
-
-export function Sparkline({ data, color, height = 56, width = 84 }: { data: number[]; color: string; height?: number; width?: number }) {
-  return (
-    <Chart
-      type="line"
-      width={width}
-      height={height}
-      series={[{ data }]}
-      options={{
-        chart: { sparkline: { enabled: true } },
-        colors: [color],
-        stroke: { width: 2, curve: "smooth" },
-        tooltip: { enabled: false },
-        markers: { size: 0 },
-        grid: { padding: { top: 6, left: 6, right: 6, bottom: 6 } },
-        yaxis: { show: false },
-        xaxis: { axisBorder: { show: false }, axisTicks: { show: false }, labels: { show: false } },
-      }}
-    />
   );
 }
 

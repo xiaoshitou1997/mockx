@@ -82,7 +82,8 @@ html[data-color-scheme="dark"] {
   --primary-light: #007B55;
   --primary-main: #5BE49B;
   --primary-dark: #5BE49B;
-  --card-shadow: 0 0 2px 0 rgba(0,0,0,0.24), 0 12px 24px -4px rgba(0,0,0,0.16);
+  /* 与 theme.tsx 的 customShadows.card 同值（暗色用黑基，同 minimals theme custom-shadows） */
+  --card-shadow: 0 0 2px 0 rgba(0,0,0,0.2), 0 12px 24px -4px rgba(0,0,0,0.12);
   --page-bg: #1A1E25;
 }
 
@@ -94,10 +95,9 @@ body { margin: 0; background: var(--page-bg); color: var(--grey-800); }
 .nav-section-label { margin: 8px 12px 7px !important; color: var(--grey-500); font-size: 11px !important; font-weight: 700 !important; line-height: 18px !important; text-transform: uppercase; }
 .app-header { color: var(--grey-800); background: rgba(255,255,255,0.8); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(145,158,171,0.08); }
 html[data-color-scheme="dark"] .app-header { background: rgba(26,30,37,0.8); }
-/* dark 下装饰性灰字（分组标题/活动流 meta/趋势轴标/编辑器 overline）用 600 档：500 档对暗底 <3.2 不达可读 */
+/* dark 下装饰性灰字（分组标题/活动流 meta/编辑器 overline）用 600 档：500 档对暗底 <3.2 不达可读 */
 html[data-color-scheme="dark"] .nav-section-label,
 html[data-color-scheme="dark"] .activity-meta,
-html[data-color-scheme="dark"] .trend-column .MuiTypography-caption,
 html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { color: var(--grey-600); }
 .app-header .MuiToolbar-root { padding: 0 24px; }
 .main { width: 100%; margin: 0 auto; padding: 8px 40px 64px; overflow-x: hidden; }
@@ -121,11 +121,8 @@ html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { 
 .request-spotlight .MuiTypography-h4 { margin: 10px 0 4px; font-size: 40px; }
 .request-spotlight .MuiTypography-body2 { color: rgba(255,255,255,0.72); }
 .request-spotlight .MuiButton-root { min-width: 0; padding-left: 0; padding-right: 0; }
-.metric { position: relative; padding: 24px; overflow: hidden; display: block; border: 1px solid rgba(145,158,171,0.16) !important; box-shadow: none !important; border-radius: 16px !important; }
-.metric-copy { min-width: 0; }
-.metric .MuiTypography-h3 { margin: 8px 0 4px; }
-.metric-icon { width: 56px; height: 56px; flex: 0 0 56px; display: grid; place-items: center; border-radius: 50%; color: var(--primary-main); background: var(--primary-lighter); }
-.metric-icon .MuiSvgIcon-root { font-size: 28px; }
+/* 指标卡：内距、阴影、圆角由 MuiCard 提供（与付费版预览一致：阴影卡、无边框、内距 24）；此处只保留裁剪上下文 */
+.metric { position: relative; overflow: hidden; }
 .metrics-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .server-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; padding: 14px; border: 0 !important; border-radius: 14px !important; box-shadow: var(--card-shadow) !important; }
 .server-toolbar .toolbar-search { flex: 1 1 220px; max-width: 260px; }
@@ -159,18 +156,7 @@ html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { 
 .activity, .section { padding: 20px 22px; margin-top: 20px; border: 0 !important; box-shadow: var(--card-shadow) !important; border-radius: 16px !important; }
 .dashboard-empty { padding: 48px; text-align: center; border-radius: 16px !important; }
 .dashboard-signal { overflow: hidden; }
-.dashboard-signal .MuiSelect-select, .insight-panel .MuiSelect-select { min-width: 118px; }
-.trend-chart { height: 220px; display: flex; align-items: flex-end; gap: 5px; margin-top: 28px; padding-top: 12px; overflow-x: auto; border-bottom: 1px solid rgba(145,158,171,.2); }
-.trend-column { height: 100%; min-width: 20px; flex: 1 0 20px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
-.trend-column .MuiTypography-caption { width: max-content; color: var(--grey-500); font-size: 10px; }
-.trend-bar { position: relative; width: min(100%, 24px); min-height: 2px; overflow: hidden; border-radius: 5px 5px 1px 1px; background: var(--primary-main); transition: height .25s ease; }
-.trend-failed { position: absolute; right: 0; bottom: 0; left: 0; background: #FFAB00; }
-.trend-legend { justify-content: flex-end; margin-top: 8px; }
-.trend-legend .MuiTypography-root { display: inline-flex; align-items: center; }
-.trend-legend i { width: 9px; height: 9px; display: inline-block; margin-right: 6px; border-radius: 2px; }
-.legend-match { background: var(--primary-main); }
-.legend-failed { background: #FFAB00; }
-.insight-panel { height: calc(100% - 24px); }
+.dashboard-signal .MuiSelect-select { min-width: 118px; }
 .activity-list, .problem-list { margin-top: 12px; }
 .activity-row, .problem-list > .MuiButton-root { min-height: 56px; border-radius: 10px !important; border-top: 0 !important; padding: 8px 10px !important; }
 .activity-row:hover, .problem-list > .MuiButton-root:hover { background: var(--grey-100); border-radius: 10px !important; }
@@ -186,8 +172,6 @@ html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { 
 .problem-list > .MuiButton-root > .MuiBox-root { min-width: 0; }
 .healthy-state { min-height: 150px; display: grid; place-items: center; align-content: center; gap: 8px; color: var(--primary-main); }
 .healthy-state .MuiSvgIcon-root { font-size: 38px; }
-.breakdown-panel { height: calc(100% - 20px); }
-.breakdown-panel .MuiChip-root { fontWeight: 600; }
 .protocol-row { display: grid; grid-template-columns: 90px minmax(80px, 1fr) 42px; align-items: center; gap: 12px; }
 .protocol-track { height: 6px; overflow: hidden; border-radius: 999px; background: rgba(145,158,171,.16); }
 .protocol-track > .MuiBox-root { height: 100%; min-width: 3px; border-radius: inherit; background: var(--primary-main); }
@@ -290,7 +274,7 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
 @media (max-width: 600px) { .server-toolbar .toolbar-select { flex: 1 1 calc(50% - 10px); width: auto; } .server-grid { grid-template-columns: 1fr; } .server-card { padding: 18px; } .server-detail-hero { padding: 18px; } .connection-example { width: 100%; } }
 @media (max-width: 1199px) { .main { padding: 32px 24px; } }
 @media (max-width: 800px) { .auth-layout { display: block; min-height: calc(100vh - 72px); padding: 56px 0; } .auth-intro { display: none; } .auth-card { max-width: 420px; margin: 0 auto; } }
-@media (max-width: 600px) { .main { padding: 24px 16px; } .app-header .MuiToolbar-root { padding: 0 12px; } .dashboard-overview { margin-top: -24px; } .welcome-panel { min-height: 504px; flex-direction: column; justify-content: space-between; padding: 44px 24px; text-align: center; } .welcome-copy { max-width: 100%; } .welcome-copy .MuiStack-root { justify-content: center; } .welcome-mark { width: 150px; height: 150px; flex-basis: 150px; transform: none; } .welcome-mark .MuiSvgIcon-root { font-size: 64px; } .request-spotlight { padding: 24px; } .metric { min-height: 150px; } .metrics-strip { grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; } .section + .metrics-strip { margin-top: 16px; } .metric-compact { padding: 11px 12px; } .activity, .section { padding: 18px; margin-top: 16px; } .trend-chart { margin-right: -18px; padding-right: 18px; } .trend-column { min-width: 28px; } .activity-meta { display: none; } .activity-row { gap: 8px; } .insight-panel .MuiFormControl-root { min-width: 0; flex: 1; } .insight-panel .MuiSelect-select { min-width: 0; } .protocol-row { grid-template-columns: 72px minmax(60px, 1fr) 32px; gap: 8px; } .embedded-table { margin: 0 -18px; width: calc(100% + 36px); } .embedded-table .MuiTableCell-root:first-child { padding-left: 18px; } .embedded-table .MuiTableCell-root:last-child { padding-right: 18px; } .editor-dialog-content { padding: 16px !important; } .editor-dialog-content > .MuiStack-root { padding: 16px; } .auth-page { padding: 16px; } .auth-layout { padding: 40px 0; } .page-actions { width: 100%; } .page-actions > * { width: 100%; } .page-actions .MuiStack-root { justify-content: flex-start; } .attachment-card { width: min(176px, calc(100vw - 68px)); } .dialog-actions { padding: 16px !important; } }
+@media (max-width: 600px) { .main { padding: 24px 16px; } .app-header .MuiToolbar-root { padding: 0 12px; } .dashboard-overview { margin-top: -24px; } .welcome-panel { min-height: 504px; flex-direction: column; justify-content: space-between; padding: 44px 24px; text-align: center; } .welcome-copy { max-width: 100%; } .welcome-copy .MuiStack-root { justify-content: center; } .welcome-mark { width: 150px; height: 150px; flex-basis: 150px; transform: none; } .welcome-mark .MuiSvgIcon-root { font-size: 64px; } .request-spotlight { padding: 24px; } .metric { min-height: 150px; } .metrics-strip { grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; } .section + .metrics-strip { margin-top: 16px; } .metric-compact { padding: 11px 12px; } .activity, .section { padding: 18px; margin-top: 16px; } .activity-meta { display: none; } .activity-row { gap: 8px; } .insight-panel .MuiFormControl-root { min-width: 0; flex: 1; } .protocol-row { grid-template-columns: 72px minmax(60px, 1fr) 32px; gap: 8px; } .embedded-table { margin: 0 -18px; width: calc(100% + 36px); } .embedded-table .MuiTableCell-root:first-child { padding-left: 18px; } .embedded-table .MuiTableCell-root:last-child { padding-right: 18px; } .editor-dialog-content { padding: 16px !important; } .editor-dialog-content > .MuiStack-root { padding: 16px; } .auth-page { padding: 16px; } .auth-layout { padding: 40px 0; } .page-actions { width: 100%; } .page-actions > * { width: 100%; } .page-actions .MuiStack-root { justify-content: flex-start; } .attachment-card { width: min(176px, calc(100vw - 68px)); } .dialog-actions { padding: 16px !important; } }
 .server-description {
   display: -webkit-box;
   overflow: hidden;

@@ -7,7 +7,10 @@
    可访问文本——纯图标按钮没有可访问名，读屏与 e2e 都定位不了。
 3. 控件族档位（运行时）：checkbox/radio/switch/toggle 全站盒子高度必须单一档
    （主题 defaultProps 已统一 small）；chip 允许 {24 small, 32 medium} 双档——
-   双档语义：列表行内=small、页级汇总=medium（Dashboard 状态分布胶囊）。
+   双档语义：列表行内=small、页级汇总=medium（请求日志检查器头、服务器详情头的状态胶囊）。
+4. 图表体系（静态 + 运行时）：全站图表只能经 components/chart 的唯一入口，options 必须出自
+   useChart 基线，皮肤选择器只收口在 Chart.tsx；仪表盘图表的实际形态按 minimals 付费版预览
+   实测口径机检（网格/轴标/柱形/图例/环形中心/tooltip 明暗两态）。
 """
 import os
 import re
@@ -96,7 +99,7 @@ class TestControlTiers:
 # ================= 批次 2 立法（2026-12-10）：静态令牌 / 暗色对比度 / 移动溢出 =================
 
 # 品牌资产与图表系列色板按文件豁免（注释即契约：改动需走主题或更新豁免）
-HARDCOLOR_ALLOWLIST_FILES = {"Minimal.tsx", "Page.tsx"}
+HARDCOLOR_ALLOWLIST_FILES = {"Minimal.tsx"}
 # 白/黑系 = 暗面语义色（深色卡上的文字/边框/装饰）
 HARDCOLOR_LIGHT_RE = re.compile(r'#[fF]{3,6}|#[0-9a-fA-F]{3,6}')
 RADIUS_OK = {"0", "0.5", "0.75", "1", "1.25", "1.5", "2", "2.5", "3", "4"}
@@ -436,9 +439,10 @@ class TestFocusVisible:
 # ================= 批次 4 立法（2026-12-10）：文字排版档 / hover 反馈 / 禁用态语义 =================
 
 # minimals 实测排版档（restoration-spec §1.3）：variant → 允许 fontSize(px) 集
+# h4–h6 为响应式档（付费版预览多视口实测 2026-12-10）：≥600px 视口取大值、以下取小值
 TYPO_SCALE = {
-    "h4": [20, 24],        # 20=卡片标题；24=页头标题（批次 3 修正）
-    "h5": [18], "h6": [17],
+    "h4": [20, 24],        # 20=卡片标题（<900）；24=页头标题/≥900 卡片标题
+    "h5": [18, 19], "h6": [17, 18],
     "subtitle1": [16], "subtitle2": [14],
     "body1": [16], "body2": [14],
     "caption": [11, 12],   # 12=正文注脚；11=图表轴标档
@@ -540,3 +544,339 @@ class TestDisabledSemantics:
             for what in issues:
                 bad.append(f"{route}: '{what}'")
         assert not bad, "禁用按钮未弱化: " + "; ".join(bad[:12])
+
+
+# ================= 批次 5 立法（2026-12-10）：图表体系 =================
+
+CHART_DIR = "components/chart"
+CHART_ENTRY = f"{CHART_DIR}/Chart.tsx"
+# 图表库模块名出现处：静态引入说明符 或 动态 import("…")
+LIB_SPECIFIER = re.compile(
+    r'from\s+["\'](?:react-apexcharts|apexcharts(?:/[\w./-]+)?)["\']'
+    r'|import\(\s*["\'](?:react-apexcharts|apexcharts(?:/[\w./-]+)?)["\']\s*\)'
+)
+STATUS_ZH = {"MATCHED": "已命中", "ENDPOINT_MISS": "端点未命中", "SCENE_MISS": "场景未命中", "ERROR": "错误"}
+# minimals 付费版预览 2026-12-10 实测：divider 色、tooltip 表面色（明/暗）
+DIVIDER = "rgba(145,158,171,0.2)"
+TOOLTIP_BG = {"light": "rgba(255, 255, 255, 0.9)", "dark": "rgba(20, 26, 33, 0.9)"}
+TOOLTIP_TITLE_BG = {"light": "rgb(244, 246, 248)", "dark": "rgb(40, 50, 61)"}
+TOOLTIP_SHADOW = {
+    "light": "rgba(145, 158, 171, 0.24) 0px 0px 2px 0px, rgba(145, 158, 171, 0.24) -20px 20px 40px -4px",
+    "dark": "rgba(0, 0, 0, 0.24) 0px 0px 2px 0px, rgba(0, 0, 0, 0.24) -20px 20px 40px -4px",
+}
+
+
+def iter_src():
+    for f in sorted(WEB_SRC.rglob("*")):
+        if f.suffix in (".tsx", ".ts") and not f.name.endswith((".test.tsx", ".test.ts", ".d.ts")):
+            yield f, f.read_text(encoding="utf-8")
+
+
+def _lib_value_imports(text):
+    """图表库的「值引入」语句；纯类型引入（import type / 花括号内全为 type 项）不算。"""
+    for m in LIB_SPECIFIER.finditer(text):
+        if m.group(0).startswith("import("):
+            yield m.group(0)
+            continue
+        head = text[text.rfind("import", 0, m.start()):m.start()]
+        if re.match(r"import\s+type\b", head):
+            continue
+        named = re.search(r"import\s+\{([^}]*)\}", head, re.S)
+        if named and all(p.strip().startswith("type ") for p in named.group(1).split(",") if p.strip()):
+            continue
+        yield m.group(0)
+
+
+def _jsx_open_tags(text, tag):
+    """产出 <Tag …> 开标签全文（按花括号深度找真正的结束 >，属性里的箭头函数不会截断）。"""
+    out, i = [], 0
+    while True:
+        i = text.find(f"<{tag}", i)
+        if i < 0:
+            return out
+        nxt = text[i + len(tag) + 1:i + len(tag) + 2]
+        if nxt not in (" ", "\n", "\r", "\t", "/", ">"):
+            i += 1
+            continue
+        depth, j = 0, i
+        while j < len(text):
+            ch = text[j]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            elif ch == ">" and depth == 0:
+                break
+            j += 1
+        out.append(text[i:j + 1])
+        i = j + 1
+
+
+class TestChartEntry:
+    """图表唯一入口（静态）：页面不直接碰图表库，options 出自 useChart 基线，皮肤选择器只收口在图表模块内，
+    每张图要么给读屏说明（数据图）要么显式声明装饰性。"""
+
+    def test_all_charts_go_through_entry(self):
+        bad = []
+        for f, text in iter_src():
+            rel = f.relative_to(WEB_SRC).as_posix()
+            for stmt in _lib_value_imports(text):
+                if rel != CHART_ENTRY:
+                    bad.append(f"{rel}: 直接引入图表库（{stmt}）——只能经 {CHART_ENTRY}")
+            if "apexcharts-" in text and not rel.startswith(f"{CHART_DIR}/"):
+                bad.append(f"{rel}: 直接写 apexcharts- 选择器/类名——皮肤只收口在 components/chart")
+            tags = _jsx_open_tags(text, "Chart")
+            if tags and ("components/chart" not in text or not re.search(r"\buseChart\(", text)):
+                bad.append(f"{rel}: 用了 <Chart> 但 options 没有出自 components/chart 的 useChart")
+            for tag in tags:
+                if "decorative" not in tag and not re.search(r"\bdescription=", tag):
+                    bad.append(f"{rel}: <Chart> 缺 description（数据图）或 decorative（装饰图）: {tag[:60]}")
+        assert not bad, "图表入口违规: " + "; ".join(bad[:15])
+
+
+CHART_JS = r"""() => {
+  const q = (s, r = document) => r.querySelector(s);
+  const qa = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const wh = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width * 100) / 100, Math.round(r.height * 100) / 100]; };
+  const font = (el) => { const c = getComputedStyle(el); return c.fontSize + '/' + c.fontWeight; };
+  const a11y = (svg) => ({ role: svg.getAttribute('role'), label: svg.getAttribute('aria-label') || '', tab: svg.getAttribute('tabindex') });
+  const items = (root) => qa('.chart__legends__item__wrap', root).map((e) => e.innerText.replace(/\s+/g, ' ').trim());
+  const dots = (root) => qa('.chart__legends__item__dot', root).map(wh);
+  const trend = q('.dashboard-signal');
+  const donut = q('.breakdown-panel');
+  if (!trend || !donut) return { error: '仪表盘图表卡片缺失' };
+  const ts = q('svg.apexcharts-svg', trend), ds = q('svg.apexcharts-svg', donut);
+  if (!ts || !ds) return { error: '图表未渲染' };
+  const grid = q('.apexcharts-gridline', ts);
+  const xLabels = qa('.apexcharts-xaxis-label', ts).filter((e) => e.textContent.trim());
+  const spark = q('.metric svg.apexcharts-svg');
+  const cardCs = getComputedStyle(trend);
+  return {
+    card: { radius: cardCs.borderRadius, shadow: cardCs.boxShadow, border: cardCs.borderTopWidth },
+    trend: Object.assign({
+      yCount: qa('.apexcharts-yaxis-label', ts).length,
+      yFont: font(q('.apexcharts-yaxis-label', ts)),
+      xFont: xLabels.length ? font(xLabels[0]) : null,
+      xCount: xLabels.length,
+      xRotated: xLabels.some((e) => /rotate/.test(e.getAttribute('transform') || '')),
+      gridDash: grid ? grid.getAttribute('stroke-dasharray') : null,
+      gridStroke: grid ? grid.getAttribute('stroke') : null,
+      gridWidth: grid ? getComputedStyle(grid).strokeWidth : null,
+      barStroke: [...new Set(qa('path.apexcharts-bar-area', ts).map((p) => p.getAttribute('stroke-width')))],
+      barFills: [...new Set(qa('path.apexcharts-bar-area', ts).map((p) => p.getAttribute('stroke')))],
+      legendCount: qa('.chart__legends__item__wrap', trend).length,
+      legend: items(trend), dots: dots(trend),
+      dotRadius: getComputedStyle(q('.chart__legends__item__dot', trend)).borderRadius,
+      labelFont: font(q('.chart__legends__item__label', trend)),
+      valueFont: font(q('.chart__legends__item__value', trend)),
+    }, { a11y: a11y(ts) }),
+    donut: Object.assign({
+      size: wh(ds),
+      sliceCount: qa('path.apexcharts-pie-area', ds).length,
+      sliceFills: [...new Set(qa('path.apexcharts-pie-area', ds).map((p) => p.getAttribute('fill')))],
+      center: [q('.apexcharts-datalabel-label', ds)?.textContent.trim(), q('.apexcharts-datalabel-value', ds)?.textContent.trim()],
+      centerFonts: [font(q('.apexcharts-datalabel-label', ds)), font(q('.apexcharts-datalabel-value', ds))],
+      legend: items(donut), dots: dots(donut),
+    }, { a11y: a11y(ds) }),
+    spark: spark ? Object.assign({ size: wh(spark), hidden: !!spark.closest('[aria-hidden="true"]') }, { a11y: a11y(spark) }) : null,
+  };
+}"""
+
+TICKS_JS = r"""() => {
+  const svg = document.querySelector('.dashboard-signal svg.apexcharts-svg');
+  const xs = Array.from(svg.querySelectorAll('.apexcharts-xaxis-label')).filter((e) => e.textContent.trim());
+  return {
+    x: xs.length, rotated: xs.some((e) => /rotate/.test(e.getAttribute('transform') || '')),
+    y: svg.querySelectorAll('.apexcharts-yaxis-label').length,
+  };
+}"""
+
+HOVER_POINT_JS = r"""() => {
+  const svg = document.querySelector('.dashboard-signal svg.apexcharts-svg');
+  svg.scrollIntoView({ block: 'center' });
+  const bars = Array.from(svg.querySelectorAll('path.apexcharts-bar-area')).filter((p) => p.getBoundingClientRect().height > 4);
+  const bar = bars.sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0];
+  const r = bar.getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 40) };
+}"""
+
+TOOLTIP_JS = r"""() => {
+  const tt = document.querySelector('.dashboard-signal .apexcharts-tooltip.apexcharts-active');
+  if (!tt) return null;
+  const cs = getComputedStyle(tt);
+  const f = (el) => { if (!el) return null; const c = getComputedStyle(el); return { size: c.fontSize, weight: c.fontWeight, padding: c.padding, bg: c.backgroundColor, mb: c.marginBottom }; };
+  const wh = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return [Math.round(b.width * 100) / 100, Math.round(b.height * 100) / 100]; };
+  const groups = Array.from(tt.querySelectorAll('.apexcharts-tooltip-series-group')).filter((g) => getComputedStyle(g).display !== 'none');
+  const title = tt.querySelector('.apexcharts-tooltip-title');
+  const marker = groups[0]?.querySelector('.apexcharts-tooltip-marker');
+  return {
+    cls: tt.className, padding: cs.padding, border: cs.borderTopWidth, radius: cs.borderRadius,
+    shadow: cs.boxShadow, bg: cs.backgroundColor, blur: cs.backdropFilter, minW: cs.minWidth,
+    arrow: tt.querySelector('.apexcharts-tooltip-arrow') ? 'present' : 'none',
+    title: title ? Object.assign(f(title), { text: title.textContent.trim(), align: getComputedStyle(title).textAlign, ls: getComputedStyle(title).letterSpacing }) : null,
+    groups: groups.length,
+    groupPad: groups[0] ? getComputedStyle(groups[0]).padding : null,
+    marker: marker ? { size: wh(marker), mr: getComputedStyle(marker).marginRight } : null,
+    label: f(groups[0]?.querySelector('.apexcharts-tooltip-text-y-label')),
+    value: f(groups[0]?.querySelector('.apexcharts-tooltip-text-y-value')),
+  };
+}"""
+
+
+class TestChartRendering:
+    """仪表盘图表运行时形态：造真实流量后按 minimals 付费版预览实测口径逐项核对（明暗两态）。"""
+
+    @staticmethod
+    def _expect(issues, label, actual, want):
+        if actual != want:
+            issues.append(f"{label}: 实际 {actual!r}，应为 {want!r}")
+
+    def _check_tooltip(self, tip, mode, issues):
+        if not tip:
+            issues.append("tooltip 未出现（悬停柱子后没有 .apexcharts-active）")
+            return
+        self._expect(issues, "tooltip 主题类", "apexcharts-theme-false" in tip["cls"], True)
+        self._expect(issues, "tooltip 内距", tip["padding"], "0px")
+        self._expect(issues, "tooltip 边框", tip["border"], "0px")
+        self._expect(issues, "tooltip 圆角", tip["radius"], "10px")
+        self._expect(issues, "tooltip 阴影", tip["shadow"], TOOLTIP_SHADOW[mode])
+        self._expect(issues, "tooltip 背景", tip["bg"], TOOLTIP_BG[mode])
+        self._expect(issues, "tooltip 模糊", tip["blur"], "blur(6px)")
+        self._expect(issues, "tooltip 最小宽", tip["minW"], "80px")
+        self._expect(issues, "tooltip 箭头", tip["arrow"], "none")
+        self._expect(issues, "tooltip 可见系列组数（非 shared）", tip["groups"], 1)
+        self._expect(issues, "tooltip 系列组内距", tip["groupPad"], "4px 12px")
+        self._expect(issues, "tooltip 圆点位尺寸", tip["marker"] and tip["marker"]["size"], [16.0, 16.0])
+        self._expect(issues, "tooltip 圆点位右距", tip["marker"] and tip["marker"]["mr"], "8px")
+        title = tip["title"] or {}
+        self._expect(issues, "tooltip 标题文字非空", bool(title.get("text")), True)
+        self._expect(issues, "tooltip 标题字号/字重", (title.get("size"), title.get("weight")), ("12px", "700"))
+        self._expect(issues, "tooltip 标题内距", title.get("padding"), "6px")
+        self._expect(issues, "tooltip 标题下间距", title.get("mb"), "4px")
+        self._expect(issues, "tooltip 标题底色", title.get("bg"), TOOLTIP_TITLE_BG[mode])
+        self._expect(issues, "tooltip 标题对齐", title.get("align"), "center")
+        self._expect(issues, "tooltip 系列名字号/字重", ((tip["label"] or {}).get("size"), (tip["label"] or {}).get("weight")), ("12px", "400"))
+        self._expect(issues, "tooltip 数值字重", (tip["value"] or {}).get("weight"), "600")
+
+    def test_dashboard_charts_match_reference(self, ui, e2e_api, free_port):
+        import time
+
+        import requests as rq
+
+        from conftest import WIRE_HOST
+
+        page = ui
+        name = f"E2E-GATE-chart-{free_port}"
+        sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
+            "name": name, "protocol": "HTTP", "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
+        try:
+            ep = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints", json={
+                "name": "demo", "route": {"method": "GET", "path": "/demo"}}))
+            e2e_api.ok(e2e_api.req("POST", f"/api/endpoints/{ep['id']}/scenes", json={
+                "name": "default", "condition": None, "priority": 0,
+                "responsePayload": {"status_code": 200, "body": {"ok": True}}}))
+            e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
+            for _ in range(3):
+                rq.get(f"http://{WIRE_HOST}:{free_port}/demo", timeout=10)
+            for _ in range(2):
+                rq.get(f"http://{WIRE_HOST}:{free_port}/missing", timeout=10)
+            time.sleep(1.2)  # 日志异步落库余量
+
+            issues = []
+            page.goto(f"{WEB}/dashboard", wait_until="networkidle")
+            page.wait_for_selector(".breakdown-panel .apexcharts-pie-area", timeout=20000)
+            page.wait_for_timeout(1500)
+            data = e2e_api.ok(e2e_api.req("GET", "/api/dashboard/me", params={"rangeHours": 168}))
+            info = page.evaluate(CHART_JS)
+            assert "error" not in info, info.get("error")
+
+            # ---- 卡片与柱图
+            self._expect(issues, "图表卡圆角", info["card"]["radius"], "16px")
+            self._expect(issues, "图表卡边框", info["card"]["border"], "0px")
+            self._expect(issues, "图表卡阴影（card 档）", "rgba(145, 158, 171, 0.2) 0px 0px 2px 0px" in info["card"]["shadow"]
+                         and "0px 12px 24px -4px" in info["card"]["shadow"], True)
+            tr = info["trend"]
+            self._expect(issues, "柱图读屏角色", tr["a11y"]["role"], "application")
+            self._expect(issues, "柱图可聚焦（键盘逐点导航）", tr["a11y"]["tab"], "0")
+            self._expect(issues, "柱图读屏说明", "请求趋势" in tr["a11y"]["label"], True)
+            if not 2 <= tr["yCount"] <= 6:
+                issues.append(f"y 轴刻度数 {tr['yCount']}（应 2–6：tickAmount=5）")
+            self._expect(issues, "y 轴标字号", tr["yFont"], "11px/400")
+            self._expect(issues, "x 轴标字号", tr["xFont"], "12px/400")
+            self._expect(issues, "x 轴标被斜排", tr["xRotated"], False)
+            self._expect(issues, "网格虚线", tr["gridDash"], "3")
+            self._expect(issues, "网格色（divider）", tr["gridStroke"], DIVIDER)
+            self._expect(issues, "网格线宽", tr["gridWidth"], "1px")
+            self._expect(issues, "柱描边", tr["barStroke"], ["0"])
+            self._expect(issues, "图例圆点", tr["dots"], [[12.0, 12.0], [12.0, 12.0]])
+            self._expect(issues, "图例圆点形状", tr["dotRadius"], "50%")
+            self._expect(issues, "图例标签字号/字重", tr["labelFont"], "13px/500")
+            self._expect(issues, "图例数值字号/字重", tr["valueFont"], "18px/600")
+            matched = sum(p["requests"] - p["failed"] for p in data["requestTrend"])
+            failed = sum(p["failed"] for p in data["requestTrend"])
+            self._expect(issues, "柱图图例（系列名 + 汇总数）", tr["legend"], [f"已命中 {matched}", f"未命中或失败 {failed}"])
+
+            # ---- 环形图
+            dn = info["donut"]
+            counts = {item["status"]: item["count"] for item in data["statusBreakdown"]}
+            total = sum(counts.values())
+            self._expect(issues, "环形图尺寸", dn["size"], [240.0, 240.0])
+            self._expect(issues, "环形图读屏说明", "状态分布" in dn["a11y"]["label"], True)
+            self._expect(issues, "扇区数", dn["sliceCount"], sum(1 for c in counts.values() if c > 0))
+            self._expect(issues, "环形中心文案", dn["center"], ["总计", str(total)])
+            self._expect(issues, "环形中心字号/字重", dn["centerFonts"], ["14px/600", "20px/700"])
+            self._expect(issues, "环形图图例（状态名 + 计数）", dn["legend"],
+                         [f"{STATUS_ZH[s]} ({c})" for s, c in counts.items()])
+            self._expect(issues, "环形图图例圆点", all(d == [12.0, 12.0] for d in dn["dots"]), True)
+
+            # ---- 指标卡迷你图（装饰性）
+            sp = info["spark"]
+            if not sp:
+                issues.append("指标卡迷你图未渲染（时间范围内应有请求数据）")
+            else:
+                self._expect(issues, "迷你图尺寸", sp["size"], [60.0, 40.0])
+                self._expect(issues, "迷你图对读屏隐藏", sp["hidden"], True)
+                self._expect(issues, "迷你图不进键盘导航", (sp["a11y"]["role"], sp["a11y"]["tab"]), (None, None))
+
+            # ---- tooltip（浅色）
+            point = page.evaluate(HOVER_POINT_JS)
+            page.mouse.move(point["x"] - 30, point["y"] - 30)
+            page.mouse.move(point["x"], point["y"], steps=12)
+            page.wait_for_timeout(700)
+            self._check_tooltip(page.evaluate(TOOLTIP_JS), "light", issues)
+            page.mouse.move(1, 1)
+
+            # ---- 暗色：表面色随主题换、系列色与网格不变
+            page.locator("button[aria-label*='深色'], button[aria-label*='Switch to dark']").first.click(timeout=8000)
+            page.wait_for_timeout(900)
+            page.mouse.move(point["x"] - 30, point["y"] - 30)
+            page.mouse.move(point["x"], point["y"], steps=12)
+            page.wait_for_timeout(700)
+            self._check_tooltip(page.evaluate(TOOLTIP_JS), "dark", issues)
+            page.mouse.move(1, 1)
+            dark = page.evaluate(CHART_JS)
+            self._expect(issues, "暗色柱图系列色不变", dark["trend"]["barFills"], info["trend"]["barFills"])
+            self._expect(issues, "暗色环形系列色不变", dark["donut"]["sliceFills"], info["donut"]["sliceFills"])
+            self._expect(issues, "暗色网格色不变", dark["trend"]["gridStroke"], DIVIDER)
+            self._expect(issues, "暗色图表卡边框", dark["card"]["border"], "0px")
+            page.locator("button[aria-label*='浅色'], button[aria-label*='Switch to light']").first.click(timeout=8000)
+            page.wait_for_timeout(600)
+
+            # ---- 桶多时轴标稀疏（24 桶 ≤12、30 桶 ≤10），不斜排
+            for option, limit in (("最近 24 小时", 12), ("最近 30 天", 10)):
+                page.locator("[aria-label='时间范围']").click()
+                page.get_by_role("option", name=option).click()
+                page.wait_for_timeout(1200)
+                ticks = page.evaluate(TICKS_JS)
+                if ticks["x"] > limit or ticks["x"] < 4:
+                    issues.append(f"{option}: x 轴标 {ticks['x']} 个（应 4–{limit}）")
+                self._expect(issues, f"{option} x 轴标被斜排", ticks["rotated"], False)
+                if not 2 <= ticks["y"] <= 6:
+                    issues.append(f"{option}: y 轴刻度数 {ticks['y']}（应 2–6）")
+            assert not issues, "图表形态偏离基线: " + "; ".join(issues[:20])
+        finally:
+            try:
+                e2e_api.req("POST", f"/api/servers/{sv['id']}/stop")
+            except Exception:  # noqa: BLE001
+                pass
+            e2e_api.req("DELETE", f"/api/servers/{sv['id']}")

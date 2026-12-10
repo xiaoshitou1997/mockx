@@ -171,6 +171,15 @@ AI 工作区测试依赖 `application.yml` 中的真实 LLM（agnes-2.5-flash）
 
 改任何前端表单/按钮后跑一遍门禁，它会精确报出哪个控件哪个尺寸偏离。像素级回归另见 `ui/visual_regression.py`（基准核准与纪律见 docs/HLD.md §交互与设计规范）。
 
+## UI 系统门禁（test_ui_system_gate.py）
+
+组件协调的机检层，18 项（静态扫描 + 运行时）：i18n 全量对账、图标按钮可访问名、控件族档位、静态令牌（间距/圆角/硬编码色）、暗色对比度、375px 溢出、对话框宽度档、加载态、页头标题档、表单协调、焦点可见、排版档、hover 反馈、禁用态语义，以及图表体系两项：
+
+- `TestChartEntry`（静态）：图表只能经 `components/chart` 的唯一入口；`options` 出自 `useChart`；皮肤选择器只收口在图表模块内；每张图给 `description`（数据图）或 `decorative`（装饰图）。
+- `TestChartRendering`（运行时）：造真实流量后按 minimals 付费版预览实测口径逐项核对仪表盘图表——网格/轴标/柱形/图例/环形中心/迷你图尺寸/无障碍属性，tooltip 明暗两态的表面色与内距，24/30 桶的稀疏轴标与不斜排。
+
+规范正文见 docs/HLD.md §6.10。
+
 ## 多用户令牌获取
 
 本地口令登录面向初始管理员及管理员建号用户。多用户隔离用例由管理员 `POST /api/users` 建号
