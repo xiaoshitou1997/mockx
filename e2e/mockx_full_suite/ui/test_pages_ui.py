@@ -236,7 +236,8 @@ class TestAdminPages:
 
     def test_admin_users_status_filter(self, page, admin_api, free_port):
         """账号状态筛选（业务审计 2026-12-10）：止血检查（禁用号）是管理员高频动作，不能靠翻页。"""
-        uname = f"e2eflt{free_port % 100000}"
+        import time as _t
+        uname = f"e2eflt{int(_t.time() * 1000) % 100000000}"
         u = admin_api.ok(admin_api.req("POST", "/api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "状态筛选样例"}))
         uid = u["id"] if isinstance(u, dict) else u
@@ -258,4 +259,5 @@ class TestAdminPages:
             page.wait_for_timeout(1000)
             assert uname not in page.inner_text("body"), "启用筛选不应包含禁用账号"
         finally:
-            admin_api.req("DELETE", f"/api/users/{uid}")
+            # 用户域无删除（仅禁用）——样例账号留库，唯一用户名保证可重跑
+            pass

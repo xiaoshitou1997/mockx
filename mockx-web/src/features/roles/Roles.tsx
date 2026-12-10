@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Checkbox, Divider, IconButton, InputAdornment, Alert, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
-import { Add, DeleteOutline, EditOutlined, LockOutlined, SearchOutlined } from "@mui/icons-material";
+import { Add, ChevronRightOutlined, DeleteOutline, EditOutlined, LockOutlined, SearchOutlined } from "@mui/icons-material";
 import { PermissionNode, Role, roleApi } from "../../api";
 import { EmptyRow, Page, notify } from "../../shared/components/Page";
 import { useI18n } from "../../i18n";
@@ -74,8 +74,8 @@ export function Roles() {
   }), () => {}, notifyError);
   useEffect(() => { load(); }, []);
 
-  const openCreate = () => { setPermSearch(""); setForm({ name: "", description: "", permissionCodes: [] }); };
-  const openEdit = (role: Role) => { setPermSearch(""); setForm({ id: role.id, name: role.name, description: role.description || "", permissionCodes: [...(role.permissionCodes || [])] }); };
+  const openCreate = () => { setPermSearch(""); setPermExpanded(new Set()); setForm({ name: "", description: "", permissionCodes: [] }); };
+  const openEdit = (role: Role) => { setPermSearch(""); setPermExpanded(new Set()); setForm({ id: role.id, name: role.name, description: role.description || "", permissionCodes: [...(role.permissionCodes || [])] }); };
 
   const saveRole = () => {
     if (!form || saving || !form.name.trim()) return;
@@ -127,6 +127,17 @@ export function Roles() {
     setForm({ ...form, permissionCodes: on ? [...rest, ...codes] : rest });
   };
   const menuVisible = (perm: string | null) => !perm || Boolean(form?.permissionCodes.includes(perm));
+
+  // 树的展开状态：权限本质是一棵树（域→页面→操作），默认收起到域层，点开逐层下钻；
+  // 搜索时全展开（命中项必须可见）
+  const [permExpanded, setPermExpanded] = useState<Set<string>>(() => new Set());
+  const toggleNode = (code: string) =>
+    setPermExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code); else next.add(code);
+      return next;
+    });
+  const nodeOpen = (code: string) => Boolean(permSearch.trim()) || permExpanded.has(code);
 
   const renderPermCheckbox = (node: PermissionNode) => (
     // 权限码只在 hover Tooltip：管理员视角是中文业务名，码是调试信息，不再糊满界面
@@ -258,68 +269,83 @@ export function Roles() {
                 {t("No permissions selected — this role can sign in but will only see the dashboard, servers and templates menus.")}
               </Alert>
             )}
-            {/* minimal 语汇：无卡中卡。域 = 分区头（域名 + soft 计数 + 域全选）；页面 = 分隔轨缩进行；
-                操作双列平铺，权限码只在 hover Tooltip。 */}
-            <Stack spacing={3} divider={<Divider sx={{ borderStyle: "dashed" }} />}>
+            {/* 权限是一棵树：域 → 页面 → 操作。树形勾选语义 = 勾父节点即全选子树、半选表示部分；
+                默认收起到域层逐层下钻，搜索时全展开；权限码只在 hover Tooltip。 */}
+            <Stack spacing={2.5} divider={<Divider sx={{ borderStyle: "dashed" }} />}>
               {filteredDomains.map(({ dir, pages }) => {
                 const domainItems = pages.flatMap((g) => g.items);
                 const dst = groupState(domainItems);
+                const open = nodeOpen(dir.code);
                 return (
                   <Box key={dir.code}>
-                    <Stack direction="row" alignItems="center" sx={{ mb: 1.25 }}>
+                    <Stack direction="row" alignItems="center" spacing={0.5}>
+                      <IconButton
+                        size="small"
+                        aria-expanded={open}
+                        aria-label={open ? t("Collapse") : t("Expand")}
+                        onClick={() => toggleNode(dir.code)}
+                        sx={{ width: 28, height: 28, mr: 0.5, color: "text.secondary",
+                          transform: open ? "rotate(90deg)" : "none", transition: "transform 150ms" }}
+                      >
+                        <ChevronRightOutlined sx={{ fontSize: 20 }} />
+                      </IconButton>
+                      {/* 域节点勾选框 = 全选/清空整个子树；半选 = 部分选中 */}
+                      <Checkbox
+                        size="small"
+                        checked={dst.all}
+                        indeterminate={dst.some}
+                        onChange={(e) => toggleGroup(domainItems, e.target.checked)}
+                        inputProps={{ "aria-label": `${t("Select all")}: ${t(dir.labelKey || dir.code)}` }}
+                        sx={{ p: 0.5 }}
+                      />
                       <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t(dir.labelKey || dir.code)}</Typography>
                       <Chip
                         size="small"
-                        sx={{ ml: 1, bgcolor: "action.selected", color: "text.secondary", fontWeight: 700, borderRadius: 1 }}
+                        sx={{ bgcolor: "action.selected", color: "text.secondary", fontWeight: 700, borderRadius: 1 }}
                         label={`${dst.count}/${domainItems.length}`}
                       />
-                      <Box sx={{ flex: 1 }} />
-                      <FormControlLabel
-                        control={
-                          <Checkbox
-                            size="small"
-                            checked={dst.all}
-                            indeterminate={dst.some}
-                            onChange={(e) => toggleGroup(domainItems, e.target.checked)}
-                            inputProps={{ "aria-label": `${t("Select all")}: ${t(dir.labelKey || dir.code)}` }}
-                          />
-                        }
-                        label={<Typography variant="caption" color="text.secondary">{t("Select all")}</Typography>}
-                        sx={{ mr: 0, m: 0 }}
-                      />
                     </Stack>
-                    <Stack spacing={1.5} sx={{ borderLeft: 2, borderColor: "divider", pl: 2 }}>
-                      {pages.map((group) => {
-                        const st = groupState(group.items);
-                        return (
-                          <Box key={group.page.code}>
-                            <Stack direction="row" alignItems="center" sx={{ mb: 0.5 }}>
-                              <Typography variant="body2" fontWeight={600}>{t(group.page.labelKey || group.page.code)}</Typography>
-                              <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                                {st.count}/{group.items.length}
-                              </Typography>
-                              <Box sx={{ flex: 1 }} />
-                              <FormControlLabel
-                                control={
-                                  <Checkbox
-                                    size="small"
-                                    checked={st.all}
-                                    indeterminate={st.some}
-                                    onChange={(e) => toggleGroup(group.items, e.target.checked)}
-                                    inputProps={{ "aria-label": `${t("Select all")}: ${t(group.page.labelKey || group.page.code)}` }}
-                                  />
-                                }
-                                label={<Typography variant="caption" color="text.secondary">{t("Select all")}</Typography>}
-                                sx={{ mr: 0, m: 0 }}
-                              />
-                            </Stack>
-                            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 2 }}>
-                              {group.items.map(renderPermCheckbox)}
+                    {open && (
+                      <Stack spacing={1.25} sx={{ ml: 3.25, borderLeft: 2, borderColor: "divider", pl: 1.5, mt: 0.75 }}>
+                        {pages.map((group) => {
+                          const st = groupState(group.items);
+                          const pageOpen = nodeOpen(group.page.code);
+                          return (
+                            <Box key={group.page.code}>
+                              <Stack direction="row" alignItems="center" spacing={0.5}>
+                                <IconButton
+                                  size="small"
+                                  aria-expanded={pageOpen}
+                                  aria-label={pageOpen ? t("Collapse") : t("Expand")}
+                                  onClick={() => toggleNode(group.page.code)}
+                                  sx={{ width: 28, height: 28, mr: 0.5, color: "text.secondary",
+                                    transform: pageOpen ? "rotate(90deg)" : "none", transition: "transform 150ms" }}
+                                >
+                                  <ChevronRightOutlined sx={{ fontSize: 18 }} />
+                                </IconButton>
+                                <Checkbox
+                                  size="small"
+                                  checked={st.all}
+                                  indeterminate={st.some}
+                                  onChange={(e) => toggleGroup(group.items, e.target.checked)}
+                                  inputProps={{ "aria-label": `${t("Select all")}: ${t(group.page.labelKey || group.page.code)}` }}
+                                  sx={{ p: 0.5 }}
+                                />
+                                <Typography variant="body2" fontWeight={600}>{t(group.page.labelKey || group.page.code)}</Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                  {st.count}/{group.items.length}
+                                </Typography>
+                              </Stack>
+                              {pageOpen && (
+                                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 2, ml: 4.25, mt: 0.25 }}>
+                                  {group.items.map(renderPermCheckbox)}
+                                </Box>
+                              )}
                             </Box>
-                          </Box>
-                        );
-                      })}
-                    </Stack>
+                          );
+                        })}
+                      </Stack>
+                    )}
                   </Box>
                 );
               })}
