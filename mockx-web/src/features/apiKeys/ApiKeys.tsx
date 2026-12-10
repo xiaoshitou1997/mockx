@@ -9,6 +9,7 @@ import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { dateTime, Page } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 
 type KeyRow = { id: number; name: string; keyPrefix: string; active: boolean; createdAt: string };
@@ -20,7 +21,8 @@ export default function ApiKeys() {
   const { locale, t } = useI18n();
   usePageTitle(t("API keys"));
   const { notifySuccess, notifyError } = useNotification();
-  const [rows, setRows] = useState<KeyRow[]>([]);
+  // undefined=首帧加载中（骨架屏）；[] 仅表示加载完成后的真空态
+  const [rows, setRows] = useState<KeyRow[] | undefined>(undefined);
   const [total, setTotal] = useState(0);
   const [paging, setPaging] = useState({ page: 1, size: 10 });
   const [createOpen, setCreateOpen] = useState(false);
@@ -81,7 +83,9 @@ export default function ApiKeys() {
         <Alert severity="info" variant="outlined">
           {t("Keys authenticate scripts calling the platform API via the X-API-Key header. The full key is shown only once, right after creation.")}
         </Alert>
-        {rows.length === 0 ? (
+        {rows === undefined ? (
+          <ListSkeleton rows={3} />
+        ) : rows.length === 0 ? (
           <Paper variant="outlined" sx={{ p: 5, textAlign: "center" }}>
             <KeyOutlined sx={{ fontSize: 48, color: "text.secondary", mb: 1 }} />
             <Typography variant="h6" fontWeight={700}>{t("No API keys yet")}</Typography>
@@ -119,7 +123,7 @@ export default function ApiKeys() {
             </Table>
           </TableContainer>
         )}
-        {rows.length > 0 && (
+        {rows !== undefined && rows.length > 0 && (
           <PaginationFooter total={total} page={paging.page} size={paging.size} onChange={(page, size) => setPaging({ page, size })} />
         )}
         <Paper variant="outlined" sx={{ p: 2 }}>

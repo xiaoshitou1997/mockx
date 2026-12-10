@@ -111,7 +111,7 @@ export function Page({ title, action, children }: { title: ReactNode; action?: R
         alignItems={{ xs: "flex-start", sm: "center" }}
         mb={3}
       >
-        <Box><Typography variant="h4">{title}</Typography></Box>
+        <Box><Typography variant="h4" sx={{ fontSize: 24, lineHeight: 36 / 24, fontWeight: 700 }}>{title}</Typography></Box>
         {action && <Box className="page-actions">{action}</Box>}
       </Stack>
       {children}

@@ -6,6 +6,7 @@ import { EmptyRow, Page, notify } from "../../shared/components/Page";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { useNotification } from "../../shared/components/Notification";
+import { ListSkeleton } from "../../shared/components/ListSkeleton";
 
 /**
  * 角色管理页（RBAC，2026-09-16）：
@@ -36,7 +37,8 @@ export function Roles() {
   const { t, locale } = useI18n();
   usePageTitle(t("Roles"));
   const { notifyError, notifySuccess } = useNotification();
-  const [roles, setRoles] = useState<Role[]>([]);
+  // undefined=首帧加载中（骨架屏）；[] 仅表示加载完成后的真空态
+  const [roles, setRoles] = useState<Role[] | undefined>(undefined);
   const [roots, setRoots] = useState<PermissionNode[]>([]);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [form, setForm] = useState<{ id?: number; name: string; description: string; permissionCodes: string[] } | undefined>();
@@ -83,7 +85,7 @@ export function Roles() {
     const calls: Promise<unknown>[] = [];
     if (form.id) {
       // 权限集更新（所有角色）；重命名仅自定义角色（系统内置 rename 会 403）
-      const orig = roles.find((r) => r.id === form.id);
+      const orig = roles?.find((r) => r.id === form.id);
       calls.push(roleApi.updatePermissions(form.id, form.permissionCodes));
       if (orig && !orig.system && (orig.name !== form.name || (orig.description || "") !== form.description)) {
         calls.push(roleApi.rename(form.id, { name: form.name, description: form.description }));
@@ -168,8 +170,11 @@ export function Roles() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {!roles.length && <EmptyRow columns={5} message={t("No roles.")} />}
-            {roles.map((role) => (
+            {roles === undefined && (
+              <TableRow><TableCell colSpan={5}><ListSkeleton rows={4} /></TableCell></TableRow>
+            )}
+            {roles !== undefined && !roles.length && <EmptyRow columns={5} message={t("No roles.")} />}
+            {roles !== undefined && roles.map((role) => (
               <Fragment key={role.id}>
                 <TableRow
                   hover
@@ -233,15 +238,15 @@ export function Roles() {
               value={form?.name || ""}
               onChange={(e) => setForm((f) => f && { ...f, name: e.target.value })}
               fullWidth
-              disabled={Boolean(form?.id && roles.find((r) => r.id === form.id)?.system)}
+              disabled={Boolean(form?.id && roles?.find((r) => r.id === form.id)?.system)}
             />
             <TextField
               label={t("Description")}
-              value={form?.id && roles.find((r) => r.id === form.id)?.system ? t(form.description) : form?.description || ""}
+              value={form?.id && roles?.find((r) => r.id === form.id)?.system ? t(form.description) : form?.description || ""}
               onChange={(e) => setForm((f) => f && { ...f, description: e.target.value })}
               fullWidth
               // 系统内置角色 rename 会 403：描述字段一并禁用，避免「改了静默不保存」
-              disabled={Boolean(form?.id && roles.find((r) => r.id === form.id)?.system)}
+              disabled={Boolean(form?.id && roles?.find((r) => r.id === form.id)?.system)}
             />
           </Stack>
           <Box>

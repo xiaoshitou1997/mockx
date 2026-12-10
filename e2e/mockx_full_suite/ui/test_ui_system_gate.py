@@ -284,3 +284,150 @@ class TestMobileOverflow:
         ctx.close()
         browser.close()
         assert not bad, "375px 水平溢出: " + "; ".join(bad)
+
+
+# ================= 批次 3 立法（2026-12-10）：对话框宽度档 / 加载态覆盖 / 页头标题档 / 表单协调 / 焦点可见 =================
+
+DIALOG_MAXWIDTH_OK = {"xs", "sm", "md", "lg"}
+# 列表页 = features 下有路由入口的页面组件；表单子组件/回调页豁免
+LOADING_EXEMPT = {"Dialogs.tsx", "PanelsRenderer.tsx", "OidcCallback.tsx", "AuthPage.tsx", "protocolMapping.ts", "ManagementPanel.tsx"}
+
+
+class TestDialogWidthTier:
+    """对话框宽度只能用主题档：maxWidth ∈ {xs,sm,md,lg}（HLD §6.1 规则 5 的机检化）。"""
+
+    def test_dialog_maxwidth_literal_tiers(self):
+        bad = []
+        for tsx, text in iter_tsx():
+            for m in re.finditer(r"<Dialog[^>]*?maxWidth=\{?\s*[\"']?([\w]+)[\"']?\s*\}?", text):
+                if m.group(1) not in DIALOG_MAXWIDTH_OK:
+                    bad.append(f"{tsx}: maxWidth={m.group(1)}")
+        assert not bad, "对话框 maxWidth 偏离主题档: " + "; ".join(bad[:15])
+
+
+class TestLoadingStates:
+    """列表页必须声明加载态（骨架/加载器/错误重试），不得空数组闪现。"""
+
+    def test_list_pages_have_loading_state(self):
+        import re as _re
+        bad = []
+        for tsx, text in iter_tsx():
+            rel = str(tsx)
+            if "features" not in rel or tsx.name in LOADING_EXEMPT or tsx.name.endswith(".test.tsx"):
+                continue
+            # 只查「页面组件」（含 Page 组件引用的文件）
+            if "<Page" not in text:
+                continue
+            if not any(k in text for k in ("ListSkeleton", "page-loader", "CircularProgress", "LoadError")):
+                bad.append(tsx.name)
+        assert not bad, "页面缺加载态声明: " + ", ".join(bad)
+
+
+class TestPageTitleTier:
+    """页头标题 24px/700（minimals 演示站列表页实测：24px/行高36）。"""
+
+    def test_page_title_is_24px_bold(self, ui):
+        page = ui
+        bad = []
+        for route in ROUTES:
+            page.goto(f"{WEB}/{route}", wait_until="networkidle")
+            page.wait_for_timeout(900)
+            info = page.evaluate(
+                """() => {
+                  const el = document.querySelector('main .page-actions')?.parentElement?.querySelector('.MuiTypography-root');
+                  if (!el) return null;
+                  const cs = getComputedStyle(el);
+                  return { size: cs.fontSize, w: cs.fontWeight };
+                }"""
+            )
+            if info and (abs(float(info["size"].replace("px", "")) - 24) > 1 or info["w"] not in ("700", "800")):
+                bad.append(f"{route}: {info['size']}/{info['w']}")
+        assert not bad, "页头标题偏离 24px/700: " + "; ".join(bad)
+
+
+FORM_PAIR_JS = """() => {
+  // 对话框内输入控件按行分组（top 坐标相近），同行宽度必须相等或 2:1（短长配对档）
+  const fields = Array.from(document.querySelectorAll('[role=dialog] .MuiOutlinedInput-root'))
+    .filter(e => e.offsetParent);
+  const rows = [];
+  for (const f of fields) {
+    const r = f.getBoundingClientRect();
+    const row = rows.find(rs => Math.abs(rs.top - r.top) < 12);
+    if (row) row.items.push(Math.round(r.width));
+    else rows.push({ top: r.top, items: [Math.round(r.width)] });
+  }
+  const rowIssues = [];
+  for (const rs of rows) {
+    if (rs.items.length < 2) continue;
+    const [a, b] = [Math.min(...rs.items), Math.max(...rs.items)];
+    const ratio = b / a;
+    if (Math.abs(a - b) > 4 && Math.abs(ratio - 2) > 0.15 && Math.abs(ratio - 3) > 0.2) {
+      rowIssues.push(rs.items.join("/"));
+    }
+  }
+  // 纵向节奏：相邻字段块间距集合（去重后只允许一档，±2px）
+  const tops = fields.map(f => f.getBoundingClientRect().top).sort((x, y) => x - y);
+  const gaps = [];
+  for (let i = 1; i < tops.length; i++) {
+    const g = Math.round(tops[i] - tops[i - 1]);
+    if (g > 8) gaps.push(g);  // 同行内的伪间距剔除
+  }
+  const uniq = [...new Set(gaps.map(g => Math.round(g / 4) * 4))];
+  return { rowIssues, gapTiers: uniq };
+}"""
+
+
+class TestDialogFormCoherence:
+    """对话框表单协调：同行字段等宽或 2:1/3:1 配对档；纵向节奏单一档（±4px）。"""
+
+    def _open(self, page, kind):
+        if kind == "server":
+            page.goto(f"{WEB}/servers", wait_until="networkidle")
+            page.get_by_role("button", name="新建服务器").first.click()
+        elif kind == "conversation":
+            page.goto(f"{WEB}/conversations", wait_until="networkidle")
+            page.get_by_role("button", name="新建对话").first.click()
+        elif kind == "template":
+            page.goto(f"{WEB}/templates", wait_until="networkidle")
+            page.get_by_role("button", name="实例化").first.click()
+        page.wait_for_timeout(900)
+
+    def test_form_rows_and_rhythm(self, ui):
+        page = ui
+        issues = []
+        for kind in ("server", "conversation", "template"):
+            self._open(page, kind)
+            data = page.evaluate(FORM_PAIR_JS)
+            for w in data["rowIssues"]:
+                issues.append(f"{kind}: 同行宽度档 {w}（须等宽或 2:1/3:1）")
+            if len(data["gapTiers"]) > 1:
+                issues.append(f"{kind}: 纵向节奏多档 {data['gapTiers']}（应单一档）")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(400)
+        assert not issues, "; ".join(issues)
+
+
+class TestFocusVisible:
+    """键盘可达：Tab 首焦点必须有可见指示（outline/box-shadow 非无）。"""
+
+    def test_first_tab_focus_has_indicator(self, ui):
+        page = ui
+        bad = []
+        for route in ROUTES:
+            page.goto(f"{WEB}/{route}", wait_until="networkidle")
+            page.wait_for_timeout(800)
+            page.keyboard.press("Tab")
+            page.wait_for_timeout(200)
+            ok = page.evaluate(
+                """() => {
+                  const el = document.activeElement;
+                  if (!el || el === document.body) return { ok: false, what: 'no-focus' };
+                  const cs = getComputedStyle(el);
+                  const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+                  const shadow = cs.boxShadow !== 'none';
+                  return { ok: outline || shadow, what: el.tagName + '.' + (el.className||'').toString().slice(0,30) };
+                }"""
+            )
+            if not ok["ok"]:
+                bad.append(f"{route}: {ok['what']}")
+        assert not bad, "Tab 首焦点无可见指示: " + "; ".join(bad)
