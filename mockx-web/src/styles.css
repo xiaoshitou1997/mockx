@@ -94,6 +94,11 @@ body { margin: 0; background: var(--page-bg); color: var(--grey-800); }
 .nav-section-label { margin: 8px 12px 7px !important; color: var(--grey-500); font-size: 11px !important; font-weight: 700 !important; line-height: 18px !important; text-transform: uppercase; }
 .app-header { color: var(--grey-800); background: rgba(255,255,255,0.8); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(145,158,171,0.08); }
 html[data-color-scheme="dark"] .app-header { background: rgba(26,30,37,0.8); }
+/* dark 下装饰性灰字（分组标题/活动流 meta/趋势轴标/编辑器 overline）用 600 档：500 档对暗底 <3.2 不达可读 */
+html[data-color-scheme="dark"] .nav-section-label,
+html[data-color-scheme="dark"] .activity-meta,
+html[data-color-scheme="dark"] .trend-column .MuiTypography-caption,
+html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { color: var(--grey-600); }
 .app-header .MuiToolbar-root { padding: 0 24px; }
 .main { width: 100%; margin: 0 auto; padding: 8px 40px 64px; overflow-x: hidden; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }

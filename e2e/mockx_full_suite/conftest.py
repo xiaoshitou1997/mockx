@@ -431,9 +431,19 @@ def ui(page, e2e_api):
 
 
 def login_via_ui(page, username, password):
-    """登录并等待落点：所有角色统一落业务首页 /servers（admin 兼具普通用户身份，2026-09-17 裁决）。"""
+    """登录并等待落点：所有角色统一落业务首页 /servers（admin 兼具普通用户身份，2026-09-17 裁决）。
+    fill 后必须确认受控值真实进入 React state（偶发挂载未完时 fill 只改 DOM 不触发 onChange，
+    提交空凭据=100005 假失败），未生效则重试。"""
     page.goto(f"{WEB}/login", wait_until="networkidle")
-    page.locator("input[type=text]").fill(username)
+    page.locator("input[type=text]").first.wait_for(state="visible", timeout=10000)
+    for _ in range(3):
+        page.locator("input[type=text]").first.fill(username)
+        pw_box = page.locator("input[type=password]").first
+        pw_box.fill(password)
+        if (page.locator("input[type=text]").first.input_value() == username
+                and pw_box.input_value() == password):
+            break
+        page.wait_for_timeout(400)
     page.locator("input[type=password]").fill(password)
     page.get_by_role("button", name="登录").click()
     page.wait_for_url("**/servers**", timeout=20000)

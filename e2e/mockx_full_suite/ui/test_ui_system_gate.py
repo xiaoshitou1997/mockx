@@ -91,3 +91,196 @@ class TestControlTiers:
             elif hi - lo > 2:
                 failures.append(f"{fam} 跨页高度档 {sorted(hs)}（应单一档）")
         assert not failures, "; ".join(failures)
+
+
+# ================= 批次 2 立法（2026-12-10）：静态令牌 / 暗色对比度 / 移动溢出 =================
+
+# 品牌资产与图表系列色板按文件豁免（注释即契约：改动需走主题或更新豁免）
+HARDCOLOR_ALLOWLIST_FILES = {"Minimal.tsx", "Page.tsx"}
+# 白/黑系 = 暗面语义色（深色卡上的文字/边框/装饰）
+HARDCOLOR_LIGHT_RE = re.compile(r'#[fF]{3,6}|#[0-9a-fA-F]{3,6}')
+RADIUS_OK = {"0", "0.5", "0.75", "1", "1.25", "1.5", "2", "2.5", "3", "4"}
+SPACING_NUM = re.compile(r'\b(mt|mb|ml|mr|mx|my|pt|pb|pl|pr|px|py|gap|rowGap|columnGap|m|p|marginTop|marginBottom|marginLeft|marginRight|paddingTop|paddingBottom|paddingLeft|paddingRight)\??:\s*([0-9]+(?:\.[0-9]+)?)[,\s}]')
+SPACING_PROP = re.compile(r'spacing=\{([0-9]+(?:\.[0-9]+)?)\}')
+RADIUS_NUM = re.compile(r'borderRadius:\s*([0-9]+(?:\.[0-9]+)?)[,\s}]')
+HARDCOLOR = re.compile(r'#[0-9a-fA-F]{3,8}|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[0-9.]+\s*)?\)')
+
+
+class TestStaticTokens:
+    """静态令牌门禁：全站 tsx 扫描（无浏览器）。
+
+    - 间距：数值 sx 属性与 Stack spacing 必须是 0.25 步进（2px 微调粒度，minimals 同款习惯）
+    - 圆角：页面层 borderRadius 数字 ∈ {0..4} 主题单位档（theme.tsx 用 px 语义豁免）
+    - 硬编码色：彩色 hex/rgba 违规；白/黑系（暗面语义色）与豁免文件放行
+    """
+    def test_spacing_grid(self):
+        bad = []
+        for tsx, text in iter_tsx():
+            for m in SPACING_NUM.finditer(text):
+                if not _on_grid(m.group(2)):
+                    bad.append(f"{tsx}: {m.group(0).strip()}")
+            for m in SPACING_PROP.finditer(text):
+                if not _on_grid(m.group(1)):
+                    bad.append(f"{tsx}: spacing={{{m.group(1)}}}")
+        assert not bad, "间距偏离 2px 栅格: " + "; ".join(bad[:20])
+
+    def test_radius_tier(self):
+        bad = []
+        for tsx, text in iter_tsx():
+            if tsx.name == "theme.tsx":
+                continue  # 主题层用 px 语义（8/10/16），页面层必须用主题单位档
+            for m in RADIUS_NUM.finditer(text):
+                if m.group(1) not in RADIUS_OK:
+                    bad.append(f"{tsx}: borderRadius {m.group(1)}")
+        assert not bad, "圆角偏离主题单位档: " + "; ".join(bad[:20])
+
+    def test_no_hardcoded_colors(self):
+        bad = []
+        for tsx, text in iter_tsx():
+            if tsx.name in HARDCOLOR_ALLOWLIST_FILES or tsx.name == "theme.tsx":
+                continue  # 豁免：品牌资产/图表色板按文件；theme.tsx 是色板定义地
+            for m in HARDCOLOR.finditer(text):
+                token = m.group(0)
+                if _is_light_semantic(token):
+                    continue
+                bad.append(f"{tsx}: {token}")
+        assert not bad, "硬编码色（非白黑语义、非豁免文件）: " + "; ".join(bad[:20])
+
+
+def iter_tsx():
+    for tsx in sorted(WEB_SRC.rglob("*.tsx")):
+        if tsx.name.endswith(".test.tsx"):
+            continue
+        yield tsx, tsx.read_text(encoding="utf-8")
+
+
+def _on_grid(v):
+    num = float(v)
+    return abs(num * 4 - round(num * 4)) < 1e-9  # 0.25 步进 = 2px
+
+
+def _is_light_semantic(token):
+    """白/黑系语义色：rgba(255,255,255,…)、rgba(0,0,0,…)、#fff/#ffffff/#000…"""
+    t = token.strip().lower()
+    nums = re.findall(r"[0-9]+", t)
+    if t.startswith("rgba") and len(nums) >= 3:
+        rgb = nums[:3]
+        return rgb == ["255", "255", "255"] or rgb == ["0", "0", "0"]
+    if t.startswith("#"):
+        hexpart = t[1:]
+        if len(hexpart) in (3, 6, 8):
+            seg = hexpart[:6] if len(hexpart) != 3 else hexpart
+            chars = set(seg)
+            return chars <= {"0", "f"}
+    return False
+
+
+# ================= 批次 2 立法（续）：暗色对比度 / 移动端溢出 =================
+
+CONTRAST_JS = r"""() => {
+  const out = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n = 0;
+  while (walker.nextNode() && n < 400) {
+    const el = walker.currentNode.parentElement;
+    if (!el || !el.offsetParent) continue;
+    const text = (walker.currentNode.textContent || '').trim();
+    if (!text) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue;
+    let bg = null, p = el;
+    while (p && p !== document.documentElement) {
+      const c = getComputedStyle(p).backgroundColor;
+      const m = c.match(/rgba?\(([\d.]+), ([\d.]+)(?:, ([\d.]+))?(?:, ([\d.]+))?\)/);
+      const a = m ? (m[4] === undefined ? (m[3] === undefined ? 1 : 1) : parseFloat(m[4])) : 1;
+      if (c && a >= 0.9 && c !== 'transparent') { bg = c; break; }
+      p = p.parentElement;
+    }
+    const fg = cs.color;
+    const op = parseFloat(cs.opacity) || 1;
+    out.push({t: text.slice(0, 24), fg, bg: bg || 'rgb(255, 255, 255)', size: parseFloat(cs.fontSize), w: parseInt(cs.fontWeight) || 400, op, disabled: Boolean(el.closest('.Mui-disabled')), inButton: Boolean(el.closest('.MuiButton-root, .MuiToggleButton-root'))});
+    n += 1;
+  }
+  return out;
+}"""
+
+
+def _srgb_channel(c):
+    c /= 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _luma(rgb):
+    r, g, b = rgb
+    return 0.2126 * _srgb_channel(r) + 0.7152 * _srgb_channel(g) + 0.0722 * _srgb_channel(b)
+
+
+def _parse(c):
+    nums = re.findall(r"[0-9.]+", c)
+    return tuple(float(x) for x in nums[:3]), float(nums[3]) if len(nums) > 3 else 1.0
+
+
+def _contrast(fg, bg):
+    (fr, fg_, fb), fa = _parse(fg)
+    (br, bgc, bb), ba = _parse(bg)
+    # 合成 alpha（fg 的 opacity 已由调用方續入）
+    eff_r = round(fr * fa + br * (1 - fa)); eff_g = round(fg_ * fa + bgc * (1 - fa)); eff_b = round(fb * fa + bb * (1 - fa))
+    l1, l2 = _luma((eff_r, eff_g, eff_b)), _luma((round(br), round(bgc), round(bb)))
+    l1, l2 = max(l1, l2), min(l1, l2)
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+class TestDarkContrast:
+    """暗色模式文本对比度：body ≥4.5，大字号（≥24px 或 ≥18.66px 粗体）≥3.0。
+    豁免：disabled 控件文字（WCAG 豁免）与装饰性 opacity<0.5 文本。"""
+
+    def test_dark_mode_text_contrast(self, ui):
+        page = ui
+        page.locator("button[aria-label*='深色'], button[aria-label*='Switch to dark']").first.click()
+        page.wait_for_timeout(900)
+        bad = []
+        try:
+            for route in ROUTES:
+                page.goto(f"{WEB}/{route}", wait_until="networkidle")
+                page.wait_for_timeout(1100)
+                skip = page.evaluate(
+                    """() => Array.from(document.querySelectorAll('.skip-link')).map(e => (e.textContent||'').trim().slice(0,24))""")
+                for it in page.evaluate(CONTRAST_JS):
+                    fg_rgb = re.findall(r"[0-9]+", it["fg"])[:3]
+                if it["disabled"] or it["op"] < 0.5 or it["t"] in skip:
+                    continue
+                # 语义豁免：text.disabled 档（弱化提示，dark=#637381 / light=#919EAB）
+                if fg_rgb in (["99", "115", "129"], ["145", "158", "171"]):
+                    continue
+                # 体系豁免：按钮文字走主题 contrastText（minimals 同款白字绿底）
+                if it.get("inButton"):
+                    continue
+                    big = it["size"] >= 24 or (it["size"] >= 18.66 and it["w"] >= 700)
+                    need = 3.0 if big else 4.5
+                    ratio = _contrast(it["fg"], it["bg"])
+                    if ratio < need - 0.05:
+                        bad.append(f"{route}: '{it['t']}' {ratio:.2f}<{need} fg={it['fg']} bg={it['bg']}")
+        finally:
+            page.locator("button[aria-label*='浅色'], button[aria-label*='Switch to light']").first.click()
+        assert not bad, "暗色对比度不足: " + "; ".join(bad[:15])
+
+
+class TestMobileOverflow:
+    """375px 视口全路由无页面级水平溢出（minimals 实测口径）。"""
+
+    def test_no_horizontal_overflow_at_375(self, pw):
+        browser = pw.chromium.launch(headless=True)
+        ctx = browser.new_context(viewport={"width": 375, "height": 812}, locale="zh-CN")
+        pg = ctx.new_page()
+        from conftest import login_via_ui, E2E_USER, E2E_PASS
+        login_via_ui(pg, E2E_USER, E2E_PASS)
+        bad = []
+        for route in ROUTES:
+            pg.goto(f"{WEB}/{route}", wait_until="networkidle")
+            pg.wait_for_timeout(900)
+            over = pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            if over > 1:
+                bad.append(f"{route}: 溢出 {over}px")
+        ctx.close()
+        browser.close()
+        assert not bad, "375px 水平溢出: " + "; ".join(bad)

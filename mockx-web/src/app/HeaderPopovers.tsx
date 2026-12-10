@@ -40,7 +40,7 @@ export function WorkspacesPopover({ onManage }: { onManage?: () => void }) {
         aria-label={t("Workspace")}
         aria-haspopup="menu"
       >
-        <Avatar sx={{ width: 24, height: 24, fontSize: 12, bgcolor: "primary.lighter", color: "primary.dark", fontWeight: 700 }}>
+        <Avatar sx={{ width: 24, height: 24, fontSize: 12, bgcolor: "primary.lighter", color: (theme) => (theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark"), fontWeight: 700 }}>
           {(workspace?.name || "M").slice(0, 1).toUpperCase()}
         </Avatar>
         <Box sx={{ gap: 1, flexGrow: 1, display: { xs: "none", sm: "flex" }, alignItems: "center", typography: "body2", fontWeight: 600 }}>
@@ -51,7 +51,7 @@ export function WorkspacesPopover({ onManage }: { onManage?: () => void }) {
             component="span"
             sx={(theme) => ({
               px: 0.75, py: 0.25, borderRadius: 0.75, typography: "caption", fontWeight: 700,
-              color: "primary.dark", bgcolor: varAlpha(theme.palette.primary.main, 0.16),
+              color: (theme) => (theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark"), bgcolor: varAlpha(theme.palette.primary.main, 0.16),
               display: { xs: "none", sm: "inline" },
             })}
           >
@@ -80,7 +80,7 @@ export function WorkspacesPopover({ onManage }: { onManage?: () => void }) {
         >
           {workspaces.map((option) => (
             <MenuItem key={option.id} selected={option.id === workspace?.id} onClick={() => handleSelect(option.id)}>
-              <Avatar sx={{ width: 24, height: 24, fontSize: 12, bgcolor: "primary.lighter", color: "primary.dark", fontWeight: 700 }}>
+              <Avatar sx={{ width: 24, height: 24, fontSize: 12, bgcolor: "primary.lighter", color: (theme) => (theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark"), fontWeight: 700 }}>
                 {option.name.slice(0, 1).toUpperCase()}
               </Avatar>
               <Box component="span" sx={{ flexGrow: 1 }}>{option.name}</Box>
