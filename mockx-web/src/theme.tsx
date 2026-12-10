@@ -287,7 +287,14 @@ const makeTheme = (mode: PaletteMode) => {
           root: { fontSize: 11, fontWeight: 700, lineHeight: "16.5px", color: "text.secondary", backgroundColor: "transparent" },
         },
       },
-      MuiChip: {
+              /** minimals 实测：紧凑开关——thumb 14px，关闭态轨道 grey-500@48%（常规开关仅 TLS 等场景） */
+        MuiSwitch: {
+          styleOverrides: {
+            thumb: { width: 14, height: 14 },
+            track: ({ theme }) => ({ backgroundColor: alpha(theme.palette.grey[500], 0.48) }),
+          },
+        },
+        MuiChip: {
         styleOverrides: {
           root: { borderRadius: 10, fontWeight: 600 },
           sizeSmall: { height: 24, fontSize: "0.75rem" },
