@@ -174,6 +174,8 @@ class TestAdminDualBlock:
         # 业务区：+ Workspace / 新建服务器按钮对 admin 隐藏（前端门禁，后端 403 双层）
         assert page.get_by_role("button", name="+ Workspace").count() == 0, "admin 不应看到 + Workspace"
         assert page.get_by_role("button", name="新建服务器").count() == 0, "admin 不应看到新建服务器"
+        # 头部工作区选择器对 admin 隐藏（admin 无工作区业务，「暂无工作区」是噪音）
+        assert page.get_by_text("暂无工作区").count() == 0, "admin 头部不应出现工作区选择器"
         # 运管区：用户/角色页可达
         for admin_path in ("/users", "/roles"):
             page.goto(f"{WEB}{admin_path}", wait_until="networkidle")

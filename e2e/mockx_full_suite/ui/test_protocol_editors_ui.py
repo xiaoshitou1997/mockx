@@ -136,3 +136,32 @@ class TestProtocolEditors:
         missing = [x for x in spec["scene"] if x not in text]
         assert not missing, f"{protocol} 场景对话框缺编辑器标签: {missing}"
         page.keyboard.press("Escape")
+
+    def test_snapshot_protocol_restart_hint_while_running(self, ui, e2e_api, free_port):
+        """快照协议（CoAP/SNMP）运行中编辑必须显式提示「需重启生效」；未运行不提示
+        （业务审计 2026-12-10：改了配置不生效=用户以为平台坏了，头号「用不了」体验）。"""
+        page = ui
+        sv = seed_server(e2e_api, "COAP", free_port)
+        seed_endpoint(e2e_api, sv["id"], "COAP", EDITORS["COAP"]["route"])
+        try:
+            # 未运行：无提示（改动即时生效语义，无需重启）
+            page.goto(f"{WEB}/servers/{sv['id']}", wait_until="networkidle")
+            page.wait_for_timeout(800)
+            page.get_by_role("button", name="新建端点").first.click()
+            dlg = page.locator("[role=dialog]")
+            dlg.wait_for(timeout=5000)
+            assert "需重启" not in dlg.inner_text(), "未运行时不应出现重启提示"
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(400)
+            # 运行中：显式提示
+            e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
+            page.wait_for_timeout(800)
+            page.goto(f"{WEB}/servers/{sv['id']}", wait_until="networkidle")
+            page.wait_for_timeout(1200)
+            page.get_by_role("button", name="新建端点").first.click()
+            dlg = page.locator("[role=dialog]")
+            dlg.wait_for(timeout=5000)
+            assert "需重启服务器后生效" in dlg.inner_text(), "运行中快照协议编辑必须提示需重启生效"
+            page.keyboard.press("Escape")
+        finally:
+            e2e_api.req("DELETE", f"/api/servers/{sv['id']}")

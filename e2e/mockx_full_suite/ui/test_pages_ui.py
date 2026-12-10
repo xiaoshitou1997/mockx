@@ -24,9 +24,9 @@ class TestDashboardPage:
         for _ in range(20):
             page.wait_for_timeout(500)
             body = page.inner_text("body")
-            if all(t in body for t in ["你好，欢迎回来", "服务器", "端点", "请求趋势", "最近活动"]):
+            if all(t in body for t in ["你好，欢迎回来", "服务器", "未命中与失败请求", "请求趋势", "最近活动"]):
                 break
-        for text in ["你好，欢迎回来", "服务器", "端点", "请求趋势", "最近活动"]:
+        for text in ["你好，欢迎回来", "服务器", "未命中与失败请求", "请求趋势", "最近活动"]:
             assert text in body, f"dashboard missing {text}"
 
     def test_dashboard_links(self, ui, e2e_api, free_port):
@@ -233,3 +233,29 @@ class TestAdminPages:
         page.wait_for_timeout(1500)
         body = page.inner_text("body")
         assert any(k in body for k in ["角色", "权限", "ADMIN", "USER"])
+
+    def test_admin_users_status_filter(self, page, admin_api, free_port):
+        """账号状态筛选（业务审计 2026-12-10）：止血检查（禁用号）是管理员高频动作，不能靠翻页。"""
+        uname = f"e2eflt{free_port % 100000}"
+        u = admin_api.ok(admin_api.req("POST", "/api/users", json={
+            "username": uname, "password": "Passw0rd!", "name": "状态筛选样例"}))
+        uid = u["id"] if isinstance(u, dict) else u
+        admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/disable"))
+        try:
+            login_via_ui(page, "admin", ADMIN_PASS)
+            page.goto(f"{WEB}/users", wait_until="networkidle")
+            page.wait_for_timeout(1200)
+            # 选「已禁用」：样例账号可见
+            page.get_by_label("账号状态").click()
+            page.wait_for_timeout(400)
+            page.get_by_role("option", name="已禁用").click()
+            page.wait_for_timeout(1000)
+            assert uname in page.inner_text("body"), "禁用筛选应包含刚禁用的账号"
+            # 选「已启用」：样例账号不可见
+            page.get_by_label("账号状态").click()
+            page.wait_for_timeout(400)
+            page.get_by_role("option", name="已启用").click()
+            page.wait_for_timeout(1000)
+            assert uname not in page.inner_text("body"), "启用筛选不应包含禁用账号"
+        finally:
+            admin_api.req("DELETE", f"/api/users/{uid}")
