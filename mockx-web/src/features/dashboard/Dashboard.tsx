@@ -11,7 +11,7 @@ import Chart from "react-apexcharts";
 import { useNavigate } from "react-router-dom";
 import { DashboardResponse, dashboardApi, RequestLogStatus } from "../../api";
 import { useAuth } from "../../auth";
-import { useColorMode } from "../../theme";
+import { useColorMode, varAlpha } from "../../theme";
 import { useI18n } from "../../i18n";
 import { LoadError, Metric, notify } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
@@ -68,13 +68,17 @@ export function Dashboard() {
 
   return (
     <Box className="dashboard-overview" sx={{ "&&": { mt: 0 } }}>
+      {/* 首排双列（规格 §四）：welcome 深色渐变卡（lg4）+ 指标卡 2×2（lg8）；趋势图回全宽次行 */}
+      <Grid container spacing={3}>
+      <Grid size={{ xs: 12, lg: 4 }}>
       <Box
         className="dashboard-hero"
         sx={(theme) => ({
-          mb: 4, p: { xs: 3, md: 5 }, borderRadius: 4, position: "relative", overflow: "hidden",
-          minHeight: { md: 288 }, display: "flex", alignItems: "center",
+          p: { xs: 3, md: 4 }, borderRadius: 4, position: "relative", overflow: "hidden",
+          minHeight: { md: 288 }, height: "100%", display: "flex", alignItems: "center",
           color: "common.white",
           bgcolor: theme.palette.mode === "light" ? theme.palette.text.primary : theme.palette.background.paper,
+          backgroundImage: `linear-gradient(200deg, ${varAlpha(theme.palette.primary.main, 0.32)} 0%, ${varAlpha(theme.palette.primary.dark, 0.24)} 78%)`,
         })}
       >
         <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={3} sx={{ width: 1 }}>
@@ -104,14 +108,15 @@ export function Dashboard() {
               )}
             </Stack>
           </Box>
-          <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", sm: "block" } }}>
+          <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", xl: "block" } }}>
             <StorageOutlined sx={{ position: "absolute", right: 130, top: 28, fontSize: 116, color: "rgba(255,255,255,0.10)" }} />
             <RouteOutlined sx={{ position: "absolute", right: 28, top: 96, fontSize: 96, color: "rgba(255,255,255,0.14)" }} />
             <ApiOutlined sx={{ position: "absolute", right: 150, bottom: 20, fontSize: 72, color: "rgba(255,255,255,0.12)" }} />
           </Box>
         </Stack>
       </Box>
-
+      </Grid>
+      <Grid size={{ xs: 12, lg: 8 }}>
       <Grid container spacing={3}>
         {/* 指标白名单：每张卡必须回答「看到之后做什么」——规模计数没有动作出口，不上仪表盘 */}
         {([
@@ -121,11 +126,13 @@ export function Dashboard() {
             { label: t("Hit rate"), value: `${rate}%`, note: t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), icon: <ApiOutlined />, color: "info" as const, to: "/requests", spark: (data.requestTrend || []).map((point) => point.matched || 0) as number[] | undefined },
           ])
             .map((card) => (
-            <Grid size={{ xs: 12, sm: 6, md: 6, lg: isAdmin ? 3 : 4 }} key={String(card.label)}>
+            <Grid size={{ xs: 12, sm: 6, lg: 6 }} key={String(card.label)}>
               <Metric label={card.label} value={card.value} note={card.note} icon={card.icon} color={card.color}
                 spark={card.spark} onClick={() => navigate(card.to)} />
             </Grid>
           ))}
+      </Grid>
+      </Grid>
       </Grid>
 
       <Paper className="section dashboard-signal">

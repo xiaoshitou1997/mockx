@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Checkbox, IconButton, InputAdornment, Alert, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Checkbox, Divider, IconButton, InputAdornment, Alert, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
 import { Add, DeleteOutline, EditOutlined, LockOutlined, SearchOutlined } from "@mui/icons-material";
 import { PermissionNode, Role, roleApi } from "../../api";
 import { EmptyRow, Page, notify } from "../../shared/components/Page";
@@ -129,17 +129,14 @@ export function Roles() {
   const menuVisible = (perm: string | null) => !perm || Boolean(form?.permissionCodes.includes(perm));
 
   const renderPermCheckbox = (node: PermissionNode) => (
-    <FormControlLabel
-      key={node.code}
-      control={<Checkbox size="small" checked={Boolean(form?.permissionCodes.includes(node.code))} onChange={(e) => togglePerm(node.code, e.target.checked)} />}
-      label={
-        <Stack spacing={0} sx={{ minWidth: 0 }}>
-          <Typography variant="body2">{permLabel(node.code)}</Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace", fontSize: 11 }}>{node.code}</Typography>
-        </Stack>
-      }
-      sx={{ mr: 0, m: 0, width: "100%" }}
-    />
+    // 权限码只在 hover Tooltip：管理员视角是中文业务名，码是调试信息，不再糊满界面
+    <Tooltip key={node.code} title={node.code} placement="top" enterDelay={400} disableInteractive>
+      <FormControlLabel
+        control={<Checkbox size="small" checked={Boolean(form?.permissionCodes.includes(node.code))} onChange={(e) => togglePerm(node.code, e.target.checked)} />}
+        label={permLabel(node.code)}
+        sx={{ mr: 0, m: 0, width: "100%" }}
+      />
+    </Tooltip>
   );
 
   return <Page title={t("Roles")} action={
@@ -177,7 +174,7 @@ export function Roles() {
                       {Boolean(role.system) && <Chip size="small" icon={<LockOutlined />} label={t("System built-in")} />}
                     </Stack>
                   </TableCell>
-                  <TableCell>{role.description}</TableCell>
+                  <TableCell>{role.system ? t(role.description || "") : role.description}</TableCell>
                   <TableCell>{role.system ? t("System built-in") : t("Custom")}</TableCell>
                   <TableCell>
                     <Chip size="small" variant="outlined" label={role.permissionCodes.length} />
@@ -229,7 +226,7 @@ export function Roles() {
             />
             <TextField
               label={t("Description")}
-              value={form?.description || ""}
+              value={form?.id && roles.find((r) => r.id === form.id)?.system ? t(form.description) : form?.description || ""}
               onChange={(e) => setForm((f) => f && { ...f, description: e.target.value })}
               fullWidth
               // 系统内置角色 rename 会 403：描述字段一并禁用，避免「改了静默不保存」
@@ -261,16 +258,21 @@ export function Roles() {
                 {t("No permissions selected — this role can sign in but will only see the dashboard, servers and templates menus.")}
               </Alert>
             )}
-            <Stack spacing={1.5}>
+            {/* minimal 语汇：无卡中卡。域 = 分区头（域名 + soft 计数 + 域全选）；页面 = 分隔轨缩进行；
+                操作双列平铺，权限码只在 hover Tooltip。 */}
+            <Stack spacing={3} divider={<Divider sx={{ borderStyle: "dashed" }} />}>
               {filteredDomains.map(({ dir, pages }) => {
                 const domainItems = pages.flatMap((g) => g.items);
                 const dst = groupState(domainItems);
                 return (
-                  <Paper key={dir.code} variant="outlined" sx={{ p: 1.5 }}>
-                    {/* 域头：域名 + 域内勾选进度 + 域全选（一次授权整个业务域） */}
-                    <Stack direction="row" alignItems="center" sx={{ mb: 1 }}>
-                      <Typography variant="subtitle1" fontWeight={700}>{t(dir.labelKey || dir.code)}</Typography>
-                      <Chip size="small" variant="outlined" sx={{ ml: 1 }} label={`${dst.count}/${domainItems.length}`} />
+                  <Box key={dir.code}>
+                    <Stack direction="row" alignItems="center" sx={{ mb: 1.25 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t(dir.labelKey || dir.code)}</Typography>
+                      <Chip
+                        size="small"
+                        sx={{ ml: 1, bgcolor: "action.selected", color: "text.secondary", fontWeight: 700, borderRadius: 1 }}
+                        label={`${dst.count}/${domainItems.length}`}
+                      />
                       <Box sx={{ flex: 1 }} />
                       <FormControlLabel
                         control={
@@ -286,14 +288,16 @@ export function Roles() {
                         sx={{ mr: 0, m: 0 }}
                       />
                     </Stack>
-                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 1 }}>
+                    <Stack spacing={1.5} sx={{ borderLeft: 2, borderColor: "divider", pl: 2 }}>
                       {pages.map((group) => {
                         const st = groupState(group.items);
                         return (
-                          <Paper key={group.page.code} variant="outlined" sx={{ p: 1.25, bgcolor: "action.hover" }}>
+                          <Box key={group.page.code}>
                             <Stack direction="row" alignItems="center" sx={{ mb: 0.5 }}>
-                              <Typography variant="subtitle2">{t(group.page.labelKey || group.page.code)}</Typography>
-                              <Chip size="small" variant="outlined" sx={{ ml: 1 }} label={`${st.count}/${group.items.length}`} />
+                              <Typography variant="body2" fontWeight={600}>{t(group.page.labelKey || group.page.code)}</Typography>
+                              <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                                {st.count}/{group.items.length}
+                              </Typography>
                               <Box sx={{ flex: 1 }} />
                               <FormControlLabel
                                 control={
@@ -309,14 +313,14 @@ export function Roles() {
                                 sx={{ mr: 0, m: 0 }}
                               />
                             </Stack>
-                            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 1 }}>
+                            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 2 }}>
                               {group.items.map(renderPermCheckbox)}
                             </Box>
-                          </Paper>
+                          </Box>
                         );
                       })}
-                    </Box>
-                  </Paper>
+                    </Stack>
+                  </Box>
                 );
               })}
             </Stack>
