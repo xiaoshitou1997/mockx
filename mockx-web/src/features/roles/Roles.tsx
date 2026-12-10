@@ -52,7 +52,11 @@ export function Roles() {
     roots.forEach(walk);
     return m;
   }, [roots]);
-  const groups = useMemo(() => toGroups(roots), [roots]);
+  // 业务域分组：权限树根节点即业务域——授权心智是「哪个域的哪个页面能做什么」，不是 65 个平铺勾选框
+  const domainGroups = useMemo(
+    () => roots.map((dir) => ({ dir, pages: toGroups([dir]) })).filter((d) => d.pages.length > 0),
+    [roots],
+  );
   // 登录后可见菜单 = 权限树的页面节点（与后端下发的导航同一套权限点）
   const menuPreview = useMemo(() => {
     const list: { perm: string; labelKey?: string }[] = [];
@@ -97,15 +101,15 @@ export function Roles() {
       .finally(() => setRemoving(false));
   };
 
-  // 权限搜索：按文案或权限代码匹配（任一条目命中即整组保留）
-  const filteredGroups = useMemo(() => {
+  // 权限搜索：按文案或权限代码匹配，页面整卡保留/隐藏，空域不渲染
+  const filteredDomains = useMemo(() => {
     const q = permSearch.trim().toLowerCase();
-    if (!q) return groups;
-    return groups
-      .map((g) => ({ ...g, items: g.items.filter((p) => p.code.toLowerCase().includes(q) || t(p.labelKey || p.code).toLowerCase().includes(q)) }))
-      .filter((g) => g.items.length > 0);
+    const hit = (p: PermissionNode) => p.code.toLowerCase().includes(q) || t(p.labelKey || p.code).toLowerCase().includes(q);
+    return domainGroups
+      .map((d) => ({ dir: d.dir, pages: d.pages.map((g) => ({ ...g, items: g.items.filter(hit) })).filter((g) => g.items.length > 0) }))
+      .filter((d) => d.pages.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [permSearch, groups, locale]);
+  }, [permSearch, domainGroups, locale]);
 
   const togglePerm = (p: string, on: boolean) => {
     if (!form) return;
@@ -257,37 +261,66 @@ export function Roles() {
                 {t("No permissions selected — this role can sign in but will only see the dashboard, servers and templates menus.")}
               </Alert>
             )}
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 1.5 }}>
-              {filteredGroups.map((group) => {
-                const st = groupState(group.items);
+            <Stack spacing={1.5}>
+              {filteredDomains.map(({ dir, pages }) => {
+                const domainItems = pages.flatMap((g) => g.items);
+                const dst = groupState(domainItems);
                 return (
-                  <Paper key={group.page.code} variant="outlined" sx={{ p: 1.5 }}>
-                    <Stack direction="row" alignItems="center" sx={{ mb: 0.5 }}>
-                      <Typography variant="subtitle2">{t(group.page.labelKey || group.page.code)}</Typography>
-                      <Chip size="small" variant="outlined" sx={{ ml: 1 }} label={`${st.count}/${group.items.length}`} />
+                  <Paper key={dir.code} variant="outlined" sx={{ p: 1.5 }}>
+                    {/* 域头：域名 + 域内勾选进度 + 域全选（一次授权整个业务域） */}
+                    <Stack direction="row" alignItems="center" sx={{ mb: 1 }}>
+                      <Typography variant="subtitle1" fontWeight={700}>{t(dir.labelKey || dir.code)}</Typography>
+                      <Chip size="small" variant="outlined" sx={{ ml: 1 }} label={`${dst.count}/${domainItems.length}`} />
                       <Box sx={{ flex: 1 }} />
                       <FormControlLabel
                         control={
                           <Checkbox
                             size="small"
-                            checked={st.all}
-                            indeterminate={st.some}
-                            onChange={(e) => toggleGroup(group.items, e.target.checked)}
-                            inputProps={{ "aria-label": `${t("Select all")}: ${t(group.page.labelKey || group.page.code)}` }}
+                            checked={dst.all}
+                            indeterminate={dst.some}
+                            onChange={(e) => toggleGroup(domainItems, e.target.checked)}
+                            inputProps={{ "aria-label": `${t("Select all")}: ${t(dir.labelKey || dir.code)}` }}
                           />
                         }
                         label={<Typography variant="caption" color="text.secondary">{t("Select all")}</Typography>}
                         sx={{ mr: 0, m: 0 }}
                       />
                     </Stack>
-                    <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 1 }}>
-                      {group.items.map(renderPermCheckbox)}
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 1 }}>
+                      {pages.map((group) => {
+                        const st = groupState(group.items);
+                        return (
+                          <Paper key={group.page.code} variant="outlined" sx={{ p: 1.25, bgcolor: "action.hover" }}>
+                            <Stack direction="row" alignItems="center" sx={{ mb: 0.5 }}>
+                              <Typography variant="subtitle2">{t(group.page.labelKey || group.page.code)}</Typography>
+                              <Chip size="small" variant="outlined" sx={{ ml: 1 }} label={`${st.count}/${group.items.length}`} />
+                              <Box sx={{ flex: 1 }} />
+                              <FormControlLabel
+                                control={
+                                  <Checkbox
+                                    size="small"
+                                    checked={st.all}
+                                    indeterminate={st.some}
+                                    onChange={(e) => toggleGroup(group.items, e.target.checked)}
+                                    inputProps={{ "aria-label": `${t("Select all")}: ${t(group.page.labelKey || group.page.code)}` }}
+                                  />
+                                }
+                                label={<Typography variant="caption" color="text.secondary">{t("Select all")}</Typography>}
+                                sx={{ mr: 0, m: 0 }}
+                              />
+                            </Stack>
+                            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 1 }}>
+                              {group.items.map(renderPermCheckbox)}
+                            </Box>
+                          </Paper>
+                        );
+                      })}
                     </Box>
                   </Paper>
                 );
               })}
-            </Box>
-            {!filteredGroups.length && (
+            </Stack>
+            {!filteredDomains.length && (
               <Typography variant="body2" color="text.secondary" py={2}>
                 {t("No permissions match the search.")}
               </Typography>

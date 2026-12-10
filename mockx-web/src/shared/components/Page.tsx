@@ -57,14 +57,18 @@ type MetricProps = {
   icon?: React.ReactNode;
   color?: "primary" | "secondary" | "info" | "warning";
   spark?: number[];
+  /** 点击整卡跳转（仪表盘指标的动作出口） */
+  onClick?: () => void;
 };
 
-export function Metric({ label, value, note, icon, color = "primary", spark }: MetricProps) {
+export function Metric({ label, value, note, icon, color = "primary", spark, onClick }: MetricProps) {
   return (
     <Paper
       className="metric"
+      onClick={onClick}
       sx={(theme: Theme) => {
         return {
+          ...(onClick ? { cursor: "pointer" } : {}),
           p: 3, position: "relative", overflow: "hidden", display: "block",
           border: `1px solid ${varAlpha(theme.palette.grey[500], 0.16)}`,
           boxShadow: "none !important", borderRadius: 4,

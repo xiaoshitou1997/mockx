@@ -1,6 +1,6 @@
 import {
   Add, ContentCopy, DeleteOutline, DownloadOutlined, EditOutlined, GridView, MoreVertOutlined,
-  KeyboardArrowDown, PlayArrow, PowerSettingsNew, SearchOutlined, TableRowsOutlined, UploadFile,
+  PlayArrow, PowerSettingsNew, SearchOutlined, TableRowsOutlined, UploadFile,
 } from "@mui/icons-material";
 import {
   Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl,
@@ -35,18 +35,17 @@ const SERVER_STATUS_LABEL_KEYS: Record<string, string> = {
 /** 列表查询条件（筛选/页码/排序同步进 URL，刷新与回退不丢；只含非敏感筛选） */
 interface ServerQuery {
   page: number; size: number; protocol: string; status: string;
-  environment: string; tag: string; keyword: string; sort: string; direction: string;
+  environment: string; tag: string; keyword: string;
 }
-const DEFAULT_QUERY: ServerQuery = { page: 1, size: 12, protocol: "", status: "", environment: "", tag: "", keyword: "", sort: "createdAt", direction: "desc" };
-const SORT_FIELDS = ["createdAt", "name", "status"] as const;
+const DEFAULT_QUERY: ServerQuery = { page: 1, size: 12, protocol: "", status: "", environment: "", tag: "", keyword: "" };
+// 表格视图统一档位：行无网格物理约束，按常用密度取整十档（卡片网格档=列数×行数，另算）
+const TABLE_PAGE_SIZES = [10, 20, 50, 100];
 
 const queryFromParams = (params: URLSearchParams): ServerQuery => {
   const num = (key: string, fallback: number) => {
     const value = Number(params.get(key));
     return Number.isInteger(value) && value > 0 ? value : fallback;
   };
-  const sort = params.get("sort");
-  const direction = params.get("direction");
   return {
     ...DEFAULT_QUERY,
     page: num("page", 1),
@@ -56,14 +55,11 @@ const queryFromParams = (params: URLSearchParams): ServerQuery => {
     environment: params.get("environment") || "",
     tag: params.get("tag") || "",
     keyword: params.get("keyword") || "",
-    sort: sort && (SORT_FIELDS as readonly string[]).includes(sort) ? sort : DEFAULT_QUERY.sort,
-    direction: direction === "asc" ? "asc" : "desc",
   };
 };
 
 const queryToParams = (query: ServerQuery): URLSearchParams => {
   const params = new URLSearchParams();
-  const sortIsDefault = query.sort === DEFAULT_QUERY.sort && query.direction === DEFAULT_QUERY.direction;
   const entries: [string, string | number][] = [
     ["page", query.page],
     ["size", query.size],
@@ -72,8 +68,6 @@ const queryToParams = (query: ServerQuery): URLSearchParams => {
     ["environment", query.environment],
     ["tag", query.tag],
     ["keyword", query.keyword],
-    ["sort", sortIsDefault ? "" : query.sort],
-    ["direction", sortIsDefault ? "" : query.direction],
   ];
   for (const [key, value] of entries) {
     if (String(value) !== "" && !(key === "page" && value === 1) && !(key === "size" && value === DEFAULT_QUERY.size)) {
@@ -122,6 +116,11 @@ export function Servers() {
     if (autoSize && autoSize !== query.size) setQuery((q) => ({ ...q, size: autoSize, page: 1 }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSize]);
+  // 表格档位吸附：卡片网格档（12/16/24/40 等）不得落进表格分页选项
+  useEffect(() => {
+    if (view === "table" && !TABLE_PAGE_SIZES.includes(query.size)) setQuery((q) => ({ ...q, size: TABLE_PAGE_SIZES[0], page: 1 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
   const [form, setForm] = useState<any>();
   const [deleteTarget, setDeleteTarget] = useState<any>();
   const [deleting, setDeleting] = useState(false);
@@ -269,13 +268,7 @@ export function Servers() {
           <MenuItem value="">{t("All environments")}</MenuItem>{environments.map((environment) => <MenuItem value={environment} key={environment}>{t(environment)}</MenuItem>)}
         </TextField>
         <TextField size="small" className="toolbar-select" label={t("Filter by tag")} value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} />
-        <ServerSortButton
-          value={`${query.sort}:${query.direction}`}
-          onChange={(next) => {
-            const [sort, direction] = next.split(":");
-            setQuery({ ...query, sort, direction, page: 1 });
-          }}
-        />
+
         <ToggleButtonGroup className="toolbar-view" exclusive size="small" value={view} onChange={(_, next) => {
           if (!next) return;
           setView(next);
@@ -405,50 +398,3 @@ const downloadJson = (name: string, value: unknown) => {
   link.click();
   URL.revokeObjectURL(url);
 };
-
-
-/** 排序按钮（minimal ProductSort 模式）：「排序: 最新优先 ▾」文字按钮 + Popover 菜单。 */
-function ServerSortButton({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const { t } = useI18n();
-  const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
-  const options = [
-    { value: "createdAt:desc", label: t("Newest first") },
-    { value: "createdAt:asc", label: t("Oldest first") },
-    { value: "name:asc", label: t("Name A-Z") },
-    { value: "name:desc", label: t("Name Z-A") },
-    { value: "status:asc", label: t("Status") },
-  ];
-  const current = options.find((option) => option.value === value);
-  return (
-    <>
-      <Button
-        disableRipple
-        color="inherit"
-        className="toolbar-sort"
-        onClick={(event) => setAnchorEl(event.currentTarget)}
-        endIcon={<KeyboardArrowDown sx={{ fontSize: 18 }} />}
-        aria-label={t("Sort")}
-      >
-        {t("Sort by")}:&nbsp;
-        <Typography component="span" variant="body2" sx={{ color: "text.secondary" }}>
-          {current?.label || ""}
-        </Typography>
-      </Button>
-      <Popover open={!!anchorEl} anchorEl={anchorEl} onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}>
-        <MenuList sx={{ [`& .${menuItemClasses.root}`]: { px: 1.5, borderRadius: 0.75, fontSize: 14 } }}>
-          {options.map((option) => (
-            <MenuItem
-              key={option.value}
-              selected={option.value === value}
-              onClick={() => { onChange(option.value); setAnchorEl(null); }}
-            >
-              {option.label}
-            </MenuItem>
-          ))}
-        </MenuList>
-      </Popover>
-    </>
-  );
-}

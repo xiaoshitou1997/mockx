@@ -1,8 +1,9 @@
 import { TablePagination } from "@mui/material";
 import { useI18n } from "../../i18n";
 
-/** 卡片网格按每行列数决定可选条数：2/4/6/10 行，保证任何选项都不会出现半行。 */
+/** 表格通用档位 10/20/50/100（整十常用密度）；卡片网格按每行列数决定可选条数：2/4/6/10 行，保证任何选项都不会出现半行。 */
 const GRID_ROWS_OPTIONS = [2, 4, 6, 10];
+const TABLE_PAGE_SIZES = [10, 20, 50, 100];
 
 export function PaginationFooter({ total, page, size, onChange, columns }: {
   total: number;
@@ -15,7 +16,7 @@ export function PaginationFooter({ total, page, size, onChange, columns }: {
   const { t } = useI18n();
   const baseOptions = columns && columns > 0
     ? GRID_ROWS_OPTIONS.map((rows) => rows * columns)
-    : [10, 12, 25, 50];
+    : TABLE_PAGE_SIZES;
   const rowsPerPageOptions = Array.from(new Set([...baseOptions, size])).sort((a, b) => a - b);
   return <TablePagination
     component="div"

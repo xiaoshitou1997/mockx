@@ -83,15 +83,25 @@ export function Dashboard() {
             <Typography variant="h6" sx={{ color: "common.white", mb: 1 }}>
               {user?.name || user?.username} · {isAdmin ? t("All workspaces") : workspace?.name}
             </Typography>
-            <Typography variant="body2" sx={{ color: "common.white", opacity: 0.72, maxWidth: 420 }}>
-              {t("Manage mock servers, endpoints and scenes for all protocols.")}
-            </Typography>
+            {/* 介绍性文案不进工作界面；CTA = 各自角色的高频下一步：admin 开账号管权限，用户造桩 */}
             <Stack direction="row" spacing={1} mt={3} flexWrap="wrap" useFlexGap>
-              <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<ArrowForward />}
-                sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
-                {t("Browse templates")}
-              </Button>
-              <Button variant="contained" onClick={() => navigate("/servers")}>{t("View servers")}</Button>
+              {isAdmin ? (
+                <>
+                  <Button variant="contained" onClick={() => navigate("/users")}>{t("Users")}</Button>
+                  <Button color="inherit" variant="outlined" onClick={() => navigate("/roles")} endIcon={<ArrowForward />}
+                    sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
+                    {t("Roles")}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<ArrowForward />}
+                    sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
+                    {t("Browse templates")}
+                  </Button>
+                  <Button variant="contained" onClick={() => navigate("/servers")}>{t("View servers")}</Button>
+                </>
+              )}
             </Stack>
           </Box>
           <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", sm: "block" } }}>
@@ -103,15 +113,17 @@ export function Dashboard() {
       </Box>
 
       <Grid container spacing={3}>
-        {([...(isAdmin ? [[t("Users"), data.users, t("Login accounts"), <PeopleAltOutlined />, "secondary"] as const] : []),
-            [t("Servers"), data.servers, t("{count} running", { count: data.runningServers }), <StorageOutlined />, "primary"] as const,
-            [t("Endpoints"), data.endpoints, t("{count} scenes", { count: data.scenes }), <RouteOutlined />, "info"] as const,
-            [t("Hit rate"), `${rate}%`, t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), <ApiOutlined />, "warning"] as const,
-          ] as const)
-            .map(([label, value, note, icon, color]) => (
-            <Grid size={{ xs: 12, sm: 6, md: isAdmin ? 6 : 4, lg: isAdmin ? 3 : 4 }} key={String(label)}>
-              <Metric label={label} value={value} note={note} icon={icon} color={color}
-                spark={color === "warning" ? (data.requestTrend || []).map((point) => point.matched || 0) : undefined} />
+        {/* 指标白名单：每张卡必须回答「看到之后做什么」——规模计数没有动作出口，不上仪表盘 */}
+        {([
+            ...(isAdmin ? [{ label: t("Users"), value: data.users, note: t("Login accounts"), icon: <PeopleAltOutlined />, color: "secondary" as const, to: "/users", spark: undefined as number[] | undefined }] : []),
+            { label: t("Servers"), value: data.servers, note: t("{count} running", { count: data.runningServers }), icon: <StorageOutlined />, color: "primary" as const, to: "/servers", spark: undefined as number[] | undefined },
+            { label: t("Missed or failed requests"), value: data.failedRequests, note: t("Open request logs to investigate"), icon: <WarningAmberOutlined />, color: "warning" as const, to: "/requests", spark: undefined as number[] | undefined },
+            { label: t("Hit rate"), value: `${rate}%`, note: t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), icon: <ApiOutlined />, color: "info" as const, to: "/requests", spark: (data.requestTrend || []).map((point) => point.matched || 0) as number[] | undefined },
+          ])
+            .map((card) => (
+            <Grid size={{ xs: 12, sm: 6, md: 6, lg: isAdmin ? 3 : 4 }} key={String(card.label)}>
+              <Metric label={card.label} value={card.value} note={card.note} icon={card.icon} color={card.color}
+                spark={card.spark} onClick={() => navigate(card.to)} />
             </Grid>
           ))}
       </Grid>

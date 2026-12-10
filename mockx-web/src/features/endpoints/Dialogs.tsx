@@ -44,8 +44,10 @@ const RESPONSE_MODE_LABEL_KEYS: Record<string, string> = {
   SCRIPT: "Script",
 };
 
-export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save" }: {
+export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save", restartHint }: {
   protocol: string;
+  /** 所属服务器运行中且为快照协议（CoAP/SNMP）：本次修改需重启后生效 */
+  restartHint?: boolean;
   value: EndpointFormValue | undefined;
   close: () => void;
   save: (value: EndpointFormValue) => unknown;
@@ -122,6 +124,8 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
       <DialogTitle>{v.id ? t("Edit endpoint") : t("New endpoint")}</DialogTitle>
       <DialogContent className="editor-dialog-content">
         <Stack spacing={2} mt={1}>
+          {/* 快照协议运行中：改完「不生效」不是坏了，是快照语义——显式说破（GAP-3 残余行动项） */}
+          {restartHint && <Alert severity="warning" variant="outlined">{t("Snapshot protocol — changes take effect after the server restarts.")}</Alert>}
           {/* 检测到未提交草稿时提示恢复（可关闭，不重复弹） */}
           {isNew && draft.restorable ? (
             <Alert severity="info" onClose={draft.discard}
@@ -350,8 +354,10 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
     </Dialog>
   );
 }
-export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", selector, requestSchema, responseSchema }: {
+export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", selector, requestSchema, responseSchema, restartHint }: {
   protocol: string;
+  /** 所属服务器运行中且为快照协议（CoAP/SNMP）：本次修改需重启后生效 */
+  restartHint?: boolean;
   value: SceneFormValue | undefined;
   close: () => void;
   save: (value: SceneFormValue) => unknown;
@@ -379,6 +385,8 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
       <DialogTitle>{v.id ? t("Edit scene") : t("New scene")}</DialogTitle>
       <DialogContent className="editor-dialog-content">
         <Stack spacing={2} mt={1}>
+          {/* 快照协议运行中：改完「不生效」不是坏了，是快照语义——显式说破（GAP-3 残余行动项） */}
+          {restartHint && <Alert severity="warning" variant="outlined">{t("Snapshot protocol — changes take effect after the server restarts.")}</Alert>}
           {selector}
           {/* 短字段配对双列（HLD §6.1 规则 5）：名称+优先级一行，避免 md 宽度下单列拉长 */}
           <Box sx={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 2 }}>

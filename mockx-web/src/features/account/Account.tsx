@@ -10,7 +10,7 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 
-const DEFAULT_ACCOUNT_QUERY = { page: 1, size: 10, keyword: "" };
+const DEFAULT_ACCOUNT_QUERY = { page: 1, size: 10, status: "", keyword: "" };
 type AccountQuery = typeof DEFAULT_ACCOUNT_QUERY;
 /** 查询条件回读自 URL（刷新与分享不丢；仅非敏感筛选项）。 */
 const accountQueryFromParams = (params: URLSearchParams): AccountQuery => {
@@ -18,12 +18,13 @@ const accountQueryFromParams = (params: URLSearchParams): AccountQuery => {
     const value = Number(params.get(key));
     return Number.isInteger(value) && value > 0 ? value : fallback;
   };
-  return { page: num("page", 1), size: num("size", 10), keyword: params.get("keyword") || "" };
+  return { page: num("page", 1), size: num("size", 10), status: params.get("status") || "", keyword: params.get("keyword") || "" };
 };
 const accountQueryToParams = (query: AccountQuery): URLSearchParams => {
   const params = new URLSearchParams();
   if (query.page !== 1) params.set("page", String(query.page));
   if (query.size !== 10) params.set("size", String(query.size));
+  if (query.status) params.set("status", query.status);
   if (query.keyword) params.set("keyword", query.keyword);
   return params;
 };
@@ -106,6 +107,12 @@ export function Users() {
                 htmlInput: { "aria-label": t("Search users") },
               }}
             />
+            {/* 账号状态筛选：止血检查（禁用号）与开号确认（可用号）是高频动作，不能靠翻页 */}
+            <TextField select size="small" label={t("Account status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value }))} sx={{ width: 160, bgcolor: "background.paper" }}>
+              <MenuItem value="">{t("All statuses")}</MenuItem>
+              <MenuItem value="ENABLED">{t("Enabled")}</MenuItem>
+              <MenuItem value="DISABLED">{t("Disabled")}</MenuItem>
+            </TextField>
           </Box>
         </Box>
       <TableContainer className="embedded-table-wrap">

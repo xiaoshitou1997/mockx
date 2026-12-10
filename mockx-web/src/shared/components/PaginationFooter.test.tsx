@@ -31,11 +31,11 @@ describe("PaginationFooter", () => {
     expect(onChange).toHaveBeenCalledWith(2, 10);
   });
 
-  it("修改每页条数后回到第 1 页", () => {
+  it("表格档位（10/20/50/100）修改每页条数后回到第 1 页", () => {
     const { onChange } = renderFooter({ page: 3, size: 10 });
     fireEvent.mouseDown(screen.getByRole("combobox"));
-    fireEvent.click(screen.getByRole("option", { name: "25" }));
-    expect(onChange).toHaveBeenCalledWith(1, 25);
+    fireEvent.click(screen.getByRole("option", { name: "50" }));
+    expect(onChange).toHaveBeenCalledWith(1, 50);
   });
 
   it("卡片网格模式按每行列数换算可选条数，且包含当前 size", () => {

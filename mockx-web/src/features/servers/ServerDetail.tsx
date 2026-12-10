@@ -11,7 +11,7 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { EndpointDialog, SceneDialog } from "../endpoints/Dialogs";
 import { ManagementPanel } from "./ManagementPanel";
-import { diagnosticActionLabel, diagnosticText, endpointBody, EndpointFormValue, payloadTemplate, routeSummary, routeTemplate, sceneBody, SceneFormValue } from "./protocolMapping";
+import { diagnosticActionLabel, diagnosticText, endpointBody, EndpointFormValue, isSnapshotProtocol, payloadTemplate, routeSummary, routeTemplate, sceneBody, SceneFormValue } from "./protocolMapping";
 import { usePageTitle } from "../../shared/usePageTitle";
 
 export function ServerDetail() {
@@ -234,6 +234,7 @@ export function ServerDetail() {
       </Paper>
       <EndpointDialog
         protocol={server.protocol}
+        restartHint={server.status === "RUNNING" && isSnapshotProtocol(server.protocol)}
         value={endpoint}
         close={() => setEndpoint(undefined)}
         save={(v) =>
@@ -363,7 +364,7 @@ export function EndpointDetail() {
       </TableContainer>
       <PaginationFooter total={sceneTotal} page={sceneQuery.page} size={sceneQuery.size} onChange={(page, size) => setSceneQuery({ page, size })} />
     </Paper>
-    <SceneDialog protocol={server.protocol} value={scene} requestSchema={endpoint.requestSchema} responseSchema={endpoint.responseSchema} close={() => setScene(undefined)} save={(value) => notify(
+    <SceneDialog protocol={server.protocol} value={scene} requestSchema={endpoint.requestSchema} responseSchema={endpoint.responseSchema} restartHint={server.status === "RUNNING" && isSnapshotProtocol(server.protocol)} close={() => setScene(undefined)} save={(value) => notify(
       value.id ? sceneApi.update(value.id, sceneBody(value, server.protocol)).then(() => undefined) : sceneApi.create(id, sceneBody(value, server.protocol)).then(() => undefined),
       () => { setScene(undefined); load(); }, notifyError,
     )} />

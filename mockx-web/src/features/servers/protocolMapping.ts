@@ -4,6 +4,9 @@
  * 纯函数、无 React 依赖，可单测（见 protocolMapping.test.ts）。
  */
 
+/** 启动快照协议：端点/场景修改需重启 Server 生效（其余协议热加载）；运行中编辑须显式提示。 */
+export const isSnapshotProtocol = (protocol: string): boolean => protocol === "COAP" || protocol === "SNMP";
+
 /** 安全读取对象形态的动态结构（route/condition/responsePayload 等按协议变化的自由 JSON）。 */
 export const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};

@@ -39,7 +39,7 @@ const NAV_ICONS: Record<string, React.ElementType> = {
 function Shell({ children }: { children: ReactNode }) {
   const { locale, t } = useI18n();
   const { mode, toggleColorMode } = useColorMode();
-  const { user, can, logout, workspace, setWorkspace, backendDown } = useAuth();
+  const { user, can, isAdmin, logout, workspace, setWorkspace, backendDown } = useAuth();
   const nav = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -207,7 +207,8 @@ function Shell({ children }: { children: ReactNode }) {
             <IconButton onClick={() => setOpen(true)} aria-label={t("Open navigation")} sx={{ mr: 1, display: { xs: "inline-flex", [LAYOUT_QUERY]: "none" } }}>
               <MenuIcon />
             </IconButton>
-            <WorkspacesPopover />
+            {/* admin 为纯管理角色（无工作区业务）：头部不出现工作区选择器 */}
+            {!isAdmin && <WorkspacesPopover />}
             <Searchbar />
             <Box sx={{ flexGrow: 1 }} />
             <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0, sm: 0.75 } }}>
