@@ -474,6 +474,8 @@ const zhCN: Record<string, string> = {
   "This server has no business panels. Templates can declare panels to render business data here.": "该 Server 没有业务面板。模板可通过声明 panels 在此呈现业务数据。",
   "Search": "搜索",
   "Search conversations": "搜索对话",
+  "Select a conversation": "选择一个对话",
+  "Conversation actions": "对话操作",
   "Active": "活跃",
   "Archived": "已归档",
   "Archive": "归档",

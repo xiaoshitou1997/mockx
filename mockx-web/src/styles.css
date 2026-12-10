@@ -311,6 +311,10 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
 .message.user { border-top-right-radius: 4px !important; }
 .message:not(.user) { border-top-left-radius: 4px !important; }
 
+/* 对话双栏：左栏列表限高滚动（minimals chat），移动端单栏自然高 */
+.conversations-list { min-height: 180px; }
+@media (min-width: 900px) { .conversations-list { max-height: 520px; } }
+
 /* 请求日志检查器抽屉圆角 */
 .log-inspector .MuiDrawer-paper { border-radius: 16px 0 0 16px; }
 

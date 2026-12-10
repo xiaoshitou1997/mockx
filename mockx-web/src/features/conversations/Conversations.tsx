@@ -1,11 +1,11 @@
-import { Add, AttachFile, Close, DescriptionOutlined, InsertDriveFileOutlined, PictureAsPdfOutlined, SearchOutlined, Send } from "@mui/icons-material";
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Add, ArrowBack, AttachFile, Close, DescriptionOutlined, ForumOutlined, InsertDriveFileOutlined, MoreVert, PictureAsPdfOutlined, SearchOutlined, Send } from "@mui/icons-material";
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPlan, serverApi, Server, UserConversation } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
-import { dateTime, EmptyRow, LoadError, notify, Page } from "../../shared/components/Page";
+import { dateTime, LoadError, notify, Page } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
@@ -164,6 +164,9 @@ const conversationQueryFromParams = (params: URLSearchParams): ConversationListQ
   };
 };
 
+/** 对话双栏工作台（minimals chat 版式）：左栏会话列表 + 右栏消息线程。
+ *  /conversations 与 /conversations/:id 共用同一实例（:id 即选中项），切换选中不重挂载、列表搜索/筛选/页码保留；
+ *  md 以下回退单栏形态（列表 ⇄ 线程）。 */
 export function Conversations() {
   const { locale, t } = useI18n();
   // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
@@ -175,6 +178,8 @@ export function Conversations() {
   const canConverse = can("conversation:list:chat");
   const nav = useNavigate();
   const location = useLocation();
+  const routeId = useParams().id;
+  const selectedId = routeId ? Number(routeId) : undefined;
   const [rows, setRows] = useState<UserConversation[]>();
   const conversationQueryToParams = (q: ConversationListQuery): URLSearchParams => {
     const params = new URLSearchParams();
@@ -203,6 +208,8 @@ export function Conversations() {
   const [loadFailed, setLoadFailed] = useState(false);
   // 请求序号：连续筛选/翻页时丢弃过期响应，避免旧结果覆盖新结果（同 Servers 列表约定）
   const requestSequence = useRef(0);
+  // 右栏线程刷新序号：重命名/归档等列表侧操作完成后线程头部状态同步
+  const [threadReload, setThreadReload] = useState(0);
   const load = () => {
     const sequence = ++requestSequence.current;
     setLoadFailed(false);
@@ -270,7 +277,22 @@ export function Conversations() {
   };
   const rename = () => {
     if (!editing || !editTitle.trim()) return;
-    mutate(conversationApi.rename(editing.id, editTitle.trim()), t("Conversation renamed."), () => setEditing(undefined));
+    mutate(conversationApi.rename(editing.id, editTitle.trim()), t("Conversation renamed."), () => {
+      setEditing(undefined);
+      setThreadReload((n) => n + 1);
+    });
+  };
+  const archive = (conversation: UserConversation) => mutate(
+    conversation.status === "ACTIVE" ? conversationApi.archive(conversation.id) : conversationApi.restore(conversation.id),
+    conversation.status === "ACTIVE" ? t("Conversation archived.") : t("Conversation restored."),
+    () => setThreadReload((n) => n + 1),
+  );
+  const remove = (conversation: UserConversation) => {
+    if (!conversation) return;
+    mutate(conversationApi.remove(conversation.id), t("Conversation deleted."), () => {
+      setDeleting(undefined);
+      if (selectedId === conversation.id) nav("/conversations");
+    });
   };
   if (!rows) {
     return loadFailed
@@ -278,33 +300,73 @@ export function Conversations() {
       : <Box className="page-loader"><CircularProgress size={28} /></Box>;
   }
   return <Page title={t("Conversations")} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Add />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} className="server-toolbar" sx={{ mb: 2, alignItems: { xs: "stretch", sm: "center" } }}>
-      <TextField className="toolbar-search" placeholder={t("Search conversations")} value={search} onChange={(event) => setSearch(event.target.value)}
-        slotProps={{
-          input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
-          htmlInput: { "aria-label": t("Search conversations") },
-        }} />
-      <FormControl sx={{ width: 150 }}>
-        <InputLabel>{t("Status")}</InputLabel>
-        <Select label={t("Status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value as "" | "ACTIVE" | "ARCHIVED" }))}>
-          <MenuItem value="">{t("All states")}</MenuItem>
-          {conversationStatuses.map((status) => <MenuItem value={status} key={status}>{t(CONVERSATION_STATUS_LABEL_KEYS[status] ?? status)}</MenuItem>)}
-        </Select>
-      </FormControl>
-    </Stack>
-    <Paper variant="outlined" className="list-card">
-    <TableContainer className="embedded-table-wrap"><Table>
-      <TableHead><TableRow><TableCell sx={{ width: "30%", minWidth: 180 }}>{t("Title")}</TableCell><TableCell sx={{ width: "18%", minWidth: 160 }}>{t("Scope")}</TableCell><TableCell>{t("Status")}</TableCell><TableCell sx={{ whiteSpace: "nowrap" }}>{t("Created")}</TableCell><TableCell sx={{ whiteSpace: "nowrap" }}>{t("Last updated")}</TableCell><TableCell>{t("Actions")}</TableCell></TableRow></TableHead>
-      <TableBody>
-        {!rows.length && <EmptyRow columns={6} message={query.keyword || query.status ? t("No conversations match these filters.") : t("Start a conversation to create endpoints or design scenes.")} />}
-        {rows.map((conversation) => <TableRow key={conversation.id}>
-          <TableCell>{conversation.title}</TableCell><TableCell><ConversationScope conversation={conversation} /></TableCell><TableCell><Chip size="small" color={conversation.status === "ACTIVE" ? "success" : "default"} label={conversation.status === "ACTIVE" ? t("Active") : t("Archived")} /></TableCell><TableCell>{dateTime(conversation.createdAt, locale)}</TableCell><TableCell>{dateTime(conversation.updatedAt, locale)}</TableCell>
-          <TableCell><Stack direction="row" spacing={0.5}><Button size="small" onClick={() => nav(`/conversations/${conversation.id}`)}>{t("Open")}</Button>{canConverse && <Button size="small" disabled={mutating} onClick={() => openRename(conversation)}>{t("Rename")}</Button>}{canConverse && <Button size="small" disabled={mutating} onClick={() => mutate(conversation.status === "ACTIVE" ? conversationApi.archive(conversation.id) : conversationApi.restore(conversation.id), conversation.status === "ACTIVE" ? t("Conversation archived.") : t("Conversation restored."))}>{conversation.status === "ACTIVE" ? t("Archive") : t("Restore")}</Button>}{canConverse && <Button size="small" color="error" disabled={mutating} onClick={() => setDeleting(conversation)}>{t("Delete")}</Button>}</Stack></TableCell>
-        </TableRow>)}
-      </TableBody>
-    </Table></TableContainer>
-    <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery((current) => ({ ...current, page, size }))} />
-    </Paper>
+    <Box className="conversations-split" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "340px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
+      {/* 左栏：搜索 + 状态 + 会话列表 + 分页（md 以下选中线程时让位给右栏） */}
+      <Paper variant="outlined" className="list-card conversations-pane" sx={{ p: 1, display: { xs: selectedId ? "none" : "flex", md: "flex" }, flexDirection: "column" }}>
+        <TextField
+          fullWidth
+          placeholder={t("Search conversations")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          slotProps={{
+            input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
+            htmlInput: { "aria-label": t("Search conversations") },
+          }}
+        />
+        <FormControl fullWidth sx={{ mt: 1 }}>
+          <InputLabel>{t("Status")}</InputLabel>
+          <Select label={t("Status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value as "" | "ACTIVE" | "ARCHIVED" }))}>
+            <MenuItem value="">{t("All states")}</MenuItem>
+            {conversationStatuses.map((status) => <MenuItem value={status} key={status}>{t(CONVERSATION_STATUS_LABEL_KEYS[status] ?? status)}</MenuItem>)}
+          </Select>
+        </FormControl>
+        <Box className="conversations-list" sx={{ mt: 1, overflowY: "auto" }}>
+          {!rows.length && <Box sx={{ px: 2, py: 4, textAlign: "center" }}>
+            <Typography variant="body2" color="text.secondary">{query.keyword || query.status ? t("No conversations match these filters.") : t("Start a conversation to create endpoints or design scenes.")}</Typography>
+          </Box>}
+          {rows.map((conversation) => {
+            const selected = conversation.id === selectedId;
+            return (
+              <Box
+                key={conversation.id}
+                className={selected ? "conversation-item selected" : "conversation-item"}
+                onClick={() => { if (!selected) nav(`/conversations/${conversation.id}`); }}
+                sx={{
+                  px: 1.5, py: 1.25, mb: 0.5, borderRadius: 1.5, cursor: "pointer",
+                  bgcolor: selected ? "primary.lighter" : "transparent",
+                  "&:hover": { bgcolor: selected ? "primary.lighter" : "action.hover" },
+                }}
+              >
+                <Stack direction="row" alignItems="flex-start" spacing={1}>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="subtitle2" fontWeight={700} noWrap>{conversation.title}</Typography>
+                    <Box sx={{ mt: 0.25 }}><ConversationScope conversation={conversation} /></Box>
+                  </Box>
+                  <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap", mt: 0.25 }}>{dateTime(conversation.updatedAt, locale)}</Typography>
+                </Stack>
+                <Stack direction="row" alignItems="center" sx={{ mt: 0.75 }}>
+                  <Chip size="small" color={conversation.status === "ACTIVE" ? "success" : "default"} label={conversation.status === "ACTIVE" ? t("Active") : t("Archived")} />
+                </Stack>
+              </Box>
+            );
+          })}
+        </Box>
+        <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery((current) => ({ ...current, page, size }))} />
+      </Paper>
+      {/* 右栏：线程或空态引导（动线：主操作区在右） */}
+      <Box sx={{ display: { xs: selectedId ? "block" : "none", md: "block" }, minWidth: 0 }}>
+        {selectedId
+          ? <ConversationThread key={`${selectedId}-${threadReload}`} id={selectedId} canConverse={canConverse} onRename={openRename} onArchive={archive} onDelete={setDeleting} />
+          : <Paper variant="outlined" className="section" sx={{ display: "grid", placeItems: "center", minHeight: 420 }}>
+            <Stack spacing={1.5} alignItems="center" sx={{ textAlign: "center", px: 3 }}>
+              <ForumOutlined sx={{ fontSize: 44, color: "text.disabled" }} />
+              <Typography variant="subtitle1" fontWeight={700}>{t("Select a conversation")}</Typography>
+              <Typography variant="body2" color="text.secondary">{t("Start a conversation to create endpoints or design scenes.")}</Typography>
+              {canConverse && <Button variant="contained" startIcon={<Add />} onClick={openCreate}>{t("New conversation")}</Button>}
+            </Stack>
+          </Paper>}
+      </Box>
+    </Box>
     <Dialog open={creating} onClose={creatingConversation ? undefined : () => setCreating(false)} fullWidth maxWidth="sm">
       <DialogTitle>{t("New conversation")}</DialogTitle>
       <DialogContent>
@@ -346,7 +408,7 @@ export function Conversations() {
       <DialogContent><TextField autoFocus fullWidth sx={{ mt: 1 }} label={t("Title")} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") rename(); }} /></DialogContent>
       <DialogActions className="dialog-actions"><Button disabled={mutating} onClick={() => setEditing(undefined)}>{t("Cancel")}</Button><Button variant="contained" disabled={mutating || !editTitle.trim()} onClick={rename}>{t("Save")}</Button></DialogActions>
     </Dialog>
-    <ConfirmDialog open={Boolean(deleting)} title={t("Delete conversation")} destructive pending={mutating} confirmLabel={t("Delete")} onClose={() => setDeleting(undefined)} onConfirm={() => deleting && mutate(conversationApi.remove(deleting.id), t("Conversation deleted."), () => setDeleting(undefined))}>
+    <ConfirmDialog open={Boolean(deleting)} title={t("Delete conversation")} destructive pending={mutating} confirmLabel={t("Delete")} onClose={() => setDeleting(undefined)} onConfirm={() => deleting && remove(deleting)}>
       {t("Delete conversation {name}? This cannot be undone.", { name: deleting?.title || "" })}
     </ConfirmDialog>
   </Page>;
@@ -354,12 +416,15 @@ export function Conversations() {
 const agentStatusText = (status: string, t: (key: string) => string) =>
   ({ RUNNING: t("Running"), BUILDING: t("Building"), COMPLETED: t("Completed"), FAILED: t("Failed"), CANCELLED: t("Cancelled"), BLOCKED: t("Blocked"), DRAFT: t("Draft"), APPLIED: t("Applied") } as Record<string, string>)[status] || status;
 
-export function ConversationDetail() {
+/** 右栏线程：头部（标题/作用域/操作菜单）+ 消息流 + composer。 */
+function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: {
+  id: number;
+  canConverse: boolean;
+  onRename: (conversation: UserConversation) => void;
+  onArchive: (conversation: UserConversation) => void;
+  onDelete: (conversation: UserConversation) => void;
+}) {
   const { t } = useI18n();
-  // RBAC：输入区/计划执行/附件等写操作与后端 conversation:list:chat / manage_plan 守卫对齐
-  const { can } = useAuth();
-  const canConverse = can("conversation:list:chat");
-  const id = Number(useParams().id);
   const nav = useNavigate();
   const [conversation, setConversation] = useState<UserConversation>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -378,6 +443,7 @@ export function ConversationDetail() {
   const [msgTotal, setMsgTotal] = useState(0);
   const [msgPage, setMsgPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [actionsAnchor, setActionsAnchor] = useState<HTMLElement>();
   usePageTitle(conversation?.title);
   const load = () => {
     setLoadFailed(false);
@@ -473,122 +539,129 @@ export function ConversationDetail() {
     setSending(true);
     notify(conversationApi.validateMockPlan(id, mockPlan.id).then(setMockPlan).finally(() => setSending(false)), () => {}, notifyError);
   };
-  if (!conversation && !loadFailed) return <Box className="page-loader"><CircularProgress size={28} /></Box>;
-   if (!conversation) return <LoadError title={t("Conversation")} onRetry={load} />;
+  if (!conversation && !loadFailed) return <Paper variant="outlined" className="section"><Box className="page-loader"><CircularProgress size={28} /></Box></Paper>;
+  if (!conversation) return <Paper variant="outlined" className="section"><LoadError title={t("Conversation")} onRetry={load} /></Paper>;
   const isSceneConversation = Boolean(conversation.endpointId);
   const archived = conversation.status === "ARCHIVED";
   return (
-    <Page title={conversation.title} action={<Button onClick={() => nav("/conversations")}>{t("Back to conversations")}</Button>}>
-      <Stack direction="row" spacing={1} mb={2} flexWrap="wrap">
-        <Chip label={t("Server: {name}", { name: conversation.serverName })} />
-        {conversation.endpointId && <Chip color="secondary" label={t("Endpoint: {name}", { name: conversation.endpointName || `#${conversation.endpointId}` })} />}
-        {archived && <Chip label={t("Archived")} />}
+    <Paper variant="outlined" className="section conversation-thread">
+      {/* 线程头：移动端返回 + 标题 + 作用域 + 操作菜单 */}
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 1.5, py: 1, borderBottom: 1, borderColor: "divider", flexWrap: "wrap", rowGap: 0.75 }}>
+        <IconButton size="small" sx={{ display: { md: "none" } }} aria-label={t("Back to conversations")} onClick={() => nav("/conversations")}><ArrowBack /></IconButton>
+        <Typography variant="subtitle1" fontWeight={700} sx={{ mr: "auto", minWidth: 0 }} noWrap>{conversation.title}</Typography>
+        <Chip size="small" label={t("Server: {name}", { name: conversation.serverName })} />
+        {conversation.endpointId && <Chip size="small" color="secondary" label={t("Endpoint: {name}", { name: conversation.endpointName || `#${conversation.endpointId}` })} />}
+        {archived && <Chip size="small" label={t("Archived")} />}
+        {canConverse && <IconButton size="small" aria-label={t("Conversation actions")} onClick={(event) => setActionsAnchor(event.currentTarget)}><MoreVert /></IconButton>}
+        <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(undefined)}>
+          <MenuItem onClick={() => { setActionsAnchor(undefined); onRename(conversation); }}>{t("Rename")}</MenuItem>
+          <MenuItem onClick={() => { setActionsAnchor(undefined); onArchive(conversation); }}>{archived ? t("Restore") : t("Archive")}</MenuItem>
+          <MenuItem onClick={() => { setActionsAnchor(undefined); onDelete(conversation); }} sx={{ color: "error.main" }}>{t("Delete")}</MenuItem>
+        </Menu>
       </Stack>
-       <Paper variant="outlined" className="section">
-        <Box className="messages">
-           {agentRun && <Stack direction="row" spacing={1} px={1} py={0.5} alignItems="center">
-              <Chip size="small" label={`${agentRun.mode} · ${agentStatusText(agentRun.status, t)}: ${agentRun.completedOperations}`} />
-              {agentRun.status === "RUNNING" && <Button size="small" disabled={sending || archived} onClick={cancelAgentRun}>{t("Cancel")}</Button>}
-          </Stack>}
-           {agentRun && agentRun.operations.length > 0 && <Stack spacing={0.5} px={1} pb={1}>
-            {agentRun.operations.map((operation) => <Typography key={`${agentRun.id}-${operation.sequence}`} variant="caption" color={operation.status === "FAILED" || operation.status === "BLOCKED" ? "error" : "text.secondary"}>
-              {operation.sequence}. {operation.tool} ({agentStatusText(operation.status, t)})
-            </Typography>)}
-          </Stack>}
-          {messages.length < msgTotal && (
-            <Box px={1} pt={1}>
-              <Button size="small" variant="text" disabled={loadingMore} onClick={loadOlder}>
-                {t("Load earlier messages")}
-              </Button>
-            </Box>
-          )}
-          {/* PLAN 阶段模型可能只调工具不产出文本：空 assistant 气泡不渲染；
-              pending（乐观插入）的用户消息必须渲染，否则发送后输入内容从界面消失、失败重试不可见 */}
-          {messages.filter((m) => !(m.role === "assistant" && !(m.content || "").trim() && !m.attachments?.length)).map((m) => (
-           <Paper key={m.id} className={`message ${m.role}`}>
-               <Typography variant="caption">{m.role === "user" ? t("You") : t("AI")}</Typography>
-               <pre>{m.content}</pre>
-                {"pending" in m
-                  ? <>
-                    {m.files.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
-                      {m.files.map((file, index) => <AttachmentPreview key={`${m.id}-${index}`} attachment={file} pending />)}
-                     </Stack>}
-                    {m.failed && <Stack direction="row" spacing={1} mt={1} alignItems="center">
-                      <Typography variant="caption" color="error">{t("Failed")}</Typography>
-                      <Button size="small" disabled={sending || !canConverse} onClick={() => send(m)}>{t("Retry")}</Button>
-                    </Stack>}
-                  </>
-                  : m.attachments && m.attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
-                    {m.attachments.map((attachment) => <AttachmentPreview key={attachment.id} attachment={attachment} />)}
-                 </Stack>}
-             </Paper>
-            ))}
-           {sending && <Stack direction="row" spacing={1} alignItems="center" px={1} py={0.5}>
-             <CircularProgress size={14} />
-             <Typography variant="caption" color="text.secondary">{t("AI is replying...")}</Typography>
-           </Stack>}
-           {mockPlan && <Paper variant="outlined" sx={{ mx: 1, mb: 1, p: 1.5 }}>
-             <Stack spacing={0.75}>
-                <Stack direction="row" spacing={1} alignItems="center"><Typography variant="subtitle2">{t("Mock plan")}</Typography><Chip size="small" color={mockPlan.status === "APPLIED" ? "success" : "warning"} label={agentStatusText(mockPlan.status, t)} />{(mockPlan.status === "DRAFT" || mockPlan.status === "FAILED") && canConverse && <Button size="small" disabled={sending || archived} onClick={executeMockPlan}>{t("Execute")}</Button>}{mockPlan.status === "APPLIED" && canConverse && <Button size="small" disabled={sending || archived} onClick={validateMockPlan}>{t("Validate")}</Button>}</Stack>
-               {mockPlan.plan.summary && <Typography variant="body2">{mockPlan.plan.summary}</Typography>}
-               {mockPlan.plan.endpoints.map((endpoint, endpointIndex) => <Box key={`${endpoint.name || "endpoint"}-${endpointIndex}`}>
-                 <Typography variant="body2" fontWeight={600}>{endpoint.method && endpoint.path ? `${endpoint.method} ${endpoint.path}` : conversation.endpointName}</Typography>
-                 {endpoint.scenes.map((scene, sceneIndex) => <Typography key={`${scene.name}-${sceneIndex}`} variant="caption" display="block" color="text.secondary">{scene.name}{scene.purpose ? ` · ${scene.purpose}` : ""}{scene.expectedStatus ? ` · ${scene.expectedStatus}` : ""}</Typography>)}
-               </Box>)}
-               {mockPlan.validation && <Typography variant="caption" color={mockPlan.validation.status === "PASSED" ? "success.main" : "text.secondary"}>{t("Validation")}: {agentStatusText(mockPlan.validation.status, t)} ({mockPlan.validation.scenes.filter((scene) => scene.status === "PASSED").length}/{mockPlan.validation.scenes.length})</Typography>}
-             </Stack>
-           </Paper>}
-          </Box>
-           {/* PRD §4.5：无写权限（ADMIN）整个输入区不渲染，而非禁用态 */}
-           {canConverse && <Box className="chat-composer">
-           <TextField
-            multiline
-            minRows={4}
-            fullWidth
-             disabled={sending || archived || runActive || !canConverse}
-             label={archived ? t("This conversation is archived.") : !canConverse ? t("No conversation write permission") : isSceneConversation ? t("Describe the scenes to add") : t("Describe the mock endpoint")}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            helperText={runActive ? t("Agent is running. Sending is disabled until it finishes.") : undefined}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                if (canConverse) send();
-              }
-            }}
-            slotProps={{
-              input: {
-                 endAdornment: <InputAdornment position="end"><IconButton aria-label={t("Send")} disabled={sending || archived || runActive || !canConverse || (!prompt.trim() && !attachments.length)} onClick={() => send()}><Send /></IconButton></InputAdornment>,
-              },
-            }}
-          />
-          {attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list attachment-composer-list">
-           {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Close fontSize="small" /></IconButton></Box>)}
+      <Box className="messages">
+        {agentRun && <Stack direction="row" spacing={1} px={1} py={0.5} alignItems="center">
+          <Chip size="small" label={`${agentRun.mode} · ${agentStatusText(agentRun.status, t)}: ${agentRun.completedOperations}`} />
+          {agentRun.status === "RUNNING" && <Button size="small" disabled={sending || archived} onClick={cancelAgentRun}>{t("Cancel")}</Button>}
         </Stack>}
-          <Stack direction="row" spacing={1} mt={1} alignItems="center">
-            {/* 状态选择用 ToggleButton 表达（HLD §6：状态提示绝不用按钮样式） */}
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={agentMode}
-              onChange={(_event, next: 'PLAN' | 'BUILD' | null) => { if (next) setAgentMode(next); }}
-              disabled={sending || archived || !canConverse}
-              aria-label={t("Agent mode")}
-            >
-              <ToggleButton value="PLAN" aria-label={t("Plan")}>{t("Plan")}</ToggleButton>
-              <ToggleButton value="BUILD" aria-label={t("Build")}>{t("Build")}</ToggleButton>
-            </ToggleButtonGroup>
-            <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
-           <Button component="label" startIcon={<AttachFile />} disabled={sending || archived || !canConverse}>
+        {agentRun && agentRun.operations.length > 0 && <Stack spacing={0.5} px={1} pb={1}>
+          {agentRun.operations.map((operation) => <Typography key={`${agentRun.id}-${operation.sequence}`} variant="caption" color={operation.status === "FAILED" || operation.status === "BLOCKED" ? "error" : "text.secondary"}>
+            {operation.sequence}. {operation.tool} ({agentStatusText(operation.status, t)})
+          </Typography>)}
+        </Stack>}
+        {messages.length < msgTotal && (
+          <Box px={1} pt={1}>
+            <Button size="small" variant="text" disabled={loadingMore} onClick={loadOlder}>
+              {t("Load earlier messages")}
+            </Button>
+          </Box>
+        )}
+        {/* PLAN 阶段模型可能只调工具不产出文本：空 assistant 气泡不渲染；
+            pending（乐观插入）的用户消息必须渲染，否则发送后输入内容从界面消失、失败重试不可见 */}
+        {messages.filter((m) => !(m.role === "assistant" && !(m.content || "").trim() && !m.attachments?.length)).map((m) => (
+          <Paper key={m.id} className={`message ${m.role}`}>
+            <Typography variant="caption">{m.role === "user" ? t("You") : t("AI")}</Typography>
+            <pre>{m.content}</pre>
+            {"pending" in m
+              ? <>
+                {m.files.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
+                  {m.files.map((file, index) => <AttachmentPreview key={`${m.id}-${index}`} attachment={file} pending />)}
+                </Stack>}
+                {m.failed && <Stack direction="row" spacing={1} mt={1} alignItems="center">
+                  <Typography variant="caption" color="error">{t("Failed")}</Typography>
+                  <Button size="small" disabled={sending || !canConverse} onClick={() => send(m)}>{t("Retry")}</Button>
+                </Stack>}
+              </>
+              : m.attachments && m.attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
+                {m.attachments.map((attachment) => <AttachmentPreview key={attachment.id} attachment={attachment} />)}
+              </Stack>}
+          </Paper>
+        ))}
+        {sending && <Stack direction="row" spacing={1} alignItems="center" px={1} py={0.5}>
+          <CircularProgress size={14} />
+          <Typography variant="caption" color="text.secondary">{t("AI is replying...")}</Typography>
+        </Stack>}
+        {mockPlan && <Paper variant="outlined" sx={{ mx: 1, mb: 1, p: 1.5 }}>
+          <Stack spacing={0.75}>
+            <Stack direction="row" spacing={1} alignItems="center"><Typography variant="subtitle2">{t("Mock plan")}</Typography><Chip size="small" color={mockPlan.status === "APPLIED" ? "success" : "warning"} label={agentStatusText(mockPlan.status, t)} />{(mockPlan.status === "DRAFT" || mockPlan.status === "FAILED") && canConverse && <Button size="small" disabled={sending || archived} onClick={executeMockPlan}>{t("Execute")}</Button>}{mockPlan.status === "APPLIED" && canConverse && <Button size="small" disabled={sending || archived} onClick={validateMockPlan}>{t("Validate")}</Button>}</Stack>
+            {mockPlan.plan.summary && <Typography variant="body2">{mockPlan.plan.summary}</Typography>}
+            {mockPlan.plan.endpoints.map((endpoint, endpointIndex) => <Box key={`${endpoint.name || "endpoint"}-${endpointIndex}`}>
+              <Typography variant="body2" fontWeight={600}>{endpoint.method && endpoint.path ? `${endpoint.method} ${endpoint.path}` : conversation.endpointName}</Typography>
+              {endpoint.scenes.map((scene, sceneIndex) => <Typography key={`${scene.name}-${sceneIndex}`} variant="caption" display="block" color="text.secondary">{scene.name}{scene.purpose ? ` · ${scene.purpose}` : ""}{scene.expectedStatus ? ` · ${scene.expectedStatus}` : ""}</Typography>)}
+            </Box>)}
+            {mockPlan.validation && <Typography variant="caption" color={mockPlan.validation.status === "PASSED" ? "success.main" : "text.secondary"}>{t("Validation")}: {agentStatusText(mockPlan.validation.status, t)} ({mockPlan.validation.scenes.filter((scene) => scene.status === "PASSED").length}/{mockPlan.validation.scenes.length})</Typography>}
+          </Stack>
+        </Paper>}
+      </Box>
+      {/* PRD §4.5：无写权限（ADMIN）整个输入区不渲染，而非禁用态 */}
+      {canConverse && <Box className="chat-composer" sx={{ mx: 1.5, mb: 1.5 }}>
+        <TextField
+          multiline
+          minRows={4}
+          fullWidth
+          disabled={sending || archived || runActive || !canConverse}
+          label={archived ? t("This conversation is archived.") : !canConverse ? t("No conversation write permission") : isSceneConversation ? t("Describe the scenes to add") : t("Describe the mock endpoint")}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          helperText={runActive ? t("Agent is running. Sending is disabled until it finishes.") : undefined}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              if (canConverse) send();
+            }
+          }}
+          slotProps={{
+            input: {
+              endAdornment: <InputAdornment position="end"><IconButton aria-label={t("Send")} disabled={sending || archived || runActive || !canConverse || (!prompt.trim() && !attachments.length)} onClick={() => send()}><Send /></IconButton></InputAdornment>,
+            },
+          }}
+        />
+        {attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list attachment-composer-list">
+          {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Close fontSize="small" /></IconButton></Box>)}
+        </Stack>}
+        <Stack direction="row" spacing={1} mt={1} alignItems="center">
+          {/* 状态选择用 ToggleButton 表达（HLD §6：状态提示绝不用按钮样式） */}
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={agentMode}
+            onChange={(_event, next: 'PLAN' | 'BUILD' | null) => { if (next) setAgentMode(next); }}
+            disabled={sending || archived || !canConverse}
+            aria-label={t("Agent mode")}
+          >
+            <ToggleButton value="PLAN" aria-label={t("Plan")}>{t("Plan")}</ToggleButton>
+            <ToggleButton value="BUILD" aria-label={t("Build")}>{t("Build")}</ToggleButton>
+          </ToggleButtonGroup>
+          <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
+          <Button component="label" startIcon={<AttachFile />} disabled={sending || archived || !canConverse}>
             {t("Attach files")}
             <input hidden type="file" multiple accept="text/*,image/*,.pdf,.doc,.docx,.xlsx,.pptx,.csv,.json,.yaml,.yml,.xml,.md,.log" onChange={(event) => {
               setAttachments((current) => [...current, ...Array.from(event.target.files || [])]);
               event.currentTarget.value = "";
             }} />
           </Button>
-         </Stack>
-         </Box>}
-      </Paper>
-    </Page>
+        </Stack>
+      </Box>}
+    </Paper>
   );
 }

@@ -27,9 +27,10 @@ COLLECT_JS = """() => {
     const fld = el.closest('.MuiFormControl-root');
     let hasLabel = false, labelText = '';
     if (fld) { const l = fld.querySelector('label'); if (l && l.textContent.trim()) { hasLabel = true; labelText = l.textContent.trim(); } }
-    const aria = el.getAttribute('aria-label') || (fld && fld.getAttribute('aria-label'));
-    if (!hasLabel && aria) { hasLabel = true; labelText = aria; }
     const input = el.querySelector('input, textarea');
+    // 可访问名的规范落点是 input 本身的 aria-label（搜索框 placeholder+图标形态），root/FormControl 兜底
+    const aria = el.getAttribute('aria-label') || (fld && fld.getAttribute('aria-label')) || (input && input.getAttribute('aria-label'));
+    if (!hasLabel && aria) { hasLabel = true; labelText = aria; }
     if (!hasLabel && input && input.placeholder) labelText = input.placeholder;
     const isSelect = Boolean(el.querySelector('.MuiSelect-select'));
     const isTextarea = Boolean(el.querySelector('textarea'));

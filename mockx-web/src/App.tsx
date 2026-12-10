@@ -5,7 +5,7 @@ import { Users } from "./features/account/Account";
 import { AuthPage } from "./features/auth/AuthPage";
 import { OidcCallback } from "./features/auth/oidc/OidcCallback";
 import { Dashboard } from "./features/dashboard/Dashboard";
-import { Conversations, ConversationDetail } from "./features/conversations/Conversations";
+import { Conversations } from "./features/conversations/Conversations";
 import { EndpointDetail, ServerDetail } from "./features/servers/ServerDetail";
 import { Servers } from "./features/servers/Servers";
 import { Templates } from "./features/templates/Templates";
@@ -27,8 +27,9 @@ export default function App() {
         <Route path="/servers" element={<Protected permission="server:list"><Servers /></Protected>} />
         <Route path="/servers/:id" element={<Protected permission="server:detail"><ServerDetail /></Protected>} />
         <Route path="/endpoints/:id" element={<Protected permission="server:detail"><EndpointDetail /></Protected>} />
+        {/* 双栏工作台：/conversations 与 /conversations/:id 共用同一实例（:id 即选中项），切换选中不重挂载、列表状态保留 */}
         <Route path="/conversations" element={<Protected permission="conversation:list"><Conversations /></Protected>} />
-        <Route path="/conversations/:id" element={<Protected permission="conversation:list"><ConversationDetail /></Protected>} />
+        <Route path="/conversations/:id" element={<Protected permission="conversation:list"><Conversations /></Protected>} />
         <Route path="/templates" element={<Protected permission="template:list"><Templates /></Protected>} />
         <Route path="/keys" element={<Protected permission="api_key:list"><ApiKeys /></Protected>} />
         <Route path="/requests" element={<Protected permission="request_log:list"><RequestLogs /></Protected>} />
