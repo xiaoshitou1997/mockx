@@ -129,23 +129,23 @@ export function RequestLogs() {
     <Button variant="contained" startIcon={<RefreshOutlined />} onClick={load}>{t("Refresh")}</Button>
   </Stack>}>
     <Paper variant="outlined" className="log-filter-rail">
-        <TextField size="small" placeholder={t("Search resources or errors")} value={filters.keyword} onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
+        <TextField placeholder={t("Search resources or errors")} value={filters.keyword} onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
           slotProps={{
             input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
             htmlInput: { "aria-label": t("Search resources or errors") },
           }} />
-        <TextField size="small" label={t("Trace ID")} value={filters.traceId} onChange={(event) => setFilters({ ...filters, traceId: event.target.value })} />
-        <FormControl size="small" sx={{ width: 160 }}><InputLabel>{t("Server")}</InputLabel><Select label={t("Server")} value={filters.serverId} onChange={(event) => setFilters({ ...filters, serverId: String(event.target.value) })}>
+        <TextField label={t("Trace ID")} value={filters.traceId} onChange={(event) => setFilters({ ...filters, traceId: event.target.value })} />
+        <FormControl sx={{ width: 160 }}><InputLabel>{t("Server")}</InputLabel><Select label={t("Server")} value={filters.serverId} onChange={(event) => setFilters({ ...filters, serverId: String(event.target.value) })}>
           <MenuItem value="">{t("All servers")}</MenuItem>{servers.map((server) => <MenuItem value={server.id} key={server.id}>{server.name}</MenuItem>)}
         </Select></FormControl>
-        <FormControl size="small" sx={{ width: 160 }}><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={filters.protocol} onChange={(event) => setFilters({ ...filters, protocol: event.target.value })}>
+        <FormControl sx={{ width: 160 }}><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={filters.protocol} onChange={(event) => setFilters({ ...filters, protocol: event.target.value })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
         </Select></FormControl>
-        <FormControl size="small" sx={{ width: 160 }}><InputLabel>{t("Status")}</InputLabel><Select label={t("Status")} value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
+        <FormControl sx={{ width: 160 }}><InputLabel>{t("Status")}</InputLabel><Select label={t("Status")} value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
           <MenuItem value="">{t("All statuses")}</MenuItem>{requestLogStatuses.map((status) => <MenuItem value={status} key={status}>{t(status)}</MenuItem>)}
         </Select></FormControl>
-        <TextField size="small" type="datetime-local" label={t("From")} InputLabelProps={{ shrink: true }} value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
-        <TextField size="small" type="datetime-local" label={t("To")} InputLabelProps={{ shrink: true }} value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
+        <TextField type="datetime-local" label={t("From")} InputLabelProps={{ shrink: true }} value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
+        <TextField type="datetime-local" label={t("To")} InputLabelProps={{ shrink: true }} value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
         {[15, 60, 1440].map((minutes) => (
           <Button key={minutes} size="small" variant="outlined" onClick={() => {
             const to = new Date();

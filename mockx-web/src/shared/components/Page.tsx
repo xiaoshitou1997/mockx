@@ -82,7 +82,7 @@ export function Metric({ label, value, note, icon, color = "primary", spark, onC
           const key = ["primary", "secondary", "warning", "info"].includes(color) ? color : "primary";
           const tone = (name: string) => ((theme.palette as unknown as Record<string, Record<string, string>>)[key] || theme.palette.primary)[name] || theme.palette.primary.main;
           return {
-            width: 48, height: 48, mb: 3, display: "grid", placeItems: "center", borderRadius: 2,
+            width: 40, height: 40, mb: 3, display: "grid", placeItems: "center", borderRadius: 2,
             color: tone("dark"), bgcolor: `${tone("main")}1F`,
           };
         }}

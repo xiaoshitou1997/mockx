@@ -108,7 +108,7 @@ export function Users() {
               }}
             />
             {/* 账号状态筛选：止血检查（禁用号）与开号确认（可用号）是高频动作，不能靠翻页 */}
-            <TextField select size="small" label={t("Account status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value }))} sx={{ width: 160, bgcolor: "background.paper" }}>
+            <TextField select label={t("Account status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value }))} sx={{ width: 160, bgcolor: "background.paper" }}>
               <MenuItem value="">{t("All statuses")}</MenuItem>
               <MenuItem value="ENABLED">{t("Enabled")}</MenuItem>
               <MenuItem value="DISABLED">{t("Disabled")}</MenuItem>
@@ -254,4 +254,3 @@ export function Users() {
     </Page>
   );
 }
-

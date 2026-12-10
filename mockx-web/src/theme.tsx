@@ -253,7 +253,18 @@ const makeTheme = (mode: PaletteMode) => {
           },
         },
       },
-      MuiInputBase: { styleOverrides: { root: { minHeight: 56 } } },
+      MuiInputBase: {
+        styleOverrides: {
+          root: {
+            // 主档 56 仅限默认尺寸单行字段；size="small" 回归 MUI 原生 40 档
+            // （此前无差别 minHeight 把密集编辑器/表格分页的小字段也撑成 56——与 MUI 原生差距过大的根因）
+            // 表格分页的行数选择器是行内密集控件，不入主档
+            "&:not(.MuiInputBase-sizeSmall):not(.MuiInputBase-multiline):not(.MuiTablePagination-root *)": { minHeight: 56 },
+            // 分页行数选择器钉 40 密集档（其内层 .MuiSelect-select 有 MUI 全局 1.4375em 同特异性后注入规则，压不住，故钉根元素）
+            "&.MuiTablePagination-select": { minHeight: 40 },
+          },
+        },
+      },
       MuiMenuItem: { styleOverrides: { root: { fontSize: "0.875rem", lineHeight: "22px", borderRadius: 0.75, minHeight: 34, paddingLeft: 8 } } },
       MuiLink: { defaultProps: { underline: "hover" } },
       MuiTableCell: {
@@ -287,14 +298,32 @@ const makeTheme = (mode: PaletteMode) => {
           root: { fontSize: 11, fontWeight: 700, lineHeight: "16.5px", color: "text.secondary", backgroundColor: "transparent" },
         },
       },
-              /** minimals 实测：紧凑开关——thumb 14px，关闭态轨道 grey-500@48%（常规开关仅 TLS 等场景） */
-        MuiSwitch: {
-          styleOverrides: {
-            thumb: { width: 14, height: 14 },
-            track: ({ theme }) => ({ backgroundColor: alpha(theme.palette.grey[500], 0.48) }),
-          },
+      /** 视图切换/Agent 模式开关按钮落 36 档（此前 MUI 默认 40×40 超按钮档） */
+      MuiToggleButton: {
+        styleOverrides: {
+          root: { height: 36, minWidth: 36, padding: "4px 8px", borderRadius: 8 },
         },
-        MuiChip: {
+      },
+      /** minimals 紧凑开关：root 46×28、thumb 14px（此前仅改 thumb 未改 root，小圆点漂在 MUI 默认 58×38 大盒里）；
+        关闭态轨道 grey-500@48%（restoration-spec 实测） */
+      MuiSwitch: {
+        styleOverrides: {
+          root: { width: 46, height: 28, padding: 0, display: "flex" },
+          switchBase: {
+            padding: 7,
+            "&.Mui-checked": { transform: "translateX(18px)" },
+          },
+          thumb: { width: 14, height: 14 },
+          track: ({ theme }) => ({
+            height: 28,
+            width: 46,
+            borderRadius: 14,
+            opacity: 1,
+            backgroundColor: alpha(theme.palette.grey[500], 0.48),
+          }),
+        },
+      },
+      MuiChip: {
         styleOverrides: {
           root: { borderRadius: 10, fontWeight: 600 },
           sizeSmall: { height: 24, fontSize: "0.75rem" },

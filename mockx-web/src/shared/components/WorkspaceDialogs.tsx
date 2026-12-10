@@ -198,7 +198,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
           <Stack spacing={1}>
             <Typography fontWeight={700}>{t("Rename")}</Typography>
             <Stack direction="row" spacing={1}>
-              <TextField fullWidth size="small" value={name} onChange={(e) => setName(e.target.value)} disabled={saving} slotProps={{ htmlInput: { "aria-label": t("Rename") } }} />
+              <TextField fullWidth value={name} onChange={(e) => setName(e.target.value)} disabled={saving} slotProps={{ htmlInput: { "aria-label": t("Rename") } }} />
               <Button variant="outlined" disabled={saving || !name.trim() || name.trim() === workspace.name} onClick={rename}>{t("Save")}</Button>
             </Stack>
           </Stack>
@@ -215,7 +215,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
                       <TableCell>{m.username}{m.name ? <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>{m.name}</Typography> : null}</TableCell>
                       <TableCell width={140}>
                         {m.role === "OWNER" ? roleLabel(m.role, t) : (
-                          <Select size="small" fullWidth value={m.role} disabled={saving} aria-label={t("Role")}
+                          <Select fullWidth value={m.role} disabled={saving} aria-label={t("Role")}
                             onChange={(e) => changeRole(m.userId, e.target.value as WorkspaceMemberRole)}>
                             {memberRoles.map((role) => <MenuItem value={role} key={role}>{t(MEMBER_ROLE_LABEL_KEYS[role] ?? role)}</MenuItem>)}
                           </Select>
@@ -234,14 +234,14 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
             <Typography fontWeight={700}>{t("Transfer ownership")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("Transfer this workspace to another user. You will become an editor afterwards.")}</Typography>
             <Stack direction="row" spacing={1}>
-              <TextField fullWidth size="small" placeholder={t("Username")} value={transferUser} onChange={(e) => setTransferUser(e.target.value)} disabled={saving} slotProps={{ htmlInput: { "aria-label": t("Username") } }} />
+              <TextField fullWidth placeholder={t("Username")} value={transferUser} onChange={(e) => setTransferUser(e.target.value)} disabled={saving} slotProps={{ htmlInput: { "aria-label": t("Username") } }} />
               <Button color="warning" variant="outlined" disabled={saving || !transferUser.trim()} onClick={transfer}>{t("Transfer")}</Button>
             </Stack>
           </Stack>
           <Stack spacing={1}>
             <Typography fontWeight={700} color="error">{t("Delete workspace")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("This will stop all running servers and delete all endpoints, scenes, and members. This cannot be undone.")}</Typography>
-            <TextField fullWidth size="small" placeholder={t("Type workspace name to confirm")} value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} disabled={saving} error={deleteConfirm.length > 0 && deleteConfirm !== workspace.name} slotProps={{ htmlInput: { "aria-label": t("Type workspace name to confirm") } }} />
+            <TextField fullWidth placeholder={t("Type workspace name to confirm")} value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} disabled={saving} error={deleteConfirm.length > 0 && deleteConfirm !== workspace.name} slotProps={{ htmlInput: { "aria-label": t("Type workspace name to confirm") } }} />
             <Box>
               <Button color="error" variant="contained" disabled={saving || deleteConfirm !== workspace.name} onClick={del} startIcon={<DeleteOutline />}>{t("Delete workspace")}</Button>
             </Box>

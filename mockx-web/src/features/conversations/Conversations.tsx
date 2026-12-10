@@ -279,12 +279,12 @@ export function Conversations() {
   }
   return <Page title={t("Conversations")} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Add />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1} className="server-toolbar" sx={{ mb: 2, alignItems: { xs: "stretch", sm: "center" } }}>
-      <TextField size="small" className="toolbar-search" placeholder={t("Search conversations")} value={search} onChange={(event) => setSearch(event.target.value)}
+      <TextField className="toolbar-search" placeholder={t("Search conversations")} value={search} onChange={(event) => setSearch(event.target.value)}
         slotProps={{
           input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
           htmlInput: { "aria-label": t("Search conversations") },
         }} />
-      <FormControl size="small" sx={{ width: 150 }}>
+      <FormControl sx={{ width: 150 }}>
         <InputLabel>{t("Status")}</InputLabel>
         <Select label={t("Status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value as "" | "ACTIVE" | "ARCHIVED" }))}>
           <MenuItem value="">{t("All states")}</MenuItem>

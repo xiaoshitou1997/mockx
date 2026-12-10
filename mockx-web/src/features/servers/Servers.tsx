@@ -246,7 +246,6 @@ export function Servers() {
   const toolbar = (
       <Paper variant="outlined" className="server-toolbar">
         <TextField
-          size="small"
           placeholder={t("Search servers")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -258,16 +257,16 @@ export function Servers() {
             htmlInput: { "aria-label": t("Search servers") },
           }}
         />
-        <TextField select size="small" className="toolbar-select" label={t("Protocol")} value={query.protocol} onChange={(event) => setQuery({ ...query, protocol: event.target.value, page: 1 })}>
+        <TextField select className="toolbar-select" label={t("Protocol")} value={query.protocol} onChange={(event) => setQuery({ ...query, protocol: event.target.value, page: 1 })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
         </TextField>
-        <TextField select size="small" className="toolbar-select" label={t("Status")} value={query.status} onChange={(event) => setQuery({ ...query, status: event.target.value, page: 1 })}>
+        <TextField select className="toolbar-select" label={t("Status")} value={query.status} onChange={(event) => setQuery({ ...query, status: event.target.value, page: 1 })}>
           <MenuItem value="">{t("All states")}</MenuItem>{serverStatuses.map((serverStatus) => <MenuItem value={serverStatus} key={serverStatus}>{t(SERVER_STATUS_LABEL_KEYS[serverStatus] ?? serverStatus)}</MenuItem>)}
         </TextField>
-        <TextField select size="small" className="toolbar-select" label={t("Environment")} value={query.environment} onChange={(event) => setQuery({ ...query, environment: event.target.value, page: 1 })}>
+        <TextField select className="toolbar-select" label={t("Environment")} value={query.environment} onChange={(event) => setQuery({ ...query, environment: event.target.value, page: 1 })}>
           <MenuItem value="">{t("All environments")}</MenuItem>{environments.map((environment) => <MenuItem value={environment} key={environment}>{t(environment)}</MenuItem>)}
         </TextField>
-        <TextField size="small" className="toolbar-select" label={t("Filter by tag")} value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} />
+        <TextField className="toolbar-select" label={t("Filter by tag")} value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} />
 
         <ToggleButtonGroup className="toolbar-view" exclusive size="small" value={view} onChange={(_, next) => {
           if (!next) return;

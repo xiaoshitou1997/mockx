@@ -79,16 +79,16 @@ export function AuditLogs() {
 
   return <Page title={t("Audit logs")}>
     <Paper variant="outlined" className="server-toolbar">
-      <TextField size="small" className="toolbar-search" placeholder={t("Search actor or resource")} value={search} onChange={(event) => setSearch(event.target.value)}
+      <TextField className="toolbar-search" placeholder={t("Search actor or resource")} value={search} onChange={(event) => setSearch(event.target.value)}
         slotProps={{
           input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
           htmlInput: { "aria-label": t("Search actor or resource") },
         }} />
-      <TextField select size="small" className="toolbar-select" label={t("Resource type")} value={query.resourceType} onChange={(event) => setQuery({ ...query, resourceType: event.target.value, page: 1 })}>
+      <TextField select className="toolbar-select" label={t("Resource type")} value={query.resourceType} onChange={(event) => setQuery({ ...query, resourceType: event.target.value, page: 1 })}>
         <MenuItem value="">{t("All resource types")}</MenuItem>
         {resourceTypes.map((type) => <MenuItem value={type} key={type}>{t(type)}</MenuItem>)}
       </TextField>
-      <TextField select size="small" className="toolbar-select" label={t("Action")} value={query.action} onChange={(event) => setQuery({ ...query, action: event.target.value, page: 1 })}>
+      <TextField select className="toolbar-select" label={t("Action")} value={query.action} onChange={(event) => setQuery({ ...query, action: event.target.value, page: 1 })}>
         <MenuItem value="">{t("All actions")}</MenuItem>
         {actions.map((action) => <MenuItem value={action} key={action}>{t(action)}</MenuItem>)}
       </TextField>

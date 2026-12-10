@@ -193,20 +193,20 @@ export function Templates() {
         onClick={() => importInput.current?.click()}>{importing ? t("Importing...") : t("Import template")}</Button>
     </>}>
       <Stack direction={{ xs: "column", md: "row" }} spacing={1} className="server-toolbar" sx={{ mb: 3, alignItems: { xs: "stretch", md: "center" } }}>
-        <TextField size="small" placeholder={t("Search templates")} value={keyword}
+        <TextField placeholder={t("Search templates")} value={keyword}
           onChange={(e) => setKeyword(e.target.value)} sx={{ minWidth: { md: 260 }, bgcolor: "background.paper" }}
           slotProps={{
             input: { startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" sx={{ color: "text.disabled" }} /></InputAdornment> },
             htmlInput: { "aria-label": t("Search templates") },
           }} />
-        <TextField select size="small" label={t("Protocol")} value={query.protocol}
+        <TextField select label={t("Protocol")} value={query.protocol}
           onChange={(e) => setQuery({ ...query, page: 1, protocol: e.target.value })} sx={{ width: 150, flex: "0 0 auto" }}>
           <MenuItem value="">{t("All protocols")}</MenuItem>
           {protocols.map((p) => <MenuItem key={p} value={p}>{p}</MenuItem>)}
         </TextField>
-        <TextField size="small" label={t("Category")} value={category}
+        <TextField label={t("Category")} value={category}
           onChange={(e) => setCategory(e.target.value)} sx={{ width: 150, flex: "0 0 auto" }} />
-        <TextField select size="small" label={t("Scope")} value={query.scope}
+        <TextField select label={t("Scope")} value={query.scope}
           onChange={(e) => setQuery({ ...query, page: 1, scope: e.target.value })} sx={{ width: 150, flex: "0 0 auto" }}>
           <MenuItem value="">{t("All scopes")}</MenuItem>
           {templateScopes.map((scope) => <MenuItem value={scope} key={scope}>{t(TEMPLATE_SCOPE_LABEL_KEYS[scope] ?? scope)}</MenuItem>)}

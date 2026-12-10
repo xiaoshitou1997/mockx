@@ -256,7 +256,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
              </Stack>
            )}
             {protocol === "SMPP" && (
-              <FormControl fullWidth>
+              <FormControl fullWidth size="small">
                 <InputLabel>{t("SMPP command")}</InputLabel>
                 <Select label={t("SMPP command")} value={v.route.command_id} onChange={(e) => route("command_id", e.target.value)}>
                   {["bind_transmitter", "bind_receiver", "bind_transceiver", "submit_sm", "deliver_sm", "query_sm", "cancel_sm", "replace_sm", "data_sm", "enquire_link", "unbind"].map((command) =>
@@ -266,7 +266,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
               </FormControl>
             )}
             {protocol === "LDAP" && (
-              <FormControl fullWidth>
+              <FormControl fullWidth size="small">
                 <InputLabel>{t("LDAP operation")}</InputLabel>
                 <Select label={t("LDAP operation")} value={v.route.operation} onChange={(e) => route("operation", e.target.value)}>
                   {["bind", "search", "compare", "unbind", "abandon", "extended"].map((operation) =>
@@ -276,7 +276,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
               </FormControl>
             )}
             {protocol === "RADIUS" && (
-              <FormControl fullWidth>
+              <FormControl fullWidth size="small">
                 <InputLabel>{t("RADIUS packet type")}</InputLabel>
                 <Select label={t("RADIUS packet type")} value={v.route.code} onChange={(e) => route("code", e.target.value)}>
                   {["Access-Request", "Accounting-Request", "Disconnect-Request", "CoA-Request", "Status-Server"].map((code) =>
@@ -524,7 +524,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
            </>}
            {protocol === "WEBSOCKET" && <>
              <KeyValueFields label={t("Response payload")} keyLabel={t("Field")} valueLabel={t("Value")} value={responsePayload.payload} onChange={(x) => setPayload("payload", x)} />
-             <Select value={responsePayload.broadcast ? "true" : "false"} onChange={(e) => setPayload("broadcast", e.target.value === "true")}>
+             <Select size="small" value={responsePayload.broadcast ? "true" : "false"} onChange={(e) => setPayload("broadcast", e.target.value === "true")}>
                <MenuItem value="false">{t("Reply to sender")}</MenuItem><MenuItem value="true">{t("Broadcast")}</MenuItem>
              </Select>
            </>}
