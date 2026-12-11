@@ -21,7 +21,8 @@ public class CreateRoleReq {
     @Size(max = 64, message = "{validation.role.name.size}")
     private String name;
 
-    @Schema(description = "角色描述，选填")
+    @Schema(description = "角色描述，选填，最长 255 字符")
+    @Size(max = 255, message = "{validation.role.description.size}")
     private String description;
 
     @Schema(description = "授予该角色的权限点编码列表，选填，编码必须已存在")

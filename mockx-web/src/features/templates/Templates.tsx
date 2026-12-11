@@ -291,7 +291,7 @@ export function Templates() {
         <DialogTitle>{t("Instantiate template")}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
-            <TextField fullWidth label={t("Server name")} value={instName} onChange={(e) => setInstName(e.target.value)} disabled={busy} />
+            <TextField fullWidth label={t("Server name")} value={instName} onChange={(e) => setInstName(e.target.value)} disabled={busy} inputProps={{ maxLength: 128 }} />
             <TextField fullWidth label={t("Port")} value={instPort} onChange={(e) => setInstPort(e.target.value)} disabled={busy}
               error={!portValid} inputProps={{ inputMode: "numeric" }} />
           </Stack>

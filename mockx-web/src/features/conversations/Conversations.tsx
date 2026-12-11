@@ -371,7 +371,7 @@ export function Conversations() {
       <DialogTitle>{t("New conversation")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} mt={1}>
-          <TextField fullWidth label={t("Title")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <TextField fullWidth label={t("Title")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} inputProps={{ maxLength: 128 }} />
           {/* 短字段配对双列（HLD §6.1 规则 5） */}
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
             <FormControl>
@@ -405,7 +405,7 @@ export function Conversations() {
     </Dialog>
     <Dialog open={Boolean(editing)} onClose={mutating ? undefined : () => setEditing(undefined)} fullWidth maxWidth="xs">
       <DialogTitle>{t("Rename conversation")}</DialogTitle>
-      <DialogContent><TextField autoFocus fullWidth sx={{ mt: 1 }} label={t("Title")} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") rename(); }} /></DialogContent>
+      <DialogContent><TextField autoFocus fullWidth sx={{ mt: 1 }} label={t("Title")} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") rename(); }} inputProps={{ maxLength: 128 }} /></DialogContent>
       <DialogActions className="dialog-actions"><Button disabled={mutating} onClick={() => setEditing(undefined)}>{t("Cancel")}</Button><Button variant="contained" disabled={mutating || !editTitle.trim()} onClick={rename}>{t("Save")}</Button></DialogActions>
     </Dialog>
     <ConfirmDialog open={Boolean(deleting)} title={t("Delete conversation")} destructive pending={mutating} confirmLabel={t("Delete")} onClose={() => setDeleting(undefined)} onConfirm={() => deleting && remove(deleting)}>

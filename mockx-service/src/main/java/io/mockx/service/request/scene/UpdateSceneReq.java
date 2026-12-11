@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.Map;
 
 
@@ -15,8 +16,9 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class UpdateSceneReq {
-    @Schema(description = "场景名称，同一 Endpoint 下不可重复", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "场景名称，同一 Endpoint 下不可重复，最长 128 字符", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "{validation.scene.name.notBlank}")
+    @Size(max = 128, message = "{validation.scene.name.size}")
     private String name;
     @Schema(description = "请求匹配条件 JSON：按请求载荷字段路径写期望值，支持 equalTo/matches/contains/"
             + "greaterThan/lessThan/before/after/absent/jsonPath 等操作符，空条件作为默认场景；"

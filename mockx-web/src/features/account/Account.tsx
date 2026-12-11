@@ -180,12 +180,14 @@ export function Users() {
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
               <TextField
                 disabled={!!form?.id}
+                inputProps={{ maxLength: 64 }}
                 label={t("Username")}
                 value={form?.username || ""}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 fullWidth
               />
               <TextField
+                inputProps={{ maxLength: 64 }}
                 label={t("Name")}
                 value={form?.name || ""}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}

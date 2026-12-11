@@ -3,13 +3,16 @@ package io.mockx.service.response.template;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import jakarta.validation.constraints.Size;
+
 import java.util.Map;
 
 
 @Schema(description = "模板中的单个 Scene 定义")
 @Data
 public class SceneTemplate {
-    @Schema(description = "场景名称，端点内不可重复")
+    @Schema(description = "场景名称，端点内不可重复，最长 128 字符")
+    @Size(max = 128, message = "{validation.scene.name.size}")
     private String name;
     @Schema(description = "展示顺序，数值小的排在前面")
     private Integer sortOrder;

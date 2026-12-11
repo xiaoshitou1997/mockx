@@ -136,6 +136,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
           {protocol === "HTTP" && <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: ".06em" }}>{t("Interface")}</Typography>}
            <TextField
             fullWidth
+            inputProps={{ maxLength: 128 }}
             label={t("Name")}
             value={v.name}
             onChange={(e) => setV({ ...v, name: e.target.value })}
@@ -392,6 +393,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
           <Box sx={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 2 }}>
             <TextField
               fullWidth
+              inputProps={{ maxLength: 128 }}
               label={t("Name")}
               value={v.name}
               onChange={(e) => setV({ ...v, name: e.target.value })}

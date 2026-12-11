@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.Map;
 
@@ -17,8 +18,9 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class UpdateEndpointReq {
-    @Schema(description = "Endpoint 名称，同一 Server 下不可重复", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Endpoint 名称，同一 Server 下不可重复，最长 128 字符", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "{validation.endpoint.name.notBlank}")
+    @Size(max = 128, message = "{validation.endpoint.name.size}")
     private String name;
     @Schema(description = "路由匹配规则 JSON：HTTP/COAP 为 method+path，SNMP 为 pdu_type+oid，"
             + "DIAMETER 为 command_code+application_id，WEBSOCKET 为 path，SMPP 为 command_id，"
@@ -33,7 +35,8 @@ public class UpdateEndpointReq {
     private Map<String, Object> responseSchema;
     @Schema(description = "响应模式：SCENE 按场景匹配返回，SCRIPT 执行脚本返回，默认 SCENE")
     private ResponseModeEnum responseMode = ResponseModeEnum.SCENE;
-    @Schema(description = "脚本语言标识，responseMode 为 SCRIPT 时必填")
+    @Schema(description = "脚本语言标识，responseMode 为 SCRIPT 时必填，最长 64 字符")
+    @Size(max = 64, message = "{validation.endpoint.scriptLanguage.size}")
     private String scriptLanguage;
     @Schema(description = "脚本源码内容，responseMode 为 SCRIPT 时必填")
     private String scriptContent;

@@ -272,12 +272,7 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!-- Testcontainers：真实隔离 PostgreSQL 集成测试（需 Docker；无 Docker 宿主由 @EnabledIfDockerAvailable 跳过） -->
+        <!-- Testcontainers：真实隔离 PostgreSQL 集成测试（需 Docker；无 Docker 宿主由 disabledWithoutDocker 跳过） -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>

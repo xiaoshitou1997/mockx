@@ -38,6 +38,7 @@ export function WorkspaceDialog({ open, onClose }: { open: boolean; onClose: () 
         <Stack spacing={2} mt={1}>
           <TextField
             autoFocus
+            inputProps={{ maxLength: 128 }}
             label={t("Workspace name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -87,6 +88,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
         <Box sx={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 2, mt: 1 }}>
           <TextField
             autoFocus
+            inputProps={{ maxLength: 64 }}
             label={t("Username")}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -198,7 +200,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
           <Stack spacing={1}>
             <Typography fontWeight={700}>{t("Rename")}</Typography>
             <Stack direction="row" spacing={1}>
-              <TextField fullWidth value={name} onChange={(e) => setName(e.target.value)} disabled={saving} slotProps={{ htmlInput: { "aria-label": t("Rename") } }} />
+              <TextField fullWidth value={name} onChange={(e) => setName(e.target.value)} disabled={saving} slotProps={{ htmlInput: { maxLength: 128, "aria-label": t("Rename") } }} />
               <Button variant="outlined" disabled={saving || !name.trim() || name.trim() === workspace.name} onClick={rename}>{t("Save")}</Button>
             </Stack>
           </Stack>
@@ -234,7 +236,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
             <Typography fontWeight={700}>{t("Transfer ownership")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("Transfer this workspace to another user. You will become an editor afterwards.")}</Typography>
             <Stack direction="row" spacing={1}>
-              <TextField fullWidth placeholder={t("Username")} value={transferUser} onChange={(e) => setTransferUser(e.target.value)} disabled={saving} slotProps={{ htmlInput: { "aria-label": t("Username") } }} />
+              <TextField fullWidth placeholder={t("Username")} value={transferUser} onChange={(e) => setTransferUser(e.target.value)} disabled={saving} slotProps={{ htmlInput: { maxLength: 64, "aria-label": t("Username") } }} />
               <Button color="warning" variant="outlined" disabled={saving || !transferUser.trim()} onClick={transfer}>{t("Transfer")}</Button>
             </Stack>
           </Stack>

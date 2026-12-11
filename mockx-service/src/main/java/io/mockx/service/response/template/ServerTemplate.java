@@ -17,13 +17,12 @@ import io.mockx.service.response.template.PanelTemplate;
 @Data
 public class ServerTemplate {
 
-    @Schema(description = "模板名称，最长 100 字符", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "模板名称，最长 128 字符", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "{validation.template.name.notBlank}")
-    @Size(max = 100, message = "{validation.template.name.size}")
+    @Size(max = 128, message = "{validation.template.name.size}")
     private String name;
 
-    @Schema(description = "模板说明，最长 500 字符")
-    @Size(max = 500, message = "{validation.template.description.size}")
+    @Schema(description = "模板说明")
     private String description;
 
     @Schema(description = "协议名称：HTTP/SNMP/DIAMETER/COAP/WEBSOCKET/SMPP/LDAP/RADIUS",

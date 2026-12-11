@@ -155,6 +155,7 @@ export default function ApiKeys() {
           ) : (
             <TextField
               autoFocus margin="dense" fullWidth
+              inputProps={{ maxLength: 64 }}
               label={t("Key name")}
               value={name}
               onChange={(e) => setName(e.target.value)}

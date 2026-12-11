@@ -362,25 +362,30 @@ function ServerDialog({ form, setForm, onSave }: ServerDialogProps) {
   const portValid = Number.isInteger(port) && port >= 1 && port <= 65535;
   const hostMissing = hostTouched && !String(form.host || "").trim();
   const tlsReady = !form.tlsEnabled || form.certificateConfigured || (Boolean(form.certPem) && Boolean(form.keyPem));
-  const canSave = Boolean(form.name?.trim()) && Boolean(String(form.host || "").trim()) && portValid && tlsReady;
+  // 标签三口径：API 限 32 个 / 单个 64 字符，前端同口径禁用保存（双层守卫）
+  const tags = String(form.tagsText || "").split(",").map((tag) => tag.trim()).filter(Boolean);
+  const tagTooLong = tags.some((tag) => tag.length > 64);
+  const tooManyTags = tags.length > 32;
+  const canSave = Boolean(form.name?.trim()) && Boolean(String(form.host || "").trim()) && portValid && tlsReady && !tagTooLong && !tooManyTags;
   const field = (key: keyof ServerFormValue, label: string, props: Record<string, unknown> = {}) => {
     const { number, ...inputProps } = props;
     return <TextField label={label} value={form[key] ?? ""} onChange={(event) => setForm({ ...form, [key]: number ? Number(event.target.value) : event.target.value })} fullWidth {...inputProps} />;
   };
   return <Dialog open onClose={saving ? undefined : () => setForm(undefined)} fullWidth maxWidth="sm">
     <DialogTitle>{form.id ? t("Edit server") : t("New server")}</DialogTitle><DialogContent><Stack spacing={2} mt={1}>
-      {field("name", t("Name"))}
+      {field("name", t("Name"), { inputProps: { maxLength: 128 } })}
       {/* 语义配对双列：短字段成行，避免单列拉长（表单宽度分档见 HLD §6.1） */}
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
         <FormControl><InputLabel>{t("Environment")}</InputLabel><Select label={t("Environment")} value={form.environment || "DEVELOPMENT"} onChange={(event) => setForm({ ...form, environment: event.target.value })}>{environments.map((environment) => <MenuItem value={environment} key={environment}>{t(environment)}</MenuItem>)}</Select></FormControl>
         <FormControl><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={form.protocol} onChange={(event) => setForm({ ...form, protocol: event.target.value, port: !form.id && event.target.value === "SMPP" ? 2775 : !form.id && event.target.value === "LDAP" ? 389 : !form.id && event.target.value === "RADIUS" ? 1812 : form.port })}>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}</Select></FormControl>
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 2 }}>
-        {field("host", t("Host"), { onBlur: () => setHostTouched(true), error: hostMissing, helperText: hostMissing ? t("Host is required.") : undefined })}
+        {field("host", t("Host"), { onBlur: () => setHostTouched(true), error: hostMissing, helperText: hostMissing ? t("Host is required.") : undefined, inputProps: { maxLength: 255 } })}
         {field("port", t("Port"), { type: "number", number: true, error: !portValid, helperText: portValid ? undefined : t("Port must be an integer between 1 and 65535.") })}
       </Box>
-      <TextField label={t("Tags (comma-separated)")} value={form.tagsText || ""} onChange={(event) => setForm({ ...form, tagsText: event.target.value })} fullWidth />
-      {field("description", t("Description"), { multiline: true, minRows: 2 })}
+      <TextField label={t("Tags (comma-separated)")} value={form.tagsText || ""} onChange={(event) => setForm({ ...form, tagsText: event.target.value })} fullWidth
+        error={tagTooLong || tooManyTags} helperText={tagTooLong ? t("Each tag must be at most 64 characters.") : tooManyTags ? t("At most 32 tags are allowed.") : undefined} />
+      {field("description", t("Description"), { multiline: true, minRows: 2, inputProps: { maxLength: 2000 } })}
       <FormControlLabel control={<Switch checked={form.tlsEnabled} onChange={(event) => setForm({ ...form, tlsEnabled: event.target.checked })} />} label={t("TLS enabled")} />
       {form.tlsEnabled && <Stack spacing={2}>{field("certPem", t("Certificate PEM"), { multiline: true, minRows: 3 })}{field("keyPem", t("Private key PEM"), { multiline: true, minRows: 3 })}</Stack>}
       {form.id && form.status === "RUNNING" && <Typography variant="body2" color="warning.main">{t("Connection changes restart the running server automatically, including CoAP listeners.")}</Typography>}

@@ -60,3 +60,4 @@ deploy/mockx/build/mockx-web/dist/
 mockx-web-dist.tar.gz
 *.bundle
 .tmp-*/
+mockx-web/tsconfig.tsbuildinfo

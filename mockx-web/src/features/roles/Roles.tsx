@@ -234,6 +234,7 @@ export function Roles() {
         <Stack spacing={2} mt={1}>
           <Stack direction="row" spacing={2}>
             <TextField
+              inputProps={{ maxLength: 64 }}
               label={t("Role name")}
               value={form?.name || ""}
               onChange={(e) => setForm((f) => f && { ...f, name: e.target.value })}
@@ -241,6 +242,7 @@ export function Roles() {
               disabled={Boolean(form?.id && roles?.find((r) => r.id === form.id)?.system)}
             />
             <TextField
+              inputProps={{ maxLength: 255 }}
               label={t("Description")}
               value={form?.id && roles?.find((r) => r.id === form.id)?.system ? t(form.description) : form?.description || ""}
               onChange={(e) => setForm((f) => f && { ...f, description: e.target.value })}

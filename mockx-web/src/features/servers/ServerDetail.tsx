@@ -104,7 +104,7 @@ export function ServerDetail() {
             {can("scene:page:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.recordAll(id, 20), (result) => { notifySuccess(t("Created {count} scenes from requests.", { count: result.created })); load(); }, notifyError); }}>
               <FiberManualRecordOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Record requests")}
             </MenuItem>}
-            {can("template:list:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(templateApi.fromServer(id, { name: `${server.name} template`, description: server.description, category: server.environment, version: "1.0" }), () => notifySuccess(t("Server saved as template")), notifyError); }}>
+            {can("template:list:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(templateApi.fromServer(id, { name: `${server.name.slice(0, 119)} template`, description: server.description, category: server.environment, version: "1.0" }), () => notifySuccess(t("Server saved as template")), notifyError); }}>
               <BookmarkAddOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Save as template")}
             </MenuItem>}
             {!isAdmin && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); nav(`/conversations?serverId=${id}&target=endpoint`); }}>

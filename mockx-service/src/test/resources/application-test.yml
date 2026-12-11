@@ -1,7 +1,4 @@
 spring:
-  flyway:
-    # 测试切片暂用 H2 create-drop；接入 Testcontainers PostgreSQL 后切换为 true
-    enabled: false
   ai:
     openai:
       # 占位配置：默认 mvn test 不触达 LLM（LlmClient 按 spring.ai.openai.api-key 空值做未配置检查）
@@ -20,17 +17,6 @@ spring:
         endpoint: http://localhost:9000
         path-style-access:
           enabled: true
-  datasource:
-    url: jdbc:h2:mem:mockx-system-test;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;DATABASE_TO_LOWER=TRUE
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.H2Dialect
   data:
     redis:
       host: localhost

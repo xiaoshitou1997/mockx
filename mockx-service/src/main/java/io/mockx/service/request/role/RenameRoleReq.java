@@ -19,6 +19,7 @@ public class RenameRoleReq {
     @Size(max = 64, message = "{validation.role.name.size}")
     private String name;
 
-    @Schema(description = "角色描述，选填")
+    @Schema(description = "角色描述，选填，最长 255 字符")
+    @Size(max = 255, message = "{validation.role.description.size}")
     private String description;
 }
