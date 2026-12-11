@@ -29,6 +29,9 @@ const accountQueryToParams = (query: AccountQuery): URLSearchParams => {
   return params;
 };
 
+/** UTF-8 字节数：密码字节档校验（@Size 管字符档 6-64，bcrypt 输入上限 72 字节）。 */
+const passwordBytes = (value: string) => new TextEncoder().encode(value).length;
+
 export function Users() {
   const { t } = useI18n();
   usePageTitle(t("Users"));
@@ -205,6 +208,10 @@ export function Users() {
                 value={form?.password || ""}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 fullWidth
+                helperText={form?.password && passwordBytes(form.password) > 72
+                  ? t("Password exceeds the 72-byte (UTF-8) limit — about 24 Chinese characters or 72 ASCII characters")
+                  : t("Password: 6-64 characters, up to 72 bytes (UTF-8)")}
+                error={!!form?.password && passwordBytes(form.password) > 72}
               />
             )}
           </Stack>
@@ -213,7 +220,7 @@ export function Users() {
           <Button onClick={() => setForm(undefined)}>{t("Cancel")}</Button>
           <Button
             variant="contained"
-            disabled={!form?.username?.trim() || (!form?.id && !form?.password)}
+            disabled={!form?.username?.trim() || (!form?.id && (!form?.password || passwordBytes(form.password) > 72))}
             onClick={save}
           >
             {t("Save")}
@@ -230,13 +237,17 @@ export function Users() {
             onChange={(e) => setPassword(e.target.value)}
             fullWidth
             autoFocus
+            helperText={password && passwordBytes(password) > 72
+              ? t("Password exceeds the 72-byte (UTF-8) limit — about 24 Chinese characters or 72 ASCII characters")
+              : t("Password: 6-64 characters, up to 72 bytes (UTF-8)")}
+            error={!!password && passwordBytes(password) > 72}
           />
         </DialogContent>
         <DialogActions className="dialog-actions">
           <Button onClick={() => { setPassword(""); setReset(undefined); }}>{t("Cancel")}</Button>
           <Button
             variant="contained"
-            disabled={!password.trim()}
+            disabled={!password.trim() || passwordBytes(password) > 72}
             onClick={() =>
               notify(
                 userApi

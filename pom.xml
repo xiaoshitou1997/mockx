@@ -27,4 +27,18 @@
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- JDK 23 起默认关闭 classpath 注解处理（javac 警告「除非…显式启用了批注处理」）：
+                         Lombok 必须显式 -proc:full，否则实体/DTO getter 全部缺失——2026-12-11 实证 196 个缺符号。 -->
+                    <proc>full</proc>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

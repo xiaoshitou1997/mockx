@@ -196,6 +196,8 @@ const zhCN: Record<string, string> = {
   "{failed} of {requests} need attention": "{requests} 个请求中有 {failed} 个需要关注",
   "Status breakdown": "状态分布",
   "Total": "总计",
+  "Password: 6-64 characters, up to 72 bytes (UTF-8)": "密码 6–64 个字符，最长 72 字节（UTF-8）",
+  "Password exceeds the 72-byte (UTF-8) limit — about 24 Chinese characters or 72 ASCII characters": "密码超过 72 字节（UTF-8）上限——约 24 个汉字或 72 个英数字符",
   "Protocol breakdown": "协议分布",
   "No workspace": "暂无工作区",
   "Server #{id}": "服务器 #{id}",
