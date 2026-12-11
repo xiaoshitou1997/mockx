@@ -108,7 +108,30 @@ public class RequestLogService implements RequestLogSink {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         PageRequest pageable = PageUtils.of(query.safePageNumber(), query.safePageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
-        Specification<RequestLogEntity> specification = (root, criteriaQuery, builder) -> {
+        var result = requestLogRepository.findAll(baseSpecification(scopedWorkspaceId, query, true), pageable);
+        return PageResp.of(result.getNumber() + 1, result.getSize(), result.getTotalElements(),
+                toRows(result.getContent()));
+    }
+
+    /**
+     * 按状态分组计数（筛选 Tabs 徽标）：与 page 同筛选条件去掉状态维度，逐状态计数。
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Long> stats(Long workspaceId, PageRequestLogsReq query) {
+        Long scopedWorkspaceId = requireWorkspace(workspaceId);
+        Specification<RequestLogEntity> specification = baseSpecification(scopedWorkspaceId, query, false);
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (RequestLogStatusEnum status : RequestLogStatusEnum.values()) {
+            result.put(status.name(), requestLogRepository.count(specification.and((root, criteriaQuery, builder) ->
+                    builder.equal(root.get("status"), status))));
+        }
+        return result;
+    }
+
+    /** page 与 stats 共用的筛选谓词；withStatus=false 供分组计数使用（状态维度由调用方逐值追加）。 */
+    private Specification<RequestLogEntity> baseSpecification(Long scopedWorkspaceId, PageRequestLogsReq query,
+                                                              boolean withStatus) {
+        return (root, criteriaQuery, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (scopedWorkspaceId != null) {
                 predicates.add(builder.equal(root.get("workspaceId"), scopedWorkspaceId));
@@ -122,7 +145,7 @@ public class RequestLogService implements RequestLogSink {
             if (query.getProtocol() != null) {
                 predicates.add(builder.equal(root.get("protocol"), query.getProtocol()));
             }
-            if (query.getStatus() != null) {
+            if (withStatus && query.getStatus() != null) {
                 predicates.add(builder.equal(root.get("status"), query.getStatus()));
             }
             if (StringUtils.isNotBlank(query.getTraceId())) {
@@ -144,9 +167,6 @@ public class RequestLogService implements RequestLogSink {
             }
             return builder.and(predicates.toArray(new Predicate[0]));
         };
-        var result = requestLogRepository.findAll(specification, pageable);
-        return PageResp.of(result.getNumber() + 1, result.getSize(), result.getTotalElements(),
-                toRows(result.getContent()));
     }
 
     @Transactional(readOnly = true)

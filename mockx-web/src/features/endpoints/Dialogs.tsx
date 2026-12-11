@@ -372,6 +372,17 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
   const [saving, setSaving] = useState(false);
   const [nameTouched, setNameTouched] = useState(false);
   useEffect(() => { setV(value); setNameTouched(false); }, [value]);
+  // 草稿自动暂存 + 关闭前确认（与 EndpointDialog 同款；仅新建启用，编辑以服务端为准）
+  const draftKey = `mockx.scene-draft.${protocol}`;
+  const isNew = Boolean(v && !v.id);
+  const draft = useFormDraft<SceneFormValue>({ key: draftKey, value: v ?? ({} as SceneFormValue), enabled: isNew });
+  const dirty = isNew && Boolean(v && (v.name?.trim() || Object.keys(asRecord(v.condition)).length));
+  const requestClose = () => {
+    if (saving) return;
+    if (dirty && !window.confirm(t("You have unsaved changes. Discard them?"))) return;
+    draft.clear();
+    close();
+  };
   if (!v) return null;
   const setPayload = (k: string, x: unknown) =>
     setV({ ...v, responsePayload: { ...asRecord(v.responsePayload), [k]: x } });
@@ -382,12 +393,18 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
   const setHttpCondition = (key: string, x: unknown) =>
     setV({ ...v, condition: { ...condition, query_params: asRecord(condition.query_params), headers: asRecord(condition.headers), body: asRecord(condition.body), [key]: x } });
   return (
-    <Dialog open onClose={saving ? undefined : close} fullWidth maxWidth="md">
+    <Dialog open onClose={requestClose} fullWidth maxWidth="md">
       <DialogTitle>{v.id ? t("Edit scene") : t("New scene")}</DialogTitle>
       <DialogContent className="editor-dialog-content">
         <Stack spacing={2} mt={1}>
           {/* 快照协议运行中：改完「不生效」不是坏了，是快照语义——显式说破（GAP-3 残余行动项） */}
           {restartHint && <Alert severity="warning" variant="outlined">{t("Snapshot protocol — changes take effect after the server restarts.")}</Alert>}
+          {isNew && draft.restorable ? (
+            <Alert severity="info" onClose={draft.discard}
+              action={<Button color="inherit" size="small" onClick={() => { setV(draft.restorable as SceneFormValue); draft.accept(); }}>{t("Restore draft")}</Button>}>
+              {t("A saved draft was found for this form.")}
+            </Alert>
+          ) : null}
           {selector}
           {/* 短字段配对双列（HLD §6.1 规则 5）：名称+优先级一行，避免 md 宽度下单列拉长 */}
           <Box sx={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 2 }}>
@@ -533,11 +550,11 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
         </Stack>
       </DialogContent>
       <DialogActions className="dialog-actions">
-        <Button disabled={saving} onClick={close}>{t("Cancel")}</Button>
+        <Button disabled={saving} onClick={requestClose}>{t("Cancel")}</Button>
         <Button
           variant="contained"
           disabled={saving || !v.name.trim()}
-          onClick={() => { setSaving(true); Promise.resolve(save(v)).catch(() => {}).finally(() => setSaving(false)); }}
+          onClick={() => { setSaving(true); Promise.resolve(save(v)).then(() => draft.clear()).catch(() => {}).finally(() => setSaving(false)); }}
         >
           {saving ? t("Saving...") : t(saveTitle)}
         </Button>

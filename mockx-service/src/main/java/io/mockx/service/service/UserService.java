@@ -20,7 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -174,6 +176,20 @@ public class UserService {
                         ? userRepository.findAll(pageable)
                         : userRepository.findByStatus(statusFilter, pageable);
         return PageResp.of(result, this::toResponse);
+    }
+
+    /**
+     * 按账号状态分组计数（筛选 Tabs 徽标）：与 page 的关键字语义一致
+     * （空关键字 = 全量），关键字非空时 username/name like 过滤后再分组。
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Long> stats(String keyword) {
+        String keywordFilter = StringUtils.trimToEmpty(keyword);
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (Object[] row : userRepository.statsByKeyword(keywordFilter)) {
+            result.put(((UserStatusEnum) row[0]).name(), ((Number) row[1]).longValue());
+        }
+        return result;
     }
 
     private void ensureUsernameAvailable(String username) {

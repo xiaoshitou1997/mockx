@@ -50,6 +50,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Collections;
@@ -353,6 +354,32 @@ public class ServerService {
                 StringUtils.trimToNull(query.keyword()), pageable);
         Map<Long, String> userNames = resolveUserNames(result.getContent());
         return PageResp.of(result, s -> toResponse(s, userNames.get(s.getUserId())));
+    }
+
+    /**
+     * 按状态分组计数（筛选 Tabs 徽标）：与 page 同筛选条件去掉状态维度，
+     * 工作区可见性与 page 相同（admin 全平台、业务用户按 X-Workspace-Id）。
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Long> stats(ServerPageQuery query) {
+        Long workspaceId = query.workspaceId();
+        if (workspaceId != null) {
+            workspaceService.requireRead(workspaceId);
+        } else {
+            Asserts.isTrue(SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
+        }
+        ServerEnvironmentEnum serverEnvironment = query.environment();
+        List<Object[]> rows = serverRepository.statsByFilters(
+                query.protocol() == null ? null : query.protocol().name(),
+                serverEnvironment == null ? null : serverEnvironment.name(),
+                StringUtils.trimToNull(query.tag()),
+                SecurityUtils.isAdmin() ? null : workspaceId,
+                StringUtils.trimToNull(query.keyword()));
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            result.put(String.valueOf(row[0]), ((Number) row[1]).longValue());
+        }
+        return result;
     }
 
     private Map<Long, String> resolveUserNames(List<ServerEntity> servers) {

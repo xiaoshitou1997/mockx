@@ -123,14 +123,15 @@ class TestServerLifecycleUi:
         seed_server(e2e_api, name, free_port)
         refresh_list(page)
         card = server_card(page, name)
-        # 第二个按钮 = 启动/停止（第一个是「配置」文字按钮）
-        card.locator("button").nth(1).click()
+        # 启动/停止按钮：aria-label 定位（批次 D 卡片地址行新增复制钮后，nth 序不可靠）
+        lifecycle = card.locator("button[aria-label='启动'], button[aria-label='停止']").first
+        lifecycle.click()
         for _ in range(24):
             page.wait_for_timeout(500)
             if "运行中" in card.inner_text():
                 break
         assert "运行中" in card.inner_text()
-        card.locator("button").nth(1).click()
+        card.locator("button[aria-label='停止']").first.click()
         for _ in range(24):
             page.wait_for_timeout(500)
             if "已停止" in card.inner_text():

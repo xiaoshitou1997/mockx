@@ -2,6 +2,7 @@ package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
+import java.util.Map;
 import io.mockx.service.request.user.CreateUserReq;
 import io.mockx.service.response.user.CreateUserResp;
 import io.mockx.service.request.user.ResetPasswordReq;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 import io.mockx.service.request.user.PageUsersReq;
@@ -80,5 +82,12 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:list')")
     public Result<PageResp<PageUserItem>> page(@Valid @ModelAttribute PageUsersReq request) {
         return Result.success(userService.page(request.safePageNumber(), request.safePageSize(), request.getStatus(), request.getKeyword()));
+    }
+
+    @Operation(summary = "按账号状态分组计数（筛选 Tabs 徽标）：与列表同关键字条件去掉状态维度")
+    @GetMapping("/stats")
+    @PreAuthorize("hasAuthority('user:list')")
+    public Result<Map<String, Long>> stats(@RequestParam(value = "keyword", required = false) String keyword) {
+        return Result.success(userService.stats(keyword));
     }
 }

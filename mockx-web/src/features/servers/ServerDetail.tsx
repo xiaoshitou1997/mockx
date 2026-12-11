@@ -1,17 +1,17 @@
 import { Add, BookmarkAddOutlined, ContentCopy, FactCheckOutlined, FiberManualRecordOutlined, MoreVertOutlined, Refresh, SmartToyOutlined } from "@mui/icons-material";
-import { Alert, Box, Button, Chip, CircularProgress, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Tooltip, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ConnectionInfo, DashboardResponse, Endpoint, Scene, Server, ServerHealth, endpointApi, sceneApi, serverApi, templateApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
-import { EmptyRow, LoadError, MetricsStrip, notify, Page, status, statusLabel, hitRate } from "../../shared/components/Page";
+import { dateTime, EmptyRow, LoadError, MetricsStrip, notify, Page, status, statusLabel, hitRate } from "../../shared/components/Page";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { EndpointDialog, SceneDialog } from "../endpoints/Dialogs";
 import { ManagementPanel } from "./ManagementPanel";
-import { diagnosticActionLabel, diagnosticText, endpointBody, EndpointFormValue, isSnapshotProtocol, payloadTemplate, routeSummary, routeTemplate, sceneBody, SceneFormValue } from "./protocolMapping";
+import { asRecord, diagnosticActionLabel, diagnosticText, endpointBody, EndpointFormValue, isSnapshotProtocol, payloadTemplate, routeSummary, routeTemplate, sceneBody, SceneFormValue } from "./protocolMapping";
 import { usePageTitle } from "../../shared/usePageTitle";
 
 export function ServerDetail() {
@@ -115,13 +115,18 @@ export function ServerDetail() {
         </Stack>
       }
     >
-      <Paper variant="outlined" className="server-detail-hero">
-        <Stack spacing={1.5}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-            {status(server.status, t)}<Chip size="small" label={server.protocol} /><Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />{server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}{server.tags?.map((tag: string) => <Chip size="small" key={tag} label={tag} />)}
+      <Paper variant="outlined" className="invoice-card">
+        <Box className="server-detail-hero">
+          <Stack spacing={1.5}>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              {status(server.status, t)}<Chip size="small" label={server.protocol} />
+            </Stack>
+            {server.description && <Typography variant="body2" color="text.secondary">{server.description}</Typography>}
           </Stack>
-          {server.description && <Typography variant="body2" color="text.secondary">{server.description}</Typography>}
-          <Stack direction={{ xs: "column", md: "row" }} spacing={2} flexWrap="wrap">
+        </Box>
+        <Box className="invoice-info-grid">
+          <Box className="invoice-info-col">
+            <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: ".06em" }}>{t("Connection")}</Typography>
             <Stack direction="row" spacing={1} alignItems="center" className="connection-inline">
               <Typography variant="caption" color="text.secondary">{t("Listening address")}</Typography>
               <Typography component="code" className="connection-value">{server.host}:{server.port}</Typography>
@@ -132,42 +137,29 @@ export function ServerDetail() {
               <code>{connection.example}</code>
               <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" onClick={() => navigator.clipboard.writeText(connection.example).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")))}><ContentCopy fontSize="small" /></IconButton></Tooltip>
             </Stack>}
-          </Stack>
-        </Stack>
-      </Paper>
-      {health && <Paper variant="outlined" className="section health-panel">
-        <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2} mb={health.diagnostics.length ? 2 : 0}>
-          <Box><Typography fontWeight={700}>{t("Health and diagnostics")}</Typography><Typography variant="body2" color="text.secondary">{t("Passive status only. No network probes are performed.")}</Typography></Box>
-          <Stack direction="row" spacing={1} flexWrap="wrap">
-            <Chip size="small" label={`${t("Configured")}: ${t(statusLabel(health.configuredStatus))}`} />
-            <Chip size="small" color={health.consistent ? "success" : "error"} label={`${t("Runtime")}: ${t(statusLabel(health.runtimeStatus))}`} />
-            <Chip size="small" label={`${health.endpointCount} ${t("Endpoints")}`} />
-            <Chip size="small" label={`${health.sceneCount} ${t("Scenes")}`} />
-          </Stack>
-        </Stack>
-        {health.limitations.map((limitation: string) => <Alert key={limitation} severity="info" sx={{ mb: 1 }}>{t(diagnosticText(limitation))}</Alert>)}
-        {health.diagnostics.map((diagnostic) => <Alert key={diagnostic.code} severity={diagnostic.severity === "ERROR" ? "error" : diagnostic.severity === "WARNING" ? "warning" : "info"} sx={{ mb: 1 }} action={canWrite ? <Button color="inherit" size="small" onClick={() => diagnosticAction(diagnostic.action)}>{t(diagnosticActionLabel(diagnostic.action))}</Button> : undefined}>{t(diagnosticText(diagnostic.code))}</Alert>)}
-        {!health.diagnostics.length && <Alert severity="success">{t("Configured and runtime state are consistent.")}</Alert>}
-      </Paper>}
-      {serverMetrics && <MetricsStrip
-        items={[
-          [t("Requests"), serverMetrics.requests ?? 0],
-          [t("Hit rate"), `${hitRate(serverMetrics)}%`],
-          [t("Endpoints"), serverMetrics.endpoints ?? ends.length],
-          [t("Scenes"), serverMetrics.scenes ?? 0],
-          [t("Failed"), serverMetrics.failedRequests ?? 0],
-        ]}
-      />}
-      {server.status === "RUNNING" && server.protocol === "COAP" && <Alert severity="info" className="restart-guidance">{t("CoAP endpoint additions and route changes require Restart to re-register resources. Scene changes apply immediately.")}</Alert>}
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} className="section-tabs">
-        <Tab label={t("Configuration")} />
-        <Tab label={t("Management")} />
-      </Tabs>
-      {tab === 1 && <ManagementPanel serverId={id} />}
-      {tab === 0 && <>
-      <Paper variant="outlined" className="section">
-        <Stack direction="row" justifyContent="space-between" mb={2}>
-           <Typography fontWeight={700}>{t("Endpoints")}</Typography>
+          </Box>
+          <Box className="invoice-info-col">
+            <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: ".06em" }}>{t("Ownership")}</Typography>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />
+              {server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}
+              {server.tags?.map((tag: string) => <Chip size="small" key={tag} label={tag} />)}
+            </Stack>
+            {isAdmin && server.userName && <Typography variant="body2" color="text.secondary">{t("Owner")}: {server.userName}</Typography>}
+            <Typography variant="body2" color="text.secondary">{t("Created")}: {dateTime(server.createdAt, locale)}</Typography>
+          </Box>
+        </Box>
+        {serverMetrics && <Box className="invoice-metrics"><MetricsStrip
+          items={[
+            [t("Requests"), serverMetrics.requests ?? 0],
+            [t("Hit rate"), `${hitRate(serverMetrics)}%`],
+            [t("Endpoints"), serverMetrics.endpoints ?? ends.length],
+            [t("Scenes"), serverMetrics.scenes ?? 0],
+            [t("Failed"), serverMetrics.failedRequests ?? 0],
+          ]}
+        /></Box>}
+        <Box className="invoice-table-head">
+          <Typography fontWeight={700}>{t("Endpoints")}</Typography>
           {canWrite && <Button
             startIcon={<Add />}
             variant="contained"
@@ -175,7 +167,7 @@ export function ServerDetail() {
           >
              {t("New endpoint")}
           </Button>}
-        </Stack>
+        </Box>
         <TableContainer component={Box} className="data-table embedded-table">
         <Table>
           <TableHead>
@@ -232,6 +224,27 @@ export function ServerDetail() {
         </TableContainer>
         <PaginationFooter total={endpointTotal} page={endpointQuery.page} size={endpointQuery.size} onChange={(page, size) => setEndpointQuery({ page, size })} />
       </Paper>
+      {health && <Paper variant="outlined" className="section health-panel">
+        <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2} mb={health.diagnostics.length ? 2 : 0}>
+          <Box><Typography fontWeight={700}>{t("Health and diagnostics")}</Typography><Typography variant="body2" color="text.secondary">{t("Passive status only. No network probes are performed.")}</Typography></Box>
+          <Stack direction="row" spacing={1} flexWrap="wrap">
+            <Chip size="small" label={`${t("Configured")}: ${t(statusLabel(health.configuredStatus))}`} />
+            <Chip size="small" color={health.consistent ? "success" : "error"} label={`${t("Runtime")}: ${t(statusLabel(health.runtimeStatus))}`} />
+            <Chip size="small" label={`${health.endpointCount} ${t("Endpoints")}`} />
+            <Chip size="small" label={`${health.sceneCount} ${t("Scenes")}`} />
+          </Stack>
+        </Stack>
+        {health.limitations.map((limitation: string) => <Alert key={limitation} severity="info" sx={{ mb: 1 }}>{t(diagnosticText(limitation))}</Alert>)}
+        {health.diagnostics.map((diagnostic) => <Alert key={diagnostic.code} severity={diagnostic.severity === "ERROR" ? "error" : diagnostic.severity === "WARNING" ? "warning" : "info"} sx={{ mb: 1 }} action={canWrite ? <Button color="inherit" size="small" onClick={() => diagnosticAction(diagnostic.action)}>{t(diagnosticActionLabel(diagnostic.action))}</Button> : undefined}>{t(diagnosticText(diagnostic.code))}</Alert>)}
+        {!health.diagnostics.length && <Alert severity="success">{t("Configured and runtime state are consistent.")}</Alert>}
+      </Paper>}
+      {server.status === "RUNNING" && server.protocol === "COAP" && <Alert severity="info" className="restart-guidance">{t("CoAP endpoint additions and route changes require Restart to re-register resources. Scene changes apply immediately.")}</Alert>}
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} className="section-tabs">
+        <Tab label={t("Configuration")} />
+        <Tab label={t("Management")} />
+      </Tabs>
+      {tab === 1 && <ManagementPanel serverId={id} />}
+      {tab === 0 && <>
       <EndpointDialog
         protocol={server.protocol}
         restartHint={server.status === "RUNNING" && isSnapshotProtocol(server.protocol)}
@@ -294,7 +307,12 @@ export function EndpointDetail() {
   const [sceneDelete, setSceneDelete] = useState<Scene>();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const [deletingScene, setDeletingScene] = useState(false);
-  const { notifyError } = useNotification();
+  // 试匹配（dry-run）：按运行态同一语义（SceneResolver）评估样例请求，不产生真实流量
+  const [dryOpen, setDryOpen] = useState(false);
+  const [dryPayload, setDryPayload] = useState("");
+  const [dryRunning, setDryRunning] = useState(false);
+  const [dryResult, setDryResult] = useState<{ matched: boolean; sceneName?: string } | null>(null);
+  const { notifyError, notifySuccess } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
   const requestSequence = useRef(0);
   const load = () => {
@@ -324,10 +342,30 @@ export function EndpointDetail() {
       ? <LoadError title={t("Endpoint")} onRetry={load} />
       : <Box className="page-loader"><CircularProgress size={28} /></Box>;
   }
+  const routeRecord = asRecord(endpoint.route);
+  const curlSample = `curl -X ${String(routeRecord.method || "GET").toUpperCase()} "${server.tlsEnabled ? "https" : "http"}://${server.host}:${server.port}${String(routeRecord.path || "")}"`;
+  const copyCurl = () => navigator.clipboard.writeText(curlSample).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")));
+  const drySample = server.protocol === "HTTP"
+    ? { method: String(routeRecord.method || "GET").toUpperCase(), path: String(routeRecord.path || "/"), headers: {}, query_params: {}, body: {} }
+    : server.protocol === "COAP"
+      ? { method: String(routeRecord.method || "GET").toUpperCase(), path: String(routeRecord.path || "/"), body: {} }
+      : server.protocol === "WEBSOCKET" ? { payload: {} } : {};
+  const openDryRun = () => { setDryResult(null); setDryPayload(JSON.stringify(drySample, null, 2)); setDryOpen(true); };
+  const runDryRun = () => {
+    let parsed: unknown;
+    try { parsed = JSON.parse(dryPayload); } catch { notifyError(t("Sample payload must be a JSON object.")); return; }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { notifyError(t("Sample payload must be a JSON object.")); return; }
+    setDryRunning(true);
+    sceneApi.dryRun(id, parsed)
+      .then((result) => setDryResult({ matched: result.matched, sceneName: result.sceneName }))
+      .catch((error) => notifyError(error instanceof Error ? error.message : String(error)))
+      .finally(() => setDryRunning(false));
+  };
   return <Page title={endpoint.name} action={<Button onClick={() => nav(`/servers/${server.id}`)}>{t("Back to server")}</Button>}>
     <Stack direction="row" spacing={1} mb={2} flexWrap="wrap">
       <Chip label={t("Server: {name}", { name: server.name })} />
       <Chip color="secondary" label={<code>{routeSummary(server.protocol, endpoint.route)}</code>} />
+      {server.protocol === "HTTP" && <Button startIcon={<ContentCopy />} onClick={copyCurl}>{t("Copy curl")}</Button>}
     </Stack>
     {metrics && <MetricsStrip items={[
       [t("Requests"), metrics.requests ?? 0], [t("Hit rate"), `${hitRate(metrics)}%`],
@@ -338,6 +376,7 @@ export function EndpointDetail() {
       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }} spacing={1} mb={2}>
         <Typography fontWeight={700}>{t("Scenes")}</Typography>
         <Stack direction="row" spacing={0.5}>
+          <Button startIcon={<FactCheckOutlined />} onClick={openDryRun}>{t("Try match")}</Button>
           {!isAdmin && canWrite && <Button startIcon={<SmartToyOutlined />} onClick={() => nav(`/conversations?serverId=${server.id}&endpointId=${id}&target=scene`)}>{t("AI design scenes")}</Button>}
           {canWrite && <Button variant="contained" startIcon={<Add />} onClick={() => setScene({ name: "", priority: 0, isDefault: false, condition: server.protocol === "HTTP" ? { query_params: {}, headers: {}, body: {} } : {}, responsePayload: payloadTemplate(server.protocol) })}>{t("New scene")}</Button>}
         </Stack>
@@ -368,6 +407,23 @@ export function EndpointDetail() {
       value.id ? sceneApi.update(value.id, sceneBody(value, server.protocol)).then(() => undefined) : sceneApi.create(id, sceneBody(value, server.protocol)).then(() => undefined),
       () => { setScene(undefined); load(); }, notifyError,
     )} />
+    <Dialog open={dryOpen} onClose={() => setDryOpen(false)} fullWidth maxWidth="sm">
+      <DialogTitle>{t("Try match")}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} mt={1}>
+          <Typography variant="body2" color="text.secondary">{t("Dry run evaluates scenes in priority order without sending real traffic.")}</Typography>
+          <TextField multiline minRows={6} fullWidth label={t("Sample request payload (JSON)")} value={dryPayload} onChange={(event) => setDryPayload(event.target.value)}
+            sx={{ "& textarea": { fontFamily: "'SFMono-Regular', Consolas, monospace", fontSize: 13, lineHeight: 1.6 } }} />
+          {dryResult && (dryResult.matched
+            ? <Alert severity="success">{t("Matched scene: {name}", { name: dryResult.sceneName ?? "" })}</Alert>
+            : <Alert severity="warning">{t("No scene matches this sample payload.")}</Alert>)}
+        </Stack>
+      </DialogContent>
+      <DialogActions className="dialog-actions">
+        <Button onClick={() => setDryOpen(false)}>{t("Close")}</Button>
+        <Button variant="contained" disabled={dryRunning} onClick={runDryRun}>{dryRunning ? t("Running...") : t("Run dry run")}</Button>
+      </DialogActions>
+    </Dialog>
     <ConfirmDialog
       open={Boolean(sceneDelete)}
       destructive

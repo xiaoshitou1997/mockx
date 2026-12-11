@@ -90,14 +90,15 @@ class TestUsersPageInteractions:
         uname = f"e2eui2_{int(time.time())}"
         page.goto(f"{WEB}/users", wait_until="networkidle")
         page.wait_for_timeout(1500)
-        # 新建
+        # 新建（批次 D：改页面双卡动线 /users/new）
         page.get_by_role("button", name="新建用户").first.click()
+        page.wait_for_url("**/users/new**", timeout=10000)
         page.wait_for_timeout(600)
-        dialog = page.locator("[role=dialog]").last
-        dialog.get_by_label("用户名").fill(uname)
-        dialog.get_by_label("名称").fill("E2E UI2")
-        dialog.get_by_label("密码").fill("Changeme123!")
-        dialog.get_by_role("button", name="保存").click()
+        page.get_by_label("用户名").fill(uname)
+        page.get_by_label("名称").fill("E2E UI2")
+        page.get_by_label("密码").fill("Changeme123!")
+        page.get_by_role("button", name="保存").click()
+        page.wait_for_url("**/users**", timeout=10000)
         page.wait_for_timeout(1500)
         # 客户端搜索框（placeholder=Search users，minimal 工具栏风格无浮动 label）
         search = page.get_by_placeholder("Search users")

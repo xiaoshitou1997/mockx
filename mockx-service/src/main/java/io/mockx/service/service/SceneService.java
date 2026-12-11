@@ -8,12 +8,17 @@ import io.mockx.service.enums.AuditActionEnum;
 import io.mockx.service.enums.AuditResourceTypeEnum;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.scene.CreateSceneReq;
+import io.mockx.service.request.scene.SceneDryRunReq;
+import io.mockx.service.response.scene.CreateSceneResp;
 import io.mockx.service.response.scene.PageSceneItem;
+import io.mockx.service.response.scene.SceneDryRunResp;
 import io.mockx.service.request.scene.UpdateSceneReq;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.repository.SceneRepository;
+import io.mockx.service.protocol.match.SceneResolver;
+import io.mockx.service.protocol.match.SceneSelection;
 import io.mockx.common.util.MatchUtils;
 import io.mockx.common.util.PageUtils;
 import org.springframework.stereotype.Service;
@@ -151,6 +156,21 @@ public class SceneService {
                 Sort.by(Sort.Direction.DESC, "priority").and(Sort.by(Sort.Direction.ASC, "id")));
         var result = sceneRepository.findByEndpointId(endpointId, pageable);
         return PageResp.of(result, this::toResponse);
+    }
+
+    /**
+     * 场景试匹配：用样例负载按运行态同一语义（SceneResolver：优先级降序、创建顺序）评估，
+     * 只读、不产生真实流量、不落请求日志。场景集与列表查询同源（Top200）。
+     */
+    @Transactional(readOnly = true)
+    public SceneDryRunResp dryRun(Long endpointId, SceneDryRunReq request) {
+        endpointService.getOrThrow(endpointId);
+        List<SceneEntity> scenes = sceneRepository.findTop200ByEndpointIdOrderByIdAsc(endpointId);
+        SceneSelection selection = SceneResolver.resolve(scenes, request.safePayload());
+        if (!selection.hasScene()) {
+            return SceneDryRunResp.miss();
+        }
+        return new SceneDryRunResp(true, selection.getScene().getId(), selection.getScene().getName());
     }
 
     private void ensureNoDuplicateCondition(Long endpointId, Map<String, Object> condition, Long excludeId) {

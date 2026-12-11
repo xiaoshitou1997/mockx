@@ -239,6 +239,129 @@ class MockxSystemIntegrationTest {
         }
     }
 
+    @Test
+    void sceneDryRunResolvesByPriorityAndReportsMiss() throws Exception {
+        String token = registerAndGetToken(uniqueUsername(), "system-test-password");
+        long workspaceId = createWorkspace(token);
+        // 试匹配需要 scene:page（读）；建场景链路需要 endpoint/scene 写权限
+        role("USER", "server:list", "server:list:create", "workspace:page", "workspace:page:create",
+                "endpoint:page:create", "endpoint:page", "scene:page:create", "scene:page");
+        int port = 41000 + (int) (System.nanoTime() % 8000);
+        MvcResult serverResult = mockMvc.perform(post(API_SERVERS)
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(serverRequest("dryrun-server", port)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long serverId = response(serverResult).path("data").path("id").asLong();
+        MvcResult endpointResult = mockMvc.perform(post(API_SERVERS + "/" + serverId + "/endpoints")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"dryrun-endpoint\",\"route\":{\"method\":\"POST\",\"path\":\"/dry\"},\"responseMode\":\"SCENE\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long endpointId = response(endpointResult).path("data").path("id").asLong();
+
+        // 两个场景都能命中同一负载（优先级 10 的条件更宽松）：dry-run 必须命中优先级高的那个（与运行态一致）
+        sceneCreate(endpointId, token, "dryrun-low", 5, "{\"body\":{\"flag\":true,\"extra\":\"x\"}}");
+        sceneCreate(endpointId, token, "dryrun-high", 10, "{\"body\":{\"flag\":true}}");
+
+        String hitPayload = "{\"payload\":{\"method\":\"POST\",\"path\":\"/dry\",\"headers\":{},\"query_params\":{},\"body\":{\"flag\":true,\"extra\":\"x\"}}}";
+        mockMvc.perform(post("/api/endpoints/" + endpointId + "/scenes/dry-run")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(hitPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.matched").value(true))
+                .andExpect(jsonPath("$.data.sceneName").value("dryrun-high"));
+
+        String missPayload = "{\"payload\":{\"method\":\"POST\",\"path\":\"/dry\",\"headers\":{},\"query_params\":{},\"body\":{\"flag\":false}}}";
+        mockMvc.perform(post("/api/endpoints/" + endpointId + "/scenes/dry-run")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(missPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.matched").value(false));
+
+        // 无场景端点：样例负载任意 → 未命中
+        MvcResult bareEndpointResult = mockMvc.perform(post(API_SERVERS + "/" + serverId + "/endpoints")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"dryrun-bare\",\"route\":{\"method\":\"GET\",\"path\":\"/bare\"},\"responseMode\":\"SCENE\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long bareEndpointId = response(bareEndpointResult).path("data").path("id").asLong();
+        mockMvc.perform(post("/api/endpoints/" + bareEndpointId + "/scenes/dry-run")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payload\":{\"method\":\"GET\",\"path\":\"/bare\",\"headers\":{},\"query_params\":{},\"body\":{}}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.matched").value(false));
+    }
+
+    private MvcResult sceneCreate(long endpointId, String token, String name, int priority, String conditionJson) throws Exception {
+        String body = "{\"name\":\"" + name + "\",\"priority\":" + priority + ","
+                + "\"condition\":" + conditionJson + ","
+                + "\"responsePayload\":{\"status_code\":200,\"body\":{}}}";
+        return mockMvc.perform(post("/api/endpoints/" + endpointId + "/scenes")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    @Test
+    void statsEndpointsGroupCountsByStatus() throws Exception {
+        String username = uniqueUsername();
+        String token = registerAndGetToken(username, "system-test-password");
+        long workspaceId = createWorkspace(token);
+        // 三个 stats 端点分别挂在 server:list / request_log:list / user:list 之后
+        role("USER", "server:list", "server:list:create", "workspace:page", "workspace:page:create",
+                "request_log:list", "user:list");
+        // 端口区间与 dry-run 测试（41000–48000）错开，避免同类内端口冲突（PORT_IN_USE 409）
+        int port = 49000 + (int) (System.nanoTime() % 800);
+        mockMvc.perform(post(API_SERVERS)
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(serverRequest("stats-server-one", port)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(API_SERVERS)
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(serverRequest("stats-server-two", port + 1)))
+                .andExpect(status().isOk());
+
+        // 服务器 stats：新建未启动均为 STOPPED，工作区隔离
+        mockMvc.perform(get(API_SERVERS + "/stats")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.STOPPED").value(2));
+
+        // 用户 stats：关键字定位到刚注册的账号（platform 域）
+        mockMvc.perform(get(API_USERS + "/stats")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .param("keyword", username))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ENABLED").value(1));
+
+        // 请求日志 stats：空工作区四键齐全且为 0
+        mockMvc.perform(get("/api/request-logs/stats")
+                        .header(AUTHORIZATION, BEARER_PREFIX + token)
+                        .header(WORKSPACE_HEADER, workspaceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.MATCHED").value(0))
+                .andExpect(jsonPath("$.data.ENDPOINT_MISS").value(0))
+                .andExpect(jsonPath("$.data.SCENE_MISS").value(0))
+                .andExpect(jsonPath("$.data.ERROR").value(0));
+    }
+
     private String registerAndGetToken(String username, String password) throws Exception {
         userService.register(username, password, username);
         return loginAndGetToken(username, password);

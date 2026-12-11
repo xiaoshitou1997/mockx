@@ -12,6 +12,7 @@ import io.mockx.service.request.server.RecordAllRequestsReq;
 import io.mockx.service.response.server.RecordAllRequestsResp;
 import io.mockx.service.response.server.ExportServerResp;
 import io.mockx.common.web.PageResp;
+import java.util.Map;
 import io.mockx.service.response.server.GetServerConnectionResp;
 import io.mockx.service.request.server.CreateServerReq;
 import io.mockx.service.response.server.GetServerResp;
@@ -179,6 +180,17 @@ public class ServerController {
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute PageServersReq request) {
         return Result.success(serverService.page(new ServerPageQuery(workspaceId, request.safePageNumber(), request.safePageSize(),
+                request.getProtocol(), request.getStatus(), request.getEnvironment(), request.getTag(),
+                request.getKeyword())));
+    }
+
+    @Operation(summary = "按状态分组计数（筛选 Tabs 徽标）：与列表同筛选条件去掉状态维度")
+    @GetMapping("/stats")
+    @PreAuthorize("hasAuthority('server:list')")
+    public Result<Map<String, Long>> stats(
+            @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
+            @Valid @ModelAttribute PageServersReq request) {
+        return Result.success(serverService.stats(new ServerPageQuery(workspaceId, 1, 1,
                 request.getProtocol(), request.getStatus(), request.getEnvironment(), request.getTag(),
                 request.getKeyword())));
     }

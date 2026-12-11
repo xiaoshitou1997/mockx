@@ -94,6 +94,21 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
                                 @Param("keyword") String keyword,
                                 Pageable pageable);
 
+    @Query(value = "select s.\"status\", count(*) from \"servers\" s "
+            + "where (cast(:protocol as text) is null or s.\"protocol\" = cast(:protocol as text)) "
+            + "and (cast(:environment as text) is null or s.\"environment\" = cast(:environment as text)) "
+            + "and (cast(:tag as text) is null or lower(s.\"tags\") like lower(concat('%', cast(:tag as text), '%'))) "
+            + "and (cast(:workspaceId as bigint) is null or s.\"workspace_id\" = cast(:workspaceId as bigint)) "
+            + "and (cast(:keyword as text) is null or lower(s.\"name\") like lower(concat('%', cast(:keyword as text), '%')) "
+            + "or lower(s.\"description\") like lower(concat('%', cast(:keyword as text), '%')) "
+            + "or lower(s.\"host\") like lower(concat('%', cast(:keyword as text), '%'))) "
+            + "group by s.\"status\"", nativeQuery = true)
+    List<Object[]> statsByFilters(@Param("protocol") String protocol,
+                                  @Param("environment") String environment,
+                                  @Param("tag") String tag,
+                                  @Param("workspaceId") Long workspaceId,
+                                  @Param("keyword") String keyword);
+
     long countByStatus(ServerStatusEnum status);
 
     long countByWorkspaceId(Long workspaceId);

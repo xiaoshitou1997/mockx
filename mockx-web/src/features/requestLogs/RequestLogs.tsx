@@ -14,8 +14,18 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { useDictValues } from "../../shared/useDictValues";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
+import "dayjs/locale/zh-cn";
+import { FilterTabs } from "../../shared/components/FilterTabs";
+import type { FilterTabItem, FilterTabTone } from "../../shared/components/FilterTabs";
 
 const statusColor = (status: RequestLogStatus) => status === "MATCHED" ? "success" : status === "ERROR" ? "error" : "warning";
+
+/** 筛选 Tabs 徽标色调：与行内状态色语义一致（pro order-list 实测形态） */
+const STATUS_TONES: Record<string, FilterTabTone> = { MATCHED: "success", ENDPOINT_MISS: "warning", SCENE_MISS: "warning", ERROR: "error" };
 
 /** 请求定位符：HTTP 方法+路径 / CoAP path / SNMP OID……让未匹配记录也能一眼看出打的是什么（topic 仅为历史日志兜底）。 */
 const requestLocator = (log: RequestLog): string => {
@@ -50,6 +60,8 @@ export function RequestLogs() {
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   const [retention, setRetention] = useState<number>();
+  // 状态分组计数（筛选 Tabs 徽标）：与列表同筛选条件去掉状态维度，随 load 并行刷新
+  const [counts, setCounts] = useState<Record<string, number>>();
   const [loadFailed, setLoadFailed] = useState(false);
   // 查询状态同步到 URL（replace，不堆历史）：刷新/分享/回退可复原
   useEffect(() => {
@@ -72,7 +84,7 @@ export function RequestLogs() {
     const sequence = ++requestSequence.current;
     setLoading(true);
     setLoadFailed(false);
-    // datetime-local 控件产出浏览器本地墙钟时间；后端 from/to 现为绝对时刻（Instant），发送前转成 UTC ISO 串
+    // 起止时间控件产出浏览器本地墙钟时间；后端 from/to 现为绝对时刻（Instant），发送前转成 UTC ISO 串
     const toInstant = (value: string) => value ? new Date(value).toISOString() : undefined;
     requestLogApi.page({ page, size, ...filters, serverId: filters.serverId || undefined, from: toInstant(filters.from), to: toInstant(filters.to) })
       .then((result) => {
@@ -86,6 +98,9 @@ export function RequestLogs() {
         setLoadFailed(true);
       })
       .finally(() => { if (sequence === requestSequence.current) setLoading(false); });
+    requestLogApi.stats({ keyword: filters.keyword || undefined, traceId: filters.traceId || undefined, protocol: filters.protocol || undefined, serverId: filters.serverId || undefined, from: toInstant(filters.from), to: toInstant(filters.to) })
+      .then((result) => { if (sequence === requestSequence.current) setCounts(result); })
+      .catch(() => { if (sequence === requestSequence.current) setCounts(undefined); });
   };
 
   useEffect(load, [page, size, workspace?.id]);
@@ -141,11 +156,18 @@ export function RequestLogs() {
         <FormControl sx={{ width: 160 }}><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={filters.protocol} onChange={(event) => setFilters({ ...filters, protocol: event.target.value })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
         </Select></FormControl>
-        <FormControl sx={{ width: 160 }}><InputLabel>{t("Status")}</InputLabel><Select label={t("Status")} value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
-          <MenuItem value="">{t("All statuses")}</MenuItem>{requestLogStatuses.map((status) => <MenuItem value={status} key={status}>{t(status)}</MenuItem>)}
-        </Select></FormControl>
-        <TextField type="datetime-local" label={t("From")} InputLabelProps={{ shrink: true }} value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
-        <TextField type="datetime-local" label={t("To")} InputLabelProps={{ shrink: true }} value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
+        <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={locale === "zh-CN" ? "zh-cn" : "en"}>
+          <Box sx={{ flex: "0 1 200px", maxWidth: "none" }}>
+            <DateTimePicker ampm={false} value={filters.from ? dayjs(filters.from) : null}
+              onChange={(value) => setFilters({ ...filters, from: value ? value.format("YYYY-MM-DDTHH:mm") : "" })}
+              slotProps={{ field: { clearable: true }, textField: { fullWidth: true, placeholder: t("From") } }} />
+          </Box>
+          <Box sx={{ flex: "0 1 200px", maxWidth: "none" }}>
+            <DateTimePicker ampm={false} value={filters.to ? dayjs(filters.to) : null}
+              onChange={(value) => setFilters({ ...filters, to: value ? value.format("YYYY-MM-DDTHH:mm") : "" })}
+              slotProps={{ field: { clearable: true }, textField: { fullWidth: true, placeholder: t("To") } }} />
+          </Box>
+        </LocalizationProvider>
         {[15, 60, 1440].map((minutes) => (
           <Button key={minutes} size="small" variant="outlined" onClick={() => {
             const to = new Date();
@@ -156,6 +178,15 @@ export function RequestLogs() {
         ))}
     </Paper>
     <Paper className="log-stream" sx={{ border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
+      <FilterTabs
+        value={filters.status}
+        onChange={(next) => setFilters({ ...filters, status: next })}
+        sx={{ px: 2, pt: 1 }}
+        items={[
+          { value: "", label: t("All"), count: counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : undefined, tone: "default" },
+          ...requestLogStatuses.map((status) => ({ value: status, label: t(status), count: counts?.[status], tone: STATUS_TONES[status] ?? "neutral" })),
+        ] satisfies FilterTabItem[]}
+      />
       {loading ? <ListSkeleton rows={8} /> : !logs.length ? <Box className="state-panel">
         <Typography variant="h6">{t("No requests match these filters")}</Typography>
         <Typography color="text.secondary">{t("Send traffic to a running server or broaden the filters.")}</Typography>

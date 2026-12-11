@@ -235,7 +235,8 @@ class TestAdminPages:
         assert any(k in body for k in ["角色", "权限", "ADMIN", "USER"])
 
     def test_admin_users_status_filter(self, page, admin_api, free_port):
-        """账号状态筛选（业务审计 2026-12-10）：止血检查（禁用号）是管理员高频动作，不能靠翻页。"""
+        """账号状态筛选（业务审计 2026-12-10）：止血检查（禁用号）是管理员高频动作，不能靠翻页。
+        2026-12-12 批次 D：筛选形态改为状态 Tabs+计数徽标（pro order-list 实测），断言同步。"""
         import time as _t
         uname = f"e2eflt{int(_t.time() * 1000) % 100000000}"
         u = admin_api.ok(admin_api.req("POST", "/api/users", json={
@@ -246,16 +247,12 @@ class TestAdminPages:
             login_via_ui(page, "admin", ADMIN_PASS)
             page.goto(f"{WEB}/users", wait_until="networkidle")
             page.wait_for_timeout(1200)
-            # 选「已禁用」：样例账号可见
-            page.get_by_label("账号状态").click()
-            page.wait_for_timeout(400)
-            page.get_by_role("option", name="已禁用").click()
+            # 选「已禁用」Tab：样例账号可见（get_by_role 子串匹配，可含计数徽标数字）
+            page.get_by_role("tab", name="已禁用").click()
             page.wait_for_timeout(1000)
             assert uname in page.inner_text("body"), "禁用筛选应包含刚禁用的账号"
-            # 选「已启用」：样例账号不可见
-            page.get_by_label("账号状态").click()
-            page.wait_for_timeout(400)
-            page.get_by_role("option", name="已启用").click()
+            # 选「已启用」Tab：样例账号不可见
+            page.get_by_role("tab", name="已启用").click()
             page.wait_for_timeout(1000)
             assert uname not in page.inner_text("body"), "启用筛选不应包含禁用账号"
         finally:

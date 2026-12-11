@@ -21,6 +21,8 @@ import { CardGridSkeleton, ListSkeleton } from "../../shared/components/ListSkel
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { useNotification } from "../../shared/components/Notification";
 import { useDictValues } from "../../shared/useDictValues";
+import { FilterTabs } from "../../shared/components/FilterTabs";
+import type { FilterTabItem, FilterTabTone } from "../../shared/components/FilterTabs";
 
 type ViewMode = "cards" | "table";
 
@@ -30,6 +32,20 @@ const SERVER_STATUS_LABEL_KEYS: Record<string, string> = {
   STARTING: "Starting",
   STOPPED: "Stopped",
   ERROR: "Error",
+};
+
+/** 筛选 Tabs 徽标色调：与卡片状态色语义一致（pro order-list 实测形态） */
+const STATUS_TONES: Record<string, FilterTabTone> = { RUNNING: "success", STARTING: "info", STOPPED: "neutral", ERROR: "error" };
+
+/** 拨测地址：按协议补全 scheme（SNMP/LDAP/SMPP/RADIUS 等非 URL 协议仅 host:port） */
+const probeAddress = (server: Server): string => {
+  const base = `${server.host}:${server.port}`;
+  switch (server.protocol) {
+    case "HTTP": return `${server.tlsEnabled ? "https" : "http"}://${base}/`;
+    case "COAP": return `coap://${base}/`;
+    case "WEBSOCKET": return `${server.tlsEnabled ? "wss" : "ws"}://${base}/`;
+    default: return base;
+  }
 };
 
 /** 列表查询条件（筛选/页码/排序同步进 URL，刷新与回退不丢；只含非敏感筛选） */
@@ -93,6 +109,8 @@ export function Servers() {
   const [rows, setRows] = useState<Server[]>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [total, setTotal] = useState(0);
+  // 状态分组计数（筛选 Tabs 徽标）：与列表同筛选条件去掉状态维度，随 load 并行刷新
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>();
   const [search, setSearch] = useState(() => queryFromParams(searchParams).keyword);
   const [tagSearch, setTagSearch] = useState(() => queryFromParams(searchParams).tag);
   const [view, setView] = useState<ViewMode>(() => localStorage.getItem("mockx_server_view") === "table" ? "table" : "cards");
@@ -140,6 +158,9 @@ export function Servers() {
       (message) => { if (sequence === requestSequence.current) notifyError(message); },
       () => { if (sequence === requestSequence.current) setLoadFailed(true); },
     );
+    serverApi.stats({ protocol: query.protocol || undefined, environment: query.environment || undefined, tag: query.tag || undefined, keyword: query.keyword || undefined })
+      .then((result) => { if (sequence === requestSequence.current) setStatusCounts(result); })
+      .catch(() => { if (sequence === requestSequence.current) setStatusCounts(undefined); });
   };
 
   useEffect(() => { load(); }, [query]);
@@ -243,6 +264,13 @@ export function Servers() {
     </Stack>;
   };
 
+  const statusTabs: FilterTabItem[] = [
+    { value: "", label: t("All"), count: statusCounts ? Object.values(statusCounts).reduce((sum, n) => sum + n, 0) : undefined, tone: "default" },
+    ...serverStatuses.map((serverStatus) => ({ value: serverStatus, label: t(SERVER_STATUS_LABEL_KEYS[serverStatus] ?? serverStatus), count: statusCounts?.[serverStatus], tone: STATUS_TONES[serverStatus] ?? "neutral" })),
+  ];
+  const statusTabsNode = <FilterTabs value={query.status} onChange={(next) => setQuery({ ...query, status: next, page: 1 })} items={statusTabs} sx={{ mb: 1.5 }} />;
+  const copyProbe = (server: Server) => navigator.clipboard.writeText(probeAddress(server)).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")));
+
   const toolbar = (
       <Paper variant="outlined" className="server-toolbar">
         <TextField
@@ -259,9 +287,6 @@ export function Servers() {
         />
         <TextField select className="toolbar-select" label={t("Protocol")} value={query.protocol} onChange={(event) => setQuery({ ...query, protocol: event.target.value, page: 1 })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
-        </TextField>
-        <TextField select className="toolbar-select" label={t("Status")} value={query.status} onChange={(event) => setQuery({ ...query, status: event.target.value, page: 1 })}>
-          <MenuItem value="">{t("All states")}</MenuItem>{serverStatuses.map((serverStatus) => <MenuItem value={serverStatus} key={serverStatus}>{t(SERVER_STATUS_LABEL_KEYS[serverStatus] ?? serverStatus)}</MenuItem>)}
         </TextField>
         <TextField select className="toolbar-select" label={t("Environment")} value={query.environment} onChange={(event) => setQuery({ ...query, environment: event.target.value, page: 1 })}>
           <MenuItem value="">{t("All environments")}</MenuItem>{environments.map((environment) => <MenuItem value={environment} key={environment}>{t(environment)}</MenuItem>)}
@@ -291,7 +316,7 @@ export function Servers() {
     </Button>}
     {can("server:list:create") && canWrite && <Button variant="contained" color="inherit" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
   </Stack>}>
-    {view !== "table" && toolbar}
+    {view !== "table" && <>{statusTabsNode}{toolbar}</>}
 
 
     {rows === undefined && !loadFailed ? (view === "table"
@@ -308,18 +333,18 @@ export function Servers() {
           <Box minWidth={0}><Typography variant="h6" noWrap>{server.name}</Typography><Stack direction="row" spacing={0.75} mt={0.75} flexWrap="wrap"><Chip size="small" label={server.protocol} /><Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />{server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}</Stack></Box>
           {status(server.status, t)}
         </Stack>
-        <Box className="server-address"><Typography variant="caption" color="text.secondary">{t("Connection")}</Typography><code>{server.host}:{server.port}</code></Box>
+        <Box className="server-address"><Typography variant="caption" color="text.secondary">{t("Connection")}</Typography><Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}><Box component="code" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{server.host}:{server.port}</Box><Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)}><ContentCopy fontSize="small" /></IconButton></Tooltip></Stack></Box>
         {server.description && <Typography variant="body2" color="text.secondary" className="server-description">{server.description}</Typography>}
         {!!server.tags?.length && <Stack direction="row" spacing={0.5} flexWrap="wrap">{server.tags.map((tag: string) => <Chip key={tag} size="small" label={tag} />)}</Stack>}
         <Box className="server-card-actions">{actions(server)}</Box>
       </Paper>)}
     </Box> : <Paper variant="outlined" className="list-card">
-      <div className="list-card-toolbar">{toolbar}</div>
+      <div className="list-card-toolbar">{statusTabsNode}{toolbar}</div>
       <TableContainer className="embedded-table-wrap"><Table><TableHead><TableRow>
       {[t("Name"), t("Environment"), t("Protocol"), t("Address"), t("Tags"), t("Status"), ...(isAdmin ? [t("Owner")] : []), t("Actions")].map((label) => <TableCell key={label}>{label}</TableCell>)}
     </TableRow></TableHead><TableBody>
       {!rows?.length && <EmptyRow columns={isAdmin ? 8 : 7} message={t("No servers match these filters.")} />}
-      {(rows || []).map((server) => <TableRow key={server.id}><TableCell><Typography fontWeight={600}>{server.name}</Typography>{server.description && <Typography variant="caption" color="text.secondary">{server.description}</Typography>}</TableCell><TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell><TableCell><Chip size="small" label={server.protocol} /></TableCell><TableCell>{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}</TableCell><TableCell>{server.tags?.join(", ") || "-"}</TableCell><TableCell>{status(server.status, t)}</TableCell>{isAdmin && <TableCell>{server.userName}</TableCell>}<TableCell>{actions(server, true)}</TableCell></TableRow>)}
+      {(rows || []).map((server) => <TableRow key={server.id}><TableCell><Typography fontWeight={600}>{server.name}</Typography>{server.description && <Typography variant="caption" color="text.secondary">{server.description}</Typography>}</TableCell><TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell><TableCell><Chip size="small" label={server.protocol} /></TableCell><TableCell><Stack direction="row" spacing={0.5} alignItems="center">{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}<Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)}><ContentCopy fontSize="small" /></IconButton></Tooltip></Stack></TableCell><TableCell>{server.tags?.join(", ") || "-"}</TableCell><TableCell>{status(server.status, t)}</TableCell>{isAdmin && <TableCell>{server.userName}</TableCell>}<TableCell>{actions(server, true)}</TableCell></TableRow>)}
     </TableBody></Table></TableContainer>
       <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
     </Paper>}

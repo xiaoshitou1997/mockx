@@ -3,9 +3,11 @@ package io.mockx.service.controller;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.scene.CreateSceneReq;
+import io.mockx.service.request.scene.SceneDryRunReq;
 import io.mockx.service.response.scene.CreateSceneResp;
 import io.mockx.service.response.scene.GetSceneResp;
 import io.mockx.service.response.scene.PageSceneItem;
+import io.mockx.service.response.scene.SceneDryRunResp;
 import io.mockx.service.request.scene.UpdateSceneReq;
 import io.mockx.service.service.SceneService;
 
@@ -57,6 +59,14 @@ public class SceneController {
     @PreAuthorize("hasAuthority('scene:page')")
     public Result<GetSceneResp> get(@PathVariable Long id) {
         return Result.success(sceneService.get(id));
+    }
+
+    @Operation(summary = "场景试匹配：用样例负载评估匹配结果，不产生真实流量")
+    @PostMapping("/api/endpoints/{endpointId}/scenes/dry-run")
+    @PreAuthorize("hasAuthority('scene:page')")
+    public Result<SceneDryRunResp> dryRun(@PathVariable Long endpointId,
+                                          @RequestBody SceneDryRunReq request) {
+        return Result.success(sceneService.dryRun(endpointId, request));
     }
 
     @Operation(summary = "更新 Scene")

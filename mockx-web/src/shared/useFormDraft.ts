@@ -58,10 +58,15 @@ function readDraft<T>(key: string): T | null {
 }
 
 export function useFormDraft<T>({ key, value, enabled, debounceMs = 800 }: UseFormDraftOptions<T>): UseFormDraftResult<T> {
-  // 首帧读取一次可恢复草稿（之后不再随 value 变化重置，避免把用户输入当草稿）
+  // 首帧读取一次可恢复草稿（之后不再随 value 变化重置，避免把用户输入当草稿）；
+  // enabled 翻转为真时（对话框挂载后才打开的场景）再读一次——restorable 初始化只跑一次，不能只靠它
   const [restorable, setRestorable] = useState<T | null>(() => (enabled ? readDraft<T>(key) : null));
   const timer = useRef<number | undefined>(undefined);
   const first = useRef(true);
+
+  useEffect(() => {
+    if (enabled) setRestorable((current) => (current === null ? readDraft<T>(key) : current));
+  }, [enabled, key]);
 
   useEffect(() => {
     if (!enabled) return;

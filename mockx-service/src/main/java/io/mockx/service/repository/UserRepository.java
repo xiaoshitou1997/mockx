@@ -37,6 +37,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                             @Param("keyword") String keyword,
                             Pageable pageable);
 
+    /** 按状态分组计数（筛选 Tabs 徽标）：与 search 的关键字语义一致（username/name like）。 */
+    @Query("select u.status, count(u) from UserEntity u "
+            + "where lower(u.username) like lower(concat('%', :keyword, '%')) "
+            + "or lower(coalesce(u.name, '')) like lower(concat('%', :keyword, '%')) group by u.status")
+    List<Object[]> statsByKeyword(@Param("keyword") String keyword);
+
     List<UserEntity> findByIdIn(Collection<Long> ids);
 
     List<UserEntity> findTop200ByIdIn(Collection<Long> ids);

@@ -1,7 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 import { Protected } from "./app/Shell";
 import ApiKeys from "./features/apiKeys/ApiKeys";
-import { Users } from "./features/account/Account";
+import { UserNew, Users } from "./features/account/Account";
 import { AuthPage } from "./features/auth/AuthPage";
 import { OidcCallback } from "./features/auth/oidc/OidcCallback";
 import { Dashboard } from "./features/dashboard/Dashboard";
@@ -35,6 +35,7 @@ export default function App() {
         <Route path="/requests" element={<Protected permission="request_log:list"><RequestLogs /></Protected>} />
         <Route path="/audit" element={<Protected permission="audit:list"><AuditLogs /></Protected>} />
         <Route path="/users" element={<Protected permission="user:list"><Users /></Protected>} />
+        <Route path="/users/new" element={<Protected permission="user:list:create"><UserNew /></Protected>} />
         <Route path="/roles" element={<Protected permission="role:list"><Roles /></Protected>} />
         <Route path="/403" element={<Forbidden />} />
         <Route path="*" element={<NotFound />} />

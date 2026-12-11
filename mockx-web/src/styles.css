@@ -145,6 +145,14 @@ html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { 
 .server-card-actions { min-height: 34px; padding-top: 14px; border-top: 1px solid rgba(145,158,171,.16); }
 .server-empty { min-height: 280px; display: grid; place-items: center; align-content: center; gap: 10px; padding: 36px; text-align: center; border: 0 !important; border-radius: 16px !important; box-shadow: var(--card-shadow) !important; }
 .server-detail-hero { margin-bottom: 20px; padding: 18px 20px; border: 0 !important; border-radius: 16px !important; box-shadow: var(--card-shadow) !important; }
+/* invoice 式单长卡（pro invoice-detail 单长卡分区，2026-12-12）：hero/信息区/指标/明细表分节 */
+.invoice-card { overflow: hidden; margin-bottom: 20px; border: 0 !important; border-radius: 16px !important; box-shadow: var(--card-shadow) !important; }
+.invoice-card .server-detail-hero { margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 22px 24px 16px; }
+.invoice-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 32px; padding: 0 24px 20px; }
+.invoice-info-col { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.invoice-card .metrics-strip { margin: 0; padding: 0 24px 20px; }
+.invoice-card .invoice-table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-top: 1px solid rgba(145,158,171,0.16); background: var(--grey-50); }
+.invoice-card .section { margin: 0 !important; padding: 8px 24px 20px; border-radius: 0 !important; box-shadow: none !important; }
 .connection-inline code, .connection-inline .connection-value { padding: 3px 8px; border-radius: 6px; background: var(--grey-100); font-size: 13px; overflow-wrap: anywhere; }
 .connection-value, .connection-example code { font-size: 14px; overflow-wrap: anywhere; }
 .connection-example { min-width: min(100%, 320px); padding: 12px 14px; border-radius: 10px; background: var(--grey-200); }
