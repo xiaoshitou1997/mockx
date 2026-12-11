@@ -12,6 +12,13 @@ import { usePageTitle } from "../../shared/usePageTitle";
 import { notify } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 
+// 登录页 label 档（pro amplify 登录实测）：常态灰 600 字重，聚焦/有值转深文本色
+const authLabelSx = {
+  fontWeight: 600,
+  color: "text.secondary",
+  "&.Mui-focused, &.MuiFormLabel-filled": { color: "text.primary", fontWeight: 600 },
+} as const;
+
 /** 登录页：右侧表单卡（交互热区）+ 左侧动态品牌插画栏（流动渐变/浮动图标/特性清单）。
  * 本地口令登录面向初始管理员及管理员建号用户；常规用户认证走 OIDC 联邦登录（SSO 链接）。 */
 export function AuthPage() {
@@ -118,7 +125,7 @@ export function AuthPage() {
                 label={t("Username")}
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
-                slotProps={{ inputLabel: { shrink: true } }}
+                slotProps={{ inputLabel: { shrink: true, sx: authLabelSx } }}
               />
               <TextField
                 size="medium"
@@ -129,7 +136,7 @@ export function AuthPage() {
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 slotProps={{
-                  inputLabel: { shrink: true },
+                  inputLabel: { shrink: true, sx: authLabelSx },
                   input: {
                     endAdornment: (
                       <InputAdornment position="end">

@@ -291,13 +291,24 @@ const makeTheme = (mode: PaletteMode) => {
           ),
         },
       },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: {
+            // 状态矩阵走查（pro /dashboard/user/new 实测）：resting 15px 灰 500；
+            // 聚焦/有值转深文本色 + 600（pro 覆写了 MUI 默认的主绿聚焦反馈）
+            color: g[500],
+            "&:not(.MuiInputLabel-shrink)": { fontSize: 15 },
+            "&.Mui-focused, &.MuiFormLabel-filled": { color: dark ? "#FFFFFF" : g[800], fontWeight: 600 },
+          },
+        },
+      },
       MuiOutlinedInput: {
         styleOverrides: {
           notchedOutline: { borderColor: varAlpha(g[500], 0.2) },
           root: {
             borderRadius: 8,
-            transition: "box-shadow 150ms ease",
-            "&.Mui-focused": { boxShadow: `0 0 0 3px ${varAlpha(p.main, 0.12)}` },
+            // pro 无聚焦光环，聚焦反馈 = 边框转深文本色（MUI 默认 2px）
+            "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: dark ? "#FFFFFF" : g[800] },
           },
         },
       },
