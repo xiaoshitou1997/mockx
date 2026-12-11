@@ -240,12 +240,18 @@ const makeTheme = (mode: PaletteMode) => {
       MuiPopover: {
         styleOverrides: {
           paper: {
-            borderRadius: 1.25,
+            borderRadius: 10,
             backgroundImage: "none",
             backgroundColor: varAlpha(dark ? lightGrey[800] : "#FFFFFF", 0.9),
             backdropFilter: "blur(6px)",
             boxShadow: customShadows.dropdown,
           },
+        },
+      },
+      MuiMenu: {
+        styleOverrides: {
+          // pro 菜单几何（form-state-matrix）：paper 内边距 4px，list 自身归零
+          paper: { padding: 4 },
         },
       },
       MuiCheckbox: {
@@ -315,6 +321,8 @@ const makeTheme = (mode: PaletteMode) => {
       MuiInputBase: {
         styleOverrides: {
           root: {
+            // pro 全局输入字号实测 15px（文本框输入/Select 触发器一致）
+            fontSize: 15,
             // 主档 56 仅限默认尺寸单行字段；size="small" 回归 MUI 原生 40 档
             // （此前无差别 minHeight 把密集编辑器/表格分页的小字段也撑成 56——与 MUI 原生差距过大的根因）
             // 表格分页的行数选择器是行内密集控件，不入主档
@@ -324,7 +332,20 @@ const makeTheme = (mode: PaletteMode) => {
           },
         },
       },
-      MuiMenuItem: { styleOverrides: { root: { fontSize: "0.875rem", lineHeight: "22px", borderRadius: 0.75, minHeight: 34, paddingLeft: 8 } } },
+      MuiMenuItem: {
+        styleOverrides: {
+          root: {
+            fontSize: "0.875rem",
+            lineHeight: "22px",
+            borderRadius: 6,
+            // MUI 6 基线把 min-height 归 0、选中项默认主绿 20%——双类选择器压过基线
+            //（pro 实测：常规菜单 40 档、选中 = 灰 500@16%、分页行数菜单 dense 34 档）
+            "&.MuiMenuItem-root.MuiMenuItem-root": { minHeight: 40, padding: "6px 8px" },
+            "&.Mui-selected.Mui-selected": { backgroundColor: varAlpha(g[500], 0.16) },
+            "&.MuiTablePagination-menuItem.MuiTablePagination-menuItem": { minHeight: 34 },
+          },
+        },
+      },
       MuiLink: { defaultProps: { underline: "hover" } },
       MuiTableCell: {
         styleOverrides: {
@@ -413,7 +434,7 @@ const makeTheme = (mode: PaletteMode) => {
       },
       MuiAppBar: { styleOverrides: { root: { boxShadow: "none" } } },
       MuiDrawer: { styleOverrides: { paper: { border: "none" } } },
-      MuiList: { styleOverrides: { root: { padding: "8px" } } },
+      MuiList: { styleOverrides: { root: { padding: "8px", "&.MuiMenu-list": { padding: 0 } } } },
       MuiListItemButton: {
         styleOverrides: {
           root: {
