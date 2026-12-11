@@ -80,19 +80,19 @@ export default function ApiKeys() {
       }
     >
       <Stack spacing={2}>
-        <Alert severity="info" variant="outlined">
+        <Alert severity="info">
           {t("Keys authenticate scripts calling the platform API via the X-API-Key header. The full key is shown only once, right after creation.")}
         </Alert>
         {rows === undefined ? (
           <ListSkeleton rows={3} />
         ) : rows.length === 0 ? (
-          <Paper variant="outlined" sx={{ p: 5, textAlign: "center" }}>
+          <Paper sx={{ p: 5, textAlign: "center", border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
             <KeyOutlined sx={{ fontSize: 48, color: "text.secondary", mb: 1 }} />
             <Typography variant="h6" fontWeight={700}>{t("No API keys yet")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("Create a key to call the platform API from scripts or CI.")}</Typography>
           </Paper>
         ) : (
-          <TableContainer component={Paper} variant="outlined">
+          <TableContainer component={Paper} sx={{ border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -126,7 +126,7 @@ export default function ApiKeys() {
         {rows !== undefined && rows.length > 0 && (
           <PaginationFooter total={total} page={paging.page} size={paging.size} onChange={(page, size) => setPaging({ page, size })} />
         )}
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Paper sx={{ p: 2, border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
           <Typography variant="subtitle2" fontWeight={700} gutterBottom>{t("Usage")}</Typography>
           <Typography component="pre" variant="body2" sx={{ fontFamily: "monospace", bgcolor: "action.hover", p: 1.5, borderRadius: 1, overflowX: "auto", m: 0 }}>
 {`curl http://<host>:9878/api/servers -H "X-API-Key: mk_***"`}

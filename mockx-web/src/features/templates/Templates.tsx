@@ -238,12 +238,12 @@ export function Templates() {
               </Stack>
             </Box>
             <Divider />
-            <Stack direction="row" spacing={0} sx={{ px: 1, py: 0.5 }}>
+            <Stack direction="row" spacing={0} alignItems="center" sx={{ px: 1, py: 0.5 }}>
               {/* 「打开详情 / 实例化」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
-              <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
-              {can("template:list:instantiate") && canWrite && <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
-              <IconButton size="small" sx={{ width: 40, height: 40 }} onClick={() => doExport(r)} aria-label={t("Export template")}><DownloadOutlined fontSize="small" /></IconButton>
-              {r.scope !== "SYSTEM" && can("template:list:delete") && canWrite && <IconButton size="small" sx={{ width: 40, height: 40 }} color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><DeleteOutline fontSize="small" /></IconButton>}
+              <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
+              {can("template:list:instantiate") && canWrite && <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
+              <IconButton onClick={() => doExport(r)} aria-label={t("Export template")}><DownloadOutlined fontSize="small" /></IconButton>
+              {r.scope !== "SYSTEM" && can("template:list:delete") && canWrite && <IconButton color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><DeleteOutline fontSize="small" /></IconButton>}
             </Stack>
           </Paper>
         ))}

@@ -297,7 +297,7 @@ export function Protected({
     // 已登录但无该页权限：显式提示，不再静默跳转（PRD §4.5 体验要求）
     return (
       <Shell>
-        <Paper variant="outlined" sx={{ p: 6, textAlign: "center", m: 3 }}>
+        <Paper sx={{ p: 6, textAlign: "center", m: 3, border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
           <Typography variant="h5" fontWeight={700} gutterBottom>{t("No access to this page")}</Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>{t("Your account does not have permission to view this page. Contact an administrator if you need access.")}</Typography>
           <Button variant="contained" onClick={() => { window.location.href = window.location.origin + "/servers"; }}>{t("Back to servers")}</Button>

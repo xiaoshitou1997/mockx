@@ -881,3 +881,62 @@ class TestChartRendering:
             except Exception:  # noqa: BLE001
                 pass
             e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
+
+
+# ================= 批次 6 立法（2026-12-11）：面板外观档 / 表格行高档 =================
+# 逐页走查（证据：mockx-tmp/reports/walkthrough-batch6/，pro 对照 + 度量 JSON）：pro 卡片 =
+# 圆角 16 / 无边框 / card 软阴影；表格体行 77px；Tabs 42px。常量钉在源码，这里防回潮。
+
+SURFACE_JS = r"""() => {
+  const qa = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const main = document.querySelector("main");
+  return qa(".MuiCard-root, .MuiPaper-root", main).filter((c) => {
+    const r = c.getBoundingClientRect();
+    if (r.height < 60 || !r.width) return false;
+    return !c.parentElement.closest(".MuiCard-root, .MuiPaper-root");
+  }).slice(0, 8).map((c) => {
+    const cs = getComputedStyle(c);
+    return { cls: [...c.classList].find((x) => !x.startsWith("css-") && !x.endsWith("-root")) || "?", text: (c.textContent || "").trim().slice(0, 12), radius: cs.borderRadius, border: cs.borderTopWidth, shadow: cs.boxShadow };
+  });
+}"""
+
+
+class TestBatch6Surface:
+    """面板外观档：顶层卡片一律 16 / 无边框 / card 软阴影；表格体行 77。"""
+
+    def test_surface_constants_in_source(self):
+        theme = (WEB_SRC / "theme.tsx").read_text(encoding="utf-8")
+        css = (WEB_SRC / "styles.css").read_text(encoding="utf-8")
+        assert 'body: { height: 77, fontSize: "0.875rem", padding: "20px 16px" }' in theme, "表格体行 77 常量被改动"
+        assert ".section-tabs { min-height: 42px" in css, "Tabs 42 常量被改动"
+        assert ".list-card { border: 0 !important;" in css, "列表卡外观档被改动"
+
+    def test_top_level_cards_surface(self, ui):
+        page = ui
+        bad = []
+        for route in ROUTES:
+            page.goto(f"{WEB}/{route}", wait_until="networkidle")
+            page.mouse.move(1, 1)  # 登录点击留下的悬停会让卡片处于 hover 阴影态（18px 32px），先停到角落
+            page.wait_for_timeout(900)
+            for c in page.evaluate(SURFACE_JS):
+                if c["border"] != "0px":
+                    bad.append(f"{route}:{c['cls']}({c['text']}) 边框 {c['border']}")
+                if c["radius"] != "16px":
+                    bad.append(f"{route}:{c['cls']}({c['text']}) 圆角 {c['radius']}")
+                if "12px 24px" not in (c["shadow"] or ""):
+                    bad.append(f"{route}:{c['cls']}({c['text']}) 阴影缺失")
+        assert not bad, "面板外观档偏离: " + "; ".join(bad[:12])
+
+    def test_table_row_height_77(self, ui):
+        page = ui
+        bad = []
+        for route in ("audit", "keys"):
+            page.goto(f"{WEB}/{route}", wait_until="networkidle")
+            page.wait_for_timeout(900)
+            rows = page.evaluate(
+                "() => [...document.querySelectorAll('tbody tr')].filter((r) => r.getBoundingClientRect().height > 30)"
+                ".slice(0, 3).map((r) => Math.round(r.getBoundingClientRect().height))")
+            for h in rows:
+                if h != 77:
+                    bad.append(f"{route} 行高 {h}")
+        assert not bad, "表格体行高偏离 77: " + "; ".join(bad)

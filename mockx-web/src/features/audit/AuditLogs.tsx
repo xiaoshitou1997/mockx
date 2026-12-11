@@ -95,7 +95,7 @@ export function AuditLogs() {
     </Paper>
     {loading ? <Paper variant="outlined" className="list-card" sx={{ mt: 2 }}><ListSkeleton rows={6} /></Paper> :
       !rows.length ? <Paper variant="outlined" className="server-empty"><Typography variant="h6">{t("No audit events match these filters.")}</Typography></Paper> :
-      <TableContainer component={Paper} variant="outlined" className="data-table" sx={{ mt: 2 }}><Table><TableHead><TableRow>
+      <TableContainer component={Paper} className="data-table" sx={{ mt: 2, border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}><Table><TableHead><TableRow>
         <TableCell>{t("Time")}</TableCell><TableCell>{t("Actor")}</TableCell><TableCell>{t("Action")}</TableCell><TableCell>{t("Resource")}</TableCell><TableCell>{t("Snapshot name")}</TableCell>
       </TableRow></TableHead><TableBody>{rows.map((row) => <TableRow key={row.id}>
         <TableCell>{new Date(row.createdAt).toLocaleString(locale)}</TableCell>

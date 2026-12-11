@@ -155,7 +155,7 @@ export function RequestLogs() {
           }}>{t("Last {range}", { range: minutes >= 60 ? `${minutes / 60} h` : `${minutes} min` })}</Button>
         ))}
     </Paper>
-    <Paper variant="outlined" className="log-stream">
+    <Paper className="log-stream" sx={{ border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
       {loading ? <ListSkeleton rows={8} /> : !logs.length ? <Box className="state-panel">
         <Typography variant="h6">{t("No requests match these filters")}</Typography>
         <Typography color="text.secondary">{t("Send traffic to a running server or broaden the filters.")}</Typography>

@@ -324,7 +324,8 @@ const makeTheme = (mode: PaletteMode) => {
             backgroundColor: dark ? "#28323D" : lightGrey[200],
             height: 56,
           },
-          body: { height: 69, fontSize: "0.875rem" },
+          // pro 表格体行实测 77px（旧值 69 写死在此；内容约 37px：行内按钮/chip/双行时间），py 20 顶齐
+          body: { height: 77, fontSize: "0.875rem", padding: "20px 16px" },
           root: { borderBottomColor: varAlpha(g[500], 0.2), padding: "16px" },
         },
       },
