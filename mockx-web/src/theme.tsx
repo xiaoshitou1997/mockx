@@ -248,6 +248,12 @@ const makeTheme = (mode: PaletteMode) => {
           },
         },
       },
+      MuiButtonBase: {
+        styleOverrides: {
+          // pro 保留浏览器默认键盘焦点环；mockx focusVisible outline 宽 0 不可见——可达性修复
+          root: { "&.Mui-focusVisible": { outline: `2px solid ${dark ? "#FFFFFF" : g[800]}`, outlineOffset: 2 } },
+        },
+      },
       MuiMenu: {
         styleOverrides: {
           // pro 菜单几何（form-state-matrix）：paper 内边距 4px，list 自身归零
@@ -304,7 +310,8 @@ const makeTheme = (mode: PaletteMode) => {
             // 聚焦/有值转深文本色 + 600（pro 覆写了 MUI 默认的主绿聚焦反馈）
             color: g[500],
             "&:not(.MuiInputLabel-shrink)": { fontSize: 15 },
-            "&.Mui-focused, &.MuiFormLabel-filled": { color: dark ? "#FFFFFF" : g[800], fontWeight: 600 },
+            // 禁用态不吃聚焦/有值的深色规则（pro/MUI 禁用 label = text.disabled 灰）
+            "&.Mui-focused:not(.Mui-disabled), &.MuiFormLabel-filled:not(.Mui-disabled)": { color: dark ? "#FFFFFF" : g[800], fontWeight: 600 },
           },
         },
       },
@@ -365,7 +372,8 @@ const makeTheme = (mode: PaletteMode) => {
         styleOverrides: {
           root: {
             transition: "background-color 120ms ease",
-            "&.MuiTableRow-hover:hover": { backgroundColor: varAlpha(g[500], 0.08) },
+            // pro 行悬停实测灰 500@8%（无 hover prop 也生效——全站数据表交互语义统一）
+            "&:hover": { backgroundColor: varAlpha(g[500], 0.08) },
           },
         },
       },
