@@ -284,6 +284,8 @@ const zhCN: Record<string, string> = {
   "Address": "地址",
   "Owner": "所有者",
   "Ownership": "归属",
+  "Endpoint list is unavailable for this workspace.": "端点列表不可用：可能无权访问该工作区。",
+  "Scene list is unavailable for this workspace.": "场景列表不可用：可能无权访问该工作区。",
   "Account credentials": "账号凭证",
   "Profile and role": "资料与角色",
   "No servers match these filters.": "没有符合筛选条件的服务器。",

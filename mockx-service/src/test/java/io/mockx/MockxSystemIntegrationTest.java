@@ -90,7 +90,8 @@ class MockxSystemIntegrationTest {
     @BeforeEach
     void seedPermissionTree() {
         role("USER", "server:list", "server:list:create", "workspace:page", "workspace:page:create");
-        role("ADMIN", "role:list", "role:list:update", "user:list");
+        // ADMIN 权限面镜像生产种子（V11 运营管理 + V21 业务配置只读 endpoint:page/scene:page）
+        role("ADMIN", "role:list", "role:list:update", "user:list", "endpoint:page", "scene:page");
     }
 
     private RoleEntity role(String name, String... codes) {
@@ -163,7 +164,7 @@ class MockxSystemIntegrationTest {
     void createsServerThenRejectsInvalidWorkspaceAndDuplicatePort() throws Exception {
         String token = registerAndGetToken(uniqueUsername(), "system-test-password");
         long workspaceId = createWorkspace(token);
-        int port = 40000 + (int) (System.nanoTime() % 10000);
+        int port = 40000 + (int) (System.nanoTime() % 5000);
         String validServer = serverRequest("system-server-one", port);
 
         mockMvc.perform(post(API_SERVERS)
@@ -246,7 +247,7 @@ class MockxSystemIntegrationTest {
         // 试匹配需要 scene:page（读）；建场景链路需要 endpoint/scene 写权限
         role("USER", "server:list", "server:list:create", "workspace:page", "workspace:page:create",
                 "endpoint:page:create", "endpoint:page", "scene:page:create", "scene:page");
-        int port = 41000 + (int) (System.nanoTime() % 8000);
+        int port = 45000 + (int) (System.nanoTime() % 2000);
         MvcResult serverResult = mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
                         .header(WORKSPACE_HEADER, workspaceId)
@@ -323,7 +324,7 @@ class MockxSystemIntegrationTest {
         role("USER", "server:list", "server:list:create", "workspace:page", "workspace:page:create",
                 "request_log:list", "user:list");
         // 端口区间与 dry-run 测试（41000–48000）错开，避免同类内端口冲突（PORT_IN_USE 409）
-        int port = 49000 + (int) (System.nanoTime() % 800);
+        int port = 47000 + (int) (System.nanoTime() % 900);
         mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + token)
                         .header(WORKSPACE_HEADER, workspaceId)
@@ -360,6 +361,38 @@ class MockxSystemIntegrationTest {
                 .andExpect(jsonPath("$.data.ENDPOINT_MISS").value(0))
                 .andExpect(jsonPath("$.data.SCENE_MISS").value(0))
                 .andExpect(jsonPath("$.data.ERROR").value(0));
+    }
+
+    @Test
+    void adminReadsWorkspaceBusinessConfig() throws Exception {
+        // 2026-09-20 裁决口径：ADMIN 运营管理 + 业务配置只读浏览（V21 补 endpoint:page/scene:page）。
+        // 回归：admin 打开服务器详情时内嵌端点列表不再 403（曾单点失败拖垮整页）。
+        String userToken = registerAndGetToken(uniqueUsername(), "system-test-password");
+        long workspaceId = createWorkspace(userToken);
+        // 端口区间错开同类其他用例（dry-run 41000–48999、stats 49000–49799+1）
+        int port = 48000 + (int) (System.nanoTime() % 500);
+        MvcResult serverResult = mockMvc.perform(post(API_SERVERS)
+                        .header(AUTHORIZATION, BEARER_PREFIX + userToken)
+                        .header(WORKSPACE_HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(serverRequest("admin-read-server", port)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long serverId = response(serverResult).path("data").path("id").asLong();
+
+        String adminToken = loginAndGetToken("system-admin", "system-admin-password");
+        mockMvc.perform(get(API_SERVERS + "/" + serverId + "/endpoints/page?pageNumber=1&pageSize=10")
+                        .header(AUTHORIZATION, BEARER_PREFIX + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()));
+
+        // 写权限仍不授予：admin 建端点依旧 403
+        mockMvc.perform(post(API_SERVERS + "/" + serverId + "/endpoints")
+                        .header(AUTHORIZATION, BEARER_PREFIX + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"admin-ep\",\"route\":{\"method\":\"GET\",\"path\":\"/x\"},\"responseMode\":\"SCENE\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.getCode()));
     }
 
     private String registerAndGetToken(String username, String password) throws Exception {

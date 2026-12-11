@@ -31,6 +31,8 @@ export function ServerDetail() {
   const [endpointDelete, setEndpointDelete] = useState<Endpoint>();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const [deletingEndpoint, setDeletingEndpoint] = useState(false);
+  // 分区降级：端点列表单块失败（如跨工作区无权限 403）只置本旗标，不拖垮整页
+  const [endpointsFailed, setEndpointsFailed] = useState(false);
   const [tab, setTab] = useState(0);
   const { notifyError, notifySuccess } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -40,14 +42,22 @@ export function ServerDetail() {
     const sequence = ++requestSequence.current;
     setLoadFailed(false);
     notify(
-      Promise.all([serverApi.get(id), endpointApi.page(id, endpointQuery), serverApi.dashboard(id), serverApi.connection(id), serverApi.health(id)]).then(([s, e, metrics, connectionInfo, healthInfo]) => {
+      // 分区降级：仅服务器本体失败才整页报错；单块失败只影响对应分区
+      Promise.all([
+        serverApi.get(id),
+        endpointApi.page(id, endpointQuery).catch(() => null),
+        serverApi.dashboard(id).catch(() => null),
+        serverApi.connection(id).catch(() => null),
+        serverApi.health(id).catch(() => null),
+      ]).then(([s, e, metrics, connectionInfo, healthInfo]) => {
         if (sequence !== requestSequence.current) return;
         setServer(s);
-        setEnds(e.items);
-        setEndpointTotal(e.total);
-        setServerMetrics(metrics);
-        setConnection(connectionInfo);
-        setHealth(healthInfo);
+        setEnds(e ? e.items : []);
+        setEndpointTotal(e ? e.total : 0);
+        setEndpointsFailed(!e);
+        setServerMetrics(metrics ?? undefined);
+        setConnection(connectionInfo ?? undefined);
+        setHealth(healthInfo ?? undefined);
       }),
       () => {},
       (message) => { if (sequence === requestSequence.current) notifyError(message); },
@@ -168,6 +178,8 @@ export function ServerDetail() {
              {t("New endpoint")}
           </Button>}
         </Box>
+        {endpointsFailed && <Alert severity="info" sx={{ mx: 3, my: 2 }}>{t("Endpoint list is unavailable for this workspace.")}</Alert>}
+        {!endpointsFailed && <>
         <TableContainer component={Box} className="data-table embedded-table">
         <Table>
           <TableHead>
@@ -223,6 +235,7 @@ export function ServerDetail() {
         </Table>
         </TableContainer>
         <PaginationFooter total={endpointTotal} page={endpointQuery.page} size={endpointQuery.size} onChange={(page, size) => setEndpointQuery({ page, size })} />
+        </>}
       </Paper>
       {health && <Paper variant="outlined" className="section health-panel">
         <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2} mb={health.diagnostics.length ? 2 : 0}>
@@ -307,6 +320,8 @@ export function EndpointDetail() {
   const [sceneDelete, setSceneDelete] = useState<Scene>();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const [deletingScene, setDeletingScene] = useState(false);
+  // 分区降级：场景列表单块失败只置本旗标（场景对话框仍可用，服务端数据为准）
+  const [scenesFailed, setScenesFailed] = useState(false);
   // 试匹配（dry-run）：按运行态同一语义（SceneResolver）评估样例请求，不产生真实流量
   const [dryOpen, setDryOpen] = useState(false);
   const [dryPayload, setDryPayload] = useState("");
@@ -321,14 +336,17 @@ export function EndpointDetail() {
     notify(
     endpointApi.get(id).then(async (loadedEndpoint) => {
       const [loadedServer, loadedScenes, loadedMetrics] = await Promise.all([
-        serverApi.get(loadedEndpoint.serverId), sceneApi.page(id, sceneQuery), endpointApi.dashboard(id),
+        serverApi.get(loadedEndpoint.serverId),
+        sceneApi.page(id, sceneQuery).catch(() => null),
+        endpointApi.dashboard(id).catch(() => null),
       ]);
       if (sequence !== requestSequence.current) return;
       setEndpoint(loadedEndpoint);
       setServer(loadedServer);
-       setScenes(loadedScenes.items);
-       setSceneTotal(loadedScenes.total);
-      setMetrics(loadedMetrics);
+       setScenes(loadedScenes ? loadedScenes.items : []);
+       setSceneTotal(loadedScenes ? loadedScenes.total : 0);
+      setScenesFailed(!loadedScenes);
+      setMetrics(loadedMetrics ?? undefined);
     }),
     () => {},
     (message) => { if (sequence === requestSequence.current) notifyError(message); },
@@ -382,6 +400,8 @@ export function EndpointDetail() {
         </Stack>
       </Stack>
       {scenes.some((item) => !Object.keys(item.condition || {}).length) && <Alert severity="warning" sx={{ mb: 2 }}>{t("Default scenes match every request. Runtime order is priority descending, then creation order.")}</Alert>}
+      {scenesFailed && <Alert severity="info" sx={{ mb: 2 }}>{t("Scene list is unavailable for this workspace.")}</Alert>}
+      {!scenesFailed && <>
       <TableContainer component={Box} className="data-table embedded-table">
       <Table>
         <TableHead><TableRow><TableCell>{t("Priority")}</TableCell><TableCell>{t("Name")}</TableCell><TableCell>{t("Match")}</TableCell><TableCell /></TableRow></TableHead>
@@ -402,6 +422,7 @@ export function EndpointDetail() {
       </Table>
       </TableContainer>
       <PaginationFooter total={sceneTotal} page={sceneQuery.page} size={sceneQuery.size} onChange={(page, size) => setSceneQuery({ page, size })} />
+      </>}
     </Paper>
     <SceneDialog protocol={server.protocol} value={scene} requestSchema={endpoint.requestSchema} responseSchema={endpoint.responseSchema} restartHint={server.status === "RUNNING" && isSnapshotProtocol(server.protocol)} close={() => setScene(undefined)} save={(value) => notify(
       value.id ? sceneApi.update(value.id, sceneBody(value, server.protocol)).then(() => undefined) : sceneApi.create(id, sceneBody(value, server.protocol)).then(() => undefined),
