@@ -639,8 +639,9 @@ function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: 
         {attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list attachment-composer-list">
           {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Close fontSize="small" /></IconButton></Box>)}
         </Stack>}
-        <Stack direction="row" spacing={1} mt={1} alignItems="center">
-          {/* 状态选择用 ToggleButton 表达（HLD §6：状态提示绝不用按钮样式） */}
+        <Stack direction="row" spacing={1} mt={1} alignItems="center" flexWrap="wrap" useFlexGap
+          sx={{ "& .MuiToggleButtonGroup-root, & .MuiButton-root": { flexShrink: 0 } }}>
+          {/* 状态选择用 ToggleButton 表达（HLD §6：状态提示绝不用按钮样式）；窄屏整组换行，不挤压按钮内部文字 */}
           <ToggleButtonGroup
             size="small"
             exclusive

@@ -66,6 +66,15 @@ type MetricProps = {
   to?: string;
 };
 
+/** 指标数值字档（Barlow 700，响应式 24/26/30/32——付费版预览 2026-12-10 多视口实测）：
+   * 仪表盘指标卡与详情页指标条共用同一档，数字语言全站一致。 */
+export const metricValueSx = {
+  fontFamily: FONT_DISPLAY,
+  fontWeight: 700,
+  lineHeight: 1.5,
+  fontSize: { xs: 24, sm: 26, md: 30, lg: 32 },
+} as const;
+
 export function Metric({ label, value, note, color = "primary", spark, to }: MetricProps) {
   const theme = useTheme();
   const sparkOptions = useChart({
@@ -89,18 +98,7 @@ export function Metric({ label, value, note, color = "primary", spark, to }: Met
     <>
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         <Box sx={{ typography: "subtitle2" }}>{label}</Box>
-        <Box
-          sx={{
-            fontFamily: FONT_DISPLAY,
-            fontWeight: 700,
-            lineHeight: 1.5,
-            fontSize: { xs: 24, sm: 26, md: 30, lg: 32 },
-            mt: 1.5,
-            mb: 1,
-          }}
-        >
-          {value}
-        </Box>
+        <Box sx={{ ...metricValueSx, mt: 1.5, mb: 1 }}>{value}</Box>
         {/* 说明行行高 24：付费版预览多视口实测卡高 162/159/153/150，反推该行为 24（body2 默认 22） */}
         {note ? <Box sx={{ typography: "body2", lineHeight: 24 / 14, color: "text.secondary" }}>{note}</Box> : null}
       </Box>
@@ -146,10 +144,10 @@ export const dateTime = (value: string | undefined, locale: string) => value ? n
 export const hitRate = (data?: { requests?: number; matchedRequests?: number }) => data?.requests ? Math.round(((data.matchedRequests ?? 0) * 10000) / data.requests) / 100 : 0;
 export function MetricsStrip({ items }: { items: (string | number)[][] }) {
   return <Box className="metrics-strip">
-    {items.map(([label, value]) => <Paper variant="outlined" className="metric-compact" key={String(label)}>
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography variant="h6">{value}</Typography>
-    </Paper>)}
+    {items.map(([label, value]) => <Card className="metric-compact" key={String(label)}>
+      <Box sx={{ typography: "subtitle2" }}>{label}</Box>
+      <Box sx={{ ...metricValueSx, mt: 0.5 }}>{value}</Box>
+    </Card>)}
   </Box>;
 }
 export function EmptyRow({ columns, message }: { columns: number; message: string }) {

@@ -1,5 +1,4 @@
-/** minimal 免费版字体（global.css 同款 import） */
-@import "@fontsource-variable/dm-sans";
+/** 标题字体 Barlow（@fontsource 分档引入；正文 Public Sans Variable 在 main.tsx 引入） */
 @import "@fontsource/barlow/400.css";
 @import "@fontsource/barlow/500.css";
 @import "@fontsource/barlow/600.css";
@@ -90,7 +89,7 @@ html[data-color-scheme="dark"] {
 body { margin: 0; background: var(--page-bg); color: var(--grey-800); }
 * { box-sizing: border-box; }
 .app-shell { min-height: 100vh; display: flex; background: var(--page-bg); }
-.brand { display: flex; align-items: center; height: 40px; color: var(--grey-800); font-size: 25px !important; font-weight: 800 !important; font-family: 'Barlow', 'DM Sans Variable', sans-serif; letter-spacing: -.07em !important; padding: 0 12px; line-height: 1 !important; }
+.brand { display: flex; align-items: center; height: 40px; color: var(--grey-800); font-size: 25px !important; font-weight: 800 !important; font-family: 'Barlow', sans-serif; letter-spacing: -.07em !important; padding: 0 12px; line-height: 1 !important; }
 .brand span { color: var(--primary-main); }
 .nav-section-label { margin: 8px 12px 7px !important; color: var(--grey-500); font-size: 11px !important; font-weight: 700 !important; line-height: 18px !important; text-transform: uppercase; }
 .app-header { color: var(--grey-800); background: rgba(255,255,255,0.8); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(145,158,171,0.08); }
@@ -151,8 +150,8 @@ html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { 
 .connection-example { min-width: min(100%, 320px); padding: 12px 14px; border-radius: 10px; background: var(--grey-200); }
 .restart-guidance { margin: -4px 0 20px; }
 .section + .metrics-strip { margin-top: 24px; }
-.metric-compact { min-width: 0; padding: 14px 16px; border: 0 !important; box-shadow: var(--card-shadow) !important; border-radius: 16px !important; }
-.metric-compact .MuiTypography-root { display: block; overflow-wrap: anywhere; }
+.metric-compact { min-width: 0; padding: 14px 16px; }
+.metric-compact > * { display: block; overflow-wrap: anywhere; }
 .activity, .section { padding: 20px 22px; margin-top: 20px; border: 0 !important; box-shadow: var(--card-shadow) !important; border-radius: 16px !important; }
 .dashboard-empty { padding: 48px; text-align: center; border-radius: 16px !important; }
 .dashboard-signal { overflow: hidden; }

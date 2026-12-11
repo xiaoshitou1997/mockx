@@ -441,6 +441,7 @@ class TestFocusVisible:
 # minimals 实测排版档（restoration-spec §1.3）：variant → 允许 fontSize(px) 集
 # h4–h6 为响应式档（付费版预览多视口实测 2026-12-10）：≥600px 视口取大值、以下取小值
 TYPO_SCALE = {
+    "h1": [40, 52, 58, 64], "h2": [32, 40, 44, 48], "h3": [24, 26, 30, 32],  # 响应式阶梯（开源版 typography 源码；基准值与付费版实测一致）
     "h4": [20, 24],        # 20=卡片标题（<900）；24=页头标题/≥900 卡片标题
     "h5": [18, 19], "h6": [17, 18],
     "subtitle1": [16], "subtitle2": [14],
@@ -448,7 +449,7 @@ TYPO_SCALE = {
     "caption": [11, 12],   # 12=正文注脚；11=图表轴标档
     "overline": [12],
 }
-TYPO_WEIGHT = {"h4": 700, "h5": 700, "h6": 600, "subtitle1": 600, "subtitle2": 600}
+TYPO_WEIGHT = {"h1": 800, "h2": 800, "h3": 700, "h4": 700, "h5": 700, "h6": 600, "subtitle1": 600, "subtitle2": 600}
 
 TYPO_JS = """() => {
   const out = [];

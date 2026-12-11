@@ -159,9 +159,20 @@ const makeTheme = (mode: PaletteMode) => {
       fontWeightRegular: "400",
       fontWeightMedium: "500",
       fontWeightBold: "700",
-      h1: { fontFamily: FONT_DISPLAY, fontWeight: 800, lineHeight: 1.25, fontSize: pxToRem(40) },
-      h2: { fontFamily: FONT_DISPLAY, fontWeight: 800, lineHeight: 1.3333, fontSize: pxToRem(32) },
-      h3: { fontFamily: FONT_DISPLAY, fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(24) },
+      // h1–h3 响应式阶梯同 minimal typography responsiveFontSizes（开源版源码 MIT；基准值与付费版预览实测一致，
+      // restoration-spec §1.3）：h1 40→52/58/64、h2 32→40/44/48、h3 24→26/30/32
+      h1: { fontFamily: FONT_DISPLAY, fontWeight: 800, lineHeight: 1.25, fontSize: pxToRem(40),
+        "@media (min-width: 600px)": { fontSize: pxToRem(52) },
+        "@media (min-width: 900px)": { fontSize: pxToRem(58) },
+        "@media (min-width: 1200px)": { fontSize: pxToRem(64) } },
+      h2: { fontFamily: FONT_DISPLAY, fontWeight: 800, lineHeight: 1.3333, fontSize: pxToRem(32),
+        "@media (min-width: 600px)": { fontSize: pxToRem(40) },
+        "@media (min-width: 900px)": { fontSize: pxToRem(44) },
+        "@media (min-width: 1200px)": { fontSize: pxToRem(48) } },
+      h3: { fontFamily: FONT_DISPLAY, fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(24),
+        "@media (min-width: 600px)": { fontSize: pxToRem(26) },
+        "@media (min-width: 900px)": { fontSize: pxToRem(30) },
+        "@media (min-width: 1200px)": { fontSize: pxToRem(32) } },
       h4: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(20),
         "@media (min-width: 900px)": { fontSize: pxToRem(24) } },
       // h4–h6 响应式档（同 minimal typography responsiveFontSizes；付费版预览多视口实测 2026-12-10：
