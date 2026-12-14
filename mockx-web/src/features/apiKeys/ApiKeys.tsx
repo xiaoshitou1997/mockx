@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiKeyApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { dateTime, Page } from "../../shared/components/Page";
+import { shortDateTime, Page } from "../../shared/components/Page";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
@@ -127,7 +127,7 @@ const [dense, applyDense] = useGlobalDense();
                     <TableCell>
                       <Chip size="small" label={row.active ? t("Active") : t("Revoked")} color={row.active ? "success" : "default"} />
                     </TableCell>
-                    <TableCell>{dateTime(row.createdAt, locale)}</TableCell>
+                    <TableCell>{shortDateTime(row.createdAt, locale)}</TableCell>
                     <TableCell align="right">
                       {row.active && (
                         <Button size="small" color="error" onClick={() => setRevokeTarget(row)}>{t("Revoke")}</Button>

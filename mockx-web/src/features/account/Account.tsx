@@ -201,24 +201,15 @@ export function Users() {
                     <TableCell>{status(r.status, t)}</TableCell>
                     <TableCell align="right">
                       {r.role !== "ADMIN" && (
-                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                          <IconButton
-                            size="small"
-                            aria-label={t("Edit")}
-                            sx={{ width: 36, height: 36, borderRadius: "50%" }}
-                            onClick={() => setForm({ ...r, password: "" })}
-                          >
-                            <Iconify icon="solar:pen-bold" size={24} />
-                          </IconButton>
-                          <IconButton
-                            size="small"
-                            aria-label={t("Actions for {name}", { name: r.name || r.username })}
-                            sx={{ width: 36, height: 36, borderRadius: "50%" }}
-                            onClick={(event) => setMenuTarget({ user: r, anchor: event.currentTarget })}
-                          >
-                            <Iconify icon="eva:more-vertical-fill" size={24} />
-                          </IconButton>
-                        </Stack>
+                        <IconButton
+                          size="small"
+                          className="user-more-btn"
+                          aria-label={t("Actions for {name}", { name: r.name || r.username })}
+                          sx={{ width: 36, height: 36, borderRadius: "50%", display: "none", "tr:hover &": { display: "inline-flex" }, "@media (hover: none)": { display: "inline-flex" } }}
+                          onClick={(event) => setMenuTarget({ user: r, anchor: event.currentTarget })}
+                        >
+                          <Iconify icon="eva:more-vertical-fill" size={24} />
+                        </IconButton>
                       )}
                     </TableCell>
                   </TableRow>
