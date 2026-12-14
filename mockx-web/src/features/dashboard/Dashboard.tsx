@@ -1,11 +1,11 @@
-import { ApiOutlined, ArrowForward, CheckCircleOutline, RouteOutlined, StorageOutlined, WarningAmberOutlined } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import {
-  Box, Button, Card, CardHeader, CircularProgress, Divider, FormControl, Grid2 as Grid, MenuItem, Paper, Select, Stack,
+  Box, Button, Card, CardHeader, CircularProgress, Divider, FormControl, Grid2 as Grid, IconButton, MenuItem, Paper, Select, Stack,
   Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DashboardResponse, dashboardApi, RequestLogStatus } from "../../api";
+import { DashboardResponse, dashboardApi, RequestLogStatus, TemplateSummary, templateApi } from "../../api";
 import { useAuth } from "../../auth";
 import { Chart, ChartLegends, useChart } from "../../components/chart";
 import { useI18n } from "../../i18n";
@@ -35,6 +35,16 @@ export function Dashboard() {
   const [protocolFilter, setProtocolFilter] = useState("ALL");
   const { notifyError } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
+  // 精选模板（pro app-featured 位）：取前三条列表头数据，点击跳模板中心
+  const [featured, setFeatured] = useState<TemplateSummary[]>();
+  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const featuredCount = featured?.length || 0;
+  const currentFeatured = featured?.[Math.min(featuredIndex, Math.max(featuredCount - 1, 0))];
+  const handleFeaturedPrev = () => setFeaturedIndex((prev) => (featuredCount ? (prev === 0 ? featuredCount - 1 : prev - 1) : 0));
+  const handleFeaturedNext = () => setFeaturedIndex((prev) => (featuredCount ? (prev === featuredCount - 1 ? 0 : prev + 1) : 0));
+  useEffect(() => {
+    templateApi.page({ page: 1, size: 3 }).then((page) => setFeatured(page.items)).catch(() => setFeatured([]));
+  }, []);
   const requestSequence = useRef(0);
   const load = () => {
     if (!isAdmin && !workspace) return;
@@ -74,18 +84,18 @@ export function Dashboard() {
     <Box className="dashboard-overview" sx={{ "&&": { mt: 0 } }}>
       {/* 首排（规格 §四）：welcome 深色渐变卡（lg4）+ 指标卡 2×2（lg8） */}
       <Grid container spacing={3}>
-        <Grid size={{ xs: 12, lg: 4 }}>
+        {/* pro app-overview：welcome 横幅 md8（灰 900→#161C24 渐变 + 主色径向光晕，2026-12-12 对齐） */}
+        <Grid size={{ xs: 12, md: 8 }}>
           <Box
             className="dashboard-hero"
             sx={(theme) => ({
-              // lg 窄段（1200–1439）卡宽只有 257 左右：内距收到 24，标题行与身份行才不被挤成两行
-              p: { xs: 3, md: 4, lg: 3, xl: 4 }, borderRadius: 4, position: "relative", overflow: "hidden",
-              minHeight: { md: 288 }, height: "100%", display: "flex", alignItems: "center",
+              p: { xs: 3, md: 5 }, borderRadius: 2, position: "relative", overflow: "hidden",
+              minHeight: { md: 280 }, height: "100%", display: "flex", alignItems: "center",
               color: "common.white",
-              bgcolor: theme.palette.mode === "light" ? theme.palette.text.primary : theme.palette.background.paper,
-              backgroundImage: `linear-gradient(200deg, ${varAlpha(theme.palette.primary.main, 0.32)} 0%, ${varAlpha(theme.palette.primary.dark, 0.24)} 78%)`,
+              backgroundImage: `linear-gradient(135deg, ${theme.palette.grey[900]} 0%, #161C24 100%)`,
             })}
           >
+            <Box sx={(theme) => ({ top: 0, left: 0, width: 1, height: 1, position: "absolute", background: `radial-gradient(circle at 80% 20%, ${theme.palette.primary.dark} 0%, transparent 60%)`, opacity: 0.4, pointerEvents: "none" })} />
             <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={3} sx={{ width: 1 }}>
               <Box sx={{ position: "relative", zIndex: 1 }}>
                 <Typography variant="h4" gutterBottom sx={{ color: "common.white" }}>{t("Hi, Welcome back")} 👋</Typography>
@@ -97,14 +107,14 @@ export function Dashboard() {
                   {isAdmin ? (
                     <>
                       <Button variant="contained" onClick={() => navigate("/users")}>{t("Users")}</Button>
-                      <Button color="inherit" variant="outlined" onClick={() => navigate("/roles")} endIcon={<ArrowForward />}
+                      <Button color="inherit" variant="outlined" onClick={() => navigate("/roles")} endIcon={<Iconify icon="eva:arrow-forward-outline" size={20} />}
                         sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
                         {t("Roles")}
                       </Button>
                     </>
                   ) : (
                     <>
-                      <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<ArrowForward />}
+                      <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<Iconify icon="eva:arrow-forward-outline" size={20} />}
                         sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
                         {t("Browse templates")}
                       </Button>
@@ -113,18 +123,50 @@ export function Dashboard() {
                   )}
                 </Stack>
               </Box>
-              <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", xl: "block" } }}>
-                <StorageOutlined sx={{ position: "absolute", right: 130, top: 28, fontSize: 116, color: "rgba(255,255,255,0.10)" }} />
-                <RouteOutlined sx={{ position: "absolute", right: 28, top: 96, fontSize: 96, color: "rgba(255,255,255,0.14)" }} />
-                <ApiOutlined sx={{ position: "absolute", right: 150, bottom: 20, fontSize: 72, color: "rgba(255,255,255,0.12)" }} />
-              </Box>
+              <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", lg: "block" }} }>
+                  <Iconify icon="eva:hard-drive-outline" size={116} sx={{ position: "absolute", right: 130, top: 28, color: "rgba(255,255,255,0.10)" }} />
+                  <Iconify icon="eva:map-outline" size={96} sx={{ position: "absolute", right: 28, top: 96, color: "rgba(255,255,255,0.14)" }} />
+                  <Iconify icon="eva:code-outline" size={72} sx={{ position: "absolute", right: 150, bottom: 20, color: "rgba(255,255,255,0.12)" }} />
+                </Box>
             </Stack>
           </Box>
         </Grid>
-        <Grid size={{ xs: 12, lg: 8 }}>
+        {/* pro app-featured 位（md4）：单条轮播——封面+灰 900 渐变遮罩+dots+箭头（对齐 app-featured.tsx，2026-12-12） */}
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Card sx={{ height: 1, minHeight: 280, position: "relative", overflow: "hidden" }}>
+            <Box sx={(theme) => ({ position: "absolute", inset: 0, background: `linear-gradient(160deg, ${varAlpha(theme.palette.primary.main, 0.32)} 0%, ${varAlpha(theme.palette.primary.dark, 0.10)} 100%)` })} />
+            <Box sx={(theme) => ({ position: "absolute", inset: 0, background: `linear-gradient(to top, ${theme.palette.grey[900]} 0%, ${varAlpha(theme.palette.grey[900], 0.2)} 100%)` })} />
+            <Typography sx={{ position: "absolute", left: 20, top: 10, zIndex: 9, fontSize: 44, fontWeight: 800, color: "common.white", opacity: 0.85 }}>
+              {(currentFeatured?.protocol || "API").slice(0, 4)}
+            </Typography>
+            <Box sx={{ position: "absolute", top: 16, right: 16, zIndex: 9, display: "flex", alignItems: "center", gap: 1 }}>
+              <Box sx={{ display: "flex", gap: 0.5 }}>
+                {(featured || []).map((_, index) => (
+                  <Box key={index} onClick={() => setFeaturedIndex(index)} sx={{ width: index === featuredIndex ? 18 : 6, height: 6, borderRadius: 3, cursor: "pointer", bgcolor: index === featuredIndex ? "primary.main" : "common.white", opacity: index === featuredIndex ? 1 : 0.4, transition: "all 0.3s" }} />
+                ))}
+              </Box>
+              <IconButton size="small" aria-label={t("Previous")} onClick={handleFeaturedPrev} sx={{ color: "common.white", bgcolor: "rgba(0,0,0,0.3)", "&:hover": { bgcolor: "rgba(0,0,0,0.5)" } }}>
+                <Iconify icon="eva:arrow-ios-back-outline" size={16} />
+              </IconButton>
+              <IconButton size="small" aria-label={t("Next")} onClick={handleFeaturedNext} sx={{ color: "common.white", bgcolor: "rgba(0,0,0,0.3)", "&:hover": { bgcolor: "rgba(0,0,0,0.5)" } }}>
+                <Iconify icon="eva:arrow-ios-forward-outline" size={16} />
+              </IconButton>
+            </Box>
+            <Box onClick={() => navigate("/templates")} sx={{ p: 3, left: 0, bottom: 0, zIndex: 9, width: 1, position: "absolute", color: "common.white", cursor: "pointer" }}>
+              <Typography variant="caption" sx={{ color: "primary.light", fontWeight: 700 }}>{t("Featured templates")}</Typography>
+              <Typography variant="subtitle1" sx={{ mt: 1, mb: 1, fontWeight: 700 }} noWrap>{currentFeatured?.name || t("No templates.")}</Typography>
+              <Typography variant="body2" sx={{ opacity: 0.8, color: "grey.300" }} noWrap>
+                {currentFeatured?.description || t("No description provided.")}
+              </Typography>
+            </Box>
+          </Card>
+        </Grid>
+      </Grid>
+      {/* 指标部件行（pro app-widget 同排；白名单卡 lg3 一行） */}
+      <Grid container spacing={3} sx={{ mt: 3 }}>
+        <Grid size={{ xs: 12 }}>
           <Grid container spacing={3}>
-            {/* 指标白名单：每张卡必须回答「看到之后做什么」——规模计数没有动作出口，不上仪表盘 */}
-            {([
+{([
               ...(isAdmin ? [{ label: t("Users"), value: data.users, note: t("Login accounts"), color: "secondary" as const, to: "/users" }] : []),
               { label: t("Servers"), value: data.servers, note: t("{count} running", { count: data.runningServers }), color: "primary" as const, to: "/servers" },
               { label: t("Missed or failed requests"), value: data.failedRequests, note: t("Open request logs to investigate"), color: "warning" as const, to: "/requests",
@@ -132,14 +174,15 @@ export function Dashboard() {
               { label: t("Hit rate"), value: `${rate}%`, note: t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), color: "info" as const, to: "/requests",
                 spark: sparkFrom(data.requestTrend, "rate", locale) },
             ]).map((card) => (
-              <Grid size={{ xs: 12, sm: 6, lg: 6 }} key={String(card.label)}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={String(card.label)}>
                 <Metric {...card} />
               </Grid>
             ))}
+
+          
           </Grid>
         </Grid>
       </Grid>
-
       {/* 第二排：状态分布环形图（lg4）+ 请求趋势堆叠柱图（lg8）——与付费版「环形 + 柱图」同排的版式一致。
           上下相接的 Grid 容器之间没有行距，每排显式给出 24（同卡片间距） */}
       <Grid container spacing={3} sx={{ mt: 3 }}>
@@ -154,7 +197,7 @@ export function Dashboard() {
 
       {/* 第三排：最近活动（lg7）+ 右列上下两张（问题服务器 / 协议分布，lg5） */}
       <Grid container spacing={3} sx={{ mt: 3 }}>
-        <Grid size={{ xs: 12, lg: 7 }}>
+        <Grid size={{ xs: 12, lg: 8 }}>
           <Card className="insight-panel" sx={{ height: 1 }}>
             <CardHeader
               title={t("Recent activity")}
@@ -186,30 +229,30 @@ export function Dashboard() {
               {!filteredRecent.length && <Typography color="text.secondary">{t("No requests in this range")}</Typography>}
               {filteredRecent.map((item) => <Button className="activity-row" key={item.id} onClick={() => navigate(`/requests?serverId=${item.serverId}`)}>
                 <Box className={`activity-state ${item.status === "MATCHED" ? "is-match" : "is-problem"}`}>
-                  {item.status === "MATCHED" ? <CheckCircleOutline /> : <WarningAmberOutlined />}
+                  {item.status === "MATCHED" ? <Iconify icon="eva:checkmark-circle-2-outline" size={20} /> : <Iconify icon="eva:alert-triangle-outline" size={20} />}
                 </Box>
                 <Box className="activity-main">
-                  <Typography fontWeight={700}>{item.serverName || t("Server #{id}", { id: item.serverId })}</Typography>
+                  <Typography variant="subtitle2">{item.serverName || t("Server #{id}", { id: item.serverId })}</Typography>
                   <Typography variant="caption">{item.protocol} · {statusLabel(item.status, t)}</Typography>
                 </Box>
                 <Box className="activity-meta">
                   <Typography variant="caption">{item.durationMs} ms</Typography>
                   <Typography variant="caption">{new Date(item.createdAt).toLocaleString(locale)}</Typography>
                 </Box>
-                <ArrowForward />
+                <Iconify icon="eva:arrow-forward-outline" size={20} />
               </Button>)}
             </Box>
           </Card>
         </Grid>
-        <Grid size={{ xs: 12, lg: 5 }}>
+        <Grid size={{ xs: 12, lg: 4 }}>
           <Stack spacing={3} sx={{ height: 1 }}>
             <Card className="insight-panel" sx={{ flex: "1 1 auto" }}>
               <CardHeader title={t("Problem servers")} subheader={rangeLabel} />
               <Box className="problem-list" sx={{ px: 2.5, pb: 1.5 }}>
-                {!data.problemServers.length && <Box className="healthy-state"><CheckCircleOutline /><Typography>{t("All healthy")}</Typography></Box>}
+                {!data.problemServers.length && <Box className="healthy-state"><Iconify icon="eva:checkmark-circle-2-outline" size={20} /><Typography>{t("All healthy")}</Typography></Box>}
                 {data.problemServers.map((server) => <Button key={server.serverId} onClick={() => navigate(`/servers/${server.serverId}`)}>
-                  <Box><Typography fontWeight={700}>{server.serverName || t("Server #{id}", { id: server.serverId })}</Typography><Typography variant="caption">{t("{failed} of {requests} need attention", { failed: server.failedRequests, requests: server.requests })}</Typography></Box>
-                  <ArrowForward />
+                  <Box><Typography variant="subtitle2">{server.serverName || t("Server #{id}", { id: server.serverId })}</Typography><Typography variant="caption">{t("{failed} of {requests} need attention", { failed: server.failedRequests, requests: server.requests })}</Typography></Box>
+                  <Iconify icon="eva:arrow-forward-outline" size={20} />
                 </Button>)}
               </Box>
             </Card>
