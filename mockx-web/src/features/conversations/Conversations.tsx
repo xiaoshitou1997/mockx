@@ -252,7 +252,7 @@ export function Conversations() {
     const work = form.target === "scene"
       ? conversationApi.createEndpointConversation(Number(form.endpointId), { title: form.title.trim() })
       : conversationApi.createServerConversation(Number(form.serverId), { title: form.title.trim() });
-    notify(work.then((conversation) => nav(`/conversations/${conversation.id}`)).finally(() => setCreatingConversation(false)), () => {}, notifyError);
+    notify(work.then((conversation) => { setCreating(false); nav(`/conversations/${conversation.id}`); }).finally(() => setCreatingConversation(false)), () => {}, notifyError);
   };
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery({ keyword: search.trim() }), 250);
@@ -329,12 +329,9 @@ export function Conversations() {
                 <Stack direction="row" alignItems="flex-start" spacing={1}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="subtitle2" noWrap>{conversation.title}</Typography>
-                    <Box sx={{ mt: 0.25 }}><ConversationScope conversation={conversation} /></Box>
+                    <Box sx={{ mt: 0.25, display: "flex", alignItems: "center", gap: 0.5 }}><ConversationScope conversation={conversation} />{conversation.status === "ARCHIVED" && <Chip size="small" label={t("Archived")} />}</Box>
                   </Box>
                   <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap", mt: 0.25 }}>{dateTime(conversation.updatedAt, locale)}</Typography>
-                </Stack>
-                <Stack direction="row" alignItems="center" sx={{ mt: 0.75 }}>
-                  <Chip size="small" color={conversation.status === "ACTIVE" ? "success" : "default"} label={conversation.status === "ACTIVE" ? t("Active") : t("Archived")} />
                 </Stack>
               </Box>
             );
