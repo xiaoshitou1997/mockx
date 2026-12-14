@@ -1,4 +1,6 @@
-import { Add, BookmarkAddOutlined, ContentCopy, FactCheckOutlined, FiberManualRecordOutlined, MoreVertOutlined, Refresh, SmartToyOutlined } from "@mui/icons-material";
+import { FiberManualRecordOutlined } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
+import { varAlpha } from "../../theme";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Tooltip, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -13,6 +15,28 @@ import { EndpointDialog, SceneDialog } from "../endpoints/Dialogs";
 import { ManagementPanel } from "./ManagementPanel";
 import { asRecord, diagnosticActionLabel, diagnosticText, endpointBody, EndpointFormValue, isSnapshotProtocol, payloadTemplate, routeSummary, routeTemplate, sceneBody, SceneFormValue } from "./protocolMapping";
 import { usePageTitle } from "../../shared/usePageTitle";
+
+const PROTOCOL_ICONS: Record<string, string> = {
+  HTTP: "eva:globe-2-outline",
+  COAP: "eva:radio-outline",
+  SNMP: "eva:wifi-outline",
+  DIAMETER: "eva:sync-outline",
+  SMPP: "eva:message-square-outline",
+  LDAP: "eva:folder-outline",
+  RADIUS: "eva:shield-outline",
+  WEBSOCKET: "eva:share-outline",
+};
+
+const PROTOCOL_COLORS: Record<string, "primary" | "info" | "warning" | "secondary" | "success" | "error"> = {
+  HTTP: "success",
+  COAP: "info",
+  SNMP: "warning",
+  DIAMETER: "secondary",
+  SMPP: "primary",
+  LDAP: "error",
+  RADIUS: "info",
+  WEBSOCKET: "primary",
+};
 
 export function ServerDetail() {
   const { locale, t } = useI18n();
@@ -97,28 +121,29 @@ export function ServerDetail() {
   return (
     <Page
       title={server.name}
+      breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: server.name }] }
       action={
         <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
           {can("request_log:list") && <Button onClick={() => nav(`/requests?serverId=${id}`)}>{t("Request logs")}</Button>}
           {can(server.status === "RUNNING" ? "server:detail:stop" : "server:detail:start") && canWrite && <Button variant={server.status === "RUNNING" ? "outlined" : "contained"} onClick={() => notify(server.status === "RUNNING" ? serverApi.stop(id) : serverApi.start(id), load, notifyError)}>{server.status === "RUNNING" ? t("Stop") : t("Start")}</Button>}
-          {can("server:detail:restart") && canWrite && server.status === "RUNNING" && <Tooltip title={t("Rebind the listener and reload all endpoints.")}><Button startIcon={<Refresh />} onClick={() => notify(serverApi.restart(id), load, notifyError)}>{t("Restart")}</Button></Tooltip>}
+          {can("server:detail:restart") && canWrite && server.status === "RUNNING" && <Tooltip title={t("Rebind the listener and reload all endpoints.")}><Button startIcon={<Iconify icon="eva:refresh-outline" size={20} />} onClick={() => notify(serverApi.restart(id), load, notifyError)}>{t("Restart")}</Button></Tooltip>}
           <IconButton aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMoreAnchor(event.currentTarget)}>
-            <MoreVertOutlined />
+            <Iconify icon="eva:more-vertical-fill" size={24} />
           </IconButton>
           <Popover open={Boolean(moreAnchor)} anchorEl={moreAnchor} onClose={() => setMoreAnchor(null)}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
           <MenuList disablePadding sx={{ p: 0.75, gap: 0.5, display: "flex", flexDirection: "column", [`& .${menuItemClasses.root}`]: { px: 1.5, gap: 1.5, borderRadius: 0.75 } }}>
             {can("request_log:list") && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.verify(id, { minCount: 1, sinceMinutes: 5, condition: {} }), (result) => notifySuccess(result.matches ? t("Traffic received in the last 5 minutes.") : t("No traffic received in the last 5 minutes.")), notifyError); }}>
-              <FactCheckOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Verify traffic")}
+              <Iconify icon="eva:checkmark-square-outline" size={18} sx={{ mr: 1.5 }} />{t("Verify traffic")}
             </MenuItem>}
             {can("scene:page:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.recordAll(id, 20), (result) => { notifySuccess(t("Created {count} scenes from requests.", { count: result.created })); load(); }, notifyError); }}>
               <FiberManualRecordOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Record requests")}
             </MenuItem>}
             {can("template:list:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(templateApi.fromServer(id, { name: `${server.name.slice(0, 119)} template`, description: server.description, category: server.environment, version: "1.0" }), () => notifySuccess(t("Server saved as template")), notifyError); }}>
-              <BookmarkAddOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Save as template")}
+              <Iconify icon="eva:bookmark-outline" size={18} sx={{ mr: 1.5 }} />{t("Save as template")}
             </MenuItem>}
             {!isAdmin && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); nav(`/conversations?serverId=${id}&target=endpoint`); }}>
-              <SmartToyOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("AI create endpoint")}
+              <Iconify icon="eva:cube-outline" size={18} sx={{ mr: 1.5 }} />{t("AI create endpoint")}
             </MenuItem>}
           </MenuList>
           </Popover>
@@ -126,26 +151,55 @@ export function ServerDetail() {
       }
     >
       <Paper variant="outlined" className="invoice-card">
-        <Box className="server-detail-hero">
-          <Stack spacing={1.5}>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-              {status(server.status, t)}<Chip size="small" label={server.protocol} />
-            </Stack>
-            {server.description && <Typography variant="body2" color="text.secondary">{server.description}</Typography>}
-          </Stack>
-        </Box>
+        {(() => {
+          const ProtoIcon = PROTOCOL_ICONS[server.protocol] || "eva:share-outline";
+          const protoColor = PROTOCOL_COLORS[server.protocol] || "primary";
+          return (
+            <Box className="server-detail-hero">
+              <Stack direction="row" spacing={2.5} alignItems="center">
+                <Box
+                  sx={(theme) => ({
+                    width: 56,
+                    height: 56,
+                    borderRadius: 2,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    bgcolor: varAlpha(theme.palette[protoColor].main, 0.12),
+                    color: theme.palette[protoColor].main,
+                  })}
+                >
+                  <Iconify icon={ProtoIcon} size={32} />
+                </Box>
+                <Box minWidth={0} flexGrow={1}>
+                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" mb={0.75}>
+                    <Typography variant="h4" fontWeight={700} noWrap>{server.name}</Typography>
+                    {status(server.status, t)}
+                    <Chip size="small" color="primary" label={server.protocol} />
+                  </Stack>
+                  {server.description ? (
+                    <Typography variant="body2" color="text.secondary">{server.description}</Typography>
+                  ) : (
+                    <Typography variant="caption" color="text.disabled">{t("No description provided.")}</Typography>
+                  )}
+                </Box>
+              </Stack>
+            </Box>
+          );
+        })()}
         <Box className="invoice-info-grid">
           <Box className="invoice-info-col">
             <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: ".06em" }}>{t("Connection")}</Typography>
             <Stack direction="row" spacing={1} alignItems="center" className="connection-inline">
               <Typography variant="caption" color="text.secondary">{t("Listening address")}</Typography>
               <Typography component="code" className="connection-value">{server.host}:{server.port}</Typography>
-              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" onClick={() => navigator.clipboard.writeText(`${connection?.host ?? server.host}:${server.port}`).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")))}><ContentCopy fontSize="small" /></IconButton></Tooltip>
+              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" sx={{ width: 26, height: 26 }} onClick={() => navigator.clipboard.writeText(`${connection?.host ?? server.host}:${server.port}`).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")))}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip>
             </Stack>
             {connection && <Stack direction="row" spacing={1} alignItems="center" className="connection-inline">
               <Typography variant="caption" color="text.secondary">{t("Connection example")}</Typography>
               <code>{connection.example}</code>
-              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" onClick={() => navigator.clipboard.writeText(connection.example).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")))}><ContentCopy fontSize="small" /></IconButton></Tooltip>
+              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" sx={{ width: 26, height: 26 }} onClick={() => navigator.clipboard.writeText(connection.example).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")))}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip>
             </Stack>}
           </Box>
           <Box className="invoice-info-col">
@@ -169,9 +223,9 @@ export function ServerDetail() {
           ]}
         /></Box>}
         <Box className="invoice-table-head">
-          <Typography fontWeight={700}>{t("Endpoints")}</Typography>
+          <Typography variant="subtitle1">{t("Endpoints")}</Typography>
           {canWrite && <Button
-            startIcon={<Add />}
+            startIcon={<Iconify icon="eva:plus-outline" size={20} />}
             variant="contained"
             onClick={newEndpoint}
           >
@@ -379,11 +433,11 @@ export function EndpointDetail() {
       .catch((error) => notifyError(error instanceof Error ? error.message : String(error)))
       .finally(() => setDryRunning(false));
   };
-  return <Page title={endpoint.name} action={<Button onClick={() => nav(`/servers/${server.id}`)}>{t("Back to server")}</Button>}>
+  return <Page title={endpoint.name} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: server.name, href: `/servers/${server.id}` }, { name: endpoint.name }]} action={<Button onClick={() => nav(`/servers/${server.id}`)}>{t("Back to server")}</Button>}>
     <Stack direction="row" spacing={1} mb={2} flexWrap="wrap">
       <Chip label={t("Server: {name}", { name: server.name })} />
       <Chip color="secondary" label={<code>{routeSummary(server.protocol, endpoint.route)}</code>} />
-      {server.protocol === "HTTP" && <Button startIcon={<ContentCopy />} onClick={copyCurl}>{t("Copy curl")}</Button>}
+      {server.protocol === "HTTP" && <Button startIcon={<Iconify icon="eva:copy-outline" size={20} />} onClick={copyCurl}>{t("Copy curl")}</Button>}
     </Stack>
     {metrics && <MetricsStrip items={[
       [t("Requests"), metrics.requests ?? 0], [t("Hit rate"), `${hitRate(metrics)}%`],
@@ -392,11 +446,11 @@ export function EndpointDetail() {
     ]} />}
     <Paper variant="outlined" className="section">
       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }} spacing={1} mb={2}>
-        <Typography fontWeight={700}>{t("Scenes")}</Typography>
+        <Typography variant="subtitle1">{t("Scenes")}</Typography>
         <Stack direction="row" spacing={0.5}>
-          <Button startIcon={<FactCheckOutlined />} onClick={openDryRun}>{t("Try match")}</Button>
-          {!isAdmin && canWrite && <Button startIcon={<SmartToyOutlined />} onClick={() => nav(`/conversations?serverId=${server.id}&endpointId=${id}&target=scene`)}>{t("AI design scenes")}</Button>}
-          {canWrite && <Button variant="contained" startIcon={<Add />} onClick={() => setScene({ name: "", priority: 0, isDefault: false, condition: server.protocol === "HTTP" ? { query_params: {}, headers: {}, body: {} } : {}, responsePayload: payloadTemplate(server.protocol) })}>{t("New scene")}</Button>}
+          <Button startIcon={<Iconify icon="eva:checkmark-square-outline" size={20} />} onClick={openDryRun}>{t("Try match")}</Button>
+          {!isAdmin && canWrite && <Button startIcon={<Iconify icon="eva:cube-outline" size={20} />} onClick={() => nav(`/conversations?serverId=${server.id}&endpointId=${id}&target=scene`)}>{t("AI design scenes")}</Button>}
+          {canWrite && <Button variant="contained" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={() => setScene({ name: "", priority: 0, isDefault: false, condition: server.protocol === "HTTP" ? { query_params: {}, headers: {}, body: {} } : {}, responsePayload: payloadTemplate(server.protocol) })}>{t("New scene")}</Button>}
         </Stack>
       </Stack>
       {scenes.some((item) => !Object.keys(item.condition || {}).length) && <Alert severity="warning" sx={{ mb: 2 }}>{t("Default scenes match every request. Runtime order is priority descending, then creation order.")}</Alert>}

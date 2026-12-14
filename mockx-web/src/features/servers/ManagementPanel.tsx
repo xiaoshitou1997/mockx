@@ -1,5 +1,5 @@
 import { Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import { Refresh } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { useEffect, useRef, useState } from "react";
 import { managementApi, ManagementOverview } from "../../api";
 import { useI18n } from "../../i18n";
@@ -58,7 +58,7 @@ export function ManagementPanel({ serverId }: { serverId: number }) {
           </Typography>
           {status(data.server.status, t)}
         </Stack>
-        <Button size="small" startIcon={<Refresh />} onClick={load}>{t("Refresh")}</Button>
+        <Button size="small" startIcon={<Iconify icon="eva:refresh-outline" size={20} />} onClick={load}>{t("Refresh")}</Button>
       </Stack>
 
       {data.panels.length === 0 ? (

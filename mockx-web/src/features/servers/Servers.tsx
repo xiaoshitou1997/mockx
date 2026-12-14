@@ -1,14 +1,11 @@
-import {
-  Add, ContentCopy, DeleteOutline, DownloadOutlined, EditOutlined, GridView, MoreVertOutlined,
-  PlayArrow, PowerSettingsNew, SearchOutlined, TableRowsOutlined, UploadFile,
-} from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import {
   Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl,
   FormControlLabel, IconButton, InputAdornment, InputLabel, Menu, MenuList, MenuItem, menuItemClasses, Paper, Popover, Select, Stack, Switch,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useGridPageSize } from "../../shared/useGridPageSize";
 import { usePageTitle } from "../../shared/usePageTitle";
@@ -17,11 +14,17 @@ import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { EmptyRow, LoadError, notify, Page, status } from "../../shared/components/Page";
+import { EmptyContent } from "../../shared/components/EmptyContent";
+import { useGlobalDense } from "../../shared/useGlobalDense";
 import { CardGridSkeleton, ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
+import { FilterFeedback } from "../../shared/components/table/FilterFeedback";
+import { applySort, getComparator } from "../../shared/components/table/table-utils";
 import { useNotification } from "../../shared/components/Notification";
 import { useDictValues } from "../../shared/useDictValues";
 import { FilterTabs } from "../../shared/components/FilterTabs";
+import { varAlpha } from "../../theme";
 import type { FilterTabItem, FilterTabTone } from "../../shared/components/FilterTabs";
 
 type ViewMode = "cards" | "table";
@@ -36,6 +39,28 @@ const SERVER_STATUS_LABEL_KEYS: Record<string, string> = {
 
 /** 筛选 Tabs 徽标色调：与卡片状态色语义一致（pro order-list 实测形态） */
 const STATUS_TONES: Record<string, FilterTabTone> = { RUNNING: "success", STARTING: "info", STOPPED: "neutral", ERROR: "error" };
+
+const PROTOCOL_ICONS: Record<string, string> = {
+  HTTP: "eva:globe-2-outline",
+  COAP: "eva:radio-outline",
+  SNMP: "eva:wifi-outline",
+  DIAMETER: "eva:sync-outline",
+  SMPP: "eva:message-square-outline",
+  LDAP: "eva:folder-outline",
+  RADIUS: "eva:shield-outline",
+  WEBSOCKET: "eva:share-outline",
+};
+
+const PROTOCOL_COLORS: Record<string, "primary" | "info" | "warning" | "secondary" | "success" | "error"> = {
+  HTTP: "success",
+  COAP: "info",
+  SNMP: "warning",
+  DIAMETER: "secondary",
+  SMPP: "primary",
+  LDAP: "error",
+  RADIUS: "info",
+  WEBSOCKET: "primary",
+};
 
 /** 拨测地址：按协议补全 scheme（SNMP/LDAP/SMPP/RADIUS 等非 URL 协议仅 host:port） */
 const probeAddress = (server: Server): string => {
@@ -114,7 +139,17 @@ export function Servers() {
   const [search, setSearch] = useState(() => queryFromParams(searchParams).keyword);
   const [tagSearch, setTagSearch] = useState(() => queryFromParams(searchParams).tag);
   const [view, setView] = useState<ViewMode>(() => localStorage.getItem("mockx_server_view") === "table" ? "table" : "cards");
+// Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
+const [dense, applyDense] = useGlobalDense();
   const [query, setQuery] = useState<ServerQuery>(() => queryFromParams(searchParams));
+
+
+  // 排序状态（上游 order-list 同款交互：同列翻转方向，换列重置升序；服务端分页语境下作用于当前页）
+  const [sort, setSort] = useState<{ order: "asc" | "desc"; orderBy: string }>({ order: "asc", orderBy: "name" });
+  const handleSort = (id: string) => {
+    setSort((cur) => (cur.orderBy === id ? { orderBy: id, order: cur.order === "asc" ? "desc" : "asc" } : { orderBy: id, order: "asc" }));
+  };
+  const sortedRows = useMemo(() => applySort(rows || [], getComparator(sort.order, sort.orderBy as keyof Server)), [rows, sort]);
   // 查询状态 → URL（replace，不打历史记录）；浏览器前进/后退 → URL 回写查询状态
   useEffect(() => {
     const next = queryToParams(query);
@@ -229,32 +264,44 @@ export function Servers() {
   const actions = (server: Server, compact = false) => {
     const menuItems = <>
       {can("server:detail:update") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setForm({ ...server, tagsText: (server.tags || []).join(", "), certPem: "", keyPem: "" }); }}>
-        <EditOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Edit")}
+        <Iconify icon="solar:pen-bold" size={18} sx={{ mr: 1.5 }} />{t("Edit")}
       </MenuItem>}
       {can("server:detail:clone") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); clone(server); }}>
-        <ContentCopy sx={{ fontSize: 18, mr: 1.5 }} />{t("Clone")}
+        <Iconify icon="eva:copy-outline" size={18} sx={{ mr: 1.5 }} />{t("Clone")}
       </MenuItem>}
       {can("server:detail:export") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); exportServer(server); }}>
-        <DownloadOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Export")}
+        <Iconify icon="eva:download-outline" size={18} sx={{ mr: 1.5 }} />{t("Export")}
       </MenuItem>}
       {can("server:detail:delete") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setDeleteTarget(server); }} sx={{ color: "error.main" }}>
-        <DeleteOutline sx={{ fontSize: 18, mr: 1.5 }} />{t("Delete")}
+        <Iconify icon="eva:trash-2-outline" size={18} sx={{ mr: 1.5 }} />{t("Delete")}
       </MenuItem>}
     </>;
-    return <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
-      {/* 「打开详情」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
-      <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
-      {can(server.status === "RUNNING" ? "server:detail:stop" : "server:detail:start") && canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
-        <IconButton size="small" aria-label={server.status === "RUNNING" ? t("Stop") : t("Start")} color={server.status === "RUNNING" ? "default" : "success"} onClick={() => lifecycle(server)}>
-          {server.status === "RUNNING" ? <PowerSettingsNew /> : <PlayArrow />}
-        </IconButton>
-      </Tooltip>}
-      {(can("server:detail:update") || can("server:detail:clone") || can("server:detail:export") || can("server:detail:delete")) && canOperate(server) && (
-        <IconButton size="small" aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMenuTarget({ server, anchor: event.currentTarget })}>
-          <MoreVertOutlined />
-        </IconButton>
-      )}
-      {!compact && isAdmin && server.userName && <Typography variant="caption" color="text.secondary">{t("Owner")}: {server.userName}</Typography>}
+    return <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="space-between" width="100%">
+      <Box sx={{ minWidth: 0, overflow: "hidden" }}>
+        {!compact && isAdmin && server.userName ? (
+          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
+            {t("Owner")}: <strong>{server.userName}</strong>
+          </Typography>
+        ) : (
+          <Typography variant="caption" color="text.secondary">
+            ID: #{server.id}
+          </Typography>
+        )}
+      </Box>
+      <Stack direction="row" spacing={0.5} alignItems="center">
+        {/* 「打开详情」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
+        <Button color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
+        {can(server.status === "RUNNING" ? "server:detail:stop" : "server:detail:start") && canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
+          <IconButton sx={{ width: 36, height: 36, borderRadius: "50%" }} aria-label={server.status === "RUNNING" ? t("Stop") : t("Start")} color={server.status === "RUNNING" ? "default" : "success"} onClick={() => lifecycle(server)}>
+            {server.status === "RUNNING" ? <Iconify icon="eva:power-outline" size={24} /> : <Iconify icon="solar:play-bold" size={24} />}
+          </IconButton>
+        </Tooltip>}
+        {(can("server:detail:update") || can("server:detail:clone") || can("server:detail:export") || can("server:detail:delete")) && canOperate(server) && (
+          <IconButton sx={{ width: 36, height: 36, borderRadius: "50%" }} aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMenuTarget({ server, anchor: event.currentTarget })}>
+            <Iconify icon="eva:more-vertical-fill" size={24} />
+          </IconButton>
+        )}
+      </Stack>
       <Popover open={Boolean(menuTarget && menuTarget.server?.id === server.id)} anchorEl={menuTarget?.anchor} onClose={() => setMenuTarget(undefined)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
         <MenuList disablePadding sx={{ p: 0.75, gap: 0.5, display: "flex", flexDirection: "column", [`& .${menuItemClasses.root}`]: { px: 1.5, gap: 1.5, borderRadius: 0.75 } }}>
@@ -266,7 +313,7 @@ export function Servers() {
 
   const statusTabs: FilterTabItem[] = [
     { value: "", label: t("All"), count: statusCounts ? Object.values(statusCounts).reduce((sum, n) => sum + n, 0) : undefined, tone: "default" },
-    ...serverStatuses.map((serverStatus) => ({ value: serverStatus, label: t(SERVER_STATUS_LABEL_KEYS[serverStatus] ?? serverStatus), count: statusCounts?.[serverStatus], tone: STATUS_TONES[serverStatus] ?? "neutral" })),
+    ...serverStatuses.map((serverStatus) => ({ value: serverStatus, label: t(SERVER_STATUS_LABEL_KEYS[serverStatus] ?? serverStatus), count: statusCounts ? (statusCounts?.[serverStatus] ?? 0) : undefined, tone: STATUS_TONES[serverStatus] ?? "neutral" })),
   ];
   const statusTabsNode = <FilterTabs value={query.status} onChange={(next) => setQuery({ ...query, status: next, page: 1 })} items={statusTabs} sx={{ mb: 1.5 }} />;
   const copyProbe = (server: Server) => navigator.clipboard.writeText(probeAddress(server)).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")));
@@ -280,7 +327,7 @@ export function Servers() {
           className="toolbar-search"
           slotProps={{
             input: { startAdornment: (
-              <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment>
+              <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment>
             ) },
             htmlInput: { "aria-label": t("Search servers") },
           }}
@@ -304,17 +351,17 @@ export function Servers() {
             size: next === "cards" && autoSize ? autoSize : current.size,
           }));
         }}>
-          <ToggleButton value="cards" aria-label={t("Card view")}><GridView /></ToggleButton>
-          <ToggleButton value="table" aria-label={t("Table view")}><TableRowsOutlined /></ToggleButton>
+          <ToggleButton value="cards" aria-label={t("Card view")}><Iconify icon="eva:grid-outline" size={24} /></ToggleButton>
+          <ToggleButton value="table" aria-label={t("Table view")}><Iconify icon="eva:list-outline" size={24} /></ToggleButton>
         </ToggleButtonGroup>
       </Paper>
   );
 
-  return <Page title={t("Servers")} action={<Stack direction="row" spacing={1}>
-    {can("server:list:import") && canWrite && <Button component="label" variant="outlined" startIcon={<UploadFile />}>
+  return <Page title={t("Servers")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: t("List") }]} action={<Stack direction="row" spacing={1}>
+    {can("server:list:import") && canWrite && <Button component="label" variant="outlined" startIcon={<Iconify icon="eva:upload-outline" size={20} />}>
       {t("Import")}<input hidden type="file" accept="application/json,.json" onChange={importServer} />
     </Button>}
-    {can("server:list:create") && canWrite && <Button variant="contained" color="inherit" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
+    {can("server:list:create") && canWrite && <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={create}>{t("New server")}</Button>}
   </Stack>}>
     {view !== "table" && <>{statusTabsNode}{toolbar}</>}
 
@@ -323,28 +370,83 @@ export function Servers() {
       ? <Paper variant="outlined" className="list-card"><ListSkeleton rows={6} /></Paper>
       : <CardGridSkeleton />)
       : rows === undefined && loadFailed ? <LoadError title={t("Servers")} onRetry={load} />
-      : !rows?.length ? <Paper variant="outlined" className="server-empty">
-      <Typography variant="h6">{query.keyword || query.protocol || query.status || query.environment || query.tag ? t("No servers match these filters.") : t("Create your first mock server")}</Typography>
-      <Typography color="text.secondary">{query.keyword || query.protocol || query.status || query.environment || query.tag ? t("Try clearing search or filters.") : t("Choose a protocol, define endpoints, and start sending traffic.")}</Typography>
-      {!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && can("server:list:create") && canWrite && <Button variant="contained" color="inherit" startIcon={<Add />} onClick={create}>{t("New server")}</Button>}
+      : !rows?.length && view !== "table" ? <Paper variant="outlined" className="server-empty" sx={{ borderRadius: 2 }}>
+      <EmptyContent
+        title={query.keyword || query.protocol || query.status || query.environment || query.tag ? t("No servers match these filters.") : t("Create your first mock server")}
+        description={query.keyword || query.protocol || query.status || query.environment || query.tag ? t("Try clearing search or filters.") : t("Choose a protocol, define endpoints, and start sending traffic.")}
+        action={!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && can("server:list:create") && canWrite && (
+          <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={create}>{t("New server")}</Button>
+        )}
+      />
     </Paper> : view === "cards" ? <Box className="server-grid" ref={gridRef}>
-      {(rows || []).map((server) => <Paper variant="outlined" className="server-card" key={server.id}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
-          <Box minWidth={0}><Typography variant="h6" noWrap>{server.name}</Typography><Stack direction="row" spacing={0.75} mt={0.75} flexWrap="wrap"><Chip size="small" label={server.protocol} /><Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />{server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}</Stack></Box>
-          {status(server.status, t)}
-        </Stack>
-        <Box className="server-address"><Typography variant="caption" color="text.secondary">{t("Connection")}</Typography><Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}><Box component="code" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{server.host}:{server.port}</Box><Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)}><ContentCopy fontSize="small" /></IconButton></Tooltip></Stack></Box>
-        {server.description && <Typography variant="body2" color="text.secondary" className="server-description">{server.description}</Typography>}
-        {!!server.tags?.length && <Stack direction="row" spacing={0.5} flexWrap="wrap">{server.tags.map((tag: string) => <Chip key={tag} size="small" label={tag} />)}</Stack>}
-        <Box className="server-card-actions">{actions(server)}</Box>
-      </Paper>)}
+      {(rows || []).map((server) => {
+        const ProtoIcon = PROTOCOL_ICONS[server.protocol] || "eva:share-outline";
+        const protoColor = PROTOCOL_COLORS[server.protocol] || "primary";
+        return (
+          <Paper variant="outlined" className="server-card" key={server.id}>
+            <Stack direction="row" spacing={2} alignItems="flex-start">
+              <Box
+                sx={(theme) => ({
+                  width: 44,
+                  height: 44,
+                  borderRadius: 1.5,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  bgcolor: varAlpha(theme.palette[protoColor].main, 0.12),
+                  color: theme.palette[protoColor].main,
+                })}
+              >
+                <Iconify icon={ProtoIcon} size={24} />
+              </Box>
+              <Box minWidth={0} flexGrow={1}>
+                <Typography variant="subtitle2" noWrap>{server.name}</Typography>
+                <Stack direction="row" spacing={0.75} mt={0.5} flexWrap="wrap">
+                  <Chip size="small" label={server.protocol} />
+                  <Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />
+                  {server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}
+                </Stack>
+              </Box>
+              {status(server.status, t)}
+            </Stack>
+            <Box className="server-address"><Typography variant="caption" color="text.secondary">{t("Connection")}</Typography><Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}><Box component="code" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{server.host}:{server.port}</Box><Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)} sx={{ width: 26, height: 26 }}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip></Stack></Box>
+            {server.description && <Typography variant="body2" color="text.secondary" className="server-description">{server.description}</Typography>}
+            {!!server.tags?.length && <Stack direction="row" spacing={0.5} flexWrap="wrap">{server.tags.map((tag: string) => <Chip key={tag} size="small" label={tag} />)}</Stack>}
+            <Box className="server-card-actions">{actions(server)}</Box>
+          </Paper>
+        );
+      })}
     </Box> : <Paper variant="outlined" className="list-card">
       <div className="list-card-toolbar">{statusTabsNode}{toolbar}</div>
-      <TableContainer className="embedded-table-wrap"><Table><TableHead><TableRow>
-      {[t("Name"), t("Environment"), t("Protocol"), t("Address"), t("Tags"), t("Status"), ...(isAdmin ? [t("Owner")] : []), t("Actions")].map((label) => <TableCell key={label}>{label}</TableCell>)}
-    </TableRow></TableHead><TableBody>
+      <FilterFeedback
+        count={total}
+        filters={[
+          ...(query.protocol ? [{ label: `${t("Protocol")}: ${query.protocol}`, onDelete: () => setQuery({ ...query, protocol: "", page: 1 }) }] : []),
+          ...(query.status ? [{ label: `${t("Status")}: ${t(SERVER_STATUS_LABEL_KEYS[query.status] ?? query.status)}`, onDelete: () => setQuery({ ...query, status: "", page: 1 }) }] : []),
+          ...(query.environment ? [{ label: `${t("Environment")}: ${query.environment}`, onDelete: () => setQuery({ ...query, environment: "", page: 1 }) }] : []),
+          ...(query.tag ? [{ label: `${t("Tags")}: ${query.tag}`, onDelete: () => setQuery({ ...query, tag: "", page: 1 }) }] : []),
+          ...(query.keyword ? [{ label: `${t("Search")}: ${query.keyword}`, onDelete: () => setQuery({ ...query, keyword: "", page: 1 }) }] : []),
+        ]}
+        onClear={() => setQuery({ page: 1, size: query.size, protocol: "", status: "", environment: "", tag: "", keyword: "" })}
+      />
+      <TableContainer className="embedded-table-wrap"><Table size={dense ? "small" : "medium"}><TableHeadSortable
+      order={sort.order}
+      orderBy={sort.orderBy}
+      onSort={handleSort}
+      headCells={[
+        { id: "name", label: t("Name") },
+        { id: "environment", label: t("Environment") },
+        { id: "protocol", label: t("Protocol") },
+        { id: "address", label: t("Address") },
+        { id: "tags", label: t("Tags") },
+        { id: "status", label: t("Status") },
+        ...(isAdmin ? [{ id: "userName", label: t("Owner") }] : []),
+        { id: "actions", label: t("Actions"), align: "right", sortable: false },
+      ]}
+    /><TableBody>
       {!rows?.length && <EmptyRow columns={isAdmin ? 8 : 7} message={t("No servers match these filters.")} />}
-      {(rows || []).map((server) => <TableRow key={server.id}><TableCell><Typography fontWeight={600}>{server.name}</Typography>{server.description && <Typography variant="caption" color="text.secondary">{server.description}</Typography>}</TableCell><TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell><TableCell><Chip size="small" label={server.protocol} /></TableCell><TableCell><Stack direction="row" spacing={0.5} alignItems="center">{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}<Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)}><ContentCopy fontSize="small" /></IconButton></Tooltip></Stack></TableCell><TableCell>{server.tags?.join(", ") || "-"}</TableCell><TableCell>{status(server.status, t)}</TableCell>{isAdmin && <TableCell>{server.userName}</TableCell>}<TableCell>{actions(server, true)}</TableCell></TableRow>)}
+      {sortedRows.map((server) => <TableRow key={server.id}><TableCell><Typography fontWeight={600}>{server.name}</Typography>{server.description && <Typography variant="caption" color="text.secondary">{server.description}</Typography>}</TableCell><TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell><TableCell><Chip size="small" label={server.protocol} /></TableCell><TableCell><Stack direction="row" spacing={0.5} useFlexGap alignItems="center">{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}<Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)} sx={{ width: 26, height: 26 }}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip></Stack></TableCell><TableCell>{server.tags?.join(", ") || "-"}</TableCell><TableCell>{status(server.status, t)}</TableCell>{isAdmin && <TableCell>{server.userName}</TableCell>}<TableCell>{actions(server, true)}</TableCell></TableRow>)}
     </TableBody></Table></TableContainer>
       <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
     </Paper>}
@@ -411,7 +513,7 @@ function ServerDialog({ form, setForm, onSave }: ServerDialogProps) {
       <TextField label={t("Tags (comma-separated)")} value={form.tagsText || ""} onChange={(event) => setForm({ ...form, tagsText: event.target.value })} fullWidth
         error={tagTooLong || tooManyTags} helperText={tagTooLong ? t("Each tag must be at most 64 characters.") : tooManyTags ? t("At most 32 tags are allowed.") : undefined} />
       {field("description", t("Description"), { multiline: true, minRows: 2, inputProps: { maxLength: 2000 } })}
-      <FormControlLabel control={<Switch checked={form.tlsEnabled} onChange={(event) => setForm({ ...form, tlsEnabled: event.target.checked })} />} label={t("TLS enabled")} />
+      <FormControlLabel sx={{ ml: 0 }} control={<Switch checked={form.tlsEnabled} onChange={(event) => setForm({ ...form, tlsEnabled: event.target.checked })} />} label={t("Enable TLS")} />
       {form.tlsEnabled && <Stack spacing={2}>{field("certPem", t("Certificate PEM"), { multiline: true, minRows: 3 })}{field("keyPem", t("Private key PEM"), { multiline: true, minRows: 3 })}</Stack>}
       {form.id && form.status === "RUNNING" && <Typography variant="body2" color="warning.main">{t("Connection changes restart the running server automatically, including CoAP listeners.")}</Typography>}
     </Stack></DialogContent><DialogActions className="dialog-actions"><Button disabled={saving} onClick={() => setForm(undefined)}>{t("Cancel")}</Button><Button variant="contained" disabled={saving || !canSave} onClick={() => { setSaving(true); Promise.resolve(onSave()).catch(() => {}).finally(() => setSaving(false)); }}>{saving ? t("Saving...") : t("Save")}</Button></DialogActions>
