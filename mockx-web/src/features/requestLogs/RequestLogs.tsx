@@ -1,15 +1,19 @@
 import {
   Alert, Box, Button, Chip, Divider, Drawer, FormControl, InputAdornment, InputLabel,
-  MenuItem, Paper, Select, Stack, Tab, Tabs, TextField, Tooltip, Typography,
+  MenuItem, Paper, Select, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableRow, Tabs, TextField, Tooltip, Typography,
 } from "@mui/material";
-import { ContentCopyOutlined, FiberManualRecord, RefreshOutlined, SaveAltOutlined, SearchOutlined } from "@mui/icons-material";
-import { useEffect, useRef, useState } from "react";
+import { FiberManualRecord } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RequestLog, requestLogApi, RequestLogStatus, serverApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { useNotification } from "../../shared/components/Notification";
-import { dateTime, LoadError, Page } from "../../shared/components/Page";
+import { dateTime, LoadError, Page, EmptyRow } from "../../shared/components/Page";
+import { useGlobalDense } from "../../shared/useGlobalDense";
+import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
+import { applySort, getComparator } from "../../shared/components/table/table-utils";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { usePageTitle } from "../../shared/usePageTitle";
@@ -54,7 +58,15 @@ export function RequestLogs() {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [total, setTotal] = useState(0);
+// Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
+const [dense, applyDense] = useGlobalDense();
   const [logs, setLogs] = useState<RequestLog[]>([]);
+  // 排序（默认时间倒序；服务端分页语境下作用于当前页，参考开源版 order-list 交互）
+  const [sort, setSort] = useState<{ order: "asc" | "desc"; orderBy: string }>({ order: "desc", orderBy: "createdAt" });
+  const handleSort = (id: string) => {
+    setSort((cur) => (cur.orderBy === id ? { orderBy: id, order: cur.order === "asc" ? "desc" : "asc" } : { orderBy: id, order: "asc" }));
+  };
+  const sortedLogs = useMemo(() => applySort(logs, getComparator(sort.order, sort.orderBy as keyof RequestLog)), [logs, sort]);
   const [servers, setServers] = useState<any[]>([]);
   const [selected, setSelected] = useState<RequestLog>();
   const [tab, setTab] = useState(0);
@@ -140,13 +152,13 @@ export function RequestLogs() {
   if (loadFailed && !logs.length) return <LoadError title={t("Request logs")} onRetry={load} />;
 
   return <Page title={t("Request logs")} action={<Stack direction="row" spacing={1}>
-    <Button startIcon={<SaveAltOutlined />} onClick={exportPage} disabled={!logs.length}>{t("Export page")}</Button>
-    <Button variant="contained" startIcon={<RefreshOutlined />} onClick={load}>{t("Refresh")}</Button>
+    <Button startIcon={<Iconify icon="eva:download-outline" size={20} />} onClick={exportPage} disabled={!logs.length}>{t("Export page")}</Button>
+    <Button variant="contained" startIcon={<Iconify icon="eva:refresh-outline" size={20} />} onClick={load}>{t("Refresh")}</Button>
   </Stack>}>
     <Paper variant="outlined" className="log-filter-rail">
         <TextField placeholder={t("Search resources or errors")} value={filters.keyword} onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
           slotProps={{
-            input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
+            input: { startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment> },
             htmlInput: { "aria-label": t("Search resources or errors") },
           }} />
         <TextField label={t("Trace ID")} value={filters.traceId} onChange={(event) => setFilters({ ...filters, traceId: event.target.value })} />
@@ -169,7 +181,7 @@ export function RequestLogs() {
           </Box>
         </LocalizationProvider>
         {[15, 60, 1440].map((minutes) => (
-          <Button key={minutes} size="small" variant="outlined" onClick={() => {
+          <Button key={minutes} variant="outlined" onClick={() => {
             const to = new Date();
             const from = new Date(to.getTime() - minutes * 60_000);
             const fmt = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -184,20 +196,55 @@ export function RequestLogs() {
         sx={{ px: 2, pt: 1 }}
         items={[
           { value: "", label: t("All"), count: counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : undefined, tone: "default" },
-          ...requestLogStatuses.map((status) => ({ value: status, label: t(status), count: counts?.[status], tone: STATUS_TONES[status] ?? "neutral" })),
+          ...requestLogStatuses.map((status) => ({ value: status, label: t(status), count: counts ? (counts?.[status] ?? 0) : undefined, tone: STATUS_TONES[status] ?? "neutral" })),
         ] satisfies FilterTabItem[]}
       />
       {loading ? <ListSkeleton rows={8} /> : !logs.length ? <Box className="state-panel">
         <Typography variant="h6">{t("No requests match these filters")}</Typography>
         <Typography color="text.secondary">{t("Send traffic to a running server or broaden the filters.")}</Typography>
-      </Box> : logs.map((log) => <Box component="button" className="log-event" key={log.id} onClick={() => openDetail(log)}>
-        <FiberManualRecord className={`log-dot log-dot-${log.status.toLowerCase()}`} />
-        <Box className="log-event-time"><Typography variant="body2">{new Date(log.createdAt).toLocaleTimeString(locale)}</Typography><Typography variant="caption">{new Date(log.createdAt).toLocaleDateString(locale)}</Typography></Box>
-        <Box className="log-event-resource"><Stack direction="row" spacing={1} alignItems="center"><Chip size="small" label={log.protocol} /><Typography fontWeight={700}>{log.serverName || t("Deleted server")}</Typography></Stack><Typography variant="caption" color="text.secondary">{requestLocator(log) && <Box component="span" className="log-locator">{requestLocator(log)} · </Box>}{log.endpointName || t("No endpoint matched")} {log.sceneName ? ` / ${log.sceneName}` : ""}</Typography></Box>
-        <Chip size="small" color={statusColor(log.status)} label={t(log.status)} />
-        <Typography className="log-duration">{log.durationMs} ms</Typography>
-        <Typography variant="caption" className="log-trace">{log.traceId}</Typography>
-      </Box>)}
+      </Box> : <TableContainer className="embedded-table-wrap">
+        <Table size={dense ? "small" : "medium"}>
+          <TableHeadSortable
+            order={sort.order}
+            orderBy={sort.orderBy}
+            onSort={handleSort}
+            headCells={[
+              { id: "createdAt", label: t("Time") },
+              { id: "protocol", label: t("Protocol") },
+              { id: "serverName", label: t("Server") },
+              { id: "status", label: t("Status") },
+              { id: "durationMs", label: t("Duration"), align: "right" },
+              { id: "traceId", label: t("Trace ID") },
+            ]}
+          />
+          <TableBody>
+            {!logs.length && <EmptyRow columns={6} message={t("No requests match these filters")} />}
+            {sortedLogs.map((log) => (
+              <TableRow key={log.id} className="log-event" hover onClick={() => openDetail(log)} sx={{ cursor: "pointer" }}>
+                <TableCell>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <FiberManualRecord className={`log-dot log-dot-${log.status.toLowerCase()}`} />
+                    <Box minWidth={0}>
+                      <Typography variant="body2">{new Date(log.createdAt).toLocaleTimeString(locale)}</Typography>
+                      <Typography variant="caption" color="text.secondary">{new Date(log.createdAt).toLocaleDateString(locale)}</Typography>
+                    </Box>
+                  </Stack>
+                </TableCell>
+                <TableCell><Chip size="small" label={log.protocol} /></TableCell>
+                <TableCell>
+                  <Box minWidth={0}>
+                    <Typography variant="body2" fontWeight={700} noWrap>{log.serverName || t("Deleted server")}</Typography>
+                    <Typography variant="caption" color="text.secondary" noWrap>{requestLocator(log) && <Box component="span" className="log-locator">{requestLocator(log)} · </Box>}{log.endpointName || t("No endpoint matched")} {log.sceneName ? ` / ${log.sceneName}` : ""}</Typography>
+                  </Box>
+                </TableCell>
+                <TableCell><Chip size="small" color={statusColor(log.status)} label={t(log.status)} /></TableCell>
+                <TableCell align="right"><Typography variant="body2" className="log-duration">{log.durationMs} ms</Typography></TableCell>
+                <TableCell><Typography variant="caption" className="log-trace">{log.traceId}</Typography></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>}
       <PaginationFooter total={total} page={page} size={size} onChange={(nextPage, nextSize) => { setPage(nextPage); setSize(nextSize); }} />
     </Paper>
     <Drawer anchor="right" open={Boolean(selected)} onClose={() => setSelected(undefined)} PaperProps={{ className: "log-inspector" }}>
@@ -205,7 +252,7 @@ export function RequestLogs() {
         <Box className="log-inspector-head"><Box><Typography variant="overline">{t("Request inspection")}</Typography><Typography variant="h5">{selected.serverName || t("Deleted server")}</Typography></Box><Chip color={statusColor(selected.status)} label={t(selected.status)} /></Box>
         {!selected.serverAvailable && <Alert severity="info">{t("The server was deleted. This retained snapshot remains available for debugging.")}</Alert>}
         <Stack direction="row" spacing={1} className="log-inspector-actions">
-          <Tooltip title={t("Copy trace ID")}><Button startIcon={<ContentCopyOutlined />} onClick={() => copy(selected.traceId)}>{selected.traceId}</Button></Tooltip>
+          <Tooltip title={t("Copy trace ID")}><Button startIcon={<Iconify icon="eva:copy-outline" size={20} />} onClick={() => copy(selected.traceId)}>{selected.traceId}</Button></Tooltip>
           {selected.serverAvailable && <Button onClick={() => navigate(`/servers/${selected.serverId}`)}>{t("Open server")}</Button>}
           {selected.serverAvailable && can("scene:page:create") && canWrite && <Button variant="contained" onClick={record}>{t("Record as mock")}</Button>}
         </Stack>
