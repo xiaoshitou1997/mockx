@@ -1,11 +1,17 @@
-import { ErrorOutlineOutlined, InboxOutlined } from "@mui/icons-material";
-import { Box, Button, Card, Chip, Paper, Stack, TableCell, TableRow, Typography, useTheme } from "@mui/material";
+import { Iconify } from "../../components/iconify";
+import {
+  Box, Breadcrumbs, Button, Card, Chip, Link, Paper, Stack, TableCell, TableRow,
+  Typography, useTheme,
+} from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import { ReactNode } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { useI18n } from "../../i18n";
 import { FONT_DISPLAY } from "../../theme";
 import { Chart, useChart } from "../../components/chart";
+import { EmptyContent, TableEmptyRow } from "./EmptyContent";
+
+export { EmptyContent, TableEmptyRow };
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -38,6 +44,7 @@ export const status = (value: string | undefined, t: Translate) => (
     label={t(statusLabel(value))}
   />
 );
+
 export const notify = <T,>(
   work: Promise<T>,
   done: (value: T) => void,
@@ -47,6 +54,7 @@ export const notify = <T,>(
   onError?.();
   notifyError(e instanceof Error ? e.message : String(e));
 });
+
 /** 指标卡迷你图数据：逐点数值（null = 该点无数据，迷你图留缺口，不画成 0）；format 供悬浮层显示该点数值。 */
 export type MetricSpark = { data: (number | null)[]; format: (value: number) => string };
 
@@ -113,35 +121,113 @@ export function Metric({ label, value, note, color = "primary", spark, to }: Met
     <Card className="metric" sx={{ p: 3, display: "flex", alignItems: "center" }}>{body}</Card>
   );
 }
-export function Page({ title, action, children }: { title: ReactNode; action?: ReactNode; children?: ReactNode }) {
+
+export type BreadcrumbLink = {
+  name: string;
+  href?: string;
+};
+
+/**
+ * 统一页面头部与面包屑导航（移植自 material-kit-react (MIT) custom-breadcrumbs 规范）：
+ * 大标题 h4 (24px / 700) + 下方层级导航（圆点分割、可跳转上级、当前级为禁用灰色） + 右侧动作按钮区。
+ */
+export function CustomBreadcrumbs({
+  heading,
+  links,
+  action,
+  sx,
+}: {
+  heading: ReactNode;
+  links?: BreadcrumbLink[];
+  action?: ReactNode;
+  sx?: object;
+}) {
+  return (
+    <Stack
+      direction={{ xs: "column", sm: "row" }}
+      justifyContent="space-between"
+      alignItems={{ xs: "flex-start", sm: "center" }}
+      spacing={2}
+      sx={{ mb: { xs: 2.5, md: 3 }, ...sx }}
+    >
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Typography variant="h4" sx={{ fontSize: 24, lineHeight: 36 / 24, fontWeight: 700, mb: links?.length ? 0.75 : 0 }}>
+          {heading}
+        </Typography>
+        {Boolean(links?.length) && (
+          <Breadcrumbs
+            separator={<Box component="span" sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: "text.disabled", mx: 0.5 }} />}
+            aria-label="breadcrumb"
+            sx={{
+              "& .MuiBreadcrumbs-ol": { flexWrap: "wrap" },
+              typography: "body2",
+            }}
+          >
+            {links!.map((link, idx) => {
+              const isLast = idx === links!.length - 1;
+              return isLast || !link.href ? (
+                <Typography key={link.name} variant="body2" sx={{ color: "text.disabled", fontWeight: isLast ? 600 : 400 }}>
+                  {link.name}
+                </Typography>
+              ) : (
+                <Link
+                  key={link.name}
+                  component={RouterLink}
+                  to={link.href}
+                  underline="hover"
+                  color="inherit"
+                  sx={{
+                    typography: "body2",
+                    color: "text.secondary",
+                    "&:hover": { color: "text.primary" },
+                  }}
+                >
+                  {link.name}
+                </Link>
+              );
+            })}
+          </Breadcrumbs>
+        )}
+      </Box>
+      {action && <Box className="page-actions">{action}</Box>}
+    </Stack>
+  );
+}
+
+export function Page({
+  title,
+  breadcrumbs,
+  action,
+  children,
+}: {
+  title: ReactNode;
+  breadcrumbs?: BreadcrumbLink[];
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        justifyContent="space-between"
-        alignItems={{ xs: "flex-start", sm: "center" }}
-        mb={3}
-      >
-        <Box><Typography variant="h4" sx={{ fontSize: 24, lineHeight: 36 / 24, fontWeight: 700 }}>{title}</Typography></Box>
-        {action && <Box className="page-actions">{action}</Box>}
-      </Stack>
+      <CustomBreadcrumbs heading={title} links={breadcrumbs} action={action} />
       {children}
     </>
   );
 }
+
 export function LoadError({ title, onRetry }: { title: string; onRetry: () => void }) {
   const { t } = useI18n();
   return <Page title={title} action={<Button onClick={onRetry}>{t("Refresh")}</Button>}>
     <Paper variant="outlined" className="state-panel">
-      <ErrorOutlineOutlined sx={{ fontSize: 40, color: "text.disabled", mb: 1 }} />
+      <Iconify icon="eva:alert-circle-outline" size={40} sx={{ color: "text.disabled", mb: 1 }} />
       <Typography variant="h6">{t("Unable to load this page.")}</Typography>
       <Typography variant="body2" color="text.secondary">{t("Try again in a moment.")}</Typography>
       <Button variant="outlined" sx={{ mt: 2 }} onClick={onRetry}>{t("Refresh")}</Button>
     </Paper>
   </Page>;
 }
+
 export const dateTime = (value: string | undefined, locale: string) => value ? new Date(value).toLocaleString(locale) : "-";
 export const hitRate = (data?: { requests?: number; matchedRequests?: number }) => data?.requests ? Math.round(((data.matchedRequests ?? 0) * 10000) / data.requests) / 100 : 0;
+
 export function MetricsStrip({ items }: { items: (string | number)[][] }) {
   return <Box className="metrics-strip">
     {items.map(([label, value]) => <Card className="metric-compact" key={String(label)}>
@@ -150,7 +236,8 @@ export function MetricsStrip({ items }: { items: (string | number)[][] }) {
     </Card>)}
   </Box>;
 }
+
+/** 兼容旧代码与测试的空行组件（内部接入统一矢量空态） */
 export function EmptyRow({ columns, message }: { columns: number; message: string }) {
-  const { t } = useI18n();
-  return <TableRow><TableCell colSpan={columns}><Box className="table-empty"><InboxOutlined sx={{ fontSize: 36, color: "text.disabled", mb: 0.5 }} /><Typography variant="subtitle2">{t("Nothing here yet")}</Typography><Typography variant="body2" color="text.secondary">{message}</Typography></Box></TableCell></TableRow>;
+  return <TableEmptyRow columns={columns} message={message} />;
 }

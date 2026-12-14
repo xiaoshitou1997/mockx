@@ -1,4 +1,4 @@
-import { Add, DeleteOutline } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { Box, Button, IconButton, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
 import { useI18n } from "../../i18n";
 
@@ -50,11 +50,11 @@ function ObjectForm({ value, onChange }: { value: Record<string, unknown>; onCha
       <Stack direction="row" spacing={1}>
         <TextField size="small" label={t("Field")} value={key} onChange={(e) => rename(key, e.target.value)} />
         <ValueTypeSelect value={item} onChange={(next) => onChange({ ...value, [key]: next })} />
-        <IconButton aria-label={t("Remove {name}", { name: key })} onClick={() => { const next = { ...value }; delete next[key]; onChange(next); }}><DeleteOutline /></IconButton>
+        <IconButton aria-label={t("Remove {name}", { name: key })} onClick={() => { const next = { ...value }; delete next[key]; onChange(next); }}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>
       </Stack>
       <ValueForm value={item} onChange={(next) => onChange({ ...value, [key]: next })} />
     </Stack>)}
-    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Add />} onClick={addField}>{t("Add field")}</Button>
+    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={addField}>{t("Add field")}</Button>
   </Stack>;
 }
 function ArrayForm({ value, onChange }: { value: unknown[]; onChange: (value: unknown[]) => void }) {
@@ -64,11 +64,11 @@ function ArrayForm({ value, onChange }: { value: unknown[]; onChange: (value: un
       <Stack direction="row" spacing={1}>
         <Typography variant="body2" sx={{ minWidth: 52, pt: 1 }}>{t("Item {number}", { number: index + 1 })}</Typography>
         <ValueTypeSelect value={item} onChange={(next) => onChange(value.map((current, i) => i === index ? next : current))} />
-        <IconButton aria-label={t("Remove item {number}", { number: index + 1 })} onClick={() => onChange(value.filter((_, i) => i !== index))}><DeleteOutline /></IconButton>
+        <IconButton aria-label={t("Remove item {number}", { number: index + 1 })} onClick={() => onChange(value.filter((_, i) => i !== index))}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>
       </Stack>
       <ValueForm value={item} onChange={(next) => onChange(value.map((current, i) => i === index ? next : current))} />
     </Stack>)}
-    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Add />} onClick={() => onChange([...value, ""])}>{t("Add item")}</Button>
+    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={() => onChange([...value, ""])}>{t("Add item")}</Button>
   </Stack>;
 }
 export function StructuredField({ label, value, onChange }: { label: string; value: unknown; onChange: (value: unknown) => void }) {
@@ -105,9 +105,9 @@ export function KeyValueFields({ label, value, onChange, keyLabel, valueLabel }:
     {Object.entries(fields).map(([key, item], index) => <Stack direction="row" spacing={1} key={index}>
       <TextField size="small" label={keyLabel || t("Key")} value={key} onChange={(e) => rename(key, e.target.value)} />
       <TextField size="small" fullWidth label={valueLabel || t("Value")} value={item ?? ""} onChange={(e) => onChange({ ...fields, [key]: e.target.value })} />
-      <IconButton aria-label={t("Remove {name}", { name: key })} onClick={() => { const next = { ...fields }; delete next[key]; onChange(next); }}><DeleteOutline /></IconButton>
+      <IconButton aria-label={t("Remove {name}", { name: key })} onClick={() => { const next = { ...fields }; delete next[key]; onChange(next); }}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>
     </Stack>)}
-    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Add />} onClick={add}>{t("Add row")}</Button>
+    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={add}>{t("Add row")}</Button>
   </Stack>;
 }
 const schemaTypes = ["string", "integer", "number", "boolean", "object", "array"];
@@ -159,7 +159,7 @@ export function SchemaFieldTable({ label, value, onChange }: { label: string; va
             <TableCell><Stack spacing={0.5}>
               {(constraintsByType[field.type || "string"] || []).filter((constraint) => Object.prototype.hasOwnProperty.call(field, constraint.key)).map((constraint) => <Stack direction="row" spacing={0.5} key={constraint.key}>
                 <TextField size="small" fullWidth type={constraint.numeric ? "number" : "text"} label={t(constraint.label)} value={constraint.key === "enumValues" ? (Array.isArray(field.enumValues) ? field.enumValues.join(", ") : "") : field[constraint.key] ?? ""} onChange={(e) => constraint.key === "enumValues" ? update(index, { enumValues: e.target.value.split(",").map((item) => item.trim()).filter(Boolean) }) : setOptional(index, constraint.key, e.target.value)} />
-                <IconButton aria-label={t("Remove constraint")} onClick={() => removeConstraint(index, constraint.key)}><DeleteOutline /></IconButton>
+                <IconButton aria-label={t("Remove constraint")} onClick={() => removeConstraint(index, constraint.key)}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>
               </Stack>)}
               {(constraintsByType[field.type || "string"] || []).some((constraint) => !Object.prototype.hasOwnProperty.call(field, constraint.key)) && <Select size="small" displayEmpty value="" onChange={(e) => update(index, { [String(e.target.value)]: String(e.target.value) === "enumValues" ? [] : "" })}>
                 <MenuItem value="" disabled>{t("Add constraint")}</MenuItem>
@@ -167,12 +167,12 @@ export function SchemaFieldTable({ label, value, onChange }: { label: string; va
               </Select>}
             </Stack></TableCell>
             <TableCell><Stack spacing={0.5}><TextField size="small" label={t("Default")} value={field.defaultValue ?? ""} onChange={(e) => setOptional(index, "defaultValue", e.target.value)} /><TextField size="small" label={t("Example")} value={field.example ?? ""} onChange={(e) => setOptional(index, "example", e.target.value)} /></Stack></TableCell>
-            <TableCell><IconButton aria-label={t("Remove {name}", { name: field.name || "field" })} onClick={() => onChange(fields.filter((_, i) => i !== index))}><DeleteOutline /></IconButton></TableCell>
+            <TableCell><IconButton aria-label={t("Remove {name}", { name: field.name || "field" })} onClick={() => onChange(fields.filter((_, i) => i !== index))}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton></TableCell>
           </TableRow>)}
         </TableBody>
       </Table>
     </TableContainer>
     {fields.map((field, index) => field.type === "object" && <Box key={`properties-${index}`} sx={{ pl: 2 }}><SchemaFieldTable label={t("{name} properties", { name: field.name || t("Object") })} value={field.properties} onChange={(properties) => update(index, { properties })} /></Box>)}
-    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Add />} onClick={() => onChange([...fields, newSchemaField()])}>{t("Add field")}</Button>
+    <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={() => onChange([...fields, newSchemaField()])}>{t("Add field")}</Button>
   </Stack>;
 }

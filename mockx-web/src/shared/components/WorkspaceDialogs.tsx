@@ -1,4 +1,4 @@
-import { DeleteOutline, PersonAddOutlined, PersonRemoveOutlined } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableRow, TextField, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { WorkspaceMember, WorkspaceMemberRole, workspaceApi } from "../../api";
@@ -198,7 +198,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
       <DialogContent>
         <Stack spacing={3} mt={1} divider={<Divider />}>
           <Stack spacing={1}>
-            <Typography fontWeight={700}>{t("Rename")}</Typography>
+            <Typography variant="subtitle1">{t("Rename")}</Typography>
             <Stack direction="row" spacing={1}>
               <TextField fullWidth value={name} onChange={(e) => setName(e.target.value)} disabled={saving} slotProps={{ htmlInput: { maxLength: 128, "aria-label": t("Rename") } }} />
               <Button variant="outlined" disabled={saving || !name.trim() || name.trim() === workspace.name} onClick={rename}>{t("Save")}</Button>
@@ -206,8 +206,8 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
           </Stack>
           <Stack spacing={1}>
             <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography fontWeight={700}>{t("Members")}</Typography>
-              <Button size="small" startIcon={<PersonAddOutlined />} onClick={() => setInviteOpen(true)}>{t("Invite member")}</Button>
+              <Typography variant="subtitle1">{t("Members")}</Typography>
+              <Button size="small" startIcon={<Iconify icon="eva:person-add-outline" size={20} />} onClick={() => setInviteOpen(true)}>{t("Invite member")}</Button>
             </Stack>
             <TableContainer component={Paper} variant="outlined">
               <Table size="small">
@@ -224,7 +224,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
                         )}
                       </TableCell>
                       <TableCell width={60} align="right">
-                        {m.role !== "OWNER" && <IconButton size="small" aria-label={t("Remove member")} onClick={() => removeMember(m.userId)}><PersonRemoveOutlined fontSize="small" /></IconButton>}
+                        {m.role !== "OWNER" && <IconButton size="small" aria-label={t("Remove member")} onClick={() => removeMember(m.userId)}><Iconify icon="eva:person-remove-outline" size={20} /></IconButton>}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -233,7 +233,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
             </TableContainer>
           </Stack>
           <Stack spacing={1}>
-            <Typography fontWeight={700}>{t("Transfer ownership")}</Typography>
+            <Typography variant="subtitle1">{t("Transfer ownership")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("Transfer this workspace to another user. You will become an editor afterwards.")}</Typography>
             <Stack direction="row" spacing={1}>
               <TextField fullWidth placeholder={t("Username")} value={transferUser} onChange={(e) => setTransferUser(e.target.value)} disabled={saving} slotProps={{ htmlInput: { maxLength: 64, "aria-label": t("Username") } }} />
@@ -241,11 +241,11 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
             </Stack>
           </Stack>
           <Stack spacing={1}>
-            <Typography fontWeight={700} color="error">{t("Delete workspace")}</Typography>
+            <Typography variant="subtitle1" color="error">{t("Delete workspace")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("This will stop all running servers and delete all endpoints, scenes, and members. This cannot be undone.")}</Typography>
             <TextField fullWidth placeholder={t("Type workspace name to confirm")} value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} disabled={saving} error={deleteConfirm.length > 0 && deleteConfirm !== workspace.name} slotProps={{ htmlInput: { "aria-label": t("Type workspace name to confirm") } }} />
             <Box>
-              <Button color="error" variant="contained" disabled={saving || deleteConfirm !== workspace.name} onClick={del} startIcon={<DeleteOutline />}>{t("Delete workspace")}</Button>
+              <Button color="error" variant="contained" disabled={saving || deleteConfirm !== workspace.name} onClick={del} startIcon={<Iconify icon="eva:trash-2-outline" size={20} />}>{t("Delete workspace")}</Button>
             </Box>
           </Stack>
         </Stack>
