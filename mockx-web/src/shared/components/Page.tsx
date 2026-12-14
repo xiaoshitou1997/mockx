@@ -226,6 +226,15 @@ export function LoadError({ title, onRetry }: { title: string; onRetry: () => vo
 }
 
 export const dateTime = (value: string | undefined, locale: string) => value ? new Date(value).toLocaleString(locale) : "-";
+/** 短时间格式（全站规范 §2.3）：今天 HH:mm；今年非今天 月日；跨年 年/月/日。精确时刻用 dateTime + Tooltip。 */
+export const shortDateTime = (value: string | undefined, locale: string) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(locale, { year: "numeric", month: "numeric", day: "numeric" });
+};
 export const hitRate = (data?: { requests?: number; matchedRequests?: number }) => data?.requests ? Math.round(((data.matchedRequests ?? 0) * 10000) / data.requests) / 100 : 0;
 
 export function MetricsStrip({ items }: { items: (string | number)[][] }) {

@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPlan, serverApi, Server, UserConversation } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
-import { dateTime, LoadError, notify, Page } from "../../shared/components/Page";
+import { shortDateTime, LoadError, notify, Page } from "../../shared/components/Page";
 import { EmptyContent } from "../../shared/components/EmptyContent";
 import { varAlpha } from "../../theme";
 import { useNotification } from "../../shared/components/Notification";
@@ -133,15 +133,15 @@ function AttachmentPreview({ attachment, pending = false }: AttachmentPreviewPro
 
 function ConversationScope({ conversation: c }: { conversation: UserConversation }) {
   const { t } = useI18n();
-  return c.endpointId ? (
-    <Stack direction="row" spacing={0.5} alignItems="center">
-      <Chip size="small" color="secondary" label={t("Scene")} />
-      <span>{c.endpointName || t("Endpoint #{id}", { id: c.endpointId })}</span>
-    </Stack>
-  ) : (
-    <Stack direction="row" spacing={0.5} alignItems="center">
-      <Chip size="small" label={t("Endpoint")} />
-      <span>{c.serverName}</span>
+  // 范围行 = 图标 + 名称（规范 D1：分类信息用图标不用 chip），单行省略（EN 长时间戳不折行）
+  const ellipsis = { minWidth: 0, flexShrink: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
+  const isScene = Boolean(c.endpointId);
+  const label = isScene ? (c.endpointName || t("Endpoint #{id}", { id: c.endpointId ?? 0 })) : c.serverName;
+  return (
+    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0, flexShrink: 1 }}>
+      <Iconify icon={isScene ? "solar:widget-4-bold-duotone" : "solar:server-minimalistic-bold-duotone"} size={14} sx={{ color: "text.secondary", flexShrink: 0 }} />
+      <span style={ellipsis}>{label}</span>
+      {c.status === "ARCHIVED" && <span style={ellipsis}>· {t("Archived")}</span>}
     </Stack>
   );
 }
@@ -187,6 +187,8 @@ export function Conversations() {
   const [editing, setEditing] = useState<UserConversation>();
   const [editTitle, setEditTitle] = useState("");
   const [deleting, setDeleting] = useState<UserConversation>();
+  // 列表项行内操作菜单（规范 D2：与线程头菜单同构）
+  const [itemMenu, setItemMenu] = useState<{ anchor: HTMLElement; conversation: UserConversation }>();
   const [mutating, setMutating] = useState(false);
   const { notifyError, notifySuccess } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -321,18 +323,26 @@ export function Conversations() {
                 className={selected ? "conversation-item selected" : "conversation-item"}
                 onClick={() => { if (!selected) nav(`/conversations/${conversation.id}`); }}
                 sx={{
-                  px: 1.5, py: 1.25, mb: 0.5, borderRadius: 1.5, cursor: "pointer",
+                  px: 1.5, py: 1, mb: 0.5, borderRadius: 1.5, cursor: "pointer",
+                  opacity: conversation.status === "ARCHIVED" ? 0.6 : 1,
                   bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.16) : "primary.lighter") : "transparent",
                   "&:hover": { bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.24) : "primary.lighter") : "action.hover" },
+                  // 行内操作（规范 D2/D5）：hover 浮现 ⋮ 于 title 右侧、时间避让；触屏常显
+                  "& .conversation-more": { display: "none" },
+                  "&:hover .conversation-more": { display: "inline-flex" },
+                  "&:hover .conversation-time": { display: "none" },
+                  "@media (hover: none)": { "& .conversation-more": { display: "inline-flex" } },
                 }}
               >
-                <Stack direction="row" alignItems="flex-start" spacing={1}>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="subtitle2" noWrap>{conversation.title}</Typography>
-                    <Box sx={{ mt: 0.25, display: "flex", alignItems: "center", gap: 0.5 }}><ConversationScope conversation={conversation} />{conversation.status === "ARCHIVED" && <Chip size="small" label={t("Archived")} />}</Box>
-                  </Box>
-                  <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap", mt: 0.25 }}>{dateTime(conversation.updatedAt, locale)}</Typography>
+                <Stack direction="row" alignItems="center" spacing={1}>
+                  <Typography variant="subtitle2" noWrap sx={{ flex: 1, minWidth: 0 }}>{conversation.title}</Typography>
+                  <Typography variant="caption" color="text.secondary" className="conversation-time" sx={{ whiteSpace: "nowrap" }}>{shortDateTime(conversation.updatedAt, locale)}</Typography>
+                  {canConverse && <IconButton size="small" className="conversation-more" aria-label={t("Actions for {name}", { name: conversation.title })}
+                    onClick={(event) => { event.stopPropagation(); setItemMenu({ anchor: event.currentTarget, conversation }); }} sx={{ width: 26, height: 26 }}>
+                    <Iconify icon="eva:more-vertical-fill" size={16} />
+                  </IconButton>}
                 </Stack>
+                <ConversationScope conversation={conversation} />
               </Box>
             );
           })}
@@ -340,6 +350,13 @@ export function Conversations() {
         {rows.length < total && <Box sx={{ display: "flex", justifyContent: "center", pt: 0.5 }}>
           <Button disabled={loadingMore} onClick={loadMore}>{loadingMore ? t("Loading…") : t("Load more")}</Button>
         </Box>}
+        {itemMenu && (
+          <Menu anchorEl={itemMenu.anchor} open onClose={() => setItemMenu(undefined)}>
+            <MenuItem onClick={() => { const c = itemMenu.conversation; setItemMenu(undefined); openRename(c); }}>{t("Rename")}</MenuItem>
+            <MenuItem onClick={() => { const c = itemMenu.conversation; setItemMenu(undefined); archive(c); }}>{itemMenu.conversation.status === "ACTIVE" ? t("Archive") : t("Restore")}</MenuItem>
+            <MenuItem onClick={() => { const c = itemMenu.conversation; setItemMenu(undefined); setDeleting(c); }} sx={{ color: "error.main" }}>{t("Delete")}</MenuItem>
+          </Menu>
+        )}
       </Paper>
       {/* 右栏：线程或空态引导（动线：主操作区在右） */}
       <Box sx={{ display: { xs: selectedId ? "block" : "none", md: "block" }, minWidth: 0, height: { xs: "auto", md: "100%" } }}>
