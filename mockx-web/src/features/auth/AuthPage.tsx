@@ -1,7 +1,4 @@
-import {
-  StorageOutlined, ApiOutlined, RouteOutlined, HubOutlined, CheckCircleOutline,
-  Visibility, VisibilityOff,
-} from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { Box, Button, IconButton, InputAdornment, Link, Stack, TextField, Typography } from "@mui/material";
 import { FormEvent, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -68,16 +65,16 @@ export function AuthPage() {
         <Box className="auth-visual-aurora" />
         <Box className="auth-visual-grid" />
         <Box className="auth-float-icon" sx={{ left: "14%", top: "44%", fontSize: 120, animationDuration: "7s" }}>
-          <StorageOutlined sx={{ fontSize: "inherit" }} />
+          <Iconify icon="eva:hard-drive-outline" size="1em" />
         </Box>
         <Box className="auth-float-icon" sx={{ right: "12%", top: "55%", fontSize: 100, animationDuration: "9s", animationDelay: "1.2s" }}>
-          <RouteOutlined sx={{ fontSize: "inherit" }} />
+          <Iconify icon="eva:map-outline" size="1em" />
         </Box>
         <Box className="auth-float-icon" sx={{ left: "20%", bottom: "14%", fontSize: 88, animationDuration: "8s", animationDelay: "0.6s" }}>
-          <ApiOutlined sx={{ fontSize: "inherit" }} />
+          <Iconify icon="eva:code-outline" size="1em" />
         </Box>
         <Box className="auth-float-icon" sx={{ right: "22%", bottom: "8%", fontSize: 76, animationDuration: "10s", animationDelay: "2s" }}>
-          <HubOutlined sx={{ fontSize: "inherit" }} />
+          <Iconify icon="eva:share-outline" size="1em" />
         </Box>
         <Stack className="auth-visual-copy" spacing={2}>
           <Typography variant="h3" sx={{ color: "common.white", fontWeight: 800 }}>
@@ -93,7 +90,7 @@ export function AuthPage() {
               t("AI-assisted endpoint & scene design"),
             ].map((item, index) => (
               <Stack key={item} direction="row" spacing={1.5} alignItems="center" className="auth-feature-item" sx={{ animationDelay: `${0.3 + index * 0.15}s` }}>
-                <CheckCircleOutline sx={{ color: "common.white", fontSize: 20 }} />
+                <Iconify icon="eva:checkmark-circle-2-outline" size={20} sx={{ color: "common.white" }} />
                 <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.92)" }}>{item}</Typography>
               </Stack>
             ))}
@@ -141,7 +138,7 @@ export function AuthPage() {
                     endAdornment: (
                       <InputAdornment position="end">
                         <IconButton onClick={() => setShowPassword(!showPassword)} edge="end" aria-label={t("Show password")}>
-                          {showPassword ? <VisibilityOff /> : <Visibility />}
+                          {showPassword ? <Iconify icon="eva:eye-off-outline" size={20} /> : <Iconify icon="eva:eye-outline" size={20} />}
                         </IconButton>
                       </InputAdornment>
                     ),

@@ -1,6 +1,10 @@
-import { Add, SearchOutlined } from "@mui/icons-material";
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
-import { useEffect, useRef, useState } from "react";
+import { Iconify } from "../../components/iconify";
+import {
+  Avatar, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
+  IconButton, InputAdornment, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tooltip,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+} from "@mui/material";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { roleApi, userApi, UserRow } from "../../api";
 import { useI18n } from "../../i18n";
@@ -10,7 +14,13 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 import { FilterTabs } from "../../shared/components/FilterTabs";
-import type { FilterTabItem, FilterTabTone } from "../../shared/components/FilterTabs";
+import type { FilterTabItem } from "../../shared/components/FilterTabs";
+import { TableSelectedAction } from "../../shared/components/TableSelectedAction";
+import { useGlobalDense } from "../../shared/useGlobalDense";
+import { varAlpha } from "../../theme";
+import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
+import { FilterFeedback } from "../../shared/components/table/FilterFeedback";
+import { applySort, getComparator } from "../../shared/components/table/table-utils";
 
 const DEFAULT_ACCOUNT_QUERY = { page: 1, size: 10, status: "", keyword: "" };
 type AccountQuery = typeof DEFAULT_ACCOUNT_QUERY;
@@ -26,13 +36,16 @@ const accountQueryToParams = (query: AccountQuery): URLSearchParams => {
   const params = new URLSearchParams();
   if (query.page !== 1) params.set("page", String(query.page));
   if (query.size !== 10) params.set("size", String(query.size));
-  if (query.status) params.set("status", query.status);
-  if (query.keyword) params.set("keyword", query.keyword);
+  if (query.status) params.set("status", String(query.status));
+  if (query.keyword) params.set("keyword", String(query.keyword));
   return params;
 };
 
 /** UTF-8 字节数：密码字节档校验（@Size 管字符档 6-64，bcrypt 输入上限 72 字节）。 */
 const passwordBytes = (value: string) => new TextEncoder().encode(value).length;
+
+/** 菜单内启停项的色调：禁用动作红（危险语义），启用动作常规。 */
+const u2statusColor = (statusValue: string) => (statusValue === "ENABLED" ? "text.primary" : "error.main");
 
 export function Users() {
   const { t } = useI18n();
@@ -51,9 +64,13 @@ export function Users() {
   const [reset, setReset] = useState<any>();
   const [password, setPassword] = useState("");
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
   const [roles, setRoles] = useState<{ id: number; name: string; system?: boolean }[]>([]);
   const { notifyError } = useNotification();
   const requestSequence = useRef(0);
+  // Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
+  const [dense, applyDense] = useGlobalDense();
+  const [menuTarget, setMenuTarget] = useState<{ user: UserRow; anchor: HTMLElement } | undefined>();
   const load = () => {
     const sequence = ++requestSequence.current;
     notify(userApi.page(query), (d) => {
@@ -87,9 +104,19 @@ export function Users() {
     }), () => {}, notifyError);
   const statusTabs: FilterTabItem[] = [
     { value: "", label: t("All"), count: statusCounts ? Object.values(statusCounts).reduce((sum, n) => sum + n, 0) : undefined, tone: "default" },
-    { value: "ENABLED", label: t("Enabled"), count: statusCounts?.ENABLED, tone: "success" },
-    { value: "DISABLED", label: t("Disabled"), count: statusCounts?.DISABLED, tone: "neutral" },
+    { value: "ENABLED", label: t("Enabled"), count: statusCounts ? (statusCounts.ENABLED ?? 0) : undefined, tone: "success" },
+    { value: "DISABLED", label: t("Disabled"), count: statusCounts ? (statusCounts.DISABLED ?? 0) : undefined, tone: "neutral" },
   ];
+
+  const selectableRows = (rows || []).filter((r) => r.role !== "ADMIN");
+
+  // 排序状态（上游 user-view 同款交互：同列点击翻转方向，换列重置升序）
+  const [sort, setSort] = useState<{ order: "asc" | "desc"; orderBy: string }>({ order: "asc", orderBy: "name" });
+  const handleSort = (id: string) => {
+    setSort((cur) => (cur.orderBy === id ? { orderBy: id, order: cur.order === "asc" ? "desc" : "asc" } : { orderBy: id, order: "asc" }));
+  };
+  // 服务端分页语境：排序作用于当前页行
+  const sortedRows = useMemo(() => applySort(rows || [], getComparator(sort.order, sort.orderBy as keyof UserRow)), [rows, sort]);
 
   return (
     <Page
@@ -98,7 +125,7 @@ export function Users() {
         <Button
           variant="contained"
           color="inherit"
-          startIcon={<Add />}
+          startIcon={<Iconify icon="eva:plus-outline" size={20} />}
           onClick={() => nav("/users/new")}
         >
           {t("New user")}
@@ -114,69 +141,145 @@ export function Users() {
               placeholder={t("Search users")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              sx={{ flex: "1 1 220px", maxWidth: 260, bgcolor: "background.paper" }}
+              className="toolbar-search"
               slotProps={{
                 input: { startAdornment: (
-                  <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment>
+                  <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment>
                 ) },
                 htmlInput: { "aria-label": t("Search users") },
               }}
             />
           </Box>
         </Box>
-      <TableContainer className="embedded-table-wrap">
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>{t("Username")}</TableCell>
-              <TableCell>{t("Name")}</TableCell>
-              <TableCell>{t("Role")}</TableCell>
-              <TableCell>{t("Status")}</TableCell>
-              <TableCell>{t("Actions")}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows === undefined ? <TableRow><TableCell colSpan={5}><ListSkeleton rows={5} /></TableCell></TableRow> : (<>
-            {!rows.length && <EmptyRow columns={5} message={query.keyword ? t("Try clearing search or filters.") : t("No user accounts have been created yet.")} />}
-            {rows.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell>{r.username}</TableCell>
-                <TableCell>{r.name}</TableCell>
-                <TableCell>{r.role === "ADMIN" ? t("Administrator") : r.role === "USER" ? t("Users") : r.role}</TableCell>
-                <TableCell>{status(r.status, t)}</TableCell>
-                <TableCell>
-                  {r.role !== "ADMIN" && (
-                    <Stack direction="row" spacing={0.5}>
-                      <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }}
-                        onClick={() => setForm({ ...r, password: "" })}>
-                        {t("Edit")}
-                      </Button>
-                      <Button size="small" color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => { setPassword(""); setReset(r); }}>
-                        {t("Reset password")}
-                      </Button>
-                      <Button
-                        size="small"
-                        color="inherit"
-                        sx={{ minWidth: 0, px: 1, fontWeight: 600 }}
-                        onClick={() =>
-                          notify(userApi[
-                            r.status === "ENABLED" ? "disable" : "enable"
-                          ](r.id), load, notifyError)
-                        }
-                      >
-                        {r.status === "ENABLED" ? t("Disable") : t("Enable")}
-                      </Button>
-                    </Stack>
-                  )}
+        {(query.status || query.keyword) && (
+          <Box sx={{ px: 2, pb: 1 }}>
+            <FilterFeedback
+              count={total}
+              filters={[
+                ...(query.status ? [{ label: statusTabs.find((tab) => tab.value === query.status)?.label || query.status, onDelete: () => setQuery({ ...query, status: "", page: 1 }) }] : []),
+                ...(query.keyword ? [{ label: `${t("Search")}: ${query.keyword}`, onDelete: () => setQuery({ ...query, keyword: "", page: 1 }) }] : []),
+              ]}
+              onClear={() => setQuery({ ...query, status: "", keyword: "", page: 1 })}
+            />
+          </Box>
+        )}
+        <TableContainer className="embedded-table-wrap">
+          <Table size={dense ? "small" : "medium"}>
+            <TableHeadSortable
+              checkbox
+              rowCount={selectableRows.length}
+              numSelected={selected.length}
+              onSelectAllRows={(checked) => setSelected(checked ? selectableRows.map((r) => r.id) : [])}
+              order={sort.order}
+              orderBy={sort.orderBy}
+              onSort={handleSort}
+              headCells={[
+                { id: "name", label: t("User") },
+                { id: "role", label: t("Role") },
+                { id: "status", label: t("Status") },
+                { id: "actions", label: t("Actions"), sortable: false, align: "right" },
+              ]}
+            />
+            <TableBody>
+
+              {rows === undefined ? <TableRow><TableCell colSpan={5}><ListSkeleton rows={5} /></TableCell></TableRow> : (<>
+                {!rows.length && <EmptyRow columns={5} message={query.keyword ? t("Try clearing search or filters.") : t("No user accounts have been created yet.")} />}
+                {sortedRows.map((r) => (
+                  <TableRow key={r.id} hover>
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        checked={selected.includes(r.id)}
+                        onChange={() => setSelected((current) => current.includes(r.id) ? current.filter((id) => id !== r.id) : [...current, r.id])}
+                        inputProps={{ "aria-label": t("Select user") }}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="subtitle2">{r.name || r.username}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: "21px" }}>{r.username}</Typography>
+                    </TableCell>
+                    <TableCell>{r.role === "ADMIN" ? t("Administrator") : r.role === "USER" ? t("Users") : r.role}</TableCell>
+                    <TableCell>{status(r.status, t)}</TableCell>
+                    <TableCell align="right">
+                      {r.role !== "ADMIN" && (
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          <IconButton
+                            size="small"
+                            aria-label={t("Edit")}
+                            sx={{ width: 36, height: 36, borderRadius: "50%" }}
+                            onClick={() => setForm({ ...r, password: "" })}
+                          >
+                            <Iconify icon="solar:pen-bold" size={24} />
+                          </IconButton>
+                          <IconButton
+                            size="small"
+                            aria-label={t("Actions for {name}", { name: r.name || r.username })}
+                            sx={{ width: 36, height: 36, borderRadius: "50%" }}
+                            onClick={(event) => setMenuTarget({ user: r, anchor: event.currentTarget })}
+                          >
+                            <Iconify icon="eva:more-vertical-fill" size={24} />
+                          </IconButton>
+                        </Stack>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </>)}
+            </TableBody>
+              <TableRow sx={{ p: 0 }}>
+                <TableCell colSpan={5} sx={{ p: 0, border: 0 }}>
+                  <TableSelectedAction
+                    numSelected={selected.length}
+                    rowCount={selectableRows.length}
+                    onSelectAllRows={(checked) => setSelected(checked ? selectableRows.map((r) => r.id) : [])}
+                    action={
+                      <Stack direction="row" spacing={1}>
+                        <Button size="small" color="inherit" onClick={() => notify(Promise.all(selected.map((id) => userApi.enable(id))).then(() => { setSelected([]); load(); }), () => {}, notifyError)}>
+                          {t("Batch enable")}
+                        </Button>
+                        <Button size="small" color="inherit" onClick={() => notify(Promise.all(selected.map((id) => userApi.disable(id))).then(() => { setSelected([]); load(); }), () => {}, notifyError)}>
+                          {t("Batch disable")}
+                        </Button>
+                      </Stack>
+                    }
+                  />
                 </TableCell>
               </TableRow>
-            ))}
-            </>)}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery((current) => ({ ...current, page, size }))} />
+          </Table>
+        </TableContainer>
+        <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery((current) => ({ ...current, page, size }))} />
       </Paper>
+      <Popover
+        open={!!menuTarget}
+        anchorEl={menuTarget?.anchor}
+        onClose={() => setMenuTarget(undefined)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <MenuList
+          autoFocusItem={!!menuTarget}
+          sx={{
+            p: 0.5,
+            gap: 0.5,
+            display: "flex",
+            flexDirection: "column",
+            [`& .${menuItemClasses.root}`]: { px: 1.5, gap: 1.5, borderRadius: 0.75 },
+          }}
+        >
+          <MenuItem onClick={() => { const u = menuTarget?.user; if (!u) return; setMenuTarget(undefined); setForm({ ...u, password: "" }); }}>
+            <Iconify icon="solar:pen-bold" size={18} sx={{ mr: 1.5 }} />{t("Edit")}
+          </MenuItem>
+          <MenuItem onClick={() => { const u = menuTarget?.user; if (!u) return; setMenuTarget(undefined); setPassword(""); setReset(u); }}>
+            <Iconify icon="eva:lock-outline" size={18} sx={{ mr: 1.5 }} />{t("Reset password")}
+          </MenuItem>
+          <MenuItem
+            sx={{ color: u2statusColor(menuTarget?.user.status || "") }}
+            onClick={() => { const u = menuTarget?.user; if (!u) return; setMenuTarget(undefined); notify(userApi[u.status === "ENABLED" ? "disable" : "enable"](u.id), load, notifyError); }}
+          >
+            <Iconify icon="eva:power-outline" size={18} sx={{ mr: 1.5 }} />
+            {menuTarget?.user.status === "ENABLED" ? t("Disable") : t("Enable")}
+          </MenuItem>
+        </MenuList>
+      </Popover>
       <Dialog open={!!form} onClose={() => setForm(undefined)} fullWidth maxWidth="sm">
         <DialogTitle>{t("Edit user")}</DialogTitle>
         {/* 角色下拉不提供 ADMIN：后端禁止创建/提权管理员（PRD F01），避免可选但必然失败 */}
@@ -286,7 +389,7 @@ export function UserNew() {
     >
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "337px minmax(0, 1fr)" }, gap: 3, alignItems: "start" }}>
         <Paper variant="outlined" className="section" sx={{ mt: 0 }}>
-          <Typography fontWeight={700} mb={2}>{t("Account credentials")}</Typography>
+          <Typography variant="subtitle1" mb={2}>{t("Account credentials")}</Typography>
           <Stack spacing={2}>
             <TextField
               inputProps={{ maxLength: 64 }}
@@ -309,7 +412,7 @@ export function UserNew() {
           </Stack>
         </Paper>
         <Paper variant="outlined" className="section" sx={{ mt: 0 }}>
-          <Typography fontWeight={700} mb={2}>{t("Profile and role")}</Typography>
+          <Typography variant="subtitle1" mb={2}>{t("Profile and role")}</Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
             <TextField
               inputProps={{ maxLength: 64 }}
