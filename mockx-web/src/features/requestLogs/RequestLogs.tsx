@@ -202,6 +202,8 @@ const [dense, applyDense] = useGlobalDense();
       {loading ? <ListSkeleton rows={8} /> : !logs.length ? <Box className="state-panel">
         <Typography variant="h6">{t("No requests match these filters")}</Typography>
         <Typography color="text.secondary">{t("Send traffic to a running server or broaden the filters.")}</Typography>
+        {/* 空态行动出口（规范 2.4）：筛选空态一键复原 */}
+        <Button color="inherit" onClick={() => { setFilters({ keyword: "", traceId: "", protocol: "", status: "", serverId: "", from: "", to: "" }); setPage(1); }} sx={{ mt: 1.5 }}>{t("Clear filters")}</Button>
       </Box> : <TableContainer className="embedded-table-wrap">
         <Table size={dense ? "small" : "medium"}>
           <TableHeadSortable

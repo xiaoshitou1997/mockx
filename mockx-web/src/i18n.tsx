@@ -505,6 +505,7 @@ const zhCN: Record<string, string> = {
   "Reset": "重置",
   "Nothing here yet": "暂无内容",
   "Load more": "加载更多",
+  "Clear filters": "清除筛选",
   "Loading…": "加载中…",
   "Preferences": "界面偏好",
   "Interface preferences": "界面偏好",
