@@ -211,13 +211,13 @@ export function Dashboard() {
               action={
                 <Stack direction="row" spacing={1} sx={{ pt: 0.25 }}>
                   <FormControl size="small">
-                    <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as RequestLogStatus | "ALL")} aria-label={t("Status")}>
+                    <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as RequestLogStatus | "ALL")} aria-label={t("Status")} sx={{ height: 34, "& .MuiSelect-select": { pt: "4px", pb: "4px", fontWeight: 600 } }}>
                       <MenuItem value="ALL">{t("All statuses")}</MenuItem>
                       {data.statusBreakdown.map((item) => <MenuItem key={item.status} value={item.status}>{statusLabel(item.status, t)}</MenuItem>)}
                     </Select>
                   </FormControl>
                   <FormControl size="small">
-                    <Select value={protocolFilter} onChange={(event) => setProtocolFilter(event.target.value)} aria-label={t("Protocol")}>
+                    <Select value={protocolFilter} onChange={(event) => setProtocolFilter(event.target.value)} aria-label={t("Protocol")} sx={{ height: 34, "& .MuiSelect-select": { pt: "4px", pb: "4px", fontWeight: 600 } }}>
                       <MenuItem value="ALL">{t("All protocols")}</MenuItem>
                       {data.protocolBreakdown.map((item) => <MenuItem key={item.protocol} value={item.protocol}>{item.protocol}</MenuItem>)}
                     </Select>
@@ -317,7 +317,7 @@ function TrendCard({ trend, rangeHours, rangeLabel, locale, value, onChange }: {
         subheader={rangeLabel}
         action={
           <FormControl size="small">
-            <Select value={value} onChange={(event) => onChange(Number(event.target.value))} aria-label={t("Time range")}>
+            <Select value={value} onChange={(event) => onChange(Number(event.target.value))} aria-label={t("Time range")} sx={{ height: 34, "& .MuiSelect-select": { pt: "4px", pb: "4px", fontWeight: 600 } }}>
               {RANGE_OPTIONS.map((hours) => <MenuItem key={hours} value={hours}>{hours === 24 ? t("Last 24 hours") : hours === 168 ? t("Last 7 days") : t("Last 30 days")}</MenuItem>)}
             </Select>
           </FormControl>
