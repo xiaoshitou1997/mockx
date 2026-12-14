@@ -1,6 +1,9 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
+import io.mockx.service.request.auth.ChangePasswordReq;
+import io.mockx.service.request.auth.UpdateProfileReq;
+import org.springframework.web.bind.annotation.PutMapping;
 import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.auth.LoginResp;
 import io.mockx.service.response.auth.LogoutResp;
@@ -56,6 +59,20 @@ public class AuthController {
         LogoutResp data = authService.logout(resolveSessionToken(request));
         sessionCookieService.clear(response);
         return Result.success(data);
+    }
+
+    @Operation(summary = "修改当前登录用户的显示姓名")
+    @PutMapping("/profile")
+    public Result<Void> updateProfile(@Valid @RequestBody UpdateProfileReq request) {
+        authService.updateProfile(request);
+        return Result.success();
+    }
+
+    @Operation(summary = "修改当前登录用户的登录密码")
+    @PostMapping("/password")
+    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordReq request) {
+        authService.changePassword(request);
+        return Result.success();
     }
 
     @Operation(summary = "查询当前登录用户的身份、权限与导航")

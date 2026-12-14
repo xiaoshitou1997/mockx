@@ -4,6 +4,10 @@ import io.mockx.service.response.auth.LogoutResp;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.service.enums.UserStatusEnum;
 import io.mockx.common.error.ServiceException;
+import io.mockx.service.request.auth.ChangePasswordReq;
+import io.mockx.service.request.auth.UpdateProfileReq;
+import io.mockx.service.exception.AdminErrorCodeEnum;
+import io.mockx.common.error.Asserts;
 import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.auth.LoginResp;
 import io.mockx.service.response.user.GetCurrentUserResp;
@@ -120,6 +124,21 @@ public class AuthService {
         List<String> permissionCodes = permissionResolver.resolveGlobal(user.getRole()).stream().sorted().collect(Collectors.toList());
         return new GetCurrentUserResp(user.getId(), user.getUsername(), user.getName(), user.getRole(),
                 user.getStatus(), user.getCreatedAt(), permissionCodes, permissionTreeService.getNavigation(user.getRole()));
+    }
+
+    public void updateProfile(UpdateProfileReq request) {
+        Long userId = SecurityUtils.currentUserId();
+        userService.updateName(userId, request.getName());
+    }
+
+    public void changePassword(ChangePasswordReq request) {
+        Long userId = SecurityUtils.currentUserId();
+        UserEntity user = userService.getByIdOrThrow(userId);
+        Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
+        }
+        userService.resetPassword(userId, request.getNewPassword());
     }
 
     private boolean isThrottled(String key) {

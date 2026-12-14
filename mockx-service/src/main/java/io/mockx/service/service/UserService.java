@@ -110,6 +110,13 @@ public class UserService {
     }
 
     @Transactional
+    public void updateName(Long id, String name) {
+        UserEntity user = getByIdOrThrow(id);
+        user.setName(name);
+        userRepository.save(user);
+    }
+
+    @Transactional
     public void update(Long id, UpdateUserReq request) {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
