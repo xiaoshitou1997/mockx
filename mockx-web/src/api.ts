@@ -173,7 +173,7 @@ export const apiKeyApi = {
 }
 export interface LogoutResult { oidcEndSessionUrl?: string }
 /** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse 契约字段一一对应） */
-export interface SessionProfile { userId: number; username: string; name?: string; role: string; permissionCodes?: string[]; navigation?: NavigationEntry[] }
+export interface SessionProfile { userId: number; id?: number; username: string; name?: string; role: string; permissionCodes?: string[]; navigation?: NavigationEntry[] }
 /** 菜单条目 = 权限树的页面节点（后端下发，前端不再另立菜单树） */
 export interface NavigationEntry { code: string; route: string; labelKey: string; iconKey: string }
 

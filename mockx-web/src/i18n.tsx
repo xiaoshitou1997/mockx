@@ -506,6 +506,7 @@ const zhCN: Record<string, string> = {
   "Nothing here yet": "暂无内容",
   "Load more": "加载更多",
   "Clear filters": "清除筛选",
+  "Default workspace (built-in)": "默认工作区（内置）",
   "Loading…": "加载中…",
   "Preferences": "界面偏好",
   "Interface preferences": "界面偏好",

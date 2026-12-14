@@ -158,7 +158,7 @@ export function AccountSettings() {
                   </Stack>
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="caption" color="text.secondary">{t("Workspaces")}</Typography>
-                    <Typography variant="caption" fontWeight={600}>{workspaces.length}</Typography>
+                    <Typography variant="caption" fontWeight={600}>{isAdmin && workspaces.length === 0 ? t("Default workspace (built-in)") : workspaces.length}</Typography>
                   </Stack>
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="caption" color="text.secondary">{t("Role")}</Typography>
@@ -212,7 +212,7 @@ export function AccountSettings() {
                     <TextField
                       disabled
                       label={t("Current workspace")}
-                      value={workspace?.name || t("No workspace")}
+                      value={workspace?.name || (isAdmin ? t("Default workspace (built-in)") : t("No workspace"))}
                       fullWidth
                     />
                   </Box>
@@ -376,7 +376,7 @@ export function AccountSettings() {
           <Box sx={{ p: 3 }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
               <Typography variant="subtitle1">
-                {t("My workspaces")} ({workspaces.length})
+                {t("My workspaces")} ({isAdmin && workspaces.length === 0 ? t("Default workspace (built-in)") : workspaces.length})
               </Typography>
             </Stack>
             <TableContainer className="embedded-table-wrap">
