@@ -5,7 +5,7 @@
 - 同一上下文同类控件高度必须一致（允差 2px）
 - 所有筛选/表单字段必须有 label（禁止裸 Select）
 - 按钮高度必须落在标准档位（34/36/40/44/48/56）
-- 工具栏筛选下拉宽度 150±6 或 160±6（易截断字段档，HLD §6.1 规则 4）、搜索框 260±30
+- 工具栏筛选下拉宽度 200±6（2026-12-12 对齐 minimals pro 实测）、搜索框 flex-1 跟随容器
 - 字段主档 56px（2026-12-09 对齐 minimals；密集编辑器行内档豁免）
 违反即失败并输出具体控件与实测值。
 
@@ -93,13 +93,12 @@ def audit(context_name, items):
             continue
         if not it["hasLabel"]:
             errors.append(f'[{context_name}] 字段无 label: {it["label"] or "(空)"} w={it["w"]}')
-    # 4. 工具栏筛选宽度档位（select 150 或 160 / 搜索 260 / datetime 180；
-    #    160 档见 HLD §6.1 规则 4：易截断的长枚举字段）
+    # 4. 工具栏筛选宽度档位（select 200 / datetime 180，2026-12-12 对齐 minimals pro 实测）
     for it in items:
         if it["kind"] == "button" or not it["toolbar"]:
             continue
-        if it["kind"] == "select" and not (144 <= it["w"] <= 166):
-            errors.append(f'[{context_name}] 下拉宽度 {it["w"]} 偏离 150/160 档: {it["label"]}')
+        if it["kind"] == "select" and not (194 <= it["w"] <= 206):
+            errors.append(f'[{context_name}] 下拉宽度 {it["w"]} 偏离 200 档: {it["label"]}')
         if it["kind"] == "datetime" and not (174 <= it["w"] <= 186):
             errors.append(f'[{context_name}] 日期宽度 {it["w"]} 偏离 180 档: {it["label"]}')
     return errors

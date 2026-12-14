@@ -76,7 +76,7 @@ class TestWorkspaceSwitchAndRename:
 class TestUsersPageInteractions:
     """USR-03（旧 H4/H5）：admin 用户页 新建/搜索/禁用/启用。
     锚点来自 Account.tsx：新建用户、Search users 搜索框（无中文翻译回落英文）、
-    行内直接按钮 禁用/启用。"""
+    行内 pro 形态（铅笔+三点，2026-12-12）：启停走三点菜单 MenuItem。"""
 
     @pytest.fixture()
     def admin_ui(self, page, admin_api):
@@ -106,17 +106,18 @@ class TestUsersPageInteractions:
             search.first.fill(uname)
             page.wait_for_timeout(800)
         assert uname in page.inner_text("body"), "新建用户应出现在列表"
-        # 行内直接按钮：禁用 → 启用
-        row = page.locator("tr", has_text=uname).first
-        row.get_by_role("button", name="禁用").click()
-        page.wait_for_timeout(1000)
+        # 行内 pro 形态：铅笔（编辑）+ 三点菜单（编辑/重置密码/启停）
+        def toggle_user(action: str) -> None:
+            row = page.locator("tbody tr", has_text=uname).first
+            row.locator("button[aria-label*='的操作']").click()
+            page.get_by_role("menuitem", name=action).click()
+            page.wait_for_timeout(1000)
+
+        toggle_user("禁用")
         users = api.ok(api.req("GET", f"/api/users?keyword={uname}"))
         rec = (users.get("items") or [])[0]
         assert rec["status"] == "DISABLED", f"UI 禁用应落库: {rec}"
-        page.wait_for_timeout(500)
-        row = page.locator("tr", has_text=uname).first
-        row.get_by_role("button", name="启用").click()
-        page.wait_for_timeout(1000)
+        toggle_user("启用")
         rec = (api.ok(api.req("GET", f"/api/users?keyword={uname}")).get("items") or [])[0]
         assert rec["status"] == "ENABLED", f"UI 启用应落库: {rec}"
 
