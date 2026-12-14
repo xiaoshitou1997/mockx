@@ -1,4 +1,4 @@
-import { NotificationsNoneOutlined, NotificationImportantOutlined } from "@mui/icons-material";
+import { Iconify } from "./iconify";
 import { Box, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Typography } from "@mui/material";
 import { useId, useRef, useState } from "react";
 import SimpleBar from "simplebar-react";
@@ -89,7 +89,7 @@ export function NotificationsPopover() {
   return (
     <>
       <IconButton onClick={open} aria-label={t("Notifications")}>
-        <NotificationsNoneOutlined />
+        <Iconify icon="eva:bell-outline" size={24} />
       </IconButton>
       <Popover
         open={!!anchorEl}
@@ -115,7 +115,7 @@ export function NotificationsPopover() {
           )}
           {rows.map((row) => (
             <MenuItem key={row.id} onClick={() => { setAnchorEl(null); nav("/audit"); }}>
-              <NotificationImportantOutlined sx={{ mt: 0.5, fontSize: 18, color: "text.disabled" }} />
+              <Iconify icon="eva:bell-off-outline" size={18} sx={{ mt: 0.5, color: "text.disabled" }} />
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" noWrap>
                   {t(row.action)} · {t(row.resourceType)} {row.resourceName ? `· ${row.resourceName}` : ""}

@@ -10,12 +10,19 @@ import { ReactNode, createContext, useContext, useLayoutEffect, useMemo, useStat
 
 const STORAGE_KEY = "mockx_color_mode";
 
-interface ColorModeValue {
+export interface SettingsContextValue {
   mode: PaletteMode;
   toggleColorMode: () => void;
+  setMode: (mode: PaletteMode) => void;
+  preset: PresetColor;
+  setPreset: (preset: PresetColor) => void;
+  stretch: boolean;
+  setStretch: (stretch: boolean) => void;
+  resetSettings: () => void;
 }
 
-const ColorModeContext = createContext<ColorModeValue | undefined>(undefined);
+const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
+const ColorModeContext = SettingsContext;
 
 const initialMode = (): PaletteMode => {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -66,7 +73,18 @@ const lightGrey = {
 };
 
 /** minimal 主色（minimals.cc 付费版 v7.7 实测值；明暗两态共用同一主色，暗色对比由组件层用 light/darker 变体承载） */
-const primaryLight = { lighter: "#C8FAD6", light: "#5BE49B", main: "#00A76F", dark: "#007867", darker: "#004B50" };
+export type PresetColor = "default" | "cyan" | "purple" | "blue" | "orange" | "red";
+
+export const PRIMARY_PRESETS: Record<PresetColor, { lighter: string; light: string; main: string; dark: string; darker: string }> = {
+  default: { lighter: "#C8FAD6", light: "#5BE49B", main: "#00A76F", dark: "#007867", darker: "#004B50" },
+  cyan: { lighter: "#CCF4FE", light: "#68CDF9", main: "#078DEE", dark: "#0351AB", darker: "#012972" },
+  purple: { lighter: "#EBD6FD", light: "#B985F4", main: "#7635dc", dark: "#431A9E", darker: "#200A65" },
+  blue: { lighter: "#D1E9FF", light: "#76B0F1", main: "#2065D1", dark: "#103996", darker: "#061B64" },
+  orange: { lighter: "#FEF4D6", light: "#FED680", main: "#FDA92D", dark: "#B66816", darker: "#793908" },
+  red: { lighter: "#FFE3D5", light: "#FF9882", main: "#FF3030", dark: "#B71833", darker: "#7A0930" },
+};
+
+const primaryLight = PRIMARY_PRESETS.default;
 const secondaryLight = { lighter: "#EFD6FF", light: "#C684FF", main: "#8E33FF", dark: "#5119B7", darker: "#27097A" };
 const infoColor = { lighter: "#CAFDF5", light: "#61F3F3", main: "#00B8D9", dark: "#006C9C", darker: "#003768" };
 const successColor = { lighter: "#D3FCD2", light: "#77ED8B", main: "#22C55E", dark: "#118D57", darker: "#065E49" };
@@ -118,10 +136,10 @@ const createCustomShadows = (dark: boolean): CustomShadows => {
   };
 };
 
-const makeTheme = (mode: PaletteMode) => {
+const makeTheme = (mode: PaletteMode, preset: PresetColor = "default") => {
   const dark = mode === "dark";
   const g = lightGrey;
-  const p = primaryLight;
+  const p = PRIMARY_PRESETS[preset] || PRIMARY_PRESETS.default;
   const s = secondaryLight;
   const customShadows = createCustomShadows(dark);
 
@@ -141,6 +159,9 @@ const makeTheme = (mode: PaletteMode) => {
         secondary: dark ? lightGrey[500] : lightGrey[600],
         disabled: dark ? lightGrey[600] : lightGrey[500],
       },
+      // minimal 灰阶 10 级接线（此前 palette.grey 未扩展，组件层 grey[500..900] 全部落到 MUI 默认 #9E9E9E/#424242，
+        // 与 minimal #919EAB/#1C252E 不同色——2026-12-12 徽标实拍暴露后系统级补齐）
+      grey: g,
       divider: varAlpha(g[500], 0.2),
       action: {
         hover: varAlpha(g[500], 0.08),
@@ -177,7 +198,7 @@ const makeTheme = (mode: PaletteMode) => {
         "@media (min-width: 900px)": { fontSize: pxToRem(24) } },
       // h4–h6 响应式档（同 minimal typography responsiveFontSizes；付费版预览多视口实测 2026-12-10：
       // h4 ≥900=24、h5 ≥600=19/以下 18、h6 ≥600=18/以下 17）
-      h5: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(18), "@media (min-width: 600px)": { fontSize: pxToRem(19) } },
+      h5: { fontWeight: 700, lineHeight: 1.5, fontSize: pxToRem(18) }, // MIT 一致，无桌面 bump
       h6: { fontWeight: 600, lineHeight: 28 / 18, fontSize: pxToRem(17), "@media (min-width: 600px)": { fontSize: pxToRem(18) } },
       subtitle1: { fontWeight: 600, lineHeight: 1.5, fontSize: "1rem" },
       subtitle2: { fontWeight: 600, lineHeight: 22 / 14, fontSize: "0.875rem" },
@@ -192,17 +213,20 @@ const makeTheme = (mode: PaletteMode) => {
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { minHeight: 36, borderRadius: 8, transition: "background-color 150ms ease, color 150ms ease" },
+          // 上游 components.tsx：transition ['all'] shorter；pro 实测按钮静态无阴影（此前柔影有误，2026-12-12 全站测绘）
+          root: { minHeight: 36, borderRadius: 8, transition: "all 200ms ease" },
           contained: { padding: "6px 12px" },
-          containedPrimary: {
-            boxShadow: `0 8px 16px ${varAlpha("#00A76F", 0.24)}`,
-            "&:hover": { boxShadow: `0 8px 16px ${varAlpha("#00A76F", 0.24)}` },
-          },
+          // 文字按钮 hover = action.hover 同源（2026-12-14 pro 实测 grey-500@8%；MUI 默认 text.primary@4% 偏弱）
+          text: { "&:hover": { backgroundColor: varAlpha(dark ? "#FFFFFF" : g[500], 0.08) } },
           containedInherit: {
-            color: "#FFFFFF",
-            backgroundColor: lightGrey[800],
+            color: dark ? lightGrey[900] : "#FFFFFF",
+            backgroundColor: dark ? "#FFFFFF" : lightGrey[800],
             boxShadow: "none",
-            "&:hover": { color: "#FFFFFF", backgroundColor: lightGrey[700], boxShadow: "none" },
+            "&:hover": {
+              color: dark ? lightGrey[900] : "#FFFFFF",
+              backgroundColor: dark ? lightGrey[300] : lightGrey[700],
+              boxShadow: "none",
+            },
           },
           sizeLarge: { minHeight: 48 },
           sizeSmall: { minHeight: 34, padding: "4px 10px" },
@@ -311,7 +335,8 @@ const makeTheme = (mode: PaletteMode) => {
             color: g[500],
             "&:not(.MuiInputLabel-shrink)": { fontSize: 15 },
             // 禁用态不吃聚焦/有值的深色规则（pro/MUI 禁用 label = text.disabled 灰）
-            "&.Mui-focused:not(.Mui-disabled), &.MuiFormLabel-filled:not(.Mui-disabled)": { color: dark ? "#FFFFFF" : g[800], fontWeight: 600 },
+            // 2026-12-12 pro text-field 实拍修正：聚焦/有值 = 16px/600/灰 600（非墨色；早期测的是输入文字色）
+            "&.Mui-focused:not(.Mui-disabled), &.MuiFormLabel-filled:not(.Mui-disabled)": { color: dark ? "#FFFFFF" : g[600], fontWeight: 600 },
           },
         },
       },
@@ -361,10 +386,12 @@ const makeTheme = (mode: PaletteMode) => {
             color: dark ? lightGrey[500] : lightGrey[600],
             fontWeight: 600,
             backgroundColor: dark ? "#28323D" : lightGrey[200],
-            height: 56,
+            height: 57,
+            padding: "0px 16px",
           },
           // pro 表格体行实测 77px（旧值 69 写死在此；内容约 37px：行内按钮/chip/双行时间），py 20 顶齐
           body: { height: 77, fontSize: "0.875rem", padding: "20px 16px" },
+          sizeSmall: { height: 57, fontSize: "0.875rem", padding: "10px 16px" },
           root: { borderBottomColor: varAlpha(g[500], 0.2), padding: "16px" },
         },
       },
@@ -375,6 +402,23 @@ const makeTheme = (mode: PaletteMode) => {
             // pro 行悬停实测灰 500@8%（无 hover prop 也生效——全站数据表交互语义统一）
             "&:hover": { backgroundColor: varAlpha(g[500], 0.08) },
           },
+        },
+      },
+      // pro 表头排序激活态 = 墨色文字（MUI 默认 active 主绿，与 pro 不符；2026-12-12 表头排序接入时补）
+      MuiTableSortLabel: {
+        styleOverrides: {
+          root: {
+            color: "text.secondary",
+            "&:hover": { color: "text.primary" },
+            "&.Mui-active": { color: "text.primary", fontWeight: 600 },
+            "& .MuiTableSortLabel-icon": { color: "inherit !important" },
+          },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          // pro 实测：指示条为墨色（暗色白），非 MUI 默认主绿
+          indicator: { backgroundColor: dark ? "#FFFFFF" : lightGrey[800] },
         },
       },
       MuiTab: {
@@ -393,50 +437,30 @@ const makeTheme = (mode: PaletteMode) => {
           root: { height: 36, minWidth: 36, padding: "4px 8px", borderRadius: 8 },
         },
       },
-      /** minimals 紧凑开关：root 46×28、thumb 14px（此前仅改 thumb 未改 root，小圆点漂在 MUI 默认 58×38 大盒里）；
-        关闭态轨道 grey-500@48%（restoration-spec 实测） */
-      MuiSwitch: {
-        styleOverrides: {
-          root: { width: 46, height: 28, padding: 0, display: "flex" },
-          switchBase: {
-            padding: 7,
-            "&.Mui-checked": { transform: "translateX(18px)" },
-          },
-          thumb: { width: 14, height: 14 },
-          // 关闭轨道用 minimals 灰阶 grey-500（此前取的是 MUI 默认 grey #9E9E9E，与 minimal #919EAB 不同色）
-          track: {
-            height: 28,
-            width: 46,
-            borderRadius: 14,
-            opacity: 1,
-            backgroundColor: varAlpha(g[500], 0.48),
-          },
-        },
-      },
       MuiChip: {
         styleOverrides: {
           root: { borderRadius: 10, fontWeight: 600 },
-          sizeSmall: { height: 24, fontSize: "0.75rem" },
+          sizeSmall: { height: 24, fontSize: "0.75rem", borderRadius: 8 },
           /** minimal soft 风格（付费版实测：底=main @16% 双态一致，暗色文字用 light 变体） */
           colorPrimary: {
-            backgroundColor: varAlpha(primaryLight.main, 0.16),
-            color: dark ? primaryLight.light : primaryLight.dark,
+            backgroundColor: varAlpha(p.main, 0.16),
+            color: dark ? p.lighter : p.dark,
           },
           colorSuccess: {
             backgroundColor: varAlpha(successColor.main, 0.16),
-            color: dark ? successColor.light : successColor.dark,
+            color: dark ? successColor.lighter : successColor.dark,
           },
           colorWarning: {
             backgroundColor: varAlpha(warningColor.main, 0.16),
-            color: dark ? warningColor.light : warningColor.dark,
+            color: dark ? warningColor.lighter : warningColor.dark,
           },
           colorError: {
             backgroundColor: varAlpha(errorColor.main, 0.16),
-            color: dark ? errorColor.light : errorColor.dark,
+            color: dark ? errorColor.lighter : errorColor.dark,
           },
           colorInfo: {
             backgroundColor: varAlpha(infoColor.main, 0.16),
-            color: dark ? infoColor.light : infoColor.dark,
+            color: dark ? infoColor.lighter : infoColor.dark,
           },
         },
       },
@@ -494,9 +518,51 @@ const makeTheme = (mode: PaletteMode) => {
           select: { fontSize: "0.8125rem", "&:focus": { backgroundColor: "transparent" } },
         },
       },
+
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: {
+            backgroundColor: dark ? lightGrey[700] : lightGrey[800],
+            color: "#FFFFFF",
+            borderRadius: 6,
+            fontSize: "0.75rem",
+            padding: "4px 8px",
+            boxShadow: customShadows.dropdown,
+          },
+          arrow: {
+            color: dark ? lightGrey[700] : lightGrey[800],
+          },
+        },
+      },
+
+      MuiDialogTitle: {
+        styleOverrides: {
+          root: {
+            fontSize: "1.125rem",
+            fontWeight: 700,
+            padding: "24px 24px 16px",
+          },
+        },
+      },
+      MuiDialogContent: {
+        styleOverrides: {
+          root: {
+            padding: "0 24px 24px",
+          },
+        },
+      },
+      MuiDialogActions: {
+        styleOverrides: {
+          root: {
+            padding: "16px 24px 24px",
+            gap: 12,
+          },
+        },
+      },
       MuiBackdrop: {
         styleOverrides: {
-          root: { backgroundColor: varAlpha("#141A21", dark ? 0.8 : 0.64) },
+          // 上游 components.tsx：grey-900 @ 0.8、无 blur（2026-12-12 对齐源码定案）
+          root: { backgroundColor: varAlpha("#141A21", 0.8) },
           invisible: { background: "transparent" },
         },
       },
@@ -504,10 +570,37 @@ const makeTheme = (mode: PaletteMode) => {
   }, zhCN);
 };
 
+const PRESET_KEY = "mockx_color_preset";
+const STRETCH_KEY = "mockx_stretch_layout";
+
+const initialPreset = (): PresetColor => {
+  const saved = localStorage.getItem(PRESET_KEY);
+  if (saved && saved in PRIMARY_PRESETS) return saved as PresetColor;
+  return "default";
+};
+
+const initialStretch = (): boolean => localStorage.getItem(STRETCH_KEY) !== "0";
+
 export function ColorModeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<PaletteMode>(initialMode);
-  const theme = useMemo(() => makeTheme(mode), [mode]);
+  const [preset, setPresetState] = useState<PresetColor>(initialPreset);
+  const [stretch, setStretchState] = useState<boolean>(initialStretch);
+
+  const theme = useMemo(() => makeTheme(mode, preset), [mode, preset]);
   const toggleColorMode = () => setMode((current) => (current === "light" ? "dark" : "light"));
+  const setPreset = (p: PresetColor) => {
+    localStorage.setItem(PRESET_KEY, p);
+    setPresetState(p);
+  };
+  const setStretch = (s: boolean) => {
+    localStorage.setItem(STRETCH_KEY, s ? "1" : "0");
+    setStretchState(s);
+  };
+  const resetSettings = () => {
+    setMode("light");
+    setPreset("default");
+    setStretch(false);
+  };
 
   useLayoutEffect(() => {
     localStorage.setItem(STORAGE_KEY, mode);
@@ -515,20 +608,35 @@ export function ColorModeProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.colorScheme = mode;
   }, [mode]);
 
+  const value: SettingsContextValue = {
+    mode,
+    toggleColorMode,
+    setMode,
+    preset,
+    setPreset,
+    stretch,
+    setStretch,
+    resetSettings,
+  };
+
   return (
-    <ColorModeContext.Provider value={{ mode, toggleColorMode }}>
+    <SettingsContext.Provider value={value}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
         {children}
       </ThemeProvider>
-    </ColorModeContext.Provider>
+    </SettingsContext.Provider>
   );
 }
 
-export function useColorMode() {
-  const value = useContext(ColorModeContext);
-  if (!value) throw new Error("colorModeProvider is required");
+export function useSettings() {
+  const value = useContext(SettingsContext);
+  if (!value) throw new Error("SettingsProvider is required");
   return value;
+}
+
+export function useColorMode() {
+  return useSettings();
 }
 
 export { varAlpha, FONT_PRIMARY, FONT_SECONDARY, FONT_DISPLAY };

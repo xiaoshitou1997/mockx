@@ -6,6 +6,7 @@ import { I18nProvider } from './i18n'
 import { NotificationProvider } from './shared/components/Notification'
 import { ColorModeProvider } from './theme'
 import '@fontsource-variable/public-sans';
+import 'simplebar-react/dist/simplebar.min.css';
 import './styles.css'
 
 createRoot(document.getElementById('app')!).render(<ColorModeProvider><I18nProvider><NotificationProvider><BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter></NotificationProvider></I18nProvider></ColorModeProvider>)

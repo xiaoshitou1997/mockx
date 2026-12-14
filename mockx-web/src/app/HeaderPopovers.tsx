@@ -1,4 +1,4 @@
-import { Search as SearchIcon, ExpandMore } from "@mui/icons-material";
+import { Iconify } from "../components/iconify";
 import {
   Avatar, Box, ButtonBase, Dialog, Divider, IconButton, Input, InputAdornment, MenuItem, menuItemClasses,
   MenuList, Popover, Typography,
@@ -58,7 +58,7 @@ export function WorkspacesPopover({ onManage }: { onManage?: () => void }) {
             {t(workspace.role === "OWNER" ? "Owner" : workspace.role === "EDITOR" ? "Editor" : "Viewer")}
           </Box>
         )}
-        <ExpandMore sx={{ color: "text.disabled", fontSize: 18 }} />
+        <Iconify icon="eva:arrow-ios-downward-outline" size={18} sx={{ color: "text.disabled" }} />
       </ButtonBase>
 
       <Popover
@@ -125,6 +125,7 @@ export function Searchbar() {
     { label: t("Audit logs"), to: "/audit", ok: can("audit:list") },
     { label: t("Conversations"), to: "/conversations", ok: can("conversation:list") },
     { label: t("Templates"), to: "/templates" },
+    { label: t("Account settings"), to: "/account" },
   ].filter((item) => item.ok !== false);
 
   const q = query.trim().toLowerCase();
@@ -147,7 +148,7 @@ export function Searchbar() {
           display: { xs: "none", sm: "flex" },
         })}
       >
-        <SearchIcon sx={{ fontSize: 20 }} />
+        <Iconify icon="eva:search-outline" size={20} />
         <Box component="span" sx={{ typography: "body2", display: { xs: "none", md: "inline" } }}>{t("Search…")}</Box>
         <Box component="kbd" sx={{ px: 0.5, py: 0.25, border: 1, borderColor: "divider", borderRadius: 0.5, fontSize: 12, fontFamily: "inherit" }}>⌘K</Box>
       </ButtonBase>
@@ -163,7 +164,7 @@ export function Searchbar() {
             disableUnderline
             startAdornment={
               <InputAdornment position="start">
-                <SearchIcon sx={{ color: "text.disabled", fontSize: 20 }} />
+                <Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} />
               </InputAdornment>
             }
             endAdornment={
@@ -220,6 +221,7 @@ export function AccountPopover({
 }: { onLogout: () => void }) {
   const { t } = useI18n();
   const { user, isAdmin } = useAuth();
+  const nav = useNavigate();
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
 
   return (
@@ -254,7 +256,27 @@ export function AccountPopover({
           </Typography>
         </Box>
         <Divider sx={{ borderStyle: "dashed" }} />
-        {/* 账户菜单无密码项：管理员口令 = env 重启变更（无 UI 改密入口，初始管理员条款） */}
+        <MenuList
+          disablePadding
+          sx={{
+            p: 0.5,
+            gap: 0.5,
+            display: "flex",
+            flexDirection: "column",
+            [`& .${menuItemClasses.root}`]: {
+              px: 1.5,
+              gap: 1.5,
+              borderRadius: 0.75,
+              typography: "body2",
+              fontWeight: 500,
+            },
+          }}
+        >
+          <MenuItem onClick={() => { setAnchorEl(null); nav("/account"); }}>
+            <Iconify icon="eva:person-outline" size={20} sx={{ color: "text.secondary" }} />
+            {t("Account settings")}
+          </MenuItem>
+        </MenuList>
         <Divider sx={{ borderStyle: "dashed" }} />
         <Box sx={{ p: 1 }}>
           <ButtonBase
@@ -307,7 +329,7 @@ export function LanguagePopover() {
         >
           {options.map((option) => (
             <MenuItem key={option.value} selected={option.value === current?.value} onClick={() => { setLocale(option.value); setAnchorEl(null); }}>
-              <Box sx={{ width: 26, height: 20, borderRadius: 0.5, display: "grid", placeItems: "center", bgcolor: "action.selected", fontSize: 10, fontWeight: 700 }}>
+              <Box sx={{ width: 26, height: 20, borderRadius: 0.5, display: "grid", placeItems: "center", bgcolor: "action.selected", fontSize: 12, fontWeight: 700 }}>
                 {option.flag}
               </Box>
               {option.label}

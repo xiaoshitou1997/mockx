@@ -182,6 +182,8 @@ export const authApi = {
   exchangeOidc: (code: string) => http.post('/auth/oidc/exchange', { code }) as Promise<SessionProfile>,
   logout: () => http.post('/auth/logout') as Promise<LogoutResult>,
   me: () => http.get('/auth/me') as Promise<SessionProfile>,
+  updateProfile: (data: { name: string }) => http.put('/auth/profile', data) as Promise<void>,
+  changePassword: (data: { oldPassword: string; newPassword: string }) => http.post('/auth/password', data) as Promise<void>,
 }
 export const workspaceApi = {
   list: () => http.get('/workspaces') as Promise<ListResponse<{ id: number; name: string; role: WorkspaceAccessRole }>>,

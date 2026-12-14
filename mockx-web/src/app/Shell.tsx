@@ -1,8 +1,4 @@
-import {
-  AdminPanelSettingsOutlined, ChevronLeftOutlined, ChevronRightOutlined, DashboardOutlined, DarkModeOutlined, DynamicFeedOutlined,
-  ForumOutlined, HistoryOutlined, KeyOutlined, LightModeOutlined, Menu as MenuIcon,
-  PeopleOutlined, ReceiptLongOutlined, StorageOutlined, WorkspacesOutlined,
-} from "@mui/icons-material";
+import { Iconify } from "../components/iconify";
 import {
   Alert, AppBar, Box, Button, ButtonBase, Divider, Drawer, GlobalStyles, IconButton, List,
   ListItem, ListItemButton, Paper, Stack, Toolbar, Typography,
@@ -11,7 +7,8 @@ import { ReactNode, useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
-import { useColorMode, varAlpha } from "../theme";
+import { useSettings, varAlpha } from "../theme";
+import { SettingsDrawer } from "../shared/components/SettingsDrawer";
 import { WorkspaceDialog, WorkspaceSettingsDialog } from "../shared/components/WorkspaceDialogs";
 import { AccountPopover, LanguagePopover, Searchbar, WorkspacesPopover } from "./HeaderPopovers";
 import { Logo, NotificationsPopover, Scrollbar } from "../components/Minimal";
@@ -24,21 +21,21 @@ import { Logo, NotificationsPopover, Scrollbar } from "../components/Minimal";
 const LAYOUT_QUERY = "lg"; // min-width: 1200px 起显示桌面侧栏
 
 // 权限树页面节点的图标键 → 图标组件（文案由前端 i18n 按 labelKey 渲染，与后端下发的键一一对应）
-const NAV_ICONS: Record<string, React.ElementType> = {
-  dashboard: DashboardOutlined,
-  servers: StorageOutlined,
-  "request-logs": ReceiptLongOutlined,
-  "audit-logs": HistoryOutlined,
-  conversations: ForumOutlined,
-  templates: DynamicFeedOutlined,
-  "api-keys": KeyOutlined,
-  users: PeopleOutlined,
-  roles: AdminPanelSettingsOutlined,
+const NAV_ICONS: Record<string, string> = {
+  dashboard: "eva:home-outline",
+  servers: "eva:hard-drive-outline",
+  "request-logs": "eva:file-text-outline",
+  "audit-logs": "eva:clock-outline",
+  conversations: "eva:message-square-outline",
+  templates: "eva:layers-outline",
+  "api-keys": "eva:keypad-outline",
+  users: "eva:people-outline",
+  roles: "eva:shield-outline",
 };
 
 function Shell({ children }: { children: ReactNode }) {
   const { locale, t } = useI18n();
-  const { mode, toggleColorMode } = useColorMode();
+  const { mode, toggleColorMode, stretch } = useSettings();
   const { user, can, isAdmin, logout, workspace, setWorkspace, backendDown } = useAuth();
   const nav = useNavigate();
   const location = useLocation();
@@ -50,11 +47,11 @@ function Shell({ children }: { children: ReactNode }) {
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
 
   // 导航来自后端下发的权限树页面节点（GET /api/auth/me 的 navigation 字段）：菜单不再在前端另立一棵树
-  const items: [React.ElementType, string, string][] = (user?.navigation ?? []).map((entry) => [
-    NAV_ICONS[entry.iconKey] ?? StorageOutlined,
+  const items: [string, string, string][] = (user?.navigation ?? []).map((entry) => [
+    NAV_ICONS[entry.iconKey] ?? "eva:hard-drive-outline",
     t(entry.labelKey),
     entry.route,
-  ] as [React.ElementType, string, string]);
+  ] as [string, string, string]);
 
   // 路由变化关闭移动端抽屉（minimal NavMobile 行为）
   useEffect(() => { setOpen(false); }, [location.pathname]);
@@ -70,12 +67,12 @@ function Shell({ children }: { children: ReactNode }) {
       <Box sx={{ px: 1.5, pt: 0.5, pb: 1, display: "flex", alignItems: "center", justifyContent: isCollapsed ? "center" : "space-between" }}>
         <Logo />
         {!isCollapsed ? (
-          <IconButton size="small" aria-label={t("Collapse")} onClick={() => setCollapsed(true)}>
-            <ChevronLeftOutlined />
+          <IconButton size="small" aria-label={t("Collapse sidebar")} onClick={() => setCollapsed(true)} sx={{ width: 26, height: 26 }}>
+            <Iconify icon="eva:arrow-ios-back-outline" size={18} />
           </IconButton>
         ) : (
-          <IconButton size="small" aria-label={t("Expand")} onClick={() => setCollapsed(false)}>
-            <ChevronRightOutlined />
+          <IconButton size="small" aria-label={t("Expand sidebar")} onClick={() => setCollapsed(false)} sx={{ width: 26, height: 26 }}>
+            <Iconify icon="eva:arrow-ios-forward-outline" size={18} />
           </IconButton>
         )}
       </Box>
@@ -84,7 +81,7 @@ function Shell({ children }: { children: ReactNode }) {
         {!isCollapsed && <Typography className="nav-section-label">{t("Workspace")}</Typography>}
         <Scrollbar sx={{ minHeight: 0, flex: "1 1 auto" }}>
         <Box component="ul" sx={{ gap: 0.5, display: "flex", flexDirection: "column" }}>
-          {items.map(([Icon, label, path]) => {
+          {items.map(([icon, label, path]) => {
             const active = isActive(path);
             return (
               <ListItem key={path} disableGutters disablePadding sx={{ display: "list-item" }}>
@@ -105,7 +102,7 @@ function Shell({ children }: { children: ReactNode }) {
                   }}
                   aria-current={active ? "page" : undefined}
                 >
-                  <Box component="span" sx={{ width: 24, height: 24, flex: "0 0 auto" }}><Icon /></Box>
+                  <Box component="span" sx={{ width: 24, height: 24, flex: "0 0 auto" }}><Iconify icon={icon} size={22} /></Box>
                   {!isCollapsed && <Box component="span" sx={{ flexGrow: 1 }}>{label}</Box>}
                 </ListItemButton>
               </ListItem>
@@ -122,7 +119,7 @@ function Shell({ children }: { children: ReactNode }) {
             title={t("+ Workspace")}
             sx={{ px: isCollapsed ? 0 : 2, height: 40, borderRadius: 0.75, typography: "body2", fontWeight: 600, color: "text.secondary", justifyContent: isCollapsed ? "center" : "flex-start" }}
           >
-            <WorkspacesOutlined />
+            <Iconify icon="eva:grid-outline" size={24} />
             {!isCollapsed && <Box component="span" sx={{ ml: 2 }}>{t("+ Workspace")}</Box>}
           </ButtonBase>
         )}
@@ -132,7 +129,7 @@ function Shell({ children }: { children: ReactNode }) {
             title={t("Settings")}
             sx={{ px: isCollapsed ? 0 : 2, height: 40, borderRadius: 0.75, typography: "body2", fontWeight: 600, color: "text.secondary", justifyContent: isCollapsed ? "center" : "flex-start" }}
           >
-            <AdminPanelSettingsOutlined />
+            <Iconify icon="eva:shield-outline" size={24} />
             {!isCollapsed && <Box component="span" sx={{ ml: 2 }}>{t("Settings")}</Box>}
           </ButtonBase>
         )}
@@ -148,7 +145,7 @@ function Shell({ children }: { children: ReactNode }) {
       <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 1, py: 0.5 }}>
         <AccountAvatar />
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" fontWeight={700} noWrap>{user?.name || user?.username}</Typography>
+          <Typography variant="subtitle2" noWrap>{user?.name || user?.username}</Typography>
         </Box>
       </Stack>
     </Box>
@@ -205,7 +202,7 @@ function Shell({ children }: { children: ReactNode }) {
         <AppBar position="sticky" color="transparent" elevation={0} className="app-header">
           <Toolbar sx={{ minHeight: { xs: "var(--layout-header-mobile-height)", md: "var(--layout-header-desktop-height)" }, gap: 0.75 }}>
             <IconButton onClick={() => setOpen(true)} aria-label={t("Open navigation")} sx={{ mr: 1, display: { xs: "inline-flex", [LAYOUT_QUERY]: "none" } }}>
-              <MenuIcon />
+              <Iconify icon="eva:menu-2-outline" size={24} />
             </IconButton>
             {/* admin 为纯管理角色（无工作区业务）：头部不出现工作区选择器 */}
             {!isAdmin && <WorkspacesPopover />}
@@ -218,7 +215,7 @@ function Shell({ children }: { children: ReactNode }) {
                 aria-label={t(mode === "light" ? "Switch to dark mode" : "Switch to light mode")}
                 title={t(mode === "light" ? "Switch to dark mode" : "Switch to light mode")}
               >
-                {mode === "light" ? <DarkModeOutlined /> : <LightModeOutlined />}
+                {mode === "light" ? <Iconify icon="eva:moon-outline" size={24} /> : <Iconify icon="eva:sun-outline" size={24} />}
               </IconButton>
               <LanguagePopover />
               {/* 联邦登出必须整页跳转 IdP：用 window.location（组件内 location 是 router Location，无 assign） */}
@@ -240,17 +237,17 @@ function Shell({ children }: { children: ReactNode }) {
           {t("Skip to main content")}
         </Box>
 
-        <Box component="main" id="main-content" className="main" sx={{ px: { xs: 2, lg: 5 }, pt: 1, pb: 8 }}>
+        <Box component="main" id="main-content" className="main" sx={{ px: { xs: 2, sm: 3, md: 4 }, pt: 1, pb: 6, maxWidth: stretch ? "none" : 1440, mx: "auto", width: "100%" }}>
           {/* 2026-09-20 裁决：admin 为纯管理角色——无工作区时不显示建工作区引导，直接进入全平台只读浏览 */}
         {!workspace && can("workspace:page:create") ? (
             <Stack alignItems="center" justifyContent="center" sx={{ minHeight: "70vh", p: 3 }}>
               <Paper variant="outlined" sx={{ p: 5, maxWidth: 460, textAlign: "center" }}>
-                <WorkspacesOutlined sx={{ fontSize: 56, color: "text.secondary", mb: 1 }} />
+                <Iconify icon="eva:grid-outline" size={56} sx={{ color: "text.secondary", mb: 1 }} />
                 <Typography variant="h5" fontWeight={700} gutterBottom>{t("Create your first workspace")}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
                   {t("Workspace is where your servers, endpoints, and scenes live. Create one to get started.")}
                 </Typography>
-                <Button variant="contained" size="large" startIcon={<WorkspacesOutlined />} onClick={() => setWorkspaceDialogOpen(true)}>
+                <Button variant="contained" size="large" startIcon={<Iconify icon="eva:grid-outline" size={20} />} onClick={() => setWorkspaceDialogOpen(true)}>
                   {t("New workspace")}
                 </Button>
               </Paper>
@@ -261,6 +258,7 @@ function Shell({ children }: { children: ReactNode }) {
 
       <WorkspaceDialog open={workspaceDialogOpen} onClose={() => setWorkspaceDialogOpen(false)} />
       <WorkspaceSettingsDialog open={settingsDialogOpen} onClose={() => setSettingsDialogOpen(false)} />
+      <SettingsDrawer />
     </Box>
   );
 }
