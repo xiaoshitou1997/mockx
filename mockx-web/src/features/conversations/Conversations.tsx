@@ -1,4 +1,4 @@
-import { Add, ArrowBack, AttachFile, Close, DescriptionOutlined, ForumOutlined, InsertDriveFileOutlined, MoreVert, PictureAsPdfOutlined, SearchOutlined, Send } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -6,7 +6,8 @@ import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPl
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { dateTime, LoadError, notify, Page } from "../../shared/components/Page";
-import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { EmptyContent } from "../../shared/components/EmptyContent";
+import { varAlpha } from "../../theme";
 import { useNotification } from "../../shared/components/Notification";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { usePageTitle } from "../../shared/usePageTitle";
@@ -121,11 +122,11 @@ function AttachmentPreview({ attachment, pending = false }: AttachmentPreviewPro
     <div className="attachment-pdf-preview">
       {url ? <object data={`${url}#page=1&view=FitH`} type="application/pdf" aria-label={t("PDF preview for {name}", { name: attachment.name })}><span>{t("PDF preview unavailable")}</span></object> : <Box className="attachment-preview-loading">{previewFailed ? <Typography variant="caption">{t("PDF preview unavailable")}</Typography> : <CircularProgress size={18} />}</Box>}
     </div>
-    <div className="attachment-details"><PictureAsPdfOutlined color="error" /><span className="attachment-name">{attachment.name}</span><span className="attachment-meta">{meta}</span></div>
+    <div className="attachment-details"><Iconify icon="eva:file-text-outline" size={24} sx={{ color: "error.main" }} /><span className="attachment-name">{attachment.name}</span><span className="attachment-meta">{meta}</span></div>
     <Button size="small" onClick={download}>{t("Download attachment")}</Button>
   </div>;
   return <button type="button" className="attachment-card attachment-document" onClick={download} aria-label={t("Download attachment {name}", { name: attachment.name })}>
-    {contentType.startsWith("text/") ? <DescriptionOutlined /> : <InsertDriveFileOutlined />}
+    {contentType.startsWith("text/") ? <Iconify icon="eva:file-text-outline" size={24} /> : <Iconify icon="eva:file-outline" size={24} />}
     <span className="attachment-details"><span className="attachment-name">{attachment.name}</span><span className="attachment-meta">{meta}</span></span>
   </button>;
 }
@@ -144,33 +145,18 @@ function ConversationScope({ conversation: c }: { conversation: UserConversation
     </Stack>
   );
 }
-type ConversationListQuery = { page: number; size: number; keyword: string; status: "" | "ACTIVE" | "ARCHIVED" };
-/** 对话状态取值：后端枚举（status.conversation_status.*）在前端 i18n 中的文案键 */
-const CONVERSATION_STATUS_LABEL_KEYS: Record<string, string> = {
-  ACTIVE: "Active",
-  ARCHIVED: "Archived",
-};
-const conversationQueryFromParams = (params: URLSearchParams): ConversationListQuery => {
-  const num = (key: string, fallback: number) => {
-    const value = Number(params.get(key));
-    return Number.isInteger(value) && value > 0 ? value : fallback;
-  };
-  const status = params.get("status");
-  return {
-    page: num("page", 1),
-    size: num("size", 20),
-    keyword: params.get("keyword") || "",
-    status: status === "ACTIVE" || status === "ARCHIVED" ? status : "",
-  };
-};
+/** 渐进式分页（ChatGPT 式历史列表）：每页固定 20 条，「加载更多」追加下一页；编号分页留给业务数据表。 */
+const CONV_PAGE_SIZE = 20;
+type ConversationListQuery = { keyword: string };
+const conversationQueryFromParams = (params: URLSearchParams): ConversationListQuery => ({
+  keyword: params.get("keyword") || "",
+});
 
 /** 对话双栏工作台（minimals chat 版式）：左栏会话列表 + 右栏消息线程。
  *  /conversations 与 /conversations/:id 共用同一实例（:id 即选中项），切换选中不重挂载、列表搜索/筛选/页码保留；
  *  md 以下回退单栏形态（列表 ⇄ 线程）。 */
 export function Conversations() {
   const { locale, t } = useI18n();
-  // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
-  const conversationStatuses = useDictValues("conversation_status");
   usePageTitle(t("Conversations"));
   const { can } = useAuth();
   // RBAC：对话写操作后端分别要求 conversation:list:chat / manage_plan 等权限点，前端按钮同步禁用
@@ -183,10 +169,7 @@ export function Conversations() {
   const [rows, setRows] = useState<UserConversation[]>();
   const conversationQueryToParams = (q: ConversationListQuery): URLSearchParams => {
     const params = new URLSearchParams();
-    if (q.page !== 1) params.set("page", String(q.page));
-    if (q.size !== 20) params.set("size", String(q.size));
     if (q.keyword) params.set("keyword", q.keyword);
-    if (q.status) params.set("status", q.status);
     return params;
   };
   const [listSearchParams, setListSearchParams] = useSearchParams();
@@ -195,6 +178,7 @@ export function Conversations() {
   useEffect(() => { setListSearchParams(conversationQueryToParams(query), { replace: true }); }, [query, setListSearchParams]);
   const [search, setSearch] = useState("");
   const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [servers, setServers] = useState<Server[]>([]);
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [creating, setCreating] = useState(false);
@@ -213,11 +197,22 @@ export function Conversations() {
   const load = () => {
     const sequence = ++requestSequence.current;
     setLoadFailed(false);
-    notify(conversationApi.page(query).then((data) => {
+    notify(conversationApi.page({ page: 1, size: CONV_PAGE_SIZE, keyword: query.keyword }).then((data) => {
       if (sequence !== requestSequence.current) return;
       setRows(data.items);
       setTotal(data.total);
     }), () => {}, (message) => { if (sequence === requestSequence.current) notifyError(message); }, () => { if (sequence === requestSequence.current) setLoadFailed(true); });
+  };
+  // 渐进式「加载更多」：追加下一页并按请求序号丢弃过期响应
+  const loadMore = () => {
+    if (!rows || loadingMore) return;
+    setLoadingMore(true);
+    const sequence = ++requestSequence.current;
+    notify(conversationApi.page({ page: Math.floor(rows.length / CONV_PAGE_SIZE) + 1, size: CONV_PAGE_SIZE, keyword: query.keyword }).then((data) => {
+      if (sequence !== requestSequence.current) return;
+      setRows((current) => [...(current || []), ...data.items]);
+      setTotal(data.total);
+    }).finally(() => setLoadingMore(false)), () => {}, (message) => { if (sequence === requestSequence.current) notifyError(message); });
   };
   useEffect(() => { load(); }, [query]);
   useEffect(() => {
@@ -260,7 +255,7 @@ export function Conversations() {
     notify(work.then((conversation) => nav(`/conversations/${conversation.id}`)).finally(() => setCreatingConversation(false)), () => {}, notifyError);
   };
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuery((current) => ({ ...current, page: 1, keyword: search.trim() })), 250);
+    const timer = window.setTimeout(() => setQuery({ keyword: search.trim() }), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
   const mutate = (work: Promise<unknown>, message: string, done?: () => void) => {
@@ -299,30 +294,24 @@ export function Conversations() {
       ? <LoadError title={t("Conversations")} onRetry={load} />
       : <Box className="page-loader"><CircularProgress size={28} /></Box>;
   }
-  return <Page title={t("Conversations")} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Add />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
-    <Box className="conversations-split" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "340px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
+  return <Page title={t("Conversations")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Conversations"), href: "/conversations" }, { name: t("List") }]} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
+    <Box className="conversations-split" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "340px minmax(0, 1fr)" }, gap: 2, height: { xs: "auto", md: "calc(100vh - 217px)" /* 217=头部73+main pt8+面包屑64+mb24+main pb48；200 旧值少 17px 致整页滚动 */ }, minHeight: { md: 620 } }}>
       {/* 左栏：搜索 + 状态 + 会话列表 + 分页（md 以下选中线程时让位给右栏） */}
-      <Paper variant="outlined" className="list-card conversations-pane" sx={{ p: 1, display: { xs: selectedId ? "none" : "flex", md: "flex" }, flexDirection: "column" }}>
+      <Paper variant="outlined" className="list-card conversations-pane" sx={{ p: 1.5, display: { xs: selectedId ? "none" : "flex", md: "flex" }, flexDirection: "column", height: { xs: "auto", md: "100%" }, overflow: "hidden" }}>
         <TextField
           fullWidth
           placeholder={t("Search conversations")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           slotProps={{
-            input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
+            input: { startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment> },
             htmlInput: { "aria-label": t("Search conversations") },
           }}
         />
-        <FormControl fullWidth sx={{ mt: 1 }}>
-          <InputLabel>{t("Status")}</InputLabel>
-          <Select label={t("Status")} value={query.status} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value as "" | "ACTIVE" | "ARCHIVED" }))}>
-            <MenuItem value="">{t("All states")}</MenuItem>
-            {conversationStatuses.map((status) => <MenuItem value={status} key={status}>{t(CONVERSATION_STATUS_LABEL_KEYS[status] ?? status)}</MenuItem>)}
-          </Select>
-        </FormControl>
-        <Box className="conversations-list" sx={{ mt: 1, overflowY: "auto" }}>
+        <Box className="conversations-list" sx={{ mt: 1, flex: "1 1 auto", overflowY: "auto", minHeight: 0 }}>
           {!rows.length && <Box sx={{ px: 2, py: 4, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">{query.keyword || query.status ? t("No conversations match these filters.") : t("Start a conversation to create endpoints or design scenes.")}</Typography>
+            <Typography variant="body2" color="text.secondary">{query.keyword ? t("No conversations match these filters.") : t("Start a conversation to create endpoints or design scenes.")}</Typography>
+            {!query.keyword && canConverse && <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate} sx={{ mt: 1.5 }}>{t("New conversation")}</Button>}
           </Box>}
           {rows.map((conversation) => {
             const selected = conversation.id === selectedId;
@@ -333,13 +322,13 @@ export function Conversations() {
                 onClick={() => { if (!selected) nav(`/conversations/${conversation.id}`); }}
                 sx={{
                   px: 1.5, py: 1.25, mb: 0.5, borderRadius: 1.5, cursor: "pointer",
-                  bgcolor: selected ? "primary.lighter" : "transparent",
-                  "&:hover": { bgcolor: selected ? "primary.lighter" : "action.hover" },
+                  bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.16) : "primary.lighter") : "transparent",
+                  "&:hover": { bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.24) : "primary.lighter") : "action.hover" },
                 }}
               >
                 <Stack direction="row" alignItems="flex-start" spacing={1}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="subtitle2" fontWeight={700} noWrap>{conversation.title}</Typography>
+                    <Typography variant="subtitle2" noWrap>{conversation.title}</Typography>
                     <Box sx={{ mt: 0.25 }}><ConversationScope conversation={conversation} /></Box>
                   </Box>
                   <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap", mt: 0.25 }}>{dateTime(conversation.updatedAt, locale)}</Typography>
@@ -351,19 +340,20 @@ export function Conversations() {
             );
           })}
         </Box>
-        <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery((current) => ({ ...current, page, size }))} />
+        {rows.length < total && <Box sx={{ display: "flex", justifyContent: "center", pt: 0.5 }}>
+          <Button disabled={loadingMore} onClick={loadMore}>{loadingMore ? t("Loading…") : t("Load more")}</Button>
+        </Box>}
       </Paper>
       {/* 右栏：线程或空态引导（动线：主操作区在右） */}
-      <Box sx={{ display: { xs: selectedId ? "block" : "none", md: "block" }, minWidth: 0 }}>
+      <Box sx={{ display: { xs: selectedId ? "block" : "none", md: "block" }, minWidth: 0, height: { xs: "auto", md: "100%" } }}>
         {selectedId
           ? <ConversationThread key={`${selectedId}-${threadReload}`} id={selectedId} canConverse={canConverse} onRename={openRename} onArchive={archive} onDelete={setDeleting} />
-          : <Paper variant="outlined" className="section" sx={{ display: "grid", placeItems: "center", minHeight: 420 }}>
-            <Stack spacing={1.5} alignItems="center" sx={{ textAlign: "center", px: 3 }}>
-              <ForumOutlined sx={{ fontSize: 44, color: "text.disabled" }} />
-              <Typography variant="subtitle1" fontWeight={700}>{t("Select a conversation")}</Typography>
-              <Typography variant="body2" color="text.secondary">{t("Start a conversation to create endpoints or design scenes.")}</Typography>
-              {canConverse && <Button variant="contained" startIcon={<Add />} onClick={openCreate}>{t("New conversation")}</Button>}
-            </Stack>
+          : <Paper variant="outlined" className="section" sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", minHeight: 420, p: 4 }}>
+            <EmptyContent
+              title={t("Select a conversation")}
+              description={t("Start a conversation to create endpoints or design scenes.")}
+              action={canConverse && <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate}>{t("New conversation")}</Button>}
+            />
           </Paper>}
       </Box>
     </Box>
@@ -544,22 +534,22 @@ function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: 
   const isSceneConversation = Boolean(conversation.endpointId);
   const archived = conversation.status === "ARCHIVED";
   return (
-    <Paper variant="outlined" className="section conversation-thread">
+    <Paper variant="outlined" className="section conversation-thread" sx={{ height: { xs: "auto", md: "100%" }, display: "flex", flexDirection: "column", overflow: "hidden", p: 0 }}>
       {/* 线程头：移动端返回 + 标题 + 作用域 + 操作菜单 */}
       <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 1.5, py: 1, borderBottom: 1, borderColor: "divider", flexWrap: "wrap", rowGap: 0.75 }}>
-        <IconButton size="small" sx={{ display: { md: "none" } }} aria-label={t("Back to conversations")} onClick={() => nav("/conversations")}><ArrowBack /></IconButton>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ mr: "auto", minWidth: 0 }} noWrap>{conversation.title}</Typography>
+        <IconButton size="small" sx={{ display: { md: "none" } }} aria-label={t("Back to conversations")} onClick={() => nav("/conversations")}><Iconify icon="eva:arrow-back-outline" size={20} /></IconButton>
+        <Typography variant="subtitle1" sx={{ mr: "auto", minWidth: 0 }} noWrap>{conversation.title}</Typography>
         <Chip size="small" label={t("Server: {name}", { name: conversation.serverName })} />
         {conversation.endpointId && <Chip size="small" color="secondary" label={t("Endpoint: {name}", { name: conversation.endpointName || `#${conversation.endpointId}` })} />}
         {archived && <Chip size="small" label={t("Archived")} />}
-        {canConverse && <IconButton size="small" aria-label={t("Conversation actions")} onClick={(event) => setActionsAnchor(event.currentTarget)}><MoreVert /></IconButton>}
+        {canConverse && <IconButton size="small" aria-label={t("Conversation actions")} onClick={(event) => setActionsAnchor(event.currentTarget)}><Iconify icon="eva:more-vertical-fill" size={20} /></IconButton>}
         <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(undefined)}>
           <MenuItem onClick={() => { setActionsAnchor(undefined); onRename(conversation); }}>{t("Rename")}</MenuItem>
           <MenuItem onClick={() => { setActionsAnchor(undefined); onArchive(conversation); }}>{archived ? t("Restore") : t("Archive")}</MenuItem>
           <MenuItem onClick={() => { setActionsAnchor(undefined); onDelete(conversation); }} sx={{ color: "error.main" }}>{t("Delete")}</MenuItem>
         </Menu>
       </Stack>
-      <Box className="messages">
+      <Box className="messages" sx={{ flex: "1 1 auto", overflowY: "auto", minHeight: 0, p: 2, maxHeight: "none !important" }}>
         {agentRun && <Stack direction="row" spacing={1} px={1} py={0.5} alignItems="center">
           <Chip size="small" label={`${agentRun.mode} · ${agentStatusText(agentRun.status, t)}: ${agentRun.completedOperations}`} />
           {agentRun.status === "RUNNING" && <Button size="small" disabled={sending || archived} onClick={cancelAgentRun}>{t("Cancel")}</Button>}
@@ -632,12 +622,12 @@ function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: 
           }}
           slotProps={{
             input: {
-              endAdornment: <InputAdornment position="end"><IconButton aria-label={t("Send")} disabled={sending || archived || runActive || !canConverse || (!prompt.trim() && !attachments.length)} onClick={() => send()}><Send /></IconButton></InputAdornment>,
+              endAdornment: <InputAdornment position="end"><IconButton aria-label={t("Send")} disabled={sending || archived || runActive || !canConverse || (!prompt.trim() && !attachments.length)} onClick={() => send()}><Iconify icon="eva:paper-plane-outline" size={24} /></IconButton></InputAdornment>,
             },
           }}
         />
         {attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list attachment-composer-list">
-          {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Close fontSize="small" /></IconButton></Box>)}
+          {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Iconify icon="eva:close-outline" size={20} /></IconButton></Box>)}
         </Stack>}
         <Stack direction="row" spacing={1} mt={1} alignItems="center" flexWrap="wrap" useFlexGap
           sx={{ "& .MuiToggleButtonGroup-root, & .MuiButton-root": { flexShrink: 0 } }}>
@@ -654,7 +644,7 @@ function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: 
             <ToggleButton value="BUILD" aria-label={t("Build")}>{t("Build")}</ToggleButton>
           </ToggleButtonGroup>
           <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
-          <Button component="label" startIcon={<AttachFile />} disabled={sending || archived || !canConverse}>
+          <Button component="label" startIcon={<Iconify icon="eva:attach-outline" size={20} />} disabled={sending || archived || !canConverse}>
             {t("Attach files")}
             <input hidden type="file" multiple accept="text/*,image/*,.pdf,.doc,.docx,.xlsx,.pptx,.csv,.json,.yaml,.yml,.xml,.md,.log" onChange={(event) => {
               setAttachments((current) => [...current, ...Array.from(event.target.files || [])]);
