@@ -1,15 +1,23 @@
-import { Chip, InputAdornment, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
-import { SearchOutlined } from "@mui/icons-material";
-import { useEffect, useRef, useState } from "react";
+import {
+  Avatar, Box, Button, Chip, Divider, Drawer, IconButton, InputAdornment, MenuItem, Paper,
+  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+} from "@mui/material";
+import { Iconify } from "../../components/iconify";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuditLog, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { useSearchParams } from "react-router-dom";
-import { notify, Page } from "../../shared/components/Page";
+import { notify, Page, EmptyRow } from "../../shared/components/Page";
+import { useGlobalDense } from "../../shared/useGlobalDense";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
+import { FilterFeedback } from "../../shared/components/table/FilterFeedback";
+import { applySort, getComparator } from "../../shared/components/table/table-utils";
 import { useNotification } from "../../shared/components/Notification";
 import { useDictValues } from "../../shared/useDictValues";
+import { JsonViewer } from "../../shared/components/JsonViewer";
 
 const DEFAULT_AUDIT_QUERY = { page: 1, size: 20, action: "", resourceType: "", keyword: "" };
 type AuditQuery = typeof DEFAULT_AUDIT_QUERY;
@@ -46,13 +54,24 @@ export function AuditLogs() {
   const actions = useDictValues("audit_action");
   const resourceTypes = useDictValues("audit_resource_type");
   const { locale, t } = useI18n();
+  const nav = useNavigate();
   usePageTitle(t("Audit logs"));
   const { notifyError } = useNotification();
   const [rows, setRows] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
+// Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
+const [dense, applyDense] = useGlobalDense();
   const [query, setQuery] = useState({ page: 1, size: 20, action: "", resourceType: "", keyword: "" });
+
+  // 排序状态（上游 order-list 同款交互；审计默认按时间倒序）
+  const [sort, setSort] = useState<{ order: "asc" | "desc"; orderBy: string }>({ order: "desc", orderBy: "createdAt" });
+  const handleSort = (id: string) => {
+    setSort((cur) => (cur.orderBy === id ? { orderBy: id, order: cur.order === "asc" ? "desc" : "asc" } : { orderBy: id, order: "asc" }));
+  };
+  const sortedRows = useMemo(() => applySort(rows || [], getComparator(sort.order, sort.orderBy as keyof AuditLog)), [rows, sort]);
   const [loading, setLoading] = useState(true);
+  const [selectedLog, setSelectedLog] = useState<AuditLog | undefined>();
   const requestSequence = useRef(0);
 
   useEffect(() => {
@@ -77,11 +96,25 @@ export function AuditLogs() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  return <Page title={t("Audit logs")}>
-    <Paper variant="outlined" className="server-toolbar">
+  const actionColor = (action: string) => {
+    switch (action) {
+      case "CREATE": return "success";
+      case "DELETE": return "error";
+      case "UPDATE": return "info";
+      case "START": return "success";
+      case "STOP": return "default";
+      case "RESTART": return "warning";
+      default: return "default";
+    }
+  };
+
+  return <Page title={t("Audit logs")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Audit logs"), href: "/audit" }, { name: t("List") }]}>
+    <Paper variant="outlined" className="list-card">
+      <Box className="list-card-toolbar">
+        <Box className="server-toolbar">
       <TextField className="toolbar-search" placeholder={t("Search actor or resource")} value={search} onChange={(event) => setSearch(event.target.value)}
         slotProps={{
-          input: { startAdornment: <InputAdornment position="start"><SearchOutlined sx={{ color: "text.disabled", fontSize: 20 }} /></InputAdornment> },
+          input: { startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment> },
           htmlInput: { "aria-label": t("Search actor or resource") },
         }} />
       <TextField select className="toolbar-select" label={t("Resource type")} value={query.resourceType} onChange={(event) => setQuery({ ...query, resourceType: event.target.value, page: 1 })}>
@@ -92,18 +125,147 @@ export function AuditLogs() {
         <MenuItem value="">{t("All actions")}</MenuItem>
         {actions.map((action) => <MenuItem value={action} key={action}>{t(action)}</MenuItem>)}
       </TextField>
-    </Paper>
-    {loading ? <Paper variant="outlined" className="list-card" sx={{ mt: 2 }}><ListSkeleton rows={6} /></Paper> :
-      !rows.length ? <Paper variant="outlined" className="server-empty"><Typography variant="h6">{t("No audit events match these filters.")}</Typography></Paper> :
-      <TableContainer component={Paper} className="data-table" sx={{ mt: 2, border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}><Table><TableHead><TableRow>
-        <TableCell>{t("Time")}</TableCell><TableCell>{t("Actor")}</TableCell><TableCell>{t("Action")}</TableCell><TableCell>{t("Resource")}</TableCell><TableCell>{t("Snapshot name")}</TableCell>
-      </TableRow></TableHead><TableBody>{rows.map((row) => <TableRow key={row.id}>
-        <TableCell>{new Date(row.createdAt).toLocaleString(locale)}</TableCell>
-        <TableCell>{row.actorName}</TableCell>
-        <TableCell><Chip size="small" label={t(row.action)} color={row.action === "DELETE" ? "error" : "default"} /></TableCell>
-        <TableCell><Stack direction="row" spacing={0.75} alignItems="center"><span>{t(row.resourceType)}</span><Typography variant="caption" color="text.secondary">#{row.resourceId}</Typography></Stack></TableCell>
-        <TableCell>{row.resourceName}</TableCell>
-      </TableRow>)}</TableBody></Table></TableContainer>}
+      </Box>
+    </Box>
+      <FilterFeedback
+        count={total}
+        filters={[
+          ...(query.action ? [{ label: `${t("Action")}: ${t(query.action)}`, onDelete: () => setQuery({ ...query, action: "", page: 1 }) }] : []),
+          ...(query.resourceType ? [{ label: `${t("Resource")}: ${t(query.resourceType)}`, onDelete: () => setQuery({ ...query, resourceType: "", page: 1 }) }] : []),
+          ...(query.keyword ? [{ label: `${t("Search")}: ${query.keyword}`, onDelete: () => setQuery({ ...query, keyword: "", page: 1 }) }] : []),
+        ]}
+        onClear={() => setQuery({ ...query, action: "", resourceType: "", keyword: "", page: 1 })}
+      />
+      <TableContainer className="embedded-table-wrap"><Table size={dense ? "small" : "medium"}><TableHeadSortable
+        order={sort.order}
+        orderBy={sort.orderBy}
+        onSort={handleSort}
+        headCells={[
+          { id: "createdAt", label: t("Time") },
+          { id: "actorName", label: t("Actor") },
+          { id: "action", label: t("Action") },
+          { id: "resourceType", label: t("Resource") },
+          { id: "resourceName", label: t("Snapshot name") },
+        ]}
+      /><TableBody>
+        {loading ? <TableRow><TableCell colSpan={5}><ListSkeleton rows={6} /></TableCell></TableRow> :
+          !rows.length ? <EmptyRow columns={5} message={(query.keyword || query.action || query.resourceType) ? t("Try clearing search or filters.") : t("No audit events match these filters.")} /> :
+          sortedRows.map((row) => (
+        <TableRow
+          key={row.id}
+          hover
+          selected={selectedLog?.id === row.id}
+          sx={{ cursor: "pointer" }}
+          onClick={() => setSelectedLog(row)}
+        >
+          <TableCell>{new Date(row.createdAt).toLocaleString(locale)}</TableCell>
+          <TableCell>
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Avatar sx={{ width: 36, height: 36, fontSize: 16, bgcolor: "primary.lighter", color: (theme) => theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark", fontWeight: 700 }}>
+                {(row.actorName || "U").slice(0, 1).toUpperCase()}
+              </Avatar>
+              <Typography variant="subtitle2">{row.actorName}</Typography>
+            </Stack>
+          </TableCell>
+          <TableCell><Chip size="small" label={t(row.action)} color={actionColor(row.action)} /></TableCell>
+          <TableCell><Stack direction="row" spacing={0.75} alignItems="center"><span>{t(row.resourceType)}</span><Typography variant="caption" color="text.secondary">#{row.resourceId}</Typography></Stack></TableCell>
+          <TableCell>{row.resourceName}</TableCell>
+        </TableRow>
+      ))}</TableBody></Table></TableContainer>
     <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
+    </Paper>
+
+    {/* 审计事件下钻抽屉 */}
+    <Drawer
+      anchor="right"
+      open={Boolean(selectedLog)}
+      onClose={() => setSelectedLog(undefined)}
+      PaperProps={{ sx: { width: { xs: "100%", sm: 480 }, p: 3, display: "flex", flexDirection: "column" } }}
+    >
+      {selectedLog && (
+        <Stack spacing={2.5}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Typography variant="h6">
+              {t("Audit event details")}
+            </Typography>
+            <IconButton size="small" onClick={() => setSelectedLog(undefined)} aria-label={t("Close")}>
+              <Iconify icon="eva:close-outline" size={20} />
+            </IconButton>
+          </Stack>
+
+          <Paper variant="outlined" sx={{ p: 2, bgcolor: (theme) => theme.palette.mode === "dark" ? "grey.900" : "grey.50" }}>
+            <Stack spacing={1.5}>
+              <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Typography variant="caption" color="text.secondary">{t("Time")}</Typography>
+                <Typography variant="body2" fontWeight={600}>{new Date(selectedLog.createdAt).toLocaleString(locale)}</Typography>
+              </Stack>
+              <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Typography variant="caption" color="text.secondary">{t("Action")}</Typography>
+                <Chip size="small" label={t(selectedLog.action)} color={actionColor(selectedLog.action)} />
+              </Stack>
+              <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Typography variant="caption" color="text.secondary">{t("Actor")}</Typography>
+                <Stack direction="row" alignItems="center" spacing={1}>
+                  <Avatar sx={{ width: 22, height: 22, fontSize: 11, bgcolor: "primary.lighter", color: (theme) => theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark", fontWeight: 700 }}>
+                    {(selectedLog.actorName || "U").slice(0, 1).toUpperCase()}
+                  </Avatar>
+                  <Typography variant="body2" fontWeight={600}>{selectedLog.actorName}</Typography>
+                  <Typography variant="caption" color="text.secondary">#{selectedLog.actorId}</Typography>
+                </Stack>
+              </Stack>
+            </Stack>
+          </Paper>
+
+          <Box>
+            <Typography variant="subtitle2" mb={1}>
+              {t("Target resource")}
+            </Typography>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Stack spacing={1.5}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Typography variant="caption" color="text.secondary">{t("Resource")}</Typography>
+                  <Chip size="small" variant="outlined" label={t(selectedLog.resourceType)} />
+                </Stack>
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Typography variant="caption" color="text.secondary">{t("Snapshot name")}</Typography>
+                  <Typography variant="body2" fontWeight={600}>{selectedLog.resourceName}</Typography>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Typography variant="caption" color="text.secondary">{t("Resource ID")}</Typography>
+                  <Typography variant="body2">#{selectedLog.resourceId}</Typography>
+                </Stack>
+              </Stack>
+
+              {selectedLog.resourceType === "SERVER" && (
+                <Box mt={2}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<Iconify icon="eva:external-link-outline" size={20} />}
+                    onClick={() => {
+                      setSelectedLog(undefined);
+                      nav(`/servers/${selectedLog.resourceId}`);
+                    }}
+                  >
+                    {t("Open resource")}
+                  </Button>
+                </Box>
+              )}
+            </Paper>
+          </Box>
+
+          <Box>
+            <Typography variant="subtitle2" mb={1}>
+              {t("Event payload")}
+            </Typography>
+            <JsonViewer
+              title="AuditLog"
+              data={selectedLog}
+              maxHeight={320}
+            />
+          </Box>
+        </Stack>
+      )}
+    </Drawer>
   </Page>;
 }

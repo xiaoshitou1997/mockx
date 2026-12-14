@@ -1,7 +1,7 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
-import { DeleteOutline, DownloadOutlined, PlayArrowOutlined, SearchOutlined, UploadFileOutlined } from "@mui/icons-material";
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Drawer, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Iconify } from "../../components/iconify";
 import { serverApi, templateApi, TemplateDetail, TemplateSummary } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
@@ -9,10 +9,13 @@ import { useGridPageSize } from "../../shared/useGridPageSize";
 import { useDictValues } from "../../shared/useDictValues";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { LoadError, notify, Page } from "../../shared/components/Page";
+import { EmptyContent } from "../../shared/components/EmptyContent";
 import { CardGridSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { FilterFeedback } from "../../shared/components/table/FilterFeedback";
+import { applySort } from "../../shared/components/table/table-utils";
 
 const protocolColor: Record<string, "default" | "primary" | "secondary" | "success" | "warning" | "info" | "error"> = {
   HTTP: "success",
@@ -58,6 +61,8 @@ export function Templates() {
   const nav = useNavigate();
   const { notifyError, notifySuccess, notifyWarning } = useNotification();
   const [rows, setRows] = useState<TemplateSummary[]>();
+  // 排序（product-sort 交互）：默认=服务端顺序；名称排序作用于当前页
+  const [sortBy, setSortBy] = useState("featured");
   const [total, setTotal] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState<TemplateQuery>(() => templateQueryFromParams(searchParams));
@@ -187,42 +192,65 @@ export function Templates() {
   }
 
   return (
-    <Page title={t("Templates")} action={can("template:list:import") && canWrite && <>
+    <Page title={t("Templates")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Templates"), href: "/templates" }, { name: t("List") }]} action={can("template:list:import") && canWrite && <>
       <input ref={importInput} hidden type="file" accept="application/json,.json" onChange={doImport} />
-      <Button variant="outlined" startIcon={<UploadFileOutlined />} disabled={importing}
+      <Button variant="outlined" startIcon={<Iconify icon="eva:upload-outline" size={20} />} disabled={importing}
         onClick={() => importInput.current?.click()}>{importing ? t("Importing...") : t("Import template")}</Button>
     </>}>
       <Stack direction={{ xs: "column", md: "row" }} spacing={1} className="server-toolbar" sx={{ mb: 3, alignItems: { xs: "stretch", md: "center" } }}>
-        <TextField placeholder={t("Search templates")} value={keyword}
-          onChange={(e) => setKeyword(e.target.value)} sx={{ minWidth: { md: 260 }, bgcolor: "background.paper" }}
+        <TextField placeholder={t("Search templates")} value={keyword} className="toolbar-search"
+          onChange={(e) => setKeyword(e.target.value)} sx={{ bgcolor: "background.paper" }}
           slotProps={{
-            input: { startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" sx={{ color: "text.disabled" }} /></InputAdornment> },
+            input: { startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment> },
             htmlInput: { "aria-label": t("Search templates") },
           }} />
-        <TextField select label={t("Protocol")} value={query.protocol}
-          onChange={(e) => setQuery({ ...query, page: 1, protocol: e.target.value })} sx={{ width: 150, flex: "0 0 auto" }}>
+        <TextField select className="toolbar-select" label={t("Protocol")} value={query.protocol}
+          onChange={(e) => setQuery({ ...query, page: 1, protocol: e.target.value })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>
           {protocols.map((p) => <MenuItem key={p} value={p}>{p}</MenuItem>)}
         </TextField>
         <TextField label={t("Category")} value={category}
-          onChange={(e) => setCategory(e.target.value)} sx={{ width: 150, flex: "0 0 auto" }} />
-        <TextField select label={t("Scope")} value={query.scope}
-          onChange={(e) => setQuery({ ...query, page: 1, scope: e.target.value })} sx={{ width: 150, flex: "0 0 auto" }}>
+          onChange={(e) => setCategory(e.target.value)} sx={{ width: 200, flex: "0 0 auto" }} />
+        <TextField select className="toolbar-select" label={t("Scope")} value={query.scope}
+          onChange={(e) => setQuery({ ...query, page: 1, scope: e.target.value })}>
           <MenuItem value="">{t("All scopes")}</MenuItem>
           {templateScopes.map((scope) => <MenuItem value={scope} key={scope}>{t(TEMPLATE_SCOPE_LABEL_KEYS[scope] ?? scope)}</MenuItem>)}
         </TextField>
+        {/* 排序（product-sort 同位）：客户端当前页排序，无 createdAt 字段不做时间序 */}
+        <TextField select className="toolbar-select" label={t("Sort by")}
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}>
+          <MenuItem value="featured">{t("Default sort")}</MenuItem>
+          <MenuItem value="nameAsc">{t("Name: A-Z")}</MenuItem>
+          <MenuItem value="nameDesc">{t("Name: Z-A")}</MenuItem>
+        </TextField>
       </Stack>
 
-      {!rows.length && <Paper variant="outlined" sx={{ p: 6, textAlign: "center" }}>
-        <Typography color="text.secondary">{t("No templates.")}</Typography>
-      </Paper>}
+      {!rows.length && (
+        <Paper variant="outlined" sx={{ p: 3, textAlign: "center", borderRadius: 2 }}>
+          <EmptyContent
+            title={t("No templates.")}
+            description={t("Try clearing search or filters to explore more templates.")}
+          />
+        </Paper>
+      )}
 
-      <Box className="templates-grid" ref={gridRef} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr 1fr" }, gap: 2 }}>
-        {rows.map((r) => (
+      <FilterFeedback
+        count={total}
+        filters={[
+          ...(query.protocol ? [{ label: `${t("Protocol")}: ${query.protocol}`, onDelete: () => setQuery({ ...query, protocol: "", page: 1 }) }] : []),
+          ...(query.scope ? [{ label: `${t("Scope")}: ${t(TEMPLATE_SCOPE_LABEL_KEYS[query.scope] ?? query.scope)}`, onDelete: () => setQuery({ ...query, scope: "", page: 1 }) }] : []),
+          ...(category ? [{ label: `${t("Category")}: ${category}`, onDelete: () => setCategory("") }] : []),
+          ...(keyword ? [{ label: `${t("Search")}: ${keyword}`, onDelete: () => setKeyword("") }] : []),
+        ]}
+        onClear={() => { setQuery({ ...query, protocol: "", scope: "", page: 1 }); setCategory(""); setKeyword(""); }}
+      />
+      <Box className="templates-grid" ref={gridRef} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)", lg: "repeat(4, 1fr)" }, gap: 2 }}>
+        {(sortBy === "featured" ? rows : applySort(rows || [], (a: TemplateSummary, b: TemplateSummary) => sortBy === "nameAsc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name))).map((r) => (
           <Paper key={r.id} variant="outlined" sx={{ p: 0, display: "flex", flexDirection: "column", overflow: "hidden", transition: "box-shadow .2s, transform .2s", "&:hover": { boxShadow: 6, transform: "translateY(-2px)" } }}>
             <Box sx={{ p: 2.5, flex: 1, display: "flex", flexDirection: "column" }}>
               <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={1}>
-                <Typography fontWeight={700} sx={{ pr: 1 }}>{r.name}</Typography>
+                <Typography variant="subtitle2" sx={{ pr: 1 }}>{r.name}</Typography>
                 <Chip size="small" color={protocolColor[r.protocol] || "default"} label={r.protocol} />
               </Stack>
               <Typography variant="body2" color="text.secondary" sx={{
@@ -242,8 +270,8 @@ export function Templates() {
               {/* 「打开详情 / 实例化」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
               <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
               {can("template:list:instantiate") && canWrite && <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
-              <IconButton onClick={() => doExport(r)} aria-label={t("Export template")}><DownloadOutlined fontSize="small" /></IconButton>
-              {r.scope !== "SYSTEM" && can("template:list:delete") && canWrite && <IconButton color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><DeleteOutline fontSize="small" /></IconButton>}
+              <IconButton onClick={() => doExport(r)} aria-label={t("Export template")}><Iconify icon="eva:download-outline" size={20} /></IconButton>
+              {r.scope !== "SYSTEM" && can("template:list:delete") && canWrite && <IconButton color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>}
             </Stack>
           </Paper>
         ))}
@@ -251,41 +279,96 @@ export function Templates() {
       <PaginationFooter total={total} page={query.page} size={query.size} columns={gridCols}
         onChange={(page, size) => setQuery({ ...query, page, size })} />
 
-      <Dialog open={!!detail} onClose={() => setDetail(undefined)} fullWidth maxWidth="md">
-        <DialogTitle>{detail?.name}</DialogTitle>
-        <DialogContent>
-          {detail && <>
-            {detail.description && <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{detail.description}</Typography>}
-            <Stack direction="row" spacing={1} mb={2}>
-              <Chip size="small" label={detail.protocol} />
-              {detail.category && <Chip size="small" label={detail.category} />}
-              {detail.version && <Chip size="small" label={"v" + detail.version} />}
-              <Chip size="small" label={detail.scope === "SYSTEM" ? t("System") : detail.scope === "USER" ? t("Personal") : detail.scope} />
-            </Stack>
-            <Divider sx={{ mb: 2 }} />
-            {detail.endpoints?.map((e, idx) => {
-              const route = e.route && typeof e.route === "object" ? e.route : {};
-              return (
-              <Paper key={e.id ?? idx} variant="outlined" sx={{ p: 2, mb: 1 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Typography fontWeight={700}>{e.name}</Typography>
-                  <Chip size="small" label={e.responseMode === "SCENE" ? t("Scene") : e.responseMode === "SCRIPT" ? t("Script") : e.responseMode} />
-                </Stack>
-                <Typography variant="caption" color="text.secondary" component="div">
-                  {e.route ? (route.method ? `${String(route.method)} ` : "") + (route.path ? String(route.path) : JSON.stringify(route)) : null}
+      <Drawer
+        anchor="right"
+        open={Boolean(detail)}
+        onClose={() => setDetail(undefined)}
+        PaperProps={{
+          sx: {
+            width: { xs: "100%", md: 640 },
+            p: 3,
+            display: "flex",
+            flexDirection: "column",
+          },
+        }}
+      >
+        {detail && (
+          <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} mb={2}>
+              <Box minWidth={0}>
+                <Typography variant="h5" fontWeight={700} noWrap sx={{ mb: 1 }}>
+                  {detail.name}
                 </Typography>
-                {e.scriptContent && <Box component="pre" sx={{ mt: 1, p: 1, bgcolor: "action.hover", overflow: "auto", fontSize: 12 }}>{e.scriptContent}</Box>}
-                {e.scenes?.length > 0 && <Typography variant="caption">{t("Scenes")}: {e.scenes.length}</Typography>}
-              </Paper>
-              );
-            })}
-          </>}
-        </DialogContent>
-        <DialogActions>
-          {can("template:list:instantiate") && <Button onClick={() => detail && openInstantiate(detail)} variant="contained" startIcon={<PlayArrowOutlined />}>{t("Instantiate")}</Button>}
-          <Button onClick={() => setDetail(undefined)}>{t("Close")}</Button>
-        </DialogActions>
-      </Dialog>
+                <Stack direction="row" spacing={0.75} flexWrap="wrap">
+                  <Chip size="small" color="primary" label={detail.protocol} />
+                  {detail.category && <Chip size="small" variant="outlined" label={detail.category} />}
+                  {detail.version && <Chip size="small" variant="outlined" label={"v" + detail.version} />}
+                  <Chip size="small" label={detail.scope === "SYSTEM" ? t("System") : detail.scope === "USER" ? t("Personal") : detail.scope} />
+                </Stack>
+              </Box>
+              <IconButton size="small" onClick={() => setDetail(undefined)} aria-label={t("Close")}>
+                <Iconify icon="eva:close-outline" size={20} />
+              </IconButton>
+            </Stack>
+
+            {detail.description && (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+                {detail.description}
+              </Typography>
+            )}
+
+            <Divider sx={{ mb: 2.5 }} />
+
+            <Box sx={{ flexGrow: 1, overflowY: "auto", pr: 0.5, mb: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>
+                {t("Endpoints")} ({detail.endpoints?.length || 0})
+              </Typography>
+              <Stack spacing={1.5}>
+                {detail.endpoints?.map((e, idx) => {
+                  const route = e.route && typeof e.route === "object" ? e.route : {};
+                  return (
+                    <Paper key={e.id ?? idx} variant="outlined" sx={{ p: 2, borderRadius: 1.5 }}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                        <Typography variant="subtitle2">{e.name}</Typography>
+                        <Chip size="small" variant="outlined" label={e.responseMode === "SCENE" ? t("Scene") : e.responseMode === "SCRIPT" ? t("Script") : e.responseMode} />
+                      </Stack>
+                      {e.route && (
+                        <Box sx={{ typography: "caption", color: "text.secondary", fontFamily: "monospace", mb: 0.5 }}>
+                          {route.method ? `${String(route.method)} ` : ""}{route.path ? String(route.path) : JSON.stringify(route)}
+                        </Box>
+                      )}
+                      {e.scriptContent && (
+                        <Box component="pre" sx={{ mt: 1, p: 1.5, borderRadius: 1, bgcolor: (theme) => theme.palette.mode === "dark" ? "grey.900" : "grey.100", overflow: "auto", fontSize: 12, fontFamily: "monospace" }}>
+                          {e.scriptContent}
+                        </Box>
+                      )}
+                      {e.scenes?.length > 0 && (
+                        <Typography variant="caption" color="text.secondary">
+                          {t("Scenes")}: {e.scenes.length}
+                        </Typography>
+                      )}
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            </Box>
+
+            <Stack direction="row" spacing={1.5} justifyContent="flex-end" pt={2} borderTop={1} borderColor="divider">
+              <Button onClick={() => setDetail(undefined)}>{t("Close")}</Button>
+              {can("template:list:export") && canWrite && (
+                <Button variant="outlined" startIcon={<Iconify icon="eva:download-outline" size={20} />} onClick={() => doExport(detail)}>
+                  {t("Export")}
+                </Button>
+              )}
+              {can("template:list:instantiate") && (
+                <Button onClick={() => { const d = detail; setDetail(undefined); openInstantiate(d); }} variant="contained" startIcon={<Iconify icon="solar:play-bold" size={20} />}>
+                  {t("Instantiate")}
+                </Button>
+              )}
+            </Stack>
+          </Box>
+        )}
+      </Drawer>
 
       <Dialog open={!!instantiate} onClose={busy ? undefined : () => setInstantiate(null)} fullWidth maxWidth="xs">
         <DialogTitle>{t("Instantiate template")}</DialogTitle>

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Checkbox, Divider, IconButton, InputAdornment, Alert, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
-import { Add, ChevronRightOutlined, DeleteOutline, EditOutlined, LockOutlined, SearchOutlined } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { PermissionNode, Role, roleApi } from "../../api";
 import { EmptyRow, Page, notify } from "../../shared/components/Page";
 import { useI18n } from "../../i18n";
@@ -152,14 +152,14 @@ export function Roles() {
     </Tooltip>
   );
 
-  return <Page title={t("Roles")} action={
-    <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
+  return <Page title={t("Roles")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Roles"), href: "/roles" }, { name: t("List") }]} action={
+    <Button variant="contained" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate}>
       {t("New role")}
     </Button>
   }>
     <Paper variant="outlined" className="list-card">
       <TableContainer className="embedded-table-wrap">
-        <Table size="small">
+        <Table>
           <TableHead>
             <TableRow>
               <TableCell>{t("Role")}</TableCell>
@@ -186,8 +186,8 @@ export function Roles() {
                 >
                   <TableCell>
                     <Stack direction="row" alignItems="center" spacing={1}>
-                      <Typography fontWeight={700}>{role.name}</Typography>
-                      {Boolean(role.system) && <Chip size="small" icon={<LockOutlined />} label={t("System built-in")} />}
+                      <Typography variant="subtitle2">{role.name}</Typography>
+                      {Boolean(role.system) && <Chip size="small" icon={<Iconify icon="eva:lock-outline" size={20} />} label={t("System built-in")} />}
                     </Stack>
                   </TableCell>
                   <TableCell>{role.system ? t(role.description || "") : role.description}</TableCell>
@@ -199,12 +199,12 @@ export function Roles() {
                     {/* ADMIN 权限锁定；USER 等其他角色可调整权限；删除仅自定义角色 */}
                     {role.name !== "ADMIN" && (
                       <Stack direction="row" spacing={0.5}>
-                        <IconButton size="small" aria-label={t("Edit")} onClick={() => openEdit(role)}>
-                          <EditOutlined />
+                        <IconButton size="small" aria-label={t("Edit")} onClick={() => openEdit(role)} sx={{ width: 36, height: 36, borderRadius: "50%" }}>
+                          <Iconify icon="solar:pen-bold" size={24} />
                         </IconButton>
                         {!role.system && (
-                          <IconButton size="small" aria-label={t("Delete")} sx={{ color: "error.main" }} onClick={() => setRemoveTarget(role)}>
-                            <DeleteOutline />
+                          <IconButton size="small" aria-label={t("Delete")} sx={{ color: "error.main", width: 36, height: 36, borderRadius: "50%" }} onClick={() => setRemoveTarget(role)}>
+                            <Iconify icon="eva:trash-2-outline" size={24} />
                           </IconButton>
                         )}
                       </Stack>
@@ -262,7 +262,7 @@ export function Roles() {
                 sx={{ width: 260 }}
                 aria-label={t("Search permissions")}
                 InputProps={{
-                  startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" /></InputAdornment>,
+                  startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} /></InputAdornment>,
                 }}
               />
             </Stack>
@@ -291,10 +291,10 @@ export function Roles() {
                         aria-expanded={open}
                         aria-label={open ? t("Collapse") : t("Expand")}
                         onClick={() => toggleNode(dir.code)}
-                        sx={{ width: 28, height: 28, mr: 0.5, color: "text.secondary",
+                        sx={{ width: 30, height: 30, mr: 0.5, color: "text.secondary",
                           transform: open ? "rotate(90deg)" : "none", transition: "transform 150ms" }}
                       >
-                        <ChevronRightOutlined sx={{ fontSize: 20 }} />
+                        <Iconify icon="eva:arrow-ios-forward-outline" size={20} />
                       </IconButton>
                       {/* 域节点勾选框 = 全选/清空整个子树；半选 = 部分选中 */}
                       <Checkbox
@@ -325,10 +325,10 @@ export function Roles() {
                                   aria-expanded={pageOpen}
                                   aria-label={pageOpen ? t("Collapse") : t("Expand")}
                                   onClick={() => toggleNode(group.page.code)}
-                                  sx={{ width: 28, height: 28, mr: 0.5, color: "text.secondary",
+                                  sx={{ width: 30, height: 30, mr: 0.5, color: "text.secondary",
                                     transform: pageOpen ? "rotate(90deg)" : "none", transition: "transform 150ms" }}
                                 >
-                                  <ChevronRightOutlined sx={{ fontSize: 18 }} />
+                                  <Iconify icon="eva:arrow-ios-forward-outline" size={18} />
                                 </IconButton>
                                 <Checkbox
                                   size="small"
@@ -374,7 +374,7 @@ export function Roles() {
                   color={menuVisible(m.perm) ? "primary" : "default"}
                   variant={menuVisible(m.perm) ? "filled" : "outlined"}
                   sx={menuVisible(m.perm) ? undefined : { opacity: 0.45 }}
-                  icon={menuVisible(m.perm) ? undefined : <LockOutlined sx={{ fontSize: 14 }} />}
+                  icon={menuVisible(m.perm) ? undefined : <Iconify icon="eva:lock-outline" size={14} />}
                   label={t(m.labelKey || m.perm)}
                 />
               ))}
@@ -404,7 +404,7 @@ export function Roles() {
     </Dialog>
 
     <Box className="roles-note" sx={{ mt: 1 }}>
-      <LockOutlined sx={{ fontSize: 14, verticalAlign: "middle", mr: 0.5 }} />
+      <Iconify icon="eva:lock-outline" size={14} sx={{ verticalAlign: "middle", mr: 0.5 }} />
       {t("ADMIN permissions are built-in and cannot be changed.")}
     </Box>
   </Page>;

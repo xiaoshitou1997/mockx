@@ -1,14 +1,17 @@
-import { ContentCopyOutlined, KeyOutlined } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import {
   Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiKeyApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { dateTime, Page } from "../../shared/components/Page";
+import { useGlobalDense } from "../../shared/useGlobalDense";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
+import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
+import { applySort, getComparator } from "../../shared/components/table/table-utils";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 
@@ -24,7 +27,16 @@ export default function ApiKeys() {
   // undefined=首帧加载中（骨架屏）；[] 仅表示加载完成后的真空态
   const [rows, setRows] = useState<KeyRow[] | undefined>(undefined);
   const [total, setTotal] = useState(0);
+// Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
+const [dense, applyDense] = useGlobalDense();
   const [paging, setPaging] = useState({ page: 1, size: 10 });
+
+  // 排序状态（密钥表：名称/创建时间）
+  const [sort, setSort] = useState<{ order: "asc" | "desc"; orderBy: string }>({ order: "asc", orderBy: "name" });
+  const handleSort = (id: string) => {
+    setSort((cur) => (cur.orderBy === id ? { orderBy: id, order: cur.order === "asc" ? "desc" : "asc" } : { orderBy: id, order: "asc" }));
+  };
+  const sortedRows = useMemo(() => applySort(rows || [], getComparator(sort.order, sort.orderBy as keyof KeyRow)), [rows, sort]);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -73,8 +85,9 @@ export default function ApiKeys() {
   return (
     <Page
       title={t("API keys")}
+      breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("API keys"), href: "/keys" }, { name: t("List") }]}
       action={
-        <Button variant="contained" startIcon={<KeyOutlined />} onClick={() => { setCreateOpen(true); setCreated(null); setCopied(null); }}>
+        <Button variant="contained" startIcon={<Iconify icon="eva:keypad-outline" size={20} />} onClick={() => { setCreateOpen(true); setCreated(null); setCopied(null); }}>
           {t("New API key")}
         </Button>
       }
@@ -87,24 +100,27 @@ export default function ApiKeys() {
           <ListSkeleton rows={3} />
         ) : rows.length === 0 ? (
           <Paper sx={{ p: 5, textAlign: "center", border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
-            <KeyOutlined sx={{ fontSize: 48, color: "text.secondary", mb: 1 }} />
-            <Typography variant="h6" fontWeight={700}>{t("No API keys yet")}</Typography>
+            <Iconify icon="eva:keypad-outline" size={48} sx={{ color: "text.secondary", mb: 1 }} />
+            <Typography variant="h6">{t("No API keys yet")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("Create a key to call the platform API from scripts or CI.")}</Typography>
           </Paper>
         ) : (
           <TableContainer component={Paper} sx={{ border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t("Key name")}</TableCell>
-                  <TableCell>{t("Key")}</TableCell>
-                  <TableCell>{t("Status")}</TableCell>
-                  <TableCell>{t("Created at")}</TableCell>
-                  <TableCell align="right">{t("Actions")}</TableCell>
-                </TableRow>
-              </TableHead>
+            <Table size={dense ? "small" : "medium"}>
+              <TableHeadSortable
+                order={sort.order}
+                orderBy={sort.orderBy}
+                onSort={handleSort}
+                headCells={[
+                  { id: "name", label: t("Key name") },
+                  { id: "keyPrefix", label: t("Key"), sortable: false },
+                  { id: "active", label: t("Status") },
+                  { id: "createdAt", label: t("Created at") },
+                  { id: "actions", label: t("Actions"), align: "right", sortable: false },
+                ]}
+              />
               <TableBody>
-                {rows.map((row) => (
+                {sortedRows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell sx={{ fontWeight: 600 }}>{row.name}</TableCell>
                     <TableCell sx={{ fontFamily: "monospace" }}>{row.keyPrefix ? `${row.keyPrefix}***` : "mk_***"}</TableCell>
@@ -127,7 +143,7 @@ export default function ApiKeys() {
           <PaginationFooter total={total} page={paging.page} size={paging.size} onChange={(page, size) => setPaging({ page, size })} />
         )}
         <Paper sx={{ p: 2, border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
-          <Typography variant="subtitle2" fontWeight={700} gutterBottom>{t("Usage")}</Typography>
+          <Typography variant="subtitle2" gutterBottom>{t("Usage")}</Typography>
           <Typography component="pre" variant="body2" sx={{ fontFamily: "monospace", bgcolor: "action.hover", p: 1.5, borderRadius: 1, overflowX: "auto", m: 0 }}>
 {`curl http://<host>:9878/api/servers -H "X-API-Key: mk_***"`}
           </Typography>
@@ -148,7 +164,7 @@ export default function ApiKeys() {
                 InputProps={{ readOnly: true, sx: { fontFamily: "monospace", wordBreak: "break-all" } }}
               />
               {copied === "manual" && <Alert severity="info">{t("Auto-copy failed. The key is selected — press Ctrl+C to copy.")}</Alert>}
-              <Button variant="contained" startIcon={<ContentCopyOutlined />} onClick={copy}>
+              <Button variant="contained" startIcon={<Iconify icon="eva:copy-outline" size={20} />} onClick={copy}>
                 {copied === "ok" ? t("Copied!") : t("Copy key")}
               </Button>
             </Stack>

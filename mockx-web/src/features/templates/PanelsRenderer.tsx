@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Box, Chip, Grid, InputAdornment, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, TextFieldProps, Typography } from "@mui/material";
-import { Search } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { useI18n } from "../../i18n";
 
 type CacheEntry = { key: string; value: unknown; ttlSeconds: number };
@@ -218,7 +218,7 @@ function DataPanel({ panel, cache, store, sessions }: { panel: Panel } & Omit<Pr
             size="small" fullWidth placeholder={t("Search")} value={search}
             onChange={(e) => setSearch(e.target.value)}
             slotProps={{ htmlInput: { "aria-label": t("Search") } }}
-            InputProps={{ startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> }}
+            InputProps={{ startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} /></InputAdornment> }}
           />
         </Box>
       )}
@@ -256,7 +256,7 @@ function DataPanel({ panel, cache, store, sessions }: { panel: Panel } & Omit<Pr
 function Header({ title, count }: { title: string; count: number }) {
   return (
     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
-      <Typography fontWeight={700}>{title}</Typography>
+      <Typography variant="subtitle1">{title}</Typography>
       <Chip size="small" label={count} />
     </Stack>
   );

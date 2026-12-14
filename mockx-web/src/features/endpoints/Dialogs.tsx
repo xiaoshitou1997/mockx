@@ -1,4 +1,4 @@
-import { FormatAlignLeftOutlined } from "@mui/icons-material";
+import { Iconify } from "../../components/iconify";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, Box } from "@mui/material";
 import { ReactNode, useEffect, useState } from "react";
 import { scriptApi } from "../../api";
@@ -321,7 +321,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
                 <Typography variant="subtitle2">{t("Response script")}</Typography>
                 <Button
                   size="small"
-                  startIcon={<FormatAlignLeftOutlined />}
+                  startIcon={<Iconify icon="eva:code-outline" size={20} />}
                   disabled={!v.scriptContent}
                   onClick={() => setV({ ...v, scriptContent: formatScript(v.scriptContent || "") })}
                 >
@@ -434,7 +434,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
           />
           {v.isDefault && <Typography variant="body2" color="warning.main">{t("Default scenes match every request. Keep their priority lower than specific scenes.")}</Typography>}
           {protocol === "HTTP" && <>
-            <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+            <Typography variant="subtitle1">{t("Match request")}</Typography>
             {!v.isDefault && <>
               <SchemaValueFields label={t("Query parameters")} fields={requestSchemaRecord.queryParams} value={condition.query_params} onChange={(x) => setHttpCondition("query_params", x)} />
               <SchemaValueFields label={t("Request headers")} fields={requestSchemaRecord.headers} value={condition.headers} onChange={(x) => setHttpCondition("headers", x)} />
@@ -442,29 +442,29 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
             </>}
           </>}
           {!v.isDefault && protocol === "SNMP" && <>
-            <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+            <Typography variant="subtitle1">{t("Match request")}</Typography>
             <KeyValueFields label={t("Request fields")} keyLabel={t("Field")} valueLabel={t("Expected value")} value={condition} onChange={(x) => setV({ ...v, condition: x })} />
           </>}
            {!v.isDefault && protocol === "DIAMETER" && <>
-             <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+             <Typography variant="subtitle1">{t("Match request")}</Typography>
              <KeyValueFields label={t("Request AVPs")} keyLabel={t("AVP")} valueLabel={t("Expected value")} value={condition} onChange={(x) => setV({ ...v, condition: x })} />
            </>}
             {!v.isDefault && protocol === "SMPP" && <>
-              <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+              <Typography variant="subtitle1">{t("Match request")}</Typography>
               <StructuredField label={t("SMPP request fields")} value={condition} onChange={(x) => setV({ ...v, condition: x })} />
             </>}
             {!v.isDefault && protocol === "LDAP" && <>
-              <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+              <Typography variant="subtitle1">{t("Match request")}</Typography>
               <KeyValueFields label={t("LDAP request fields")} keyLabel={t("Field")} valueLabel={t("Expected value")} value={condition} onChange={(x) => setV({ ...v, condition: x })} />
             </>}
             {!v.isDefault && protocol === "RADIUS" && <>
-              <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+              <Typography variant="subtitle1">{t("Match request")}</Typography>
               <KeyValueFields label={t("Request attributes")} keyLabel={t("Attribute")} valueLabel={t("Expected value")} value={condition.attributes} onChange={(x) => setV({ ...v, condition: { ...condition, attributes: x } })} />
             </>}
           {protocol === "HTTP" && (
             <>
               <Divider />
-              <Typography variant="subtitle1" fontWeight={700}>{t("Response")}</Typography>
+              <Typography variant="subtitle1">{t("Response")}</Typography>
               <TextField
                 type="number"
                 label={t("Status code")}
@@ -530,7 +530,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
                 <KeyValueFields label={t("Response attributes")} keyLabel={t("Attribute")} valueLabel={t("Value")} value={responsePayload.attributes} onChange={(x) => setPayload("attributes", x)} />
               </>}
              {!v.isDefault && protocol === "COAP" && <>
-             <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+             <Typography variant="subtitle1">{t("Match request")}</Typography>
              <KeyValueFields label={t("Request fields")} keyLabel={t("Field")} valueLabel={t("Expected value")} value={condition} onChange={(x) => setV({ ...v, condition: x })} />
            </>}
            {protocol === "COAP" && <>
@@ -538,7 +538,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
              <KeyValueFields label={t("Response body")} keyLabel={t("Field")} valueLabel={t("Value")} value={responsePayload.body} onChange={(x) => setPayload("body", x)} />
            </>}
            {!v.isDefault && protocol === "WEBSOCKET" && <>
-             <Typography variant="subtitle1" fontWeight={700}>{t("Match request")}</Typography>
+             <Typography variant="subtitle1">{t("Match request")}</Typography>
              <KeyValueFields label={t("Payload fields")} keyLabel={t("Field")} valueLabel={t("Expected value")} value={condition.payload} onChange={(x) => setV({ ...v, condition: { ...condition, payload: x } })} />
            </>}
            {protocol === "WEBSOCKET" && <>
