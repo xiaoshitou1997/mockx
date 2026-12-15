@@ -1,11 +1,12 @@
 import { Iconify } from "../../components/iconify";
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, Skeleton, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPlan, serverApi, Server, UserConversation } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { shortDateTime, LoadError, notify, Page } from "../../shared/components/Page";
+import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { EmptyContent } from "../../shared/components/EmptyContent";
 import { varAlpha } from "../../theme";
 import { useNotification } from "../../shared/components/Notification";
@@ -291,9 +292,14 @@ export function Conversations() {
     });
   };
   if (!rows) {
-    return loadFailed
-      ? <LoadError title={t("Conversations")} onRetry={load} />
-      : <Box className="page-loader"><CircularProgress size={28} /></Box>;
+    return loadFailed ? (
+      <LoadError title={t("Conversations")} onRetry={load} />
+    ) : (
+      <Paper variant="outlined" className="list-card" sx={{ p: 1.5 }}>
+        <Skeleton variant="rounded" height={40} sx={{ mb: 1.5 }} />
+        <ListSkeleton rows={7} />
+      </Paper>
+    );
   }
   return <Page title={t("Conversations")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Conversations"), href: "/conversations" }, { name: t("List") }]} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
     <Box className="conversations-split" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "340px minmax(0, 1fr)" }, gap: 2, height: { xs: "auto", md: "calc(100vh - 217px)" /* 217=头部73+main pt8+面包屑64+mb24+main pb48；200 旧值少 17px 致整页滚动 */ }, minHeight: { md: 620 } }}>
@@ -556,7 +562,7 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
     setSending(true);
     notify(conversationApi.validateMockPlan(id, mockPlan.id).then(setMockPlan).finally(() => setSending(false)), () => {}, notifyError);
   };
-  if (!conversation && !loadFailed) return <Paper variant="outlined" className="section"><Box className="page-loader"><CircularProgress size={28} /></Box></Paper>;
+  if (!conversation && !loadFailed) return <Paper variant="outlined" className="section"><ListSkeleton rows={8} /></Paper>;
   if (!conversation) return <Paper variant="outlined" className="section"><LoadError title={t("Conversation")} onRetry={load} /></Paper>;
   const isSceneConversation = Boolean(conversation.endpointId);
   const archived = conversation.status === "ARCHIVED";

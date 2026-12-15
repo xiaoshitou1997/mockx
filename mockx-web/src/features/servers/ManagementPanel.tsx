@@ -1,4 +1,4 @@
-import { Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { Button, Paper, Skeleton, Stack, Typography } from "@mui/material";
 import { Iconify } from "../../components/iconify";
 import { useEffect, useRef, useState } from "react";
 import { managementApi, ManagementOverview } from "../../api";
@@ -39,7 +39,7 @@ export function ManagementPanel({ serverId }: { serverId: number }) {
   };
   useEffect(() => { failing.current = false; load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [serverId]);
 
-  if (loading && !data) return <Box className="page-loader"><CircularProgress size={24} /></Box>;
+  if (loading && !data) return <Stack spacing={1} sx={{ py: 2 }}><Skeleton variant="rounded" height={28} width={180} /><Skeleton variant="rounded" height={56} /><Skeleton variant="rounded" height={96} /></Stack>;
   if (!data) {
     // 首次加载失败：给出明确提示与重试，避免管理页空白
     return loadFailed ? <Paper variant="outlined" className="state-panel">

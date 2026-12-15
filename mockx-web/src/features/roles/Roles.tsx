@@ -165,8 +165,8 @@ export function Roles() {
               <TableCell>{t("Role")}</TableCell>
               <TableCell>{t("Description")}</TableCell>
               <TableCell>{t("Type")}</TableCell>
-              <TableCell>{t("Permissions")}</TableCell>
-              <TableCell>{t("Actions")}</TableCell>
+              <TableCell align="center">{t("Permissions")}</TableCell>
+              <TableCell align="right">{t("Actions")}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -192,10 +192,10 @@ export function Roles() {
                   </TableCell>
                   <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 260 }}>{role.system ? t(role.description || "") : role.description}</Typography></TableCell>
                   <TableCell>{role.system ? t("System built-in") : t("Custom")}</TableCell>
-                  <TableCell>
+                  <TableCell align="center">
                     <Chip size="small" variant="outlined" label={role.permissionCodes.length} />
                   </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
+                  <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                     {/* ADMIN 权限锁定；USER 等其他角色可调整权限；删除仅自定义角色 */}
                     {role.name !== "ADMIN" && (
                       <Stack direction="row" spacing={0.5}>

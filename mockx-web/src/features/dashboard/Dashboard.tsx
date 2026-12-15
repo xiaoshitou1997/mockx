@@ -1,6 +1,6 @@
 import { Iconify } from "../../components/iconify";
 import {
-  Box, Button, Card, CardHeader, CircularProgress, Divider, FormControl, Grid2 as Grid, IconButton, MenuItem, Paper, Select, Stack,
+  Box, Button, Card, CardHeader, Divider, FormControl, Grid2 as Grid, IconButton, MenuItem, Paper, Select, Skeleton, Stack,
   Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
@@ -68,9 +68,14 @@ export function Dashboard() {
     return <Paper className="dashboard-empty"><Typography variant="h6">{t("No workspace")}</Typography></Paper>;
   }
   if (!data) {
-    return loadFailed
-      ? <LoadError title={t("Dashboard")} onRetry={load} />
-      : <Box className="page-loader"><CircularProgress size={28} /></Box>;
+    return loadFailed ? (
+      <LoadError title={t("Dashboard")} onRetry={load} />
+    ) : (
+      <Grid container spacing={2}>
+        {[0, 1, 2, 3].map((i) => <Grid key={i} size={{ xs: 12, sm: 6, md: 3 }}><Skeleton variant="rounded" height={120} /></Grid>)}
+        <Grid size={12}><Skeleton variant="rounded" height={340} /></Grid>
+      </Grid>
+    );
   }
 
   const rate = data.requests ? Math.round((data.matchedRequests * 10000) / data.requests) / 100 : 0;
