@@ -43,4 +43,11 @@ describe("sparkFrom", () => {
     expect(sparkFrom([point(1234, 1), point(2, 0)], "failed", "en-US")?.format(1234)).toBe("1,234");
     expect(sparkFrom([point(1234, 1), point(2, 0)], "rate", "en-US")?.format(87.5)).toBe("87.5%");
   });
+
+  it("请求总量卡画逐桶请求总数（逐桶与聚合路径）", () => {
+    expect(sparkFrom([point(10, 2), point(4, 0), point(7, 3)], "requests", "zh-CN")?.data).toEqual([10, 4, 7]);
+    // 24 桶每桶 1 请求 → 聚合压到 12 点，每点=Σ组内请求
+    const day = Array.from({ length: 24 }, () => point(1, 0));
+    expect(sparkFrom(day, "requests", "zh-CN")?.data).toEqual(Array(12).fill(2));
+  });
 });

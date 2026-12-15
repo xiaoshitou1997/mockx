@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { EmptyRow, LoadError, dateTime, hitRate } from "./Page";
+import { EmptyRow, LoadError, dateTime, hitRate, Metric } from "./Page";
+import type { MetricTrend } from "./Page";
 import { I18nProvider } from "../../i18n";
 
 /**
@@ -43,5 +44,34 @@ describe("Page 三态与工具函数", () => {
     expect(hitRate({ requests: 0, matchedRequests: 0 })).toBe(0);
     expect(hitRate({})).toBe(0);
     expect(hitRate({ requests: 3, matchedRequests: 1 })).toBeCloseTo(33.33, 2);
+  });
+});
+
+/**
+ * 指标卡趋势徽标（2026-12-15 后端协同批）：徽标行替代说明行的分支契约——
+ * 有基准渲染徽标（箭头+粗体百分比+周期文案），无基准回退说明行不硬造百分比。
+ */
+describe("Metric 趋势徽标", () => {
+  const trend: MetricTrend = { rate: 12.3, periodLabel: "最近 7 天", ariaLabel: "+12.3% 较上一周期" };
+  it("有基准时渲染徽标行：双箭头+粗体百分比+灰周期文案，说明行退场", () => {
+    render(
+      <I18nProvider>
+        <Metric label="Servers" value={3} trend={trend} />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("+12.3%")).toBeInTheDocument();
+    expect(screen.getByText("最近 7 天")).toBeInTheDocument();
+    expect(screen.getByLabelText("+12.3% 较上一周期")).toBeInTheDocument();
+    expect(screen.queryByText("Open request logs to investigate")).not.toBeInTheDocument();
+  });
+
+  it("rate 无基准（null）时回退说明行，不渲染徽标", () => {
+    render(
+      <I18nProvider>
+        <Metric label="X" value={1} note="Open request logs to investigate" trend={{ rate: null, periodLabel: "最近 7 天" }} />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("Open request logs to investigate")).toBeInTheDocument();
+    expect(screen.queryByText("+0.0%")).not.toBeInTheDocument();
   });
 });

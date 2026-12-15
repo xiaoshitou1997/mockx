@@ -9,7 +9,7 @@ import { DashboardResponse, dashboardApi, RequestLogStatus, TemplateSummary, tem
 import { useAuth } from "../../auth";
 import { Chart, ChartLegends, useChart } from "../../components/chart";
 import { useI18n } from "../../i18n";
-import { LoadError, Metric, notify } from "../../shared/components/Page";
+import { LoadError, Metric, notify, type MetricTrend } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { sparkFrom, type TrendPoint } from "./spark";
@@ -84,6 +84,13 @@ export function Dashboard() {
     (statusFilter === "ALL" || item.status === statusFilter)
     && (protocolFilter === "ALL" || item.protocol === protocolFilter));
   const rangeLabel = rangeHours === 24 ? t("Last 24 hours") : rangeHours === 168 ? t("Last 7 days") : t("Last 30 days");
+  // 趋势徽标参数：环比率 + 周期文案（跟随时间范围选择器）+ 读屏标签；inverted=语义反转（未命中与失败：上涨=红色）
+  const metricTrend = (changeRate: number | null | undefined, inverted = false): MetricTrend => ({
+    rate: changeRate ?? null,
+    periodLabel: rangeLabel,
+    inverted,
+    ariaLabel: `${changeRate != null ? (changeRate >= 0 ? "+" : "") + changeRate.toFixed(1) + "% " : ""}${t("vs previous period")}`,
+  });
 
   return (
     <Box className="dashboard-overview" sx={{ "&&": { mt: 0 } }}>
@@ -174,11 +181,14 @@ export function Dashboard() {
           <Grid container spacing={3}>
 {([
               ...(isAdmin ? [{ label: t("Users"), value: data.users, note: t("Login accounts"), color: "secondary" as const, to: "/users" }] : []),
+              // 非 admin 第四卡=请求总量（2026-12-15 裁决）：值=全量计数、徽标=窗口环比、迷你图=趋势桶，直达请求日志
+              ...(isAdmin ? [] : [{ label: t("Total requests"), value: data.requests, note: t("{count} requests in this range", { count: data.trendComparison?.requests ?? 0 }), color: "primary" as const, to: "/requests",
+                spark: sparkFrom(data.requestTrend, "requests", locale), trend: metricTrend(data.trendComparison?.requestsChangeRate) }]),
               { label: t("Servers"), value: data.servers, note: t("{count} running", { count: data.runningServers }), color: "primary" as const, to: "/servers" },
               { label: t("Missed or failed requests"), value: data.failedRequests, note: t("Open request logs to investigate"), color: "warning" as const, to: "/requests",
-                spark: sparkFrom(data.requestTrend, "failed", locale) },
+                spark: sparkFrom(data.requestTrend, "failed", locale), trend: metricTrend(data.trendComparison?.failedChangeRate, true) },
               { label: t("Hit rate"), value: `${rate}%`, note: t("{matched} / {requests} matched", { matched: data.matchedRequests, requests: data.requests }), color: "info" as const, to: "/requests",
-                spark: sparkFrom(data.requestTrend, "rate", locale) },
+                spark: sparkFrom(data.requestTrend, "rate", locale), trend: metricTrend(data.trendComparison?.hitRateChangeRate) },
             ]).map((card) => (
               <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={String(card.label)}>
                 <Metric {...card} />

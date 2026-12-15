@@ -58,6 +58,13 @@ export interface DashboardResponse {
   protocolBreakdown: Array<{ protocol: string; count: number }>;
   problemServers: Array<{ serverId: number; serverName?: string; failedRequests: number; requests: number }>;
   recentRequests: Array<{ id: number; serverId: number; serverName?: string; protocol: string; status: RequestLogStatus; durationMs: number; createdAt: string }>;
+  /** 环比对比（仅趋势视图返回）：changeRate 为环比变化率（%），前一窗口无请求等无基准场景为 null（前端回退说明行） */
+  trendComparison?: {
+    requests: number; requestsPrev: number; requestsChangeRate: number | null;
+    matchedRequests: number; matchedRequestsPrev: number;
+    failedRequests: number; failedRequestsPrev: number; failedChangeRate: number | null;
+    hitRateChangeRate: number | null;
+  } | null;
 }
 
 const http = axios.create({ baseURL: '/api', timeout: 15000 })

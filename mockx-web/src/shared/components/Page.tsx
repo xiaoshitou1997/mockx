@@ -58,11 +58,15 @@ export const notify = <T,>(
 /** 指标卡迷你图数据：逐点数值（null = 该点无数据，迷你图留缺口，不画成 0）；format 供悬浮层显示该点数值。 */
 export type MetricSpark = { data: (number | null)[]; format: (value: number) => string };
 
+/** 指标卡趋势徽标（pro AppWidget 形态，2026-12-15 后端协同批）：rate=环比变化率（%），null=无基准（回退说明行，不硬造百分比）；
+    inverted=指标语义反转（未命中与失败：上涨=坏=红色）。 */
+export type MetricTrend = { rate: number | null; periodLabel: string; inverted?: boolean; ariaLabel?: string };
+
 type MetricColor = "primary" | "secondary" | "info" | "warning";
 
 /**
  * 指标卡（版式为 minimals 付费版预览 2026-12-10 实测）：标签 14/600、数值 Barlow 700（响应式 24/26/30/32）、
- * 说明行 14/400 灰字（行高 24）；右侧 60×40 柱状迷你图与整卡垂直居中。整卡可点时渲染为链接（键盘可达）。
+ * 徽标行（pro AppWidget：双箭头+粗体环比+灰周期文案）或说明行 14/400 灰字（行高 24）；右侧 60×40 柱状迷你图与整卡垂直居中。整卡可点时渲染为链接（键盘可达）。
  */
 type MetricProps = {
   label: string;
@@ -70,6 +74,7 @@ type MetricProps = {
   note?: string;
   color?: MetricColor;
   spark?: MetricSpark;
+  trend?: MetricTrend;
   /** 整卡跳转目标——仪表盘指标的动作出口（看到数字之后去哪儿） */
   to?: string;
 };
@@ -83,7 +88,7 @@ export const metricValueSx = {
   fontSize: { xs: 24, sm: 26, md: 30, lg: 32 },
 } as const;
 
-export function Metric({ label, value, note, color = "primary", spark, to }: MetricProps) {
+export function Metric({ label, value, note, color = "primary", spark, trend, to }: MetricProps) {
   const theme = useTheme();
   const sparkOptions = useChart({
     colors: [theme.palette[color].main],
@@ -107,8 +112,20 @@ export function Metric({ label, value, note, color = "primary", spark, to }: Met
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         <Box sx={{ typography: "subtitle2" }}>{label}</Box>
         <Box sx={{ ...metricValueSx, mt: 1.5, mb: 1 }}>{value}</Box>
-        {/* 说明行行高 24：付费版预览多视口实测卡高 162/159/153/150，反推该行为 24（body2 默认 22） */}
-        {note ? <Box sx={{ typography: "body2", lineHeight: 24 / 14, color: "text.secondary" }}>{note}</Box> : null}
+        {/* 徽标行/说明行同占行位（行高 24：付费版预览多视口实测卡高 162/159/153/150，反推该行为 24，body2 默认 22）。
+            徽标=pro AppWidget 形态：solar 双箭头 + 粗体百分比 + 灰周期文案；着色按语义好坏（inverted 卡红涨绿跌），
+            rate 无基准（null）时回退说明行——不硬造百分比 */}
+        {trend && trend.rate != null ? (
+          <Box aria-label={trend.ariaLabel} sx={{ gap: 0.5, display: "flex", alignItems: "center" }}>
+            <Box sx={{ display: "flex", alignItems: "center", color: (trend.rate >= 0) !== Boolean(trend.inverted) ? "success.main" : "error.main" }}>
+              <Iconify size={18} icon={trend.rate >= 0 ? "solar:double-alt-arrow-up-bold-duotone" : "solar:double-alt-arrow-down-bold-duotone"} />
+              <Box component="span" sx={{ ml: 0.5, typography: "subtitle2", fontWeight: "fontWeightBold" }}>
+                {trend.rate >= 0 ? "+" : ""}{trend.rate.toFixed(1)}%
+              </Box>
+            </Box>
+            <Box sx={{ typography: "body2", color: "text.secondary" }}>{trend.periodLabel}</Box>
+          </Box>
+        ) : note ? <Box sx={{ typography: "body2", lineHeight: 24 / 14, color: "text.secondary" }}>{note}</Box> : null}
       </Box>
       {spark && spark.data.length > 1 && (
         <Chart type="bar" decorative series={[{ data: spark.data as number[] }]} options={sparkOptions} sx={{ width: 60, height: 40 }} />
