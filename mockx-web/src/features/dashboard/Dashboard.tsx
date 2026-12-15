@@ -353,6 +353,8 @@ function StatusDonutCard({ data, rangeLabel, locale }: { data: DashboardResponse
     stroke: { width: 0 },
     plotOptions: {
       pie: {
+        // 环形整体缩至 98%（付费版预览 2026-12-15 运行态实测 customScale=0.98）
+        customScale: 0.98,
         donut: {
           size: "72%",
           labels: { total: { label: t("Total"), formatter: () => format(total) }, value: { formatter: (amount: number) => format(amount) } },
@@ -363,17 +365,18 @@ function StatusDonutCard({ data, rangeLabel, locale }: { data: DashboardResponse
   });
   return (
     <Card className="breakdown-panel" sx={{ height: 1 }}>
-      <CardHeader title={t("Status breakdown")} subheader={rangeLabel} />
+      {/* 付费版预览结构（2026-12-15 实测）：卡头 mb2 + 虚线分隔 + 环形 my3 + 图例区 pt4（原分隔线在图下方） */}
+      <CardHeader title={t("Status breakdown")} subheader={rangeLabel} sx={{ mb: 2 }} />
+      <Divider sx={{ borderStyle: "dashed" }} />
       {total > 0 ? (
         <Chart type="donut" series={counts} options={options} description={`${t("Status breakdown")}，${rangeLabel}`}
-          sx={{ width: 240, height: 240, my: 6, mx: "auto" }} />
+          sx={{ width: 240, height: 240, my: 3, mx: "auto" }} />
       ) : (
-        <Box sx={{ width: 240, height: 240, my: 6, mx: "auto", display: "grid", placeItems: "center" }}>
+        <Box sx={{ width: 240, height: 240, my: 3, mx: "auto", display: "grid", placeItems: "center" }}>
           <Typography variant="body2" color="text.secondary">{t("No requests in this range")}</Typography>
         </Box>
       )}
-      <Divider />
-      <Box sx={{ p: 3 }}>
+      <Box sx={{ p: 3, pt: 4 }}>
         {/* 状态名带计数较长、一行放不下：按内容自适应列数的居中网格（1440 宽为 2×2、窄卡单列、宽卡一行） */}
         <ChartLegends labels={labels} colors={colors} sublabels={counts.map(format)}
           sx={{
