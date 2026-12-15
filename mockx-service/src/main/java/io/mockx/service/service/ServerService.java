@@ -356,10 +356,8 @@ public class ServerService {
         return PageResp.of(result, s -> toResponse(s, userNames.get(s.getUserId())));
     }
 
-    /**
-     * 按状态分组计数（筛选 Tabs 徽标）：与 page 同筛选条件去掉状态维度，
-     * 工作区可见性与 page 相同（admin 全平台、业务用户按 X-Workspace-Id）。
-     */
+
+
     @Transactional(readOnly = true)
     public Map<String, Long> stats(ServerPageQuery query) {
         Long workspaceId = query.workspaceId();
@@ -672,6 +670,7 @@ public class ServerService {
         throw new ServiceException(ServerErrorCodeEnum.PORT_IN_USE);
     }
 
+    @Transactional
     public void markRestartRequired(ServerEntity server) {
         if (server.getProtocol() == ProtocolEnum.COAP && server.getStatus() == ServerStatusEnum.RUNNING) {
             server.setRestartRequired(true);

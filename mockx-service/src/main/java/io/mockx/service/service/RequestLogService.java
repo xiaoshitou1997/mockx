@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -113,9 +114,8 @@ public class RequestLogService implements RequestLogSink {
                 toRows(result.getContent()));
     }
 
-    /**
-     * 按状态分组计数（筛选 Tabs 徽标）：与 page 同筛选条件去掉状态维度，逐状态计数。
-     */
+
+
     @Transactional(readOnly = true)
     public Map<String, Long> stats(Long workspaceId, PageRequestLogsReq query) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
@@ -128,7 +128,7 @@ public class RequestLogService implements RequestLogSink {
         return result;
     }
 
-    /** page 与 stats 共用的筛选谓词；withStatus=false 供分组计数使用（状态维度由调用方逐值追加）。 */
+    
     private Specification<RequestLogEntity> baseSpecification(Long scopedWorkspaceId, PageRequestLogsReq query,
                                                               boolean withStatus) {
         return (root, criteriaQuery, builder) -> {
@@ -341,5 +341,10 @@ public class RequestLogService implements RequestLogSink {
                 || normalized.contains("token") || normalized.contains("authorization")
                 || normalized.equals("cookie") || normalized.equals("set_cookie")
                 || normalized.contains("private_key");
+    }
+
+    @Transactional
+    public int cleanupExpired(Instant before) {
+        return requestLogRepository.deleteOlderThan(before);
     }
 }

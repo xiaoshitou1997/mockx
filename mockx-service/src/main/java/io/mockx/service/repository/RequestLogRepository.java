@@ -33,7 +33,6 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
 
     @Query("delete from RequestLogEntity l where l.createdAt < :before")
     @Modifying
-    @Transactional
     int deleteOlderThan(@Param("before") Instant before);
 
     @Query("select count(l) from RequestLogEntity l where l.createdAt >= :since and l.serverId = :serverId")

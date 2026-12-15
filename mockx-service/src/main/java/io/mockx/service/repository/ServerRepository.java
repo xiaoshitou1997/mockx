@@ -120,12 +120,10 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
     long countByUserIdAndStatus(Long userId, ServerStatusEnum status);
 
     @Modifying
-    @Transactional
     @Query("update ServerEntity s set s.status = :status where s.id = :id")
     int updateStatus(@Param("id") Long id, @Param("status") ServerStatusEnum status);
 
     @Modifying
-    @Transactional
     @Query("update ServerEntity s set s.restartRequired = :required where s.id = :id")
     int updateRestartRequired(@Param("id") Long id, @Param("required") boolean required);
 }
