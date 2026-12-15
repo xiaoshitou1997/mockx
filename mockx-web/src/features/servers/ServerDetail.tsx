@@ -253,7 +253,7 @@ export function ServerDetail() {
                 tabIndex={0}
                 hover
               >
-                <TableCell>{e.name}</TableCell>
+                <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>{e.name}</Typography></TableCell>
                 <TableCell>
                   <code style={{ wordBreak: "break-all", whiteSpace: "normal" }}>{routeSummary(server.protocol, e.route)}</code>
                 </TableCell>
@@ -463,7 +463,7 @@ export function EndpointDetail() {
           {!scenes.length && <EmptyRow columns={4} message={t("Create a scene to return a response for this endpoint.")} />}
           {scenes.map((item) => <TableRow key={item.id}>
             <TableCell><Chip size="small" variant="outlined" label={item.priority ?? 0} /></TableCell>
-            <TableCell>{item.name}</TableCell>
+            <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>{item.name}</Typography></TableCell>
             <TableCell sx={{ whiteSpace: "normal", maxWidth: 420 }}>
               <code style={{ wordBreak: "break-all", whiteSpace: "normal" }}>{Object.keys(item.condition || {}).length ? JSON.stringify(item.condition) : t("Default scene")}</code>
             </TableCell>

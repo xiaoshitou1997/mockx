@@ -122,7 +122,7 @@ const [dense, applyDense] = useGlobalDense();
               <TableBody>
                 {sortedRows.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell sx={{ fontWeight: 600 }}>{row.name}</TableCell>
+                    <TableCell sx={{ maxWidth: 220 }}><Typography noWrap sx={{ fontWeight: 600 }}>{row.name}</Typography></TableCell>
                     <TableCell sx={{ fontFamily: "monospace" }}>{row.keyPrefix ? `${row.keyPrefix}***` : "mk_***"}</TableCell>
                     <TableCell>
                       <Chip size="small" label={row.active ? t("Active") : t("Revoked")} color={row.active ? "success" : "default"} />

@@ -8,7 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuditLog, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { notify, Page, EmptyRow } from "../../shared/components/Page";
+import { notify, Page, EmptyRow, shortDateTime } from "../../shared/components/Page";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
@@ -158,18 +158,18 @@ const [dense, applyDense] = useGlobalDense();
           sx={{ cursor: "pointer" }}
           onClick={() => setSelectedLog(row)}
         >
-          <TableCell>{new Date(row.createdAt).toLocaleString(locale)}</TableCell>
+          <TableCell><span title={new Date(row.createdAt).toLocaleString(locale)}>{shortDateTime(row.createdAt, locale)}</span></TableCell>
           <TableCell>
             <Stack direction="row" alignItems="center" spacing={1}>
               <Avatar sx={{ width: 36, height: 36, fontSize: 16, bgcolor: "primary.lighter", color: (theme) => theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark", fontWeight: 700 }}>
                 {(row.actorName || "U").slice(0, 1).toUpperCase()}
               </Avatar>
-              <Typography variant="subtitle2">{row.actorName}</Typography>
+              <Typography variant="subtitle2" noWrap sx={{ maxWidth: 140 }}>{row.actorName}</Typography>
             </Stack>
           </TableCell>
           <TableCell><Chip size="small" label={t(row.action)} color={actionColor(row.action)} /></TableCell>
           <TableCell><Stack direction="row" spacing={0.75} alignItems="center"><span>{t(row.resourceType)}</span><Typography variant="caption" color="text.secondary">#{row.resourceId}</Typography></Stack></TableCell>
-          <TableCell>{row.resourceName}</TableCell>
+          <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 160 }}>{row.resourceName}</Typography></TableCell>
         </TableRow>
       ))}</TableBody></Table></TableContainer>
     <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />

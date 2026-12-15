@@ -194,8 +194,8 @@ export function Users() {
                       />
                     </TableCell>
                     <TableCell>
-                      <Typography variant="subtitle2">{r.name || r.username}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: "21px" }}>{r.username}</Typography>
+                      <Typography variant="subtitle2" noWrap sx={{ maxWidth: 200 }}>{r.name || r.username}</Typography>
+                      {(!r.name || r.name !== r.username) && <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: "21px", maxWidth: 200 }}>{r.username}</Typography>}
                     </TableCell>
                     <TableCell>{r.role === "ADMIN" ? t("Administrator") : r.role === "USER" ? t("Users") : r.role}</TableCell>
                     <TableCell>{status(r.status, t)}</TableCell>

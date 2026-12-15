@@ -186,11 +186,11 @@ export function Roles() {
                 >
                   <TableCell>
                     <Stack direction="row" alignItems="center" spacing={1}>
-                      <Typography variant="subtitle2">{role.name}</Typography>
+                      <Typography variant="subtitle2" noWrap sx={{ maxWidth: 180 }}>{role.name}</Typography>
                       {Boolean(role.system) && <Chip size="small" icon={<Iconify icon="eva:lock-outline" size={20} />} label={t("System built-in")} />}
                     </Stack>
                   </TableCell>
-                  <TableCell>{role.system ? t(role.description || "") : role.description}</TableCell>
+                  <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 260 }}>{role.system ? t(role.description || "") : role.description}</Typography></TableCell>
                   <TableCell>{role.system ? t("System built-in") : t("Custom")}</TableCell>
                   <TableCell>
                     <Chip size="small" variant="outlined" label={role.permissionCodes.length} />

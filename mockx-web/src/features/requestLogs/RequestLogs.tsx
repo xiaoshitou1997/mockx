@@ -241,7 +241,7 @@ const [dense, applyDense] = useGlobalDense();
                 </TableCell>
                 <TableCell><Chip size="small" color={statusColor(log.status)} label={t(log.status)} /></TableCell>
                 <TableCell align="right"><Typography variant="body2" className="log-duration">{log.durationMs} ms</Typography></TableCell>
-                <TableCell><Typography variant="caption" className="log-trace">{log.traceId}</Typography></TableCell>
+                <TableCell><Typography variant="caption" className="log-trace" noWrap sx={{ maxWidth: 180 }}>{log.traceId}</Typography></TableCell>
               </TableRow>
             ))}
           </TableBody>
