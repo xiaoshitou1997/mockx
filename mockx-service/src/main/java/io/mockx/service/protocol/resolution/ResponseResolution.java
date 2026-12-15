@@ -1,4 +1,4 @@
-package io.mockx.service.protocol.response;
+package io.mockx.service.protocol.resolution;
 
 import java.util.Map;
 

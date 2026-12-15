@@ -72,6 +72,6 @@ class EnumI18nContractTest {
                 }
             }
         }
-        assertThat(missing).as("missing enum labels").isEmpty();
+        assertThat(missing).as("missing localized labels").isEmpty();
     }
 }

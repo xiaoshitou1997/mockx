@@ -1,4 +1,4 @@
-package io.mockx.service.request;
+package io.mockx.service;
 
 import org.junit.jupiter.api.Test;
 

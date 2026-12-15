@@ -1,4 +1,4 @@
-package io.mockx.service.protocol.response;
+package io.mockx.service.protocol.resolution;
 
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -10,7 +10,7 @@ import io.mockx.service.protocol.templating.PayloadInterpolator;
 import java.util.List;
 import java.util.Map;
 
-import io.mockx.service.protocol.response.ResponseResolution;
+import io.mockx.service.protocol.resolution.ResponseResolution;
 
 public interface EndpointResponseResolver {
 

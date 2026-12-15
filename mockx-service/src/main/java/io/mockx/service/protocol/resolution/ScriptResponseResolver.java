@@ -1,4 +1,4 @@
-package io.mockx.service.protocol.response;
+package io.mockx.service.protocol.resolution;
 
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
-import io.mockx.service.protocol.response.EndpointResponseResolver;
-import io.mockx.service.protocol.response.ResponseResolution;
+import io.mockx.service.protocol.resolution.EndpointResponseResolver;
+import io.mockx.service.protocol.resolution.ResponseResolution;
 
 
 @Service
