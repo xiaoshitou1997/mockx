@@ -122,8 +122,8 @@ html[data-color-scheme="dark"] .editor-dialog-content .MuiTypography-overline { 
 .metric { position: relative; overflow: hidden; }
 .metrics-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .server-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; padding: 14px; border: 0 !important; border-radius: 16px !important; box-shadow: var(--card-shadow) !important; }
-.server-toolbar .toolbar-search { flex: 1 1 200px; min-width: 200px; }
-.server-toolbar .toolbar-select { width: 160px; flex: 0 0 auto; }
+.server-toolbar .toolbar-search { flex: 1 1 220px; min-width: 220px; }
+.server-toolbar .toolbar-select { width: 200px; flex: 0 0 auto; }
 .server-toolbar .toolbar-select .MuiSelect-select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .server-toolbar .toolbar-sort { flex: 0 0 auto; color: var(--grey-600); font-weight: 600; }
 .server-toolbar .toolbar-view { margin-left: auto; flex: 0 0 auto; }

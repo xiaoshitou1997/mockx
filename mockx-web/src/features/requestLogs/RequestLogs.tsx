@@ -162,10 +162,10 @@ const [dense, applyDense] = useGlobalDense();
             htmlInput: { "aria-label": t("Search resources or errors") },
           }} />
         <TextField label={t("Trace ID")} value={filters.traceId} onChange={(event) => setFilters({ ...filters, traceId: event.target.value })} />
-        <FormControl sx={{ width: 160 }}><InputLabel>{t("Server")}</InputLabel><Select label={t("Server")} value={filters.serverId} onChange={(event) => setFilters({ ...filters, serverId: String(event.target.value) })}>
+        <FormControl sx={{ width: 200 }}><InputLabel>{t("Server")}</InputLabel><Select label={t("Server")} value={filters.serverId} onChange={(event) => setFilters({ ...filters, serverId: String(event.target.value) })}>
           <MenuItem value="">{t("All servers")}</MenuItem>{servers.map((server) => <MenuItem value={server.id} key={server.id}>{server.name}</MenuItem>)}
         </Select></FormControl>
-        <FormControl sx={{ width: 160 }}><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={filters.protocol} onChange={(event) => setFilters({ ...filters, protocol: event.target.value })}>
+        <FormControl sx={{ width: 200 }}><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={filters.protocol} onChange={(event) => setFilters({ ...filters, protocol: event.target.value })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
         </Select></FormControl>
         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={locale === "zh-CN" ? "zh-cn" : "en"}>
