@@ -19,7 +19,7 @@ spring:
     hibernate:
       # 默认 update：重启保留业务数据。一次性开发/测试环境可设 SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop 清库。
       # 过渡安排：Flyway V1 基线接管建表后，生产环境切 validate（生产 profile 已固定 validate 并由监听器守卫）。
-      ddl-auto: update
+      ddl-auto: none
     properties:
       hibernate:
         # LONGVARCHAR → text 的 PG 方言定制（与 Flyway V1 基线一致）
