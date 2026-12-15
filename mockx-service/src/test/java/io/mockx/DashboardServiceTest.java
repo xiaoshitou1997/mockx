@@ -124,6 +124,7 @@ class DashboardServiceTest {
         assertThat(view.getFailedRequests()).isEqualTo(3L);
         assertThat(view.getLastRequestAt()).isEqualTo(lastRequestAt);
         assertThat(view.getProtocolOverview().getProtocol()).isEqualTo("HTTP");
+        assertThat(view.getTrendComparison()).isNull();
     }
 
     @Test
@@ -164,6 +165,12 @@ class DashboardServiceTest {
         when(sceneRepository.countByWorkspaceId(7L)).thenReturn(8L);
         when(requestLogRepository.countByWorkspaceId(7L)).thenReturn(20L);
         when(requestLogRepository.countByWorkspaceIdAndStatus(7L, RequestLogStatusEnum.MATCHED)).thenReturn(15L);
+        // 环比窗口计数按调用顺序：先当前窗口后前一窗口
+        when(requestLogRepository.countByWorkspaceIdAndCreatedAtRange(eq(7L), any(Instant.class), any(Instant.class)))
+                .thenReturn(20L, 10L);
+        when(requestLogRepository.countByWorkspaceIdAndCreatedAtRangeAndStatus(eq(7L), any(Instant.class),
+                any(Instant.class), eq(RequestLogStatusEnum.MATCHED)))
+                .thenReturn(15L, 8L);
         when(requestLogRepository.findDashboardByWorkspaceId(eq(7L), any(Instant.class), any(Pageable.class)))
                 .thenReturn(Arrays.asList(failed, matched, deletedServerLog));
         when(serverRepository.findByUserAndStatus(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.isNull(), any(org.springframework.data.domain.Pageable.class)))
@@ -180,6 +187,40 @@ class DashboardServiceTest {
         assertThat(view.getProblemServers().get(0).getServerName()).isEqualTo("Shared API");
         assertThat(view.getRecentRequests().size()).isEqualTo(3);
         assertThat(view.getRecentRequests().get(2).getServerName()).isEqualTo("Deleted Billing");
+        assertThat(view.getTrendComparison().getRequests()).isEqualTo(20L);
+        assertThat(view.getTrendComparison().getRequestsPrev()).isEqualTo(10L);
+        assertThat(view.getTrendComparison().getRequestsChangeRate()).isEqualTo(100.0);
+        assertThat(view.getTrendComparison().getMatchedRequestsPrev()).isEqualTo(8L);
+        assertThat(view.getTrendComparison().getFailedRequests()).isEqualTo(5L);
+        assertThat(view.getTrendComparison().getFailedRequestsPrev()).isEqualTo(2L);
+        assertThat(view.getTrendComparison().getFailedChangeRate()).isEqualTo(150.0);
+        assertThat(view.getTrendComparison().getHitRateChangeRate()).isEqualTo(-6.3);
+    }
+
+    @Test
+    void prevWindowWithoutRequestsYieldsNullRates() {
+        authenticate(2L, "USER");
+        when(requestLogRepository.countByWorkspaceId(7L)).thenReturn(6L);
+        when(requestLogRepository.countByWorkspaceIdAndStatus(7L, RequestLogStatusEnum.MATCHED)).thenReturn(4L);
+        when(requestLogRepository.countByWorkspaceIdAndCreatedAtRange(eq(7L), any(Instant.class), any(Instant.class)))
+                .thenReturn(6L, 0L);
+        when(requestLogRepository.countByWorkspaceIdAndCreatedAtRangeAndStatus(eq(7L), any(Instant.class),
+                any(Instant.class), eq(RequestLogStatusEnum.MATCHED)))
+                .thenReturn(4L, 0L);
+        when(requestLogRepository.findDashboardByWorkspaceId(eq(7L), any(Instant.class), any(Pageable.class)))
+                .thenReturn(Collections.emptyList());
+        when(serverRepository.findByUserAndStatus(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.isNull(), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(Collections.emptyList()));
+
+        GetDashboardResp view = service.getMyDashboard(7L, 168);
+
+        assertThat(view.getTrendComparison().getRequests()).isEqualTo(6L);
+        assertThat(view.getTrendComparison().getRequestsPrev()).isEqualTo(0L);
+        assertThat(view.getTrendComparison().getFailedRequests()).isEqualTo(2L);
+        assertThat(view.getTrendComparison().getFailedRequestsPrev()).isEqualTo(0L);
+        assertThat(view.getTrendComparison().getRequestsChangeRate()).isNull();
+        assertThat(view.getTrendComparison().getFailedChangeRate()).isNull();
+        assertThat(view.getTrendComparison().getHitRateChangeRate()).isNull();
     }
 
     @Test
@@ -205,6 +246,11 @@ class DashboardServiceTest {
         when(requestLogRepository.countByStatus(RequestLogStatusEnum.MATCHED)).thenReturn(80L);
         when(requestLogRepository.findDashboardSince(any(Instant.class), any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
+        when(requestLogRepository.countByCreatedAtRange(any(Instant.class), any(Instant.class)))
+                .thenReturn(40L, 20L);
+        when(requestLogRepository.countByCreatedAtRangeAndStatus(any(Instant.class), any(Instant.class),
+                eq(RequestLogStatusEnum.MATCHED)))
+                .thenReturn(30L, 16L);
         when(serverRepository.findAllNames(any(org.springframework.data.domain.Pageable.class))).thenReturn(Collections.emptyList());
 
         GetDashboardResp view = service.getAdminDashboard(168);
@@ -213,6 +259,13 @@ class DashboardServiceTest {
         assertThat(view.getServers()).isEqualTo(9L);
         assertThat(view.getRequests()).isEqualTo(100L);
         assertThat(view.getMatchedRequests()).isEqualTo(80L);
+        assertThat(view.getTrendComparison().getRequests()).isEqualTo(40L);
+        assertThat(view.getTrendComparison().getRequestsPrev()).isEqualTo(20L);
+        assertThat(view.getTrendComparison().getMatchedRequests()).isEqualTo(30L);
+        assertThat(view.getTrendComparison().getMatchedRequestsPrev()).isEqualTo(16L);
+        assertThat(view.getTrendComparison().getRequestsChangeRate()).isEqualTo(100.0);
+        assertThat(view.getTrendComparison().getFailedChangeRate()).isEqualTo(150.0);
+        assertThat(view.getTrendComparison().getHitRateChangeRate()).isEqualTo(-6.3);
         verifyNoInteractions(workspaceService);
     }
 

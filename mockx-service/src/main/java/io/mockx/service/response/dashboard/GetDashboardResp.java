@@ -66,4 +66,8 @@ public class GetDashboardResp {
 
     @Schema(description = "时间窗内最近的请求记录，按时间倒序限量返回，非趋势视图为空列表")
     private List<RequestLogSummary> recentRequests;
+
+    @Schema(description = "统计窗口环比对比：当前窗口与等长前一窗口的请求量/命中/失败计数与环比变化率，"
+            + "仅趋势视图（管理端全局与工作区视图）返回，其余视图为 null")
+    private TrendComparison trendComparison;
 }

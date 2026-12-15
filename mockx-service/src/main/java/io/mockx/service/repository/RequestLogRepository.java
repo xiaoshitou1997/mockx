@@ -69,6 +69,24 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     @Query("select count(l) from RequestLogEntity l where l.workspaceId = :workspaceId")
     long countByWorkspaceId(@Param("workspaceId") Long workspaceId);
 
+    @Query("select count(l) from RequestLogEntity l where l.createdAt >= :from and l.createdAt < :to")
+    long countByCreatedAtRange(@Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("select count(l) from RequestLogEntity l where l.createdAt >= :from and l.createdAt < :to and l.status = :status")
+    long countByCreatedAtRangeAndStatus(@Param("from") Instant from, @Param("to") Instant to,
+                                        @Param("status") RequestLogStatusEnum status);
+
+    @Query("select count(l) from RequestLogEntity l where l.workspaceId = :workspaceId "
+            + "and l.createdAt >= :from and l.createdAt < :to")
+    long countByWorkspaceIdAndCreatedAtRange(@Param("workspaceId") Long workspaceId,
+                                             @Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("select count(l) from RequestLogEntity l where l.workspaceId = :workspaceId "
+            + "and l.createdAt >= :from and l.createdAt < :to and l.status = :status")
+    long countByWorkspaceIdAndCreatedAtRangeAndStatus(@Param("workspaceId") Long workspaceId,
+                                                      @Param("from") Instant from, @Param("to") Instant to,
+                                                      @Param("status") RequestLogStatusEnum status);
+
     @Query("select count(l) from RequestLogEntity l where l.status = :status and l.workspaceId = :workspaceId")
     long countByWorkspaceIdAndStatus(@Param("workspaceId") Long workspaceId,
                                      @Param("status") RequestLogStatusEnum status);

@@ -8,6 +8,7 @@ import io.mockx.service.response.dashboard.ProtocolOverview;
 import io.mockx.service.response.dashboard.RequestLogSummary;
 import io.mockx.service.response.dashboard.RequestStatusBreakdown;
 import io.mockx.service.response.dashboard.RequestTrend;
+import io.mockx.service.response.dashboard.TrendComparison;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.enums.ProtocolEnum;
@@ -27,6 +28,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -91,7 +94,8 @@ public class DashboardService {
                 serverRepository.countByStatus(ServerStatusEnum.RUNNING), endpointRepository.count(), sceneRepository.count(),
                 requestLogRepository.count(), requestLogRepository.countByStatus(RequestLogStatusEnum.MATCHED));
         return view(counters, requestLogRepository.findLatest(), null, rangeHours, rangeStart, rangeLogs,
-                serverNameMap(serverRepository.findAllNames(PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS))));
+                serverNameMap(serverRepository.findAllNames(PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS))),
+                trendComparison(rangeHours, null));
     }
 
     @Transactional(readOnly = true)
@@ -107,7 +111,7 @@ public class DashboardService {
                 requestLogRepository.countByWorkspaceId(workspaceId),
                 requestLogRepository.countByWorkspaceIdAndStatus(workspaceId, RequestLogStatusEnum.MATCHED));
         return view(counters, requestLogRepository.findLatestByWorkspaceId(workspaceId), null, rangeHours, rangeStart,
-                rangeLogs, workspaceServerNames(workspaceId));
+                rangeLogs, workspaceServerNames(workspaceId), trendComparison(rangeHours, workspaceId));
     }
 
     private Map<Long, String> workspaceServerNames(Long workspaceId) {
@@ -154,18 +158,74 @@ public class DashboardService {
                 counters.matchedRequests(), counters.requests() - counters.matchedRequests(), lastRequestAt,
                 protocolOverview, 0,
                 Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
-                Collections.emptyList(), Collections.emptyList());
+                Collections.emptyList(), Collections.emptyList(), null);
     }
 
     private GetDashboardResp view(DashboardCounters counters, Instant lastRequestAt,
                                    ProtocolOverview protocolOverview, int rangeHours, Instant rangeStart,
-                                   List<DashboardLog> rangeLogs, Map<Long, String> serverNames) {
+                                   List<DashboardLog> rangeLogs, Map<Long, String> serverNames,
+                                   TrendComparison trendComparison) {
         return new GetDashboardResp(counters.users(), counters.servers(), counters.runningServers(),
                 counters.endpoints(), counters.scenes(), counters.requests(),
                 counters.matchedRequests(), counters.requests() - counters.matchedRequests(), lastRequestAt,
                 protocolOverview, rangeHours,
                 trend(rangeHours, rangeStart, rangeLogs), statusBreakdown(rangeLogs), protocolBreakdown(rangeLogs),
-                problemServers(rangeLogs, serverNames), recentRequests(rangeLogs, serverNames));
+                problemServers(rangeLogs, serverNames), recentRequests(rangeLogs, serverNames), trendComparison);
+    }
+
+    private TrendComparison trendComparison(int rangeHours, Long workspaceId) {
+        Instant now = Instant.now();
+        Instant rangeStart = rangeStart(rangeHours);
+        Instant prevStart = prevRangeStart(rangeHours, rangeStart);
+        if (workspaceId == null) {
+            return buildComparison(requestLogRepository.countByCreatedAtRange(rangeStart, now),
+                    requestLogRepository.countByCreatedAtRangeAndStatus(rangeStart, now, RequestLogStatusEnum.MATCHED),
+                    requestLogRepository.countByCreatedAtRange(prevStart, rangeStart),
+                    requestLogRepository.countByCreatedAtRangeAndStatus(prevStart, rangeStart, RequestLogStatusEnum.MATCHED));
+        }
+        return buildComparison(requestLogRepository.countByWorkspaceIdAndCreatedAtRange(workspaceId, rangeStart, now),
+                requestLogRepository.countByWorkspaceIdAndCreatedAtRangeAndStatus(workspaceId, rangeStart, now, RequestLogStatusEnum.MATCHED),
+                requestLogRepository.countByWorkspaceIdAndCreatedAtRange(workspaceId, prevStart, rangeStart),
+                requestLogRepository.countByWorkspaceIdAndCreatedAtRangeAndStatus(workspaceId, prevStart, rangeStart, RequestLogStatusEnum.MATCHED));
+    }
+
+    private TrendComparison buildComparison(long requests, long matchedRequests,
+                                            long requestsPrev, long matchedRequestsPrev) {
+        long failedRequests = requests - matchedRequests;
+        long failedRequestsPrev = requestsPrev - matchedRequestsPrev;
+        return new TrendComparison(requests, requestsPrev, changeRate(requests, requestsPrev),
+                matchedRequests, matchedRequestsPrev, failedRequests, failedRequestsPrev,
+                changeRate(failedRequests, failedRequestsPrev),
+                hitRateChangeRate(requests, matchedRequests, requestsPrev, matchedRequestsPrev));
+    }
+
+    private Double changeRate(long current, long previous) {
+        if (previous == 0L) {
+            return null;
+        }
+        return roundRate((current - previous) * 100.0 / previous);
+    }
+
+    private Double hitRateChangeRate(long requests, long matchedRequests,
+                                     long requestsPrev, long matchedRequestsPrev) {
+        if (requests == 0L || requestsPrev == 0L || matchedRequestsPrev == 0L) {
+            return null;
+        }
+        double hitRate = (double) matchedRequests / requests;
+        double hitRatePrev = (double) matchedRequestsPrev / requestsPrev;
+        return roundRate((hitRate / hitRatePrev - 1) * 100.0);
+    }
+
+    private Double roundRate(double value) {
+        return BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    private Instant prevRangeStart(int rangeHours, Instant rangeStart) {
+        if (rangeHours == DAY_RANGE_HOURS) {
+            return rangeStart.minus(DAY_RANGE_HOURS, ChronoUnit.HOURS);
+        }
+        int days = rangeHours == MONTH_RANGE_HOURS ? 30 : 7;
+        return rangeStart.atZone(ZoneId.systemDefault()).minusDays(days).toInstant();
     }
 
     private List<RequestTrend> trend(int rangeHours, Instant rangeStart, List<DashboardLog> logs) {
