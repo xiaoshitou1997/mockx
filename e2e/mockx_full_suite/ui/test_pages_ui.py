@@ -24,9 +24,9 @@ class TestDashboardPage:
         for _ in range(20):
             page.wait_for_timeout(500)
             body = page.inner_text("body")
-            if all(t in body for t in ["你好，欢迎回来", "服务器", "未命中与失败请求", "请求趋势", "最近活动"]):
+            if all(t in body for t in ["你好，欢迎回来", "服务器", "请求总量", "未命中与失败请求", "请求趋势", "最近活动"]):
                 break
-        for text in ["你好，欢迎回来", "服务器", "未命中与失败请求", "请求趋势", "最近活动"]:
+        for text in ["你好，欢迎回来", "服务器", "请求总量", "未命中与失败请求", "请求趋势", "最近活动"]:
             assert text in body, f"dashboard missing {text}"
 
     def test_dashboard_links(self, ui, e2e_api, free_port):

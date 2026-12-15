@@ -5,13 +5,15 @@
   USER 模板经 from-server 真实创建后可筛出（UI 侧筛选见 ui/test_templates_scope_ui.py）
 - DASH-02 仪表盘统计与真实流量对账：单服务器命中 3 + 未命中 2，
   server/endpoint/admin 三级 dashboard 数值、状态分布、协议分布、
-  趋势、问题服务器、最近请求逐项对账（failed 口径 = requests - matched）
+  趋势、问题服务器、最近请求逐项对账（failed 口径 = requests - matched）；
+  环比对比（trendComparison，2026-12-15 批）窗口计数与变化率同响应自洽（1 位小数 HALF_UP）
 - AI-06 Agent run 取消：BUILD 运行中取消 → run CANCELLED + 计划 CANCELLED 级联；
   非 RUNNING run 取消 → 404（注：AgentResult.paused「上限暂停」无任何触发路径，
   属未实现特性而非测试缺口，已在清单注明）
 """
 import threading
 import time
+from decimal import Decimal, ROUND_HALF_UP
 
 import pytest
 import requests as rq
@@ -130,6 +132,36 @@ class TestDashboardReconciliation:
             trend_delta = sum(x["requests"] for x in after["requestTrend"]) - \
                 sum(x["requests"] for x in before["requestTrend"])
             assert trend_delta == MATCHED_N + MISS_N, "趋势桶总增量应等于新请求量"
+
+            # --- 环比对比（2026-12-15 批）：窗口计数与变化率同响应自洽（1 位小数 HALF_UP，与后端 BigDecimal 口径一致） ---
+            def _rate1(cur, prev):
+                if prev == 0:
+                    return None
+                return float(Decimal(str((cur - prev) * 100 / prev)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+            def _hit_rate1(tc):
+                if tc["requests"] == 0 or tc["requestsPrev"] == 0 or tc["matchedRequestsPrev"] == 0:
+                    return None
+                value = (tc["matchedRequests"] / tc["requests"]) / (tc["matchedRequestsPrev"] / tc["requestsPrev"]) - 1
+                return float(Decimal(str(value * 100)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+            for tc in (before["trendComparison"], after["trendComparison"]):
+                assert tc is not None, "趋势视图应返回 trendComparison"
+                assert tc["failedRequests"] == tc["requests"] - tc["matchedRequests"], tc
+                assert tc["failedRequestsPrev"] == tc["requestsPrev"] - tc["matchedRequestsPrev"], tc
+                assert tc["requestsChangeRate"] == _rate1(tc["requests"], tc["requestsPrev"]), tc
+                assert tc["failedChangeRate"] == _rate1(tc["failedRequests"], tc["failedRequestsPrev"]), tc
+                assert tc["hitRateChangeRate"] == _hit_rate1(tc), tc
+            assert after["trendComparison"]["requests"] - before["trendComparison"]["requests"] >= MATCHED_N + MISS_N
+            assert after["trendComparison"]["matchedRequests"] - before["trendComparison"]["matchedRequests"] >= MATCHED_N
+
+            # --- 工作区视图（me）：环比对比同口径 ---
+            mine_dash = e2e_api.ok(e2e_api.req("GET", "/api/dashboard/me", params={"rangeHours": 168}))
+            mtc = mine_dash["trendComparison"]
+            assert mtc is not None, "me 视图应返回 trendComparison"
+            assert mtc["failedRequests"] == mtc["requests"] - mtc["matchedRequests"], mtc
+            assert mtc["requestsChangeRate"] == _rate1(mtc["requests"], mtc["requestsPrev"]), mtc
+            assert mtc["hitRateChangeRate"] == _hit_rate1(mtc), mtc
             # 最近请求第一条属于本服务器
             assert after["recentRequests"] and after["recentRequests"][0]["serverId"] == sv["id"]
             # 问题服务器：本服务器出现且失败数正确

@@ -56,7 +56,7 @@ COLLECT_JS = """() => {
   return out;
 }"""
 
-STANDARD_BUTTON_HEIGHTS = {30, 34, 36, 40, 42, 44, 48, 56, 72}  # 30=表格行内动作档；42=Tabs 档（pro 实测 42px）
+STANDARD_BUTTON_HEIGHTS = {26, 30, 34, 36, 40, 42, 44, 48, 56, 72}  # 26=紧凑图标钮档（V2.24 pro 实测：折叠侧栏/行内复制钮）；30=表格行内动作档；42=Tabs 档（pro 实测 42px）
 ALLOWED_HEIGHT_DELTA = 2
 
 
