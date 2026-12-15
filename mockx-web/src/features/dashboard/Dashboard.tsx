@@ -144,12 +144,13 @@ export function Dashboard() {
             <Typography sx={{ position: "absolute", left: 20, top: 10, zIndex: 9, fontSize: 44, fontWeight: 800, color: "common.white", opacity: 0.85 }}>
               {(currentFeatured?.protocol || "API").slice(0, 4)}
             </Typography>
+            {/* pro 实测（2026-12-15）：指示点在左上、6px 圆点（激活=主绿），箭头仍在右上 */}
+            <Box sx={{ position: "absolute", top: 16, left: 16, zIndex: 9, display: "flex", gap: 0.5 }}>
+              {(featured || []).map((_, index) => (
+                <Box key={index} onClick={() => setFeaturedIndex(index)} sx={{ width: 6, height: 6, borderRadius: "50%", cursor: "pointer", bgcolor: index === featuredIndex ? "primary.main" : "common.white", opacity: index === featuredIndex ? 1 : 0.4, transition: "all 0.3s" }} />
+              ))}
+            </Box>
             <Box sx={{ position: "absolute", top: 16, right: 16, zIndex: 9, display: "flex", alignItems: "center", gap: 1 }}>
-              <Box sx={{ display: "flex", gap: 0.5 }}>
-                {(featured || []).map((_, index) => (
-                  <Box key={index} onClick={() => setFeaturedIndex(index)} sx={{ width: index === featuredIndex ? 18 : 6, height: 6, borderRadius: 3, cursor: "pointer", bgcolor: index === featuredIndex ? "primary.main" : "common.white", opacity: index === featuredIndex ? 1 : 0.4, transition: "all 0.3s" }} />
-                ))}
-              </Box>
               <IconButton size="small" aria-label={t("Previous")} onClick={handleFeaturedPrev} sx={{ color: "common.white", bgcolor: "rgba(0,0,0,0.3)", "&:hover": { bgcolor: "rgba(0,0,0,0.5)" } }}>
                 <Iconify icon="eva:arrow-ios-back-outline" size={16} />
               </IconButton>
@@ -158,8 +159,8 @@ export function Dashboard() {
               </IconButton>
             </Box>
             <Box onClick={() => navigate("/templates")} sx={{ p: 3, left: 0, bottom: 0, zIndex: 9, width: 1, position: "absolute", color: "common.white", cursor: "pointer" }}>
-              <Typography variant="caption" sx={{ color: "primary.light", fontWeight: 700 }}>{t("Featured templates")}</Typography>
-              <Typography variant="subtitle1" sx={{ mt: 1, mb: 1, fontWeight: 700 }} noWrap>{currentFeatured?.name || t("No templates.")}</Typography>
+              <Typography variant="caption" sx={{ color: "primary.light", fontWeight: 700, lineHeight: "18px" }}>{t("Featured templates")}</Typography>
+              <Typography variant="subtitle1" sx={{ mt: 1, mb: 1, fontWeight: 700, fontSize: 19, lineHeight: 1.5 }} noWrap>{currentFeatured?.name || t("No templates.")}</Typography>
               <Typography variant="body2" sx={{ opacity: 0.8, color: "grey.300" }} noWrap>
                 {currentFeatured?.description || t("No description provided.")}
               </Typography>
