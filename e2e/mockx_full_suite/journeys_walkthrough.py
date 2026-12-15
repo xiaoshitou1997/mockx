@@ -32,7 +32,7 @@ def run():
         J = "J1"
         admin.goto(f"{FRONT}/login", wait_until="networkidle")
         admin.locator("input[type=text]").first.fill("admin")
-        admin.locator("input[type=password]").first.fill("changeme123")
+        admin.locator("input[type=password]").first.fill("c10f322cf97865e3d56f1106b2e2d0cc")
         admin.get_by_role("button", name="登录").click()
         admin.wait_for_url("**/servers**", timeout=20000)
         admin.wait_for_timeout(1000)
