@@ -173,51 +173,14 @@ export function AccountSettings() {
                   {t("Profile details")}
                 </Typography>
                 <Stack spacing={2.5}>
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
-                    <TextField
-                      label={t("Name")}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      inputProps={{ maxLength: 64 }}
-                      fullWidth
-                    />
-                    <TextField
-                      disabled
-                      label={t("Username")}
-                      value={user?.username || ""}
-                      fullWidth
-                    />
-                  </Box>
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
-                    <TextField
-                      disabled
-                      label={t("User ID")}
-                      value={user?.userId ? String(user.userId) : "-"}
-                      fullWidth
-                    />
-                    <TextField
-                      disabled
-                      label={t("Role")}
-                      value={user?.role === "ADMIN" ? t("Administrator") : user?.role === "USER" ? t("Users") : user?.role || ""}
-                      fullWidth
-                    />
-                  </Box>
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
-                    <TextField
-                      disabled
-                      label={t("Status")}
-                      value={t("Enabled")}
-                      fullWidth
-                    />
-                    <TextField
-                      disabled
-                      label={t("Current workspace")}
-                      value={workspace?.name || (isAdmin ? t("Default workspace (built-in)") : t("No workspace"))}
-                      fullWidth
-                    />
-                  </Box>
-
-                  <Box sx={{ display: "flex", justifyContent: "flex-end", pt: 1 }}>
+                  <TextField
+                    label={t("Name")}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    inputProps={{ maxLength: 64 }}
+                    fullWidth
+                  />
+                <Box sx={{ display: "flex", justifyContent: "flex-end", pt: 1 }}>
                     <Button
                       variant="contained"
                       disabled={savingProfile || !name.trim() || name.trim() === (user?.name || "")}
