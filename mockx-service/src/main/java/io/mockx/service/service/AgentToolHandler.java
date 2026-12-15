@@ -64,7 +64,7 @@ public class AgentToolHandler {
     private static final String DEFAULT_ROUTE_PATH = "/";
 
     private static final String MESSAGE_ENDPOINT_DELETED = "ui.agent.endpoint.deleted";
-    private static final String MESSAGE_SCENE_DELETED = "ui.agent.scene.deleted";
+    private static final String MESSAGE_SCENE_DELETED = "ui.agent.scene.deleted.message";
 
     private final ServerService serverService;
     private final EndpointService endpointService;

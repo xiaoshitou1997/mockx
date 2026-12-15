@@ -23,7 +23,7 @@ public class CreateUserReq {
     @Schema(description = "初始登录密码明文，必填，长度 6-64 字符，UTF-8 字节数不超过 72（bcrypt 输入上限）")
     @NotBlank(message = "{validation.user.password.notBlank}")
     @Size(min = 6, max = 64, message = "{validation.user.password.size}")
-    @Utf8ByteSize(max = 72, message = "{validation.password.utf8Bytes}")
+    @Utf8ByteSize(max = 72, message = "{validation.password.utf8Bytes.size}")
     private String password;
 
     @Schema(description = "用户显示姓名，选填")

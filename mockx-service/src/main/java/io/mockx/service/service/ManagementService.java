@@ -99,8 +99,8 @@ public class ManagementService {
 
     private Map<String, Object> defaultSessionsPanel() {
         Map<String, Object> panel = new LinkedHashMap<>();
-        panel.put("title", messageSource == null ? "ui.panel.runtime.sessions"
-                : messageSource.getMessage("ui.panel.runtime.sessions", null, LocaleContextHolder.getLocale()));
+        panel.put("title", messageSource == null ? "ui.panel.runtime.sessions.label"
+                : messageSource.getMessage("ui.panel.runtime.sessions.label", null, LocaleContextHolder.getLocale()));
         panel.put("type", "table");
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("type", "sessions");

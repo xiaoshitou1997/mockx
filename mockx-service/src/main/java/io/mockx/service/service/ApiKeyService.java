@@ -59,7 +59,7 @@ public class ApiKeyService {
         entity.setActive(true);
         apiKeyRepository.save(entity);
 
-        String message = messageSource.getMessage("ui.apikey.created.once", null, LocaleContextHolder.getLocale());
+        String message = messageSource.getMessage("ui.apikey.created.once.hint", null, LocaleContextHolder.getLocale());
         return new CreateApiKeyResp(entity.getId(), keyName, rawKey, message);
     }
 
