@@ -2,7 +2,7 @@ package io.mockx.service.protocol.http;
 
 import io.mockx.service.protocol.model.EndpointRegistry;
 import io.mockx.service.protocol.log.RequestLogSink;
-import io.mockx.service.protocol.response.EndpointResponseResolver;
+import io.mockx.service.protocol.resolution.EndpointResponseResolver;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;

@@ -4,7 +4,7 @@ import io.mockx.service.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.enums.ServerStatusEnum;
 import io.mockx.service.protocol.log.RequestLogSink;
-import io.mockx.service.protocol.response.EndpointResponseResolver;
+import io.mockx.service.protocol.resolution.EndpointResponseResolver;
 import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;

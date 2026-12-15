@@ -108,7 +108,6 @@ public class TemplateService {
     public PageResp<PageTemplateItem> page(TemplatePageQuery query) {
         Pageable pageable = PageRequest.of(query.pageNumber() - 1, query.pageSize(),
                 Sort.by(Sort.Order.asc("category"), Sort.Order.asc("name"), Sort.Order.asc("id")));
-        // native 查询：枚举参数一律 String（native 不看 @Enumerated，ordinal 绑定会撞 CHECK）
         ProtocolEnum protocolFilter = query.protocol();
         TemplateScopeEnum scopeFilter = query.scope();
         var result = templateRepository.findPage(

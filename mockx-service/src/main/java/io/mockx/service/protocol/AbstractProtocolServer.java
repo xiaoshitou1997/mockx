@@ -5,7 +5,7 @@ import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.protocol.model.EndpointRegistry;
 import io.mockx.service.protocol.log.RequestLogSink;
-import io.mockx.service.protocol.response.EndpointResponseResolver;
+import io.mockx.service.protocol.resolution.EndpointResponseResolver;
 
 import java.util.List;
 import java.util.Map;

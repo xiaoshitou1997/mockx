@@ -55,7 +55,6 @@ public class AuditLogService {
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         }
-        // native 查询：排序用 JpaSort.unsafe 原样列片段；枚举参数一律 String（native ordinal 绑定会撞 CHECK）
         Pageable pageable = PageUtils.of(page, size,
                 JpaSort.unsafe(Sort.Direction.DESC, "a.\"created_at\"", "a.\"id\""));
         var result = auditLogRepository.findPage(workspaceId,

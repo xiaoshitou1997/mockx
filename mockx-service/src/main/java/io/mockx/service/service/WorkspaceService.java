@@ -217,7 +217,7 @@ public class WorkspaceService {
         workspaceRepository.delete(workspace);
     }
 
-    /** 成员行视图：实体到载体字段的派生收口（owner 与成员两处共用） */
+    
     private PageWorkspaceMemberItem memberView(UserEntity user, String role) {
         return new PageWorkspaceMemberItem(user.getId(), user.getUsername(), user.getName(), role);
     }

@@ -165,10 +165,8 @@ public class UserService {
         return PageResp.of(result, this::toResponse);
     }
 
-    /**
-     * 按账号状态分组计数（筛选 Tabs 徽标）：与 page 的关键字语义一致
-     * （空关键字 = 全量），关键字非空时 username/name like 过滤后再分组。
-     */
+
+
     @Transactional(readOnly = true)
     public Map<String, Long> stats(String keyword) {
         String keywordFilter = StringUtils.trimToEmpty(keyword);

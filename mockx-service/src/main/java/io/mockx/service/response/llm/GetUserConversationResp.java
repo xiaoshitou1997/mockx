@@ -7,10 +7,8 @@ import lombok.Data;
 
 import java.time.Instant;
 
-/**
- * 查询对话详情响应载体
- * 单对象响应按规范平铺业务字段（不嵌套行对象）；行元素复制构造器供 Service 出口转换使用
- */
+
+
 @Schema(description = "查询对话详情响应载体")
 @Data
 @AllArgsConstructor

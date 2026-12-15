@@ -33,7 +33,6 @@ public interface TemplateRepository extends JpaRepository<TemplateEntity, Long> 
     Optional<TemplateEntity> findByNameAndScopeAndUserId(String name, TemplateScopeEnum scope, Long userId);
 
     @Query(value = "SELECT t.* FROM \"templates\" t "
-            // @SoftDelete 的过滤 JPQL 会自动带上，native 必须手写（2026-12-10 修复：漏带导致已删模板复现于列表）
             + "WHERE (t.deleted = false) "
             + "AND (t.scope IN (:sharedScopes) OR (t.scope = :ownedScope AND t.user_id = CAST(:userId AS bigint))) "
             + "AND (CAST(:keyword AS text) IS NULL OR LOWER(t.name) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%')) "

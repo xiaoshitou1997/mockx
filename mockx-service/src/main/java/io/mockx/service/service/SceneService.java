@@ -158,10 +158,8 @@ public class SceneService {
         return PageResp.of(result, this::toResponse);
     }
 
-    /**
-     * 场景试匹配：用样例负载按运行态同一语义（SceneResolver：优先级降序、创建顺序）评估，
-     * 只读、不产生真实流量、不落请求日志。场景集与列表查询同源（Top200）。
-     */
+
+
     @Transactional(readOnly = true)
     public SceneDryRunResp dryRun(Long endpointId, SceneDryRunReq request) {
         endpointService.getOrThrow(endpointId);

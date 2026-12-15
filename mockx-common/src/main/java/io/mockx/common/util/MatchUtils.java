@@ -179,7 +179,6 @@ public class MatchUtils {
                     return true;
                 }
                 Boolean m = regexMatches(expStr, actStr);
-                // 正则不可求值（配置错误）时条件不成立，不能当成取反放行
                 return m != null && !m;
             case "greaterThan":
                 return compareNum(actual, expected, true);
@@ -193,7 +192,7 @@ public class MatchUtils {
         }
     }
 
-    /** 正则求值三态：TRUE/FALSE = 匹配结果；null = 正则不合法（配置错误，调用方按条件不成立处理）。 */
+    
     private static Boolean regexMatches(String pattern, String value) {
         if (value == null) {
             return null;
@@ -201,7 +200,6 @@ public class MatchUtils {
         try {
             return Pattern.compile(pattern).matcher(value).matches();
         } catch (Exception e) {
-            // 匹配期正则不合法 = 该场景不匹配（落空继续），不中断匹配链、不炸 wire 请求；告警暴露配置问题
             log.warn("Scene condition regex is invalid, treated as non-match: pattern={}, cause={}", pattern, e.getClass().getSimpleName());
             return null;
         }
@@ -215,7 +213,6 @@ public class MatchUtils {
             int c = new BigDecimal(String.valueOf(actual)).compareTo(new BigDecimal(String.valueOf(expected)));
             return greater ? c > 0 : c < 0;
         } catch (Exception e) {
-            // 类型不符（如 greaterThan 撞字符串）= 条件不成立，落空继续匹配（不抛异常炸 wire 请求）
             log.debug("Scene condition numeric comparison not applicable: actual={}, expected={}", actual, expected);
             return false;
         }

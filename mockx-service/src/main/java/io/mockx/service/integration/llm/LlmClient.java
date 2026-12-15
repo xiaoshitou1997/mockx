@@ -77,8 +77,6 @@ public class LlmClient {
         if (StringUtils.isBlank(environment.getProperty("spring.ai.openai.api-key"))) {
             throw new ServiceException(LlmErrorCodeEnum.LLM_API_KEY_MISSING);
         }
-        // 瞬时故障重试由 OpenAI SDK 客户端内置执行（spring.ai.openai.chat.max-retries，默认 3；408/409/429/5xx 指数退避，
-        // 400/401 不重试）——不叠加自研重试循环，本方只做异常到业务码的一次性映射
         try {
             return toProductResponse(chatModel.call(toPrompt(history, tools)));
         } catch (RuntimeException e) {

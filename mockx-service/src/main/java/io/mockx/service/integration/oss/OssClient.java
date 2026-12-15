@@ -13,10 +13,8 @@ import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import io.mockx.service.exception.OssErrorCodeEnum;
 
-/**
- * 对象存储集成出口门面：S3Client 由 spring-cloud-aws starter 官方装配（integration/oss 包外消费唯一入口，
- * 方法签名只认本方命名类型）。桶缺失自动建桶；写入带读回长度核验（外部成功标志不替代本方执行结果确认）。
- */
+
+
 @Service
 public class OssClient {
 

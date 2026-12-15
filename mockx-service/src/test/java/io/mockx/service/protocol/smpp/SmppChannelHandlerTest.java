@@ -5,7 +5,7 @@ import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.protocol.log.RequestLogEvent;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.service.protocol.model.EndpointRegistry;
-import io.mockx.service.protocol.response.EndpointResponseResolver;
+import io.mockx.service.protocol.resolution.EndpointResponseResolver;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.jupiter.api.Test;
 

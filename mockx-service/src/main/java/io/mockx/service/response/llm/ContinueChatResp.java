@@ -6,10 +6,8 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 继续 Agent 运行响应载体
- * 单对象响应按规范平铺业务字段（不嵌套行对象）；行元素复制构造器供 Service 出口转换使用
- */
+
+
 @Schema(description = "继续 Agent 运行响应载体")
 @Data
 @AllArgsConstructor

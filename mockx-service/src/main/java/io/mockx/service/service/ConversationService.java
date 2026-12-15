@@ -241,7 +241,7 @@ public class ConversationService {
         deleteCascade(conversationForCurrentUser(conversationId));
     }
 
-    /** 服务器删除的会话域级联入口：归属由调用方校验，此处不再逐会话做用户守卫 */
+    
     @Transactional
     public void deleteByServer(Long serverId) {
         for (ConversationEntity conversation : conversationRepository.findByServerId(serverId)) {
@@ -249,7 +249,7 @@ public class ConversationService {
         }
     }
 
-    /** 删除会话及其从属数据：附件（含 S3 afterCommit）、消息、Mock 计划、Agent 运行与操作 */
+    
     private void deleteCascade(ConversationEntity conversation) {
         attachmentService.deleteConversationAttachments(conversation.getId());
         messageRepository.deleteByConversationId(conversation.getId());
@@ -283,7 +283,7 @@ public class ConversationService {
                 conversation.getTitle(), conversation.getStatus(), conversation.getCreatedAt(), conversation.getUpdatedAt());
     }
 
-    /** 用户会话视图（带解析名）：列表行元素与详情/写操作载体的共享中性投影（一类多用→中性名） */
+    
     private record UserConversationView(Long id, Long serverId, String serverName, Long endpointId,
                                         String endpointName, String title, ConversationStatusEnum status,
                                         Instant createdAt, Instant updatedAt) {

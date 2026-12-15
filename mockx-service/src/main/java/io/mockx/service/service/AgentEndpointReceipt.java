@@ -5,9 +5,8 @@ import lombok.Data;
 
 import java.util.Map;
 
-/**
- * create/update endpoint 工具回执
- */
+
+
 @Data
 @AllArgsConstructor
 class AgentEndpointReceipt {

@@ -5,7 +5,7 @@ import jakarta.validation.ConstraintValidatorContext;
 
 import java.nio.charset.StandardCharsets;
 
-/** {@link Utf8ByteSize} 校验器：null 视为合法（空缺由 @NotBlank 另行把守）。 */
+
 public class Utf8ByteSizeValidator implements ConstraintValidator<Utf8ByteSize, String> {
 
     private int max;

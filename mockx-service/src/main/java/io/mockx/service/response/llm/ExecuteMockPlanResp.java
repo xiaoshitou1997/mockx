@@ -6,10 +6,8 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 执行 Mock 方案响应载体
- * 单对象响应按规范平铺业务字段（不嵌套行对象）；行元素复制构造器供 Service 出口转换使用
- */
+
+
 @Schema(description = "执行 Mock 方案响应载体")
 @Data
 @AllArgsConstructor

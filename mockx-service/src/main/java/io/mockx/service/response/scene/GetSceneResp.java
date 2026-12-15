@@ -7,10 +7,8 @@ import lombok.Data;
 import java.time.Instant;
 import java.util.Map;
 
-/**
- * 查询 Scene 详情响应载体
- * 单对象响应按规范平铺业务字段（不嵌套行对象）；行元素复制构造器供 Service 出口转换使用
- */
+
+
 @Schema(description = "查询 Scene 详情响应载体")
 @Data
 @AllArgsConstructor

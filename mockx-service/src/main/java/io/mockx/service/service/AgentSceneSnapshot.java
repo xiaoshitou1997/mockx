@@ -5,9 +5,8 @@ import lombok.Data;
 
 import java.util.Map;
 
-/**
- * agent 视角的场景快照
- */
+
+
 @Data
 @AllArgsConstructor
 class AgentSceneSnapshot {

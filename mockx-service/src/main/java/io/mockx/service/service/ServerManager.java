@@ -20,7 +20,7 @@ import io.mockx.service.protocol.smpp.SmppProtocolServer;
 import io.mockx.service.protocol.snmp.SnmpProtocolServer;
 import io.mockx.service.protocol.websocket.WebSocketProtocolServer;
 import io.mockx.service.protocol.log.RequestLogSink;
-import io.mockx.service.protocol.response.EndpointResponseResolver;
+import io.mockx.service.protocol.resolution.EndpointResponseResolver;
 import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;

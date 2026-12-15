@@ -8,7 +8,7 @@ import io.mockx.service.protocol.AbstractProtocolServer;
 import io.mockx.service.protocol.fault.FaultInjection;
 import io.mockx.service.protocol.log.RequestLogEvent;
 import io.mockx.service.protocol.log.RequestLogStatusEnum;
-import io.mockx.service.protocol.response.ResponseResolution;
+import io.mockx.service.protocol.resolution.ResponseResolution;
 import io.mockx.common.util.JsonUtils;
 import org.eclipse.californium.core.CoapResource;
 import org.eclipse.californium.core.CoapServer;
