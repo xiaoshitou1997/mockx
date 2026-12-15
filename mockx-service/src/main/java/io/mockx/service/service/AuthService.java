@@ -2,7 +2,6 @@ package io.mockx.service.service;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.service.enums.UserStatusEnum;
-import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.auth.ChangePasswordReq;
 import io.mockx.service.request.auth.UpdateProfileReq;
 import io.mockx.service.exception.AdminErrorCodeEnum;
@@ -62,21 +61,24 @@ public class AuthService {
 
     public LoginResp login(LoginReq request) {
         String throttleKey = StringUtils.lowerCase(StringUtils.defaultString(request.getUsername()));
-        if (isThrottled(throttleKey)) {
+        boolean throttled = isThrottled(throttleKey);
+        if (throttled) {
             log.warn("Login throttled: username={}", throttleKey);
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         }
+        Asserts.isTrue(!throttled, CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         UserEntity user = userService.findByUsername(request.getUsername());
-        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        boolean credentialValid = user != null && passwordEncoder.matches(request.getPassword(), user.getPassword());
+        if (!credentialValid) {
             recordFailure(throttleKey);
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         }
+        Asserts.isTrue(credentialValid, CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         failWindows.remove(throttleKey);
         failWindowStart.remove(throttleKey);
-        if (user.getStatus() == UserStatusEnum.DISABLED) {
+        boolean enabled = user.getStatus() != UserStatusEnum.DISABLED;
+        if (!enabled) {
             log.warn("Login rejected for a disabled account: username={}", request.getUsername());
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         }
+        Asserts.isTrue(enabled, CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         return toLoginResponse(user);
     }
 
@@ -108,9 +110,8 @@ public class AuthService {
         Long userId = SecurityUtils.currentUserId();
         UserEntity user = userService.getByIdOrThrow(userId);
         Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
-        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
-        }
+        Asserts.isTrue(passwordEncoder.matches(request.getOldPassword(), user.getPassword()),
+                CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         userService.resetPassword(userId, request.getNewPassword());
     }
 
