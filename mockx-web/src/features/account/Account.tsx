@@ -205,7 +205,7 @@ export function Users() {
                           size="small"
                           className="user-more-btn"
                           aria-label={t("Actions for {name}", { name: r.name || r.username })}
-                          sx={{ width: 36, height: 36, borderRadius: "50%", display: "none", "tr:hover &": { display: "inline-flex" }, "@media (hover: none)": { display: "inline-flex" } }}
+                          sx={{ width: 36, height: 36, borderRadius: "50%", opacity: 0, pointerEvents: "none", "tr:hover &": { opacity: 1, pointerEvents: "auto" }, "@media (hover: none)": { opacity: 1, pointerEvents: "auto" } }}
                           onClick={(event) => setMenuTarget({ user: r, anchor: event.currentTarget })}
                         >
                           <Iconify icon="eva:more-vertical-fill" size={24} />

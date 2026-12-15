@@ -297,7 +297,7 @@ const [dense, applyDense] = useGlobalDense();
           </IconButton>
         </Tooltip>}
         {(can("server:detail:update") || can("server:detail:clone") || can("server:detail:export") || can("server:detail:delete")) && canOperate(server) && (
-          <IconButton sx={{ width: 36, height: 36, borderRadius: "50%", ...(compact ? { display: "none", "tr:hover &": { display: "inline-flex" }, "@media (hover: none)": { display: "inline-flex" } } : {}) }} aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMenuTarget({ server, anchor: event.currentTarget })}>
+          <IconButton sx={{ width: 36, height: 36, borderRadius: "50%", ...(compact ? { opacity: 0, pointerEvents: "none", "tr:hover &": { opacity: 1, pointerEvents: "auto" }, "@media (hover: none)": { opacity: 1, pointerEvents: "auto" } } : {}) /* 空间恒预留（批 A 同款）：display 切换会挤动配置/启动 */ }} aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMenuTarget({ server, anchor: event.currentTarget })}>
             <Iconify icon="eva:more-vertical-fill" size={24} />
           </IconButton>
         )}
