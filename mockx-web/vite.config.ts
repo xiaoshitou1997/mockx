@@ -33,9 +33,6 @@ export default defineConfig({
         changeOrigin: true,
         headers: { origin: '' }
       },
-      // SSO 登录入口与 OIDC 回调同属后端（Spring Security oauth2Login）
-      '/oauth2': { target: process.env.MOCKX_API_ORIGIN || 'http://10.7.30.48:9890', changeOrigin: true },
-      '/login/oauth2': { target: process.env.MOCKX_API_ORIGIN || 'http://10.7.30.48:9890', changeOrigin: true }
     }
   },
   test: {

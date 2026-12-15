@@ -79,11 +79,11 @@ const zhCN: Record<string, string> = {
   "Cannot reach the server. It may be temporarily unavailable — please retry.": "无法连接服务器，服务可能暂时不可用，请稍后重试",
   "Request timed out. The operation may still be processing — confirm the result later.": "请求超时，操作可能仍在处理中，请稍后确认结果",
   "LLM is not configured: set SPRING_AI_OPENAI_API_KEY (or a local LiteLLM gateway) on the server, then retry.": "LLM 未配置：请在服务端配置 SPRING_AI_OPENAI_API_KEY 环境变量（或接入本地 LiteLLM 网关）后重试",
-  "Missing authorization code parameter.": "缺少授权码参数",
-  "SSO sign-in failed: {reason}": "SSO 登录失败：{reason}",
-  "SSO sign-in failed": "SSO 登录失败",
-  "SSO sign-in in progress — entering the console…": "SSO 登录中，正在进入控制台…",
-  "SSO account is disabled.": "SSO 账号已被禁用",
+
+
+
+
+
   "Unable to load this page.": "无法加载此页面。",
   "Try again in a moment.": "请稍后重试。",
   "Saving...": "正在保存...",
@@ -92,8 +92,8 @@ const zhCN: Record<string, string> = {
   "Enter username and password.": "请输入用户名和密码。",
   "Username": "用户名",
   "Sign in": "登录",
-  "Sign in with SSO": "使用 SSO 登录",
-  "Regular accounts sign in with SSO below; local login is for the seeded administrator only.": "普通账号请使用下方 SSO 登录；本地登录仅面向系统播种的管理员账号。",
+
+
   "All workspaces": "所有工作区",
   "View servers": "查看服务器",
   "Browse templates": "浏览模板",

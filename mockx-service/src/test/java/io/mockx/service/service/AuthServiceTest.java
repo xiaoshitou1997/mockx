@@ -1,12 +1,10 @@
 package io.mockx.service.service;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.config.AppProperties;
 import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.enums.UserStatusEnum;
 import io.mockx.service.security.JwtService;
-import io.mockx.service.security.OidcSessionService;
 import io.mockx.service.security.PermissionResolver;
 import io.mockx.service.security.TokenBlacklistService;
 import org.junit.jupiter.api.Test;
@@ -33,15 +31,12 @@ class AuthServiceTest {
     @Mock PasswordEncoder passwordEncoder;
     @Mock JwtService jwtService;
     @Mock PermissionResolver permissionResolver;
-    @Mock OidcSessionService oidcSessionService;
     @Mock TokenBlacklistService tokenBlacklistService;
     @Mock PermissionTreeService permissionTreeService;
 
     private AuthService service() {
-        AppProperties appProperties = new AppProperties();
-        appProperties.setBaseUrl("http://localhost:5173");
         return new AuthService(userService, passwordEncoder, jwtService, permissionResolver,
-                oidcSessionService, tokenBlacklistService, appProperties, permissionTreeService);
+                tokenBlacklistService, permissionTreeService);
     }
 
     private UserEntity user(String username, String passwordHash, UserStatusEnum status) {

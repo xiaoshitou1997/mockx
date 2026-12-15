@@ -33,14 +33,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import io.mockx.service.security.ApiKeyAuthenticationFilter;
 import io.mockx.service.security.CsrfOriginGuardFilter;
 import io.mockx.service.security.JwtAuthenticationFilter;
-import io.mockx.service.security.OidcLoginSuccessHandler;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    private final OidcLoginSuccessHandler oidcLoginSuccessHandler;
     private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
     private final CsrfOriginGuardFilter csrfOriginGuardFilter;
     private final MessageSourceAccessor messageSourceAccessor;
@@ -49,13 +47,11 @@ public class SecurityConfig {
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
                           CsrfOriginGuardFilter csrfOriginGuardFilter,
-                          OidcLoginSuccessHandler oidcLoginSuccessHandler,
                           MessageSourceAccessor messageSourceAccessor,
                           JsonMapper jsonMapper) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.apiKeyAuthenticationFilter = apiKeyAuthenticationFilter;
         this.csrfOriginGuardFilter = csrfOriginGuardFilter;
-        this.oidcLoginSuccessHandler = oidcLoginSuccessHandler;
         this.messageSourceAccessor = messageSourceAccessor;
         this.jsonMapper = jsonMapper;
     }
@@ -91,9 +87,8 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login", "/api/auth/oidc/exchange", "/api/health").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/health").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
-                        .requestMatchers("/oauth2/**", "/login/oauth2/code/**").permitAll()
                         .requestMatchers("/", "/index.html", "/assets/**", "/favicon.ico", "/error").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
@@ -102,7 +97,6 @@ public class SecurityConfig {
                                 writeError(request, response, entryPointCode(request)))
                         .accessDeniedHandler((request, response, ex) ->
                                 writeError(request, response, CommonErrorCodeEnum.COMMON_FORBIDDEN)))
-                .oauth2Login(oauth -> oauth.successHandler(oidcLoginSuccessHandler))
                 .addFilterBefore(csrfOriginGuardFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(apiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

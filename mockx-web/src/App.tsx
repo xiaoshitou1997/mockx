@@ -4,7 +4,7 @@ import ApiKeys from "./features/apiKeys/ApiKeys";
 import { UserNew, Users } from "./features/account/Account";
 import { AccountSettings } from "./features/account/AccountSettings";
 import { AuthPage } from "./features/auth/AuthPage";
-import { OidcCallback } from "./features/auth/oidc/OidcCallback";
+
 import { Dashboard } from "./features/dashboard/Dashboard";
 import { Conversations } from "./features/conversations/Conversations";
 import { EndpointDetail, ServerDetail } from "./features/servers/ServerDetail";
@@ -23,7 +23,7 @@ export default function App() {
     <ErrorBoundary>
       <Routes>
         <Route path="/login" element={<AuthPage />} />
-        <Route path="/oidc-callback" element={<OidcCallback />} />
+
         <Route path="/account" element={<Protected><AccountSettings /></Protected>} />
         <Route path="/dashboard" element={<Protected permission="platform:dashboard"><Dashboard /></Protected>} />
         <Route path="/servers" element={<Protected permission="server:list"><Servers /></Protected>} />

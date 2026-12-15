@@ -7,7 +7,6 @@ import io.mockx.service.security.JwtAuthenticationFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.LivenessState;
-import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ComponentScan;
@@ -26,7 +25,6 @@ import io.mockx.service.service.HealthService;
 
 @Import(HealthService.class)
 @WebMvcTest(value = HealthController.class,
-        excludeAutoConfiguration = OAuth2ClientWebSecurityAutoConfiguration.class,
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                 classes = {ApiKeyAuthenticationFilter.class, JwtAuthenticationFilter.class,
                         CsrfOriginGuardFilter.class}))

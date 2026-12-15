@@ -96,16 +96,7 @@ services:
       SPRING_AI_OPENAI_BASE_URL: ${SPRING_AI_OPENAI_BASE_URL:-}
       SPRING_AI_OPENAI_API_KEY: ${SPRING_AI_OPENAI_API_KEY:-}
       SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL: ${SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL:-}
-      # SSO（Logto）凭据经 .env 注入；issuer 为 TLS 网关地址（自签证书，信任库见下）
-      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_LOGTO_CLIENT_ID: ${LOGTO_CLIENT_ID:-unset}
-      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_LOGTO_CLIENT_SECRET: ${LOGTO_CLIENT_SECRET:-unset}
-      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_LOGTO_ISSUER_URI: ${LOGTO_ISSUER_URI:-}
-      # JVM 信任库 = 默认 cacerts + Logto 自签证书（正式部署换真证书后可撤）
-      JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/etc/mockx/tls/mockx-truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
       TZ: Asia/Shanghai
-    volumes:
-      # 只读挂载合并信任库（内含默认 CA + logto-tls）
-      - ${MOCKX_TLS_TRUSTSTORE:-./tls/mockx-truststore.jks}:/etc/mockx/tls/mockx-truststore.jks:ro
     ports:
       - "9878:9878"   # API 直连
       # Mock 运行时端口段：mock server 是产品本体功能，调用方（被测系统/E2E）在栈外，

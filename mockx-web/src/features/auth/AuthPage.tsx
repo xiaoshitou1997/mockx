@@ -1,5 +1,5 @@
 import { Iconify } from "../../components/iconify";
-import { Box, Button, IconButton, InputAdornment, Link, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
 import { FormEvent, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
@@ -17,7 +17,7 @@ const authLabelSx = {
 } as const;
 
 /** 登录页：右侧表单卡（交互热区）+ 左侧动态品牌插画栏（流动渐变/浮动图标/特性清单）。
- * 本地口令登录面向初始管理员及管理员建号用户；常规用户认证走 OIDC 联邦登录（SSO 链接）。 */
+ * 本地口令登录面向全部账号（初始管理员与管理员建号用户）。 */
 export function AuthPage() {
   const { t } = useI18n();
   usePageTitle(t("Sign in"));
@@ -109,9 +109,7 @@ export function AuthPage() {
               <Typography variant="h3">
                 {t("Hi, Welcome back")} 👋
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {t("Regular accounts sign in with SSO below; local login is for the seeded administrator only.")}
-              </Typography>
+
             </Stack>
 
             <Stack spacing={3}>
@@ -148,13 +146,7 @@ export function AuthPage() {
               <Button fullWidth size="large" type="submit" color="inherit" variant="contained" disabled={busy || !form.username || !form.password}>
                 {t("Sign in")}
               </Button>
-              <Link
-                variant="subtitle2"
-                sx={{ alignSelf: "center" }}
-                href="/oauth2/authorization/logto"
-              >
-                {t("Sign in with SSO")}
-              </Link>
+
             </Stack>
           </Box>
         </Box>

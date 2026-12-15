@@ -1,6 +1,5 @@
 package io.mockx.service.service;
 
-import io.mockx.service.response.auth.LogoutResp;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.service.enums.UserStatusEnum;
 import io.mockx.common.error.ServiceException;
@@ -12,9 +11,7 @@ import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.auth.LoginResp;
 import io.mockx.service.response.user.GetCurrentUserResp;
 import io.mockx.service.entity.UserEntity;
-import io.mockx.service.config.AppProperties;
 import io.mockx.service.security.JwtService;
-import io.mockx.service.security.OidcSessionService;
 import io.mockx.service.security.PermissionResolver;
 import io.mockx.service.security.SecurityUtils;
 import io.mockx.service.security.TokenBlacklistService;
@@ -43,9 +40,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final PermissionResolver permissionResolver;
-    private final OidcSessionService oidcSessionService;
     private final TokenBlacklistService tokenBlacklistService;
-    private final AppProperties appProperties;
     private final PermissionTreeService permissionTreeService;
 
     private final Map<String, Integer> failWindows = new ConcurrentHashMap<>();
@@ -55,17 +50,13 @@ public class AuthService {
 
     public AuthService(UserService userService, PasswordEncoder passwordEncoder,
                        JwtService jwtService, PermissionResolver permissionResolver,
-                       OidcSessionService oidcSessionService,
                        TokenBlacklistService tokenBlacklistService,
-                       AppProperties appProperties,
                        PermissionTreeService permissionTreeService) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.permissionResolver = permissionResolver;
-        this.oidcSessionService = oidcSessionService;
         this.tokenBlacklistService = tokenBlacklistService;
-        this.appProperties = appProperties;
         this.permissionTreeService = permissionTreeService;
     }
 
@@ -89,33 +80,15 @@ public class AuthService {
         return toLoginResponse(user);
     }
 
-    public LoginResp completeOidcLogin(String jwt, UserEntity user) {
-        return toLoginResponse(user, jwt);
-    }
-
-    public LoginResp exchangeOidcCode(String code) {
-        String jwt = oidcSessionService.consumeLoginCode(code);
-        if (jwt == null) {
-            throw new ServiceException(CommonErrorCodeEnum.COMMON_UNAUTHORIZED);
-        }
-        Long userId = Long.valueOf(jwtService.parse(jwt).getSubject());
-        UserEntity user = userService.getByIdOrThrow(userId);
-        return toLoginResponse(user, jwt);
-    }
-
-    public LogoutResp logout(String token) {
+    public void logout(String token) {
         if (token == null) {
-            return new LogoutResp(null);
+            return;
         }
         try {
             var claims = jwtService.parse(token);
             tokenBlacklistService.revoke(claims, token);
-            Long userId = Long.valueOf(claims.getSubject());
-            oidcSessionService.clearIdToken(userId);
-            return new LogoutResp(oidcSessionService.buildEndSessionUrl(userId, appProperties.getBaseUrl()));
         } catch (Exception e) {
             log.debug("Logout skipped for an invalid credential: {}", e.getMessage());
-            return new LogoutResp(null);
         }
     }
 
@@ -166,13 +139,9 @@ public class AuthService {
     }
 
     private LoginResp toLoginResponse(UserEntity user) {
-        String token = jwtService.generate(user.getId(), user.getUsername(), user.getRole());
-        return toLoginResponse(user, token);
-    }
-
-    private LoginResp toLoginResponse(UserEntity user, String token) {
         Set<String> permissions = permissionResolver.resolveGlobal(user.getRole());
         List<String> permissionList = permissions.stream().sorted().collect(Collectors.toList());
+        String token = jwtService.generate(user.getId(), user.getUsername(), user.getRole());
         return new LoginResp(token, user.getId(), user.getUsername(), user.getName(),
                 user.getRole(), permissionList, permissionTreeService.getNavigation(user.getRole()));
     }

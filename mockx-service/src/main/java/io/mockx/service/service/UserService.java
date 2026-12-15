@@ -23,7 +23,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import io.mockx.service.repository.RoleRepository;
@@ -71,25 +70,6 @@ public class UserService {
         user.setStatus(UserStatusEnum.ENABLED);
         userRepository.save(user);
         return user;
-    }
-
-    @Transactional
-    public UserEntity registerOidcUser(String username, String name, String roleName) {
-        ensureUsernameAvailable(username);
-        UserEntity user = new UserEntity();
-        user.setUsername(username);
-        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-        user.setName(name == null || name.isBlank() ? username : name);
-        user.setRole(resolveRoleName(roleName));
-        user.setStatus(UserStatusEnum.ENABLED);
-        return userRepository.save(user);
-    }
-
-    private String resolveRoleName(String roleName) {
-        if (roleName == null || roleName.isBlank()) {
-            return DEFAULT_ROLE;
-        }
-        return roleRepository.findByName(roleName.trim()).map(role -> role.getName()).orElse(DEFAULT_ROLE);
     }
 
     @Transactional

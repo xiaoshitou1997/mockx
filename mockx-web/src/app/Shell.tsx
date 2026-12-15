@@ -218,8 +218,7 @@ function Shell({ children }: { children: ReactNode }) {
                 {mode === "light" ? <Iconify icon="eva:moon-outline" size={24} /> : <Iconify icon="eva:sun-outline" size={24} />}
               </IconButton>
               <LanguagePopover />
-              {/* 联邦登出必须整页跳转 IdP：用 window.location（组件内 location 是 router Location，无 assign） */}
-              <AccountPopover onLogout={() => { logout().then((oidcEndSessionUrl) => { if (oidcEndSessionUrl) { window.location.assign(oidcEndSessionUrl); return } nav("/login"); }) }} />
+              <AccountPopover onLogout={() => { logout().then(() => nav("/login")); }} />
             </Box>
           </Toolbar>
         </AppBar>

@@ -6,8 +6,6 @@ import io.mockx.service.request.auth.UpdateProfileReq;
 import org.springframework.web.bind.annotation.PutMapping;
 import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.auth.LoginResp;
-import io.mockx.service.response.auth.LogoutResp;
-import io.mockx.service.request.auth.OidcExchangeReq;
 import io.mockx.service.response.user.GetCurrentUserResp;
 import io.mockx.service.security.SessionCookieService;
 import io.mockx.service.service.AuthService;
@@ -45,20 +43,12 @@ public class AuthController {
         return Result.success(data);
     }
 
-    @Operation(summary = "用 OIDC 授权码换取会话令牌")
-    @PostMapping("/oidc/exchange")
-    public Result<LoginResp> exchangeOidc(@Valid @RequestBody OidcExchangeReq request, HttpServletResponse response) {
-        LoginResp data = authService.exchangeOidcCode(request.getCode());
-        sessionCookieService.set(response, data.getToken());
-        return Result.success(data);
-    }
-
     @Operation(summary = "退出登录并吊销当前会话")
     @PostMapping("/logout")
-    public Result<LogoutResp> logout(HttpServletRequest request, HttpServletResponse response) {
-        LogoutResp data = authService.logout(resolveSessionToken(request));
+    public Result<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        authService.logout(resolveSessionToken(request));
         sessionCookieService.clear(response);
-        return Result.success(data);
+        return Result.success();
     }
 
     @Operation(summary = "修改当前登录用户的显示姓名")

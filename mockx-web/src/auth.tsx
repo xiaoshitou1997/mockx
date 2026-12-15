@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
-import { authApi, LogoutResult, NavigationEntry, SessionProfile, UserRole, WorkspaceAccessRole, WorkspaceMemberRole, workspaceApi } from './api'
+import { authApi, workspaceApi, NavigationEntry, SessionProfile, UserRole, WorkspaceAccessRole, WorkspaceMemberRole } from './api'
 
 export type Permission = string
 export interface AuthUser { userId: number; username: string; name?: string; role: UserRole; permissionCodes: Permission[]; navigation: NavigationEntry[] }
@@ -9,8 +9,8 @@ interface AuthState {
   user: AuthUser | null; isAdmin: boolean; can: (permission: Permission) => boolean; canWrite: boolean;
   workspaces: Workspace[]; workspace: Workspace | null; setWorkspace: (workspace: Workspace) => void;
   login: (username: string, password: string) => Promise<SessionProfile>;
-  completeOidcLogin: (data: SessionProfile) => Promise<void>;
-  logout: () => Promise<string | undefined>;
+
+  logout: () => Promise<void>;
   backendDown: boolean
 }
 const AuthContext = createContext<AuthState | null>(null)
@@ -49,13 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user, isAdmin: user?.role === UserRole.ADMIN, can, canWrite: Boolean(workspace && (workspace.role === 'OWNER' || workspace.role === WorkspaceMemberRole.EDITOR)),
     workspaces, workspace, setWorkspace,
     login: async (u, p) => { const data = await authApi.login(u, p); apply(data); await loadWorkspaces(); return data },
-    completeOidcLogin: async (data) => { apply(data); await loadWorkspaces() },
+
     logout: async () => {
-      // 服务端拉黑凭据并清 HttpOnly Cookie；OIDC 用户返回 IdP 联邦登出地址，由调用方跳转
-      let result: LogoutResult | undefined
-      try { result = await authApi.logout() } catch { /* 后端不可达也必须清本地会话态 */ }
+      // 服务端拉黑凭据并清 HttpOnly Cookie；后端不可达也必须清本地会话态
+      try { await authApi.logout() } catch { /* 后端不可达也必须清本地会话态 */ }
       clearLocalSession()
-      return result?.oidcEndSessionUrl
     },
     backendDown,
   }}>{children}</AuthContext.Provider>

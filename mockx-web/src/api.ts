@@ -178,7 +178,7 @@ export const apiKeyApi = {
   create: (name: string) => http.post('/api-keys', { name }) as Promise<{ id: number; name: string; key: string; message: string }>,
   revoke: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
 }
-export interface LogoutResult { oidcEndSessionUrl?: string }
+
 /** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse 契约字段一一对应） */
 export interface SessionProfile { userId: number; id?: number; username: string; name?: string; role: string; permissionCodes?: string[]; navigation?: NavigationEntry[] }
 /** 菜单条目 = 权限树的页面节点（后端下发，前端不再另立菜单树） */
@@ -186,8 +186,8 @@ export interface NavigationEntry { code: string; route: string; labelKey: string
 
 export const authApi = {
   login: (username: string, password: string) => http.post('/auth/login', { username, password }) as Promise<SessionProfile>,
-  exchangeOidc: (code: string) => http.post('/auth/oidc/exchange', { code }) as Promise<SessionProfile>,
-  logout: () => http.post('/auth/logout') as Promise<LogoutResult>,
+
+  logout: () => http.post('/auth/logout') as Promise<void>,
   me: () => http.get('/auth/me') as Promise<SessionProfile>,
   updateProfile: (data: { name: string }) => http.put('/auth/profile', data) as Promise<void>,
   changePassword: (data: { oldPassword: string; newPassword: string }) => http.post('/auth/password', data) as Promise<void>,

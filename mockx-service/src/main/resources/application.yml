@@ -29,20 +29,6 @@ spring:
     # schema 全量版本化：V1__baseline.sql 为基线；存量库首启自动建立基线（baseline-on-migrate）
     baseline-on-migrate: true
     locations: classpath:db/migration
-  security:
-    oauth2:
-      client:
-        registration:
-          logto:
-            # OIDC 凭据经环境注入（SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_LOGTO_CLIENT_ID / _CLIENT_SECRET）；
-            # 缺省值 unset 为惰性占位语义：OIDC 通道不可用但不妨碍启动
-            client-id: unset
-            client-secret: unset
-            scope: openid,profile
-            client-name: Logto
-        provider:
-          logto:
-            issuer-uri: https://auth.gaodehao.cn/oidc
   ai:
     openai:
       # Spring AI OpenAI 兼容接入（LiteLLM 网关或任意兼容端点）；Spring AI 在 base-url 后拼 /v1/chat/completions，
