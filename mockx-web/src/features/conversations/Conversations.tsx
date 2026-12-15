@@ -1,5 +1,5 @@
 import { Iconify } from "../../components/iconify";
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPlan, serverApi, Server, UserConversation } from "../../api";
@@ -139,11 +139,11 @@ function ConversationScope({ conversation: c }: { conversation: UserConversation
   return (
     <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0, flexShrink: 1 }}>
       <Box sx={{
-        maxWidth: "100%", px: 0.5, borderRadius: 0.5, fontSize: 11, lineHeight: "16px",
+        maxWidth: "100%", px: 0.5, borderRadius: 0.5, fontSize: 12, lineHeight: "16px",
         bgcolor: (theme) => varAlpha(theme.palette.grey[500], 0.08), color: "text.secondary",
         whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
       }}>{label}</Box>
-      {c.status === "ARCHIVED" && <Box sx={{ fontSize: 11, lineHeight: "16px", color: "text.secondary", whiteSpace: "nowrap" }}>· {t("Archived")}</Box>}
+      {c.status === "ARCHIVED" && <Box sx={{ fontSize: 12, lineHeight: "16px", color: "text.secondary", whiteSpace: "nowrap" }}>· {t("Archived")}</Box>}
     </Stack>
   );
 }
@@ -186,8 +186,7 @@ export function Conversations() {
   const [creating, setCreating] = useState(false);
   const [creatingConversation, setCreatingConversation] = useState(false);
   const [form, setForm] = useState({ title: "", serverId: "", target: "endpoint", endpointId: "" });
-  const [editing, setEditing] = useState<UserConversation>();
-  const [editTitle, setEditTitle] = useState("");
+  const [renaming, setRenaming] = useState<{ id: number; title: string; original: string }>();
   const [deleting, setDeleting] = useState<UserConversation>();
   // 列表项行内操作菜单（规范 D2：与线程头菜单同构）
   const [itemMenu, setItemMenu] = useState<{ anchor: HTMLElement; conversation: UserConversation }>();
@@ -270,14 +269,12 @@ export function Conversations() {
       load();
     }).finally(() => setMutating(false)), () => {}, notifyError);
   };
-  const openRename = (conversation: UserConversation) => {
-    setEditing(conversation);
-    setEditTitle(conversation.title);
-  };
-  const rename = () => {
-    if (!editing || !editTitle.trim()) return;
-    mutate(conversationApi.rename(editing.id, editTitle.trim()), t("Conversation renamed."), () => {
-      setEditing(undefined);
+  const commitRename = () => {
+    if (!renaming) return;
+    const next = renaming.title.trim();
+    if (!next || next === renaming.original) { setRenaming(undefined); return; }
+    mutate(conversationApi.rename(renaming.id, next), t("Conversation renamed."), () => {
+      setRenaming(undefined);
       setThreadReload((n) => n + 1);
     });
   };
@@ -328,32 +325,46 @@ export function Conversations() {
                   opacity: conversation.status === "ARCHIVED" ? 0.6 : 1,
                   bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.16) : "primary.lighter") : "transparent",
                   "&:hover": { bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.24) : "primary.lighter") : "action.hover" },
-                  // 行内操作（规范 D2/D5）：hover 浮现 ⋮ 于 title 右侧、时间避让；触屏常显
-                  "& .conversation-more": { display: "none" },
-                  "&:hover .conversation-more": { display: "inline-flex" },
-                  "&:hover .conversation-time": { display: "none" },
-                  "@media (hover: none)": { "& .conversation-more": { display: "inline-flex" } },
+                  // 行内操作（规范 D2/G6）：⋮ 绝对定位 hover 浮现（opacity 过渡，不改行几何）；时间淡出让位；触屏常显
+                  "& .conversation-more": { position: "absolute", right: 0, top: "50%", transform: "translateY(-50%)", opacity: 0, pointerEvents: "none", transition: "opacity .12s ease" },
+                  "&:hover .conversation-more": { opacity: 1, pointerEvents: "auto" },
+                  "& .conversation-time": { transition: "opacity .12s ease" },
+                  "&:hover .conversation-time": { opacity: 0 },
+                  "@media (hover: none)": { "& .conversation-more": { opacity: 1, pointerEvents: "auto" } },
                 }}
               >
                 <Stack direction="row" alignItems="center" spacing={1}>
-                  <Typography variant="subtitle2" noWrap sx={{ flex: 1, minWidth: 0 }}>{conversation.title}</Typography>
-                  <Typography variant="caption" color="text.secondary" className="conversation-time" sx={{ whiteSpace: "nowrap" }}>{shortDateTime(conversation.updatedAt, locale)}</Typography>
-                  {canConverse && <IconButton size="small" className="conversation-more" aria-label={t("Actions for {name}", { name: conversation.title })}
-                    onClick={(event) => { event.stopPropagation(); setItemMenu({ anchor: event.currentTarget, conversation }); }} sx={{ width: 26, height: 26 }}>
-                    <Iconify icon="eva:more-vertical-fill" size={16} />
-                  </IconButton>}
+                  {renaming?.id === conversation.id ? (
+                    <TextField autoFocus fullWidth size="small" value={renaming.title}
+                      onChange={(event) => setRenaming({ id: conversation.id, title: event.target.value, original: renaming.original })}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => { if (event.key === "Enter") commitRename(); if (event.key === "Escape") setRenaming(undefined); }}
+                      onBlur={commitRename}
+                      inputProps={{ maxLength: 128, "aria-label": t("Rename conversation") }}
+                      sx={{ flex: 1, minWidth: 0, "& .MuiInputBase-input": { py: 0.25, fontWeight: 600 } }}
+                    />
+                  ) : (
+                    <Typography variant="subtitle2" noWrap sx={{ flex: 1, minWidth: 0 }}>{conversation.title}</Typography>
+                  )}
+                  <Box sx={{ position: "relative", display: "flex", alignItems: "center", flexShrink: 0 }}>
+                    <Typography variant="caption" color="text.secondary" className="conversation-time" sx={{ whiteSpace: "nowrap" }}>{shortDateTime(conversation.updatedAt, locale)}</Typography>
+                    {canConverse && <IconButton size="small" className="conversation-more" aria-label={t("Actions for {name}", { name: conversation.title })}
+                      onClick={(event) => { event.stopPropagation(); setItemMenu({ anchor: event.currentTarget, conversation }); }} sx={{ width: 26, height: 26 }}>
+                      <Iconify icon="eva:more-vertical-fill" size={16} />
+                    </IconButton>}
+                  </Box>
                 </Stack>
                 <ConversationScope conversation={conversation} />
               </Box>
             );
           })}
+          {rows.length < total && <Box sx={{ display: "flex", justifyContent: "center", py: 0.5 }}>
+            <Button disabled={loadingMore} onClick={loadMore}>{loadingMore ? t("Loading…") : t("Load more")}</Button>
+          </Box>}
         </Box>
-        {rows.length < total && <Box sx={{ display: "flex", justifyContent: "center", pt: 0.5 }}>
-          <Button disabled={loadingMore} onClick={loadMore}>{loadingMore ? t("Loading…") : t("Load more")}</Button>
-        </Box>}
         {itemMenu && (
-          <Menu anchorEl={itemMenu.anchor} open onClose={() => setItemMenu(undefined)}>
-            <MenuItem onClick={() => { const c = itemMenu.conversation; setItemMenu(undefined); openRename(c); }}>{t("Rename")}</MenuItem>
+          <Menu anchorEl={itemMenu.anchor} open onClose={() => setItemMenu(undefined)} disableRestoreFocus>
+            <MenuItem onClick={() => { const c = itemMenu.conversation; setItemMenu(undefined); setRenaming({ id: c.id, title: c.title, original: c.title }); }}>{t("Rename")}</MenuItem>
             <MenuItem onClick={() => { const c = itemMenu.conversation; setItemMenu(undefined); archive(c); }}>{itemMenu.conversation.status === "ACTIVE" ? t("Archive") : t("Restore")}</MenuItem>
             <MenuItem onClick={() => { const c = itemMenu.conversation; setItemMenu(undefined); setDeleting(c); }} sx={{ color: "error.main" }}>{t("Delete")}</MenuItem>
           </Menu>
@@ -362,7 +373,7 @@ export function Conversations() {
       {/* 右栏：线程或空态引导（动线：主操作区在右） */}
       <Box sx={{ display: { xs: selectedId ? "block" : "none", md: "block" }, minWidth: 0, height: { xs: "auto", md: "100%" } }}>
         {selectedId
-          ? <ConversationThread key={`${selectedId}-${threadReload}`} id={selectedId} canConverse={canConverse} onRename={openRename} onArchive={archive} onDelete={setDeleting} />
+          ? <ConversationThread key={`${selectedId}-${threadReload}`} id={selectedId} canConverse={canConverse} onArchive={archive} onDelete={setDeleting} />
           : <Paper variant="outlined" className="section" sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", minHeight: 420, p: 4 }}>
             <EmptyContent
               title={t("Select a conversation")}
@@ -408,11 +419,6 @@ export function Conversations() {
         <Button variant="contained" disabled={creatingConversation || !form.title.trim() || !form.serverId || (form.target === "scene" && !form.endpointId)} onClick={create}>{creatingConversation ? t("Creating...") : t("Create")}</Button>
       </DialogActions>
     </Dialog>
-    <Dialog open={Boolean(editing)} onClose={mutating ? undefined : () => setEditing(undefined)} fullWidth maxWidth="xs">
-      <DialogTitle>{t("Rename conversation")}</DialogTitle>
-      <DialogContent><TextField autoFocus fullWidth sx={{ mt: 1 }} label={t("Title")} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") rename(); }} inputProps={{ maxLength: 128 }} /></DialogContent>
-      <DialogActions className="dialog-actions"><Button disabled={mutating} onClick={() => setEditing(undefined)}>{t("Cancel")}</Button><Button variant="contained" disabled={mutating || !editTitle.trim()} onClick={rename}>{t("Save")}</Button></DialogActions>
-    </Dialog>
     <ConfirmDialog open={Boolean(deleting)} title={t("Delete conversation")} destructive pending={mutating} confirmLabel={t("Delete")} onClose={() => setDeleting(undefined)} onConfirm={() => deleting && remove(deleting)}>
       {t("Delete conversation {name}? This cannot be undone.", { name: deleting?.title || "" })}
     </ConfirmDialog>
@@ -422,10 +428,9 @@ const agentStatusText = (status: string, t: (key: string) => string) =>
   ({ RUNNING: t("Running"), BUILDING: t("Building"), COMPLETED: t("Completed"), FAILED: t("Failed"), CANCELLED: t("Cancelled"), BLOCKED: t("Blocked"), DRAFT: t("Draft"), APPLIED: t("Applied") } as Record<string, string>)[status] || status;
 
 /** 右栏线程：头部（标题/作用域/操作菜单）+ 消息流 + composer。 */
-function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: {
+function ConversationThread({ id, canConverse, onArchive, onDelete }: {
   id: number;
   canConverse: boolean;
-  onRename: (conversation: UserConversation) => void;
   onArchive: (conversation: UserConversation) => void;
   onDelete: (conversation: UserConversation) => void;
 }) {
@@ -449,6 +454,13 @@ function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: 
   const [msgPage, setMsgPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   const [actionsAnchor, setActionsAnchor] = useState<HTMLElement>();
+  const [renaming, setRenaming] = useState<{ title: string; original: string }>();
+  const commitRename = () => {
+    if (!renaming) return;
+    const next = renaming.title.trim();
+    if (!next || next === renaming.original) { setRenaming(undefined); return; }
+    notify(conversationApi.rename(id, next).then(() => { setRenaming(undefined); load(); }), () => {}, notifyError);
+  };
   usePageTitle(conversation?.title);
   const load = () => {
     setLoadFailed(false);
@@ -553,13 +565,23 @@ function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: 
       {/* 线程头：移动端返回 + 标题 + 作用域 + 操作菜单 */}
       <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 1.5, py: 1, borderBottom: 1, borderColor: "divider", flexWrap: "wrap", rowGap: 0.75 }}>
         <IconButton size="small" sx={{ display: { md: "none" } }} aria-label={t("Back to conversations")} onClick={() => nav("/conversations")}><Iconify icon="eva:arrow-back-outline" size={20} /></IconButton>
-        <Typography variant="subtitle1" sx={{ mr: "auto", minWidth: 0 }} noWrap>{conversation.title}</Typography>
+        {renaming ? (
+                      <TextField autoFocus fullWidth size="small" value={renaming.title}
+                        onChange={(event) => setRenaming({ title: event.target.value, original: renaming.original })}
+                        onKeyDown={(event) => { if (event.key === "Enter") commitRename(); if (event.key === "Escape") setRenaming(undefined); }}
+                        onBlur={commitRename}
+                        inputProps={{ maxLength: 128, "aria-label": t("Rename conversation") }}
+                        sx={{ mr: "auto", minWidth: 0, maxWidth: 420, "& .MuiInputBase-input": { py: 0.25, fontWeight: 600 } }}
+                      />
+                    ) : (
+                      <Typography variant="subtitle1" sx={{ mr: "auto", minWidth: 0 }} noWrap>{conversation.title}</Typography>
+                    )}
         <Chip size="small" label={t("Server: {name}", { name: conversation.serverName })} />
         {conversation.endpointId && <Chip size="small" color="secondary" label={t("Endpoint: {name}", { name: conversation.endpointName || `#${conversation.endpointId}` })} />}
         {archived && <Chip size="small" label={t("Archived")} />}
         {canConverse && <IconButton size="small" aria-label={t("Conversation actions")} onClick={(event) => setActionsAnchor(event.currentTarget)}><Iconify icon="eva:more-vertical-fill" size={20} /></IconButton>}
-        <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(undefined)}>
-          <MenuItem onClick={() => { setActionsAnchor(undefined); onRename(conversation); }}>{t("Rename")}</MenuItem>
+        <Menu anchorEl={actionsAnchor} disableRestoreFocus open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(undefined)}>
+          <MenuItem onClick={() => { setActionsAnchor(undefined); setRenaming({ title: conversation.title, original: conversation.title }); }}>{t("Rename")}</MenuItem>
           <MenuItem onClick={() => { setActionsAnchor(undefined); onArchive(conversation); }}>{archived ? t("Restore") : t("Archive")}</MenuItem>
           <MenuItem onClick={() => { setActionsAnchor(undefined); onDelete(conversation); }} sx={{ color: "error.main" }}>{t("Delete")}</MenuItem>
         </Menu>
@@ -645,19 +667,19 @@ function ConversationThread({ id, canConverse, onRename, onArchive, onDelete }: 
           {attachments.map((file, index) => <Box className="attachment-composer-item" key={`${file.name}-${index}`}><AttachmentPreview attachment={file} pending /><IconButton size="small" className="attachment-remove" aria-label={t("Remove {name}", { name: file.name })} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Iconify icon="eva:close-outline" size={20} /></IconButton></Box>)}
         </Stack>}
         <Stack direction="row" spacing={1} mt={1} alignItems="center" flexWrap="wrap" useFlexGap
-          sx={{ "& .MuiToggleButtonGroup-root, & .MuiButton-root": { flexShrink: 0 } }}>
-          {/* 状态选择用 ToggleButton 表达（HLD §6：状态提示绝不用按钮样式）；窄屏整组换行，不挤压按钮内部文字 */}
-          <ToggleButtonGroup
+          sx={{ "& .MuiButton-root": { flexShrink: 0 } }}>
+          {/* 模式选择：互斥且可能增长的选项用 Select（规范 G4，2026-12-15 裁决） */}
+          <Select
             size="small"
-            exclusive
             value={agentMode}
-            onChange={(_event, next: 'PLAN' | 'BUILD' | null) => { if (next) setAgentMode(next); }}
+            onChange={(event) => setAgentMode(event.target.value as "PLAN" | "BUILD")}
             disabled={sending || archived || !canConverse}
             aria-label={t("Agent mode")}
+            sx={{ flexShrink: 0, width: 116 }}
           >
-            <ToggleButton value="PLAN" aria-label={t("Plan")}>{t("Plan")}</ToggleButton>
-            <ToggleButton value="BUILD" aria-label={t("Build")}>{t("Build")}</ToggleButton>
-          </ToggleButtonGroup>
+            <MenuItem value="PLAN">{t("Plan")}</MenuItem>
+            <MenuItem value="BUILD">{t("Build")}</MenuItem>
+          </Select>
           <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
           <Button component="label" startIcon={<Iconify icon="eva:attach-outline" size={20} />} disabled={sending || archived || !canConverse}>
             {t("Attach files")}

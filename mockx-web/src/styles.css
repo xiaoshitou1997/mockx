@@ -311,7 +311,6 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
 
 /* 对话双栏：左栏列表限高滚动（minimals chat），移动端单栏自然高 */
 .conversations-list { min-height: 180px; }
-@media (min-width: 900px) { .conversations-list { max-height: 520px; } }
 /* 工作台固定高度网格：剥 .list-card/.section 遗留 margin（.list-card mb 20 曾把网格行撑到 720、.section mt 20 曾让线程卡下坠 20px 两栏错位） */
 .conversations-split .list-card, .conversations-split .section { margin: 0; }
 
