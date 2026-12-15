@@ -133,15 +133,17 @@ function AttachmentPreview({ attachment, pending = false }: AttachmentPreviewPro
 
 function ConversationScope({ conversation: c }: { conversation: UserConversation }) {
   const { t } = useI18n();
-  // 范围行 = 图标 + 名称（规范 D1：分类信息用图标不用 chip），单行省略（EN 长时间戳不折行）
-  const ellipsis = { minWidth: 0, flexShrink: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
+  // 范围 = 小标签（用户裁决 2026-12-14：列表项主=标题，serverName 至多小标签），单行省略；归档尾缀
   const isScene = Boolean(c.endpointId);
   const label = isScene ? (c.endpointName || t("Endpoint #{id}", { id: c.endpointId ?? 0 })) : c.serverName;
   return (
     <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0, flexShrink: 1 }}>
-      <Iconify icon={isScene ? "solar:widget-4-bold-duotone" : "solar:server-minimalistic-bold-duotone"} size={14} sx={{ color: "text.secondary", flexShrink: 0 }} />
-      <span style={ellipsis}>{label}</span>
-      {c.status === "ARCHIVED" && <span style={ellipsis}>· {t("Archived")}</span>}
+      <Box sx={{
+        maxWidth: "100%", px: 0.5, borderRadius: 0.5, fontSize: 11, lineHeight: "16px",
+        bgcolor: (theme) => varAlpha(theme.palette.grey[500], 0.08), color: "text.secondary",
+        whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+      }}>{label}</Box>
+      {c.status === "ARCHIVED" && <Box sx={{ fontSize: 11, lineHeight: "16px", color: "text.secondary", whiteSpace: "nowrap" }}>· {t("Archived")}</Box>}
     </Stack>
   );
 }
@@ -312,8 +314,7 @@ export function Conversations() {
         />
         <Box className="conversations-list" sx={{ mt: 1, flex: "1 1 auto", overflowY: "auto", minHeight: 0 }}>
           {!rows.length && <Box sx={{ px: 2, py: 4, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">{query.keyword ? t("No conversations match these filters.") : t("Start a conversation to create endpoints or design scenes.")}</Typography>
-            {!query.keyword && canConverse && <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate} sx={{ mt: 1.5 }}>{t("New conversation")}</Button>}
+            <Typography variant="body2" color="text.secondary">{query.keyword ? t("No conversations match these filters.") : t("No conversations")}</Typography>
           </Box>}
           {rows.map((conversation) => {
             const selected = conversation.id === selectedId;

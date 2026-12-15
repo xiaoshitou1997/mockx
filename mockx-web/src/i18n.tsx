@@ -507,6 +507,7 @@ const zhCN: Record<string, string> = {
   "Load more": "加载更多",
   "Clear filters": "清除筛选",
   "Default workspace (built-in)": "默认工作区（内置）",
+  "No conversations": "暂无对话",
   "Loading…": "加载中…",
   "Preferences": "界面偏好",
   "Interface preferences": "界面偏好",
