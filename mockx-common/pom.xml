@@ -59,6 +59,11 @@
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
+        <!-- JacksonConfig：JsonMapper bean 唯一声明点（Boot 自动装配定制器） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-jackson</artifactId>
+        </dependency>
         <!-- util/ 纯工具：PageUtils（分页归一）/ JsonUtils / MatchUtils（JSONPath 匹配） -->
         <dependency>
             <groupId>org.springframework.data</groupId>

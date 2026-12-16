@@ -4,5 +4,5 @@ import java.util.List;
 
 
 
-public record GetDictResponse(List<Option> options) {
+public record GetDictResp(List<Option> options) {
 }

@@ -1,7 +1,7 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.i18n.Option;
-import io.mockx.common.i18n.GetDictResponse;
+import io.mockx.common.i18n.GetDictResp;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
@@ -59,7 +59,7 @@ class DictControllerSliceTest {
 
     @Test
     void dictionaryReturnsValueAndLabelPairs() throws Exception {
-        when(dictService.render("protocol")).thenReturn(new GetDictResponse(List.of(
+        when(dictService.render("protocol")).thenReturn(new GetDictResp(List.of(
                 new Option("HTTP", "HTTP"),
                 new Option("WEBSOCKET", "WebSocket"))));
 

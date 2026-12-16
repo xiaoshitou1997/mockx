@@ -3,7 +3,7 @@ import io.mockx.common.error.Asserts;
 
 import io.mockx.service.response.script.GetScriptLanguagesResp;
 import io.mockx.common.error.ServiceException;
-import io.mockx.common.web.RequestContext;
+import io.mockx.service.config.RequestContext;
 import io.mockx.service.service.protocol.cache.ServerCache;
 import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 import io.mockx.service.service.protocol.store.ServerStore;

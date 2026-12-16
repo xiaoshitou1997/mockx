@@ -1,6 +1,6 @@
 package io.mockx.service.config;
 
-import io.mockx.common.web.RequestContext;
+import io.mockx.service.config.RequestContext;
 import org.springframework.core.task.TaskDecorator;
 
 

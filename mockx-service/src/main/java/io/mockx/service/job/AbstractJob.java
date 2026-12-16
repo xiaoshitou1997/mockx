@@ -2,7 +2,7 @@ package io.mockx.service.job;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import io.mockx.common.web.RequestContext;
+import io.mockx.service.config.RequestContext;
 
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.UUID;

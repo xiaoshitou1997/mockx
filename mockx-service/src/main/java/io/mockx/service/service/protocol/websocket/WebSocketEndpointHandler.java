@@ -1,6 +1,6 @@
 package io.mockx.service.service.protocol.websocket;
 
-import io.mockx.common.web.RequestContext;
+import io.mockx.service.config.RequestContext;
 import org.springframework.util.AntPathMatcher;
 import io.mockx.service.service.protocol.fault.FaultActions;
 import io.mockx.service.entity.enums.ProtocolEnum;

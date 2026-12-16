@@ -1,6 +1,6 @@
 package io.mockx.service.service.protocol.http;
 
-import io.mockx.common.web.RequestContext;
+import io.mockx.service.config.RequestContext;
 import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.common.util.JsonUtils;

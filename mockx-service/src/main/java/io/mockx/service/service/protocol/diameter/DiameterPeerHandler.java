@@ -1,6 +1,6 @@
 package io.mockx.service.service.protocol.diameter;
 
-import io.mockx.common.web.RequestContext;
+import io.mockx.service.config.RequestContext;
 import io.mockx.service.service.protocol.fault.FaultActions;
 import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.entity.EndpointEntity;
