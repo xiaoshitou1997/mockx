@@ -8,24 +8,15 @@ import io.mockx.service.response.llm.ContinueChatResp;
 import io.mockx.service.response.llm.ChatResp;
 import org.springframework.util.CollectionUtils;
 import io.mockx.common.web.PageResp;
-import io.mockx.service.integration.llm.AgentResult;
 import io.mockx.service.response.llm.GetAgentRunResp;
 import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.GetMockPlanResp;
 import io.mockx.service.response.llm.AgentRunOperation;
-import io.mockx.service.integration.llm.ChatCompletionMessage;
-import io.mockx.service.integration.llm.ChatCompletionResponse;
-import io.mockx.service.integration.llm.ChatContentPart;
-import io.mockx.service.integration.llm.ChatMessage;
-import io.mockx.service.integration.llm.OpenAiToolDefinition;
-import io.mockx.service.integration.llm.ChatToolCall;
-import io.mockx.service.integration.llm.ChatToolCallFunction;
 import io.mockx.service.request.llm.ChatReq;
 import io.mockx.service.response.llm.PageConversationItem;
 import io.mockx.service.request.llm.CreateConversationReq;
 import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.service.response.llm.MessageAttachment;
-import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.llm.UpdateConversationReq;
 import io.mockx.service.response.llm.PageUserConversationItem;
 import io.mockx.service.config.LlmProperties;
@@ -79,7 +70,6 @@ import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.AgentErrorCodeEnum;
 import io.mockx.service.exception.ConversationErrorCodeEnum;
 import io.mockx.service.exception.EndpointErrorCodeEnum;
-import io.mockx.service.exception.LlmErrorCodeEnum;
 import io.mockx.service.exception.MessageErrorCodeEnum;
 import io.mockx.service.exception.MockPlanErrorCodeEnum;
 import io.mockx.service.integration.llm.LlmClient;
@@ -374,9 +364,9 @@ public class ConversationService {
         AgentRunEntity run = createRun(conversation, mode == null ? AgentModeEnum.PLAN : mode, mockPlanId);
         AgentResult result;
         try {
-            List<ChatMessage> history = conversationHistory(conversation, run.getMode());
+            List<ConversationTurn> history = conversationHistory(conversation, run.getMode());
             if (StringUtils.isNotBlank(continuationInstruction)) {
-                ChatMessage instruction = new ChatMessage();
+                ConversationTurn instruction = new ConversationTurn();
                 instruction.setRole(MessageRoleEnum.USER.wireValue());
                 instruction.setContent(continuationInstruction);
                 history.add(instruction);
@@ -408,22 +398,22 @@ public class ConversationService {
         return saveMessage(conversation, run.getId(), MessageRoleEnum.ASSISTANT, result.getReply());
     }
 
-    private AgentResult runAgentLoop(ConversationEntity conversation, List<ChatMessage> history, AgentRunEntity run) {
-        List<OpenAiToolDefinition> tools = agentTools.toolDefinitions(run.getMode(), conversation.getEndpointId() != null);
+    private AgentResult runAgentLoop(ConversationEntity conversation, List<ConversationTurn> history, AgentRunEntity run) {
+        List<ToolSpec> tools = agentTools.toolDefinitions(run.getMode(), conversation.getEndpointId() != null);
         AgentResult result = new AgentResult();
         for (int round = 0; round < MAX_AGENT_TOOL_ROUNDS; round++) {
             if (isRunCancelled(run)) {
                 result.setCancelled(true);
                 return result;
             }
-            ChatCompletionMessage llmMessage = nextAssistantMessage(history, tools);
-            String content = llmMessage.getContent() == null ? "" : llmMessage.getContent();
-            List<ChatToolCall> toolCalls = llmMessage.getToolCalls();
+            AgentTurnResult llmMessage = client.chatWithTools(history, tools);
+            String content = llmMessage.content();
+            List<TurnToolCall> toolCalls = llmMessage.toolCalls();
             if (toolCalls == null || toolCalls.isEmpty()) {
                 result.setReply(content);
                 return result;
             }
-            history.add(assistantMessage(content, toolCalls));
+            history.add(assistantTurn(content, toolCalls));
             if (!executeToolCalls(conversation, history, run, result, toolCalls)) {
                 result.setCancelled(true);
                 return result;
@@ -432,40 +422,33 @@ public class ConversationService {
         throw Asserts.fail(AgentErrorCodeEnum.AGENT_LOOP_LIMIT_EXCEEDED);
     }
 
-    private ChatCompletionMessage nextAssistantMessage(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
-        ChatCompletionResponse response = client.chatWithTools(history, tools);
-        Asserts.isTrue(response != null && !CollectionUtils.isEmpty(response.getChoices()),
-                LlmErrorCodeEnum.LLM_INVALID_RESPONSE);
-        return response.getChoices().get(0).getMessage();
-    }
-
-    private ChatMessage assistantMessage(String content, List<ChatToolCall> toolCalls) {
-        ChatMessage assistantMsg = new ChatMessage();
+    private ConversationTurn assistantTurn(String content, List<TurnToolCall> toolCalls) {
+        ConversationTurn assistantMsg = new ConversationTurn();
         assistantMsg.setRole(MessageRoleEnum.ASSISTANT.wireValue());
-        assistantMsg.setContent(content.isEmpty() ? null : content);
+        assistantMsg.setContent(content == null || content.isEmpty() ? null : content);
         assistantMsg.setToolCalls(toolCalls);
         return assistantMsg;
     }
 
-    private boolean executeToolCalls(ConversationEntity conversation, List<ChatMessage> history, AgentRunEntity run,
-                                     AgentResult result, List<ChatToolCall> toolCalls) {
-        for (ChatToolCall toolCall : toolCalls) {
+    private boolean executeToolCalls(ConversationEntity conversation, List<ConversationTurn> history, AgentRunEntity run,
+                                     AgentResult result, List<TurnToolCall> toolCalls) {
+        for (TurnToolCall toolCall : toolCalls) {
             if (isRunCancelled(run)) {
                 return false;
             }
             ToolOutcome outcome = executeToolCall(conversation, run, result, toolCall);
             completeOperation(outcome.operation(), outcome.status(), outcome.result());
             result.toolCallCount++;
-            addToolResult(history, toolCall.getId(), outcome.result());
+            addToolResult(history, toolCall.id(), outcome.result());
         }
         return true;
     }
 
     private ToolOutcome executeToolCall(ConversationEntity conversation, AgentRunEntity run, AgentResult result,
-                                        ChatToolCall toolCall) {
-        String toolCallId = toolCall.getId();
-        String fnName = toolCall.getFunction().getName();
-        String fnArgs = toolCall.getFunction().getArguments();
+                                        TurnToolCall toolCall) {
+        String toolCallId = toolCall.id();
+        String fnName = toolCall.name();
+        String fnArgs = toolCall.arguments();
         AgentRunOperationEntity operation = startOperation(run, result.toolCallCount + 1, fnName, toolCallId, fnArgs);
         if (AgentToolHandler.SUBMIT_MOCK_PLAN.equals(fnName)) {
             return new ToolOutcome(operation, fnName, submitMockPlanResult(conversation, fnArgs));
@@ -524,8 +507,8 @@ public class ConversationService {
                 .map(stored -> stored.getStatus() == AgentRunStatusEnum.CANCELLED).orElse(false);
     }
 
-    private void addToolResult(List<ChatMessage> history, String toolCallId, String toolResult) {
-        ChatMessage toolResultMsg = new ChatMessage();
+    private void addToolResult(List<ConversationTurn> history, String toolCallId, String toolResult) {
+        ConversationTurn toolResultMsg = new ConversationTurn();
         toolResultMsg.setRole(MessageRoleEnum.TOOL.wireValue());
         toolResultMsg.setToolCallId(toolCallId);
         toolResultMsg.setContent(toolResult);
@@ -554,8 +537,8 @@ public class ConversationService {
                         .collect(Collectors.toList()));
     }
 
-    private List<ChatMessage> conversationHistory(ConversationEntity conversation, AgentModeEnum mode) {
-        List<ChatMessage> history = new ArrayList<>();
+    private List<ConversationTurn> conversationHistory(ConversationEntity conversation, AgentModeEnum mode) {
+        List<ConversationTurn> history = new ArrayList<>();
         history.add(systemMessage(conversation, mode));
         GetMockPlanResp latestPlan = mockPlanService.findLatest(conversation.getId());
         if (latestPlan != null && latestPlan.getValidation() != null
@@ -565,7 +548,7 @@ public class ConversationService {
         List<ConversationMessageEntity> messages = messageRepository.findByConversationIdOrderByIdAsc(conversation.getId());
         compactContext(conversation, messages);
         if (StringUtils.isNotBlank(conversation.getContextSummary())) {
-            ChatMessage summary = new ChatMessage();
+            ConversationTurn summary = new ConversationTurn();
             summary.setRole(MessageRoleEnum.SYSTEM.wireValue());
             summary.setContent(conversation.getContextSummary());
             history.add(summary);
@@ -574,8 +557,8 @@ public class ConversationService {
         return history;
     }
 
-    private ChatMessage systemMessage(ConversationEntity conversation, AgentModeEnum mode) {
-        ChatMessage systemMsg = new ChatMessage();
+    private ConversationTurn systemMessage(ConversationEntity conversation, AgentModeEnum mode) {
+        ConversationTurn systemMsg = new ConversationTurn();
         systemMsg.setRole(MessageRoleEnum.SYSTEM.wireValue());
         systemMsg.setContent(promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_SYSTEM) + "\n\n"
                 + promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_MODE_PREFIX + mode.name().toLowerCase()) + "\n\n"
@@ -596,15 +579,15 @@ public class ConversationService {
                 new PromptVariable("ENDPOINT_ROUTE", JsonUtils.write(endpoint.getRoute())));
     }
 
-    private ChatMessage planValidationMessage(GetMockPlanResp latestPlan) {
-        ChatMessage validation = new ChatMessage();
+    private ConversationTurn planValidationMessage(GetMockPlanResp latestPlan) {
+        ConversationTurn validation = new ConversationTurn();
         validation.setRole(MessageRoleEnum.SYSTEM.wireValue());
         validation.setContent(promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_PLAN_VALIDATION,
                 new PromptVariable("VALIDATION", JsonUtils.write(latestPlan.getValidation()))));
         return validation;
     }
 
-    private void appendMessageHistory(List<ChatMessage> history, ConversationEntity conversation,
+    private void appendMessageHistory(List<ConversationTurn> history, ConversationEntity conversation,
                                       List<ConversationMessageEntity> messages) {
         Map<Long, List<AttachmentEntity>> attachmentsByMessage = attachmentsByMessageId(messages);
         Map<Long, List<AgentRunOperationEntity>> operationsByRun = operationsByRunId(messages);
@@ -614,7 +597,7 @@ public class ConversationService {
         int start = firstMessageAfterSummary(messages, conversation.getContextSummaryThroughMessageId());
         for (int index = messages.size() - 1; index >= start; index--) {
             ConversationMessageEntity message = messages.get(index);
-            ChatMessage item = toHistoryMessage(message, attachmentsByMessage);
+            ConversationTurn item = toHistoryMessage(message, attachmentsByMessage);
             int itemCharacters = conservativeCharacterCount(item);
             if (itemCharacters <= remainingCharacters) {
                 history.add(1, item);
@@ -624,9 +607,9 @@ public class ConversationService {
         }
     }
 
-    private ChatMessage toHistoryMessage(ConversationMessageEntity message,
+    private ConversationTurn toHistoryMessage(ConversationMessageEntity message,
                                          Map<Long, List<AttachmentEntity>> attachmentsByMessage) {
-        ChatMessage item = new ChatMessage();
+        ConversationTurn item = new ConversationTurn();
         item.setRole(message.getRole().wireValue());
         item.setContent(message.getRole() == MessageRoleEnum.USER
                 ? userContent(message, attachmentsByMessage.getOrDefault(message.getId(), List.of()))
@@ -653,7 +636,7 @@ public class ConversationService {
                 .collect(Collectors.groupingBy(AgentRunOperationEntity::getAgentRunId));
     }
 
-    private void addRunOperationsToHistory(List<ChatMessage> history, ConversationMessageEntity message,
+    private void addRunOperationsToHistory(List<ConversationTurn> history, ConversationMessageEntity message,
                                            Map<Long, List<AgentRunOperationEntity>> operationsByRun) {
         if (message.getRole() != MessageRoleEnum.ASSISTANT || message.getAgentRunId() == null) {
             return;
@@ -662,14 +645,14 @@ public class ConversationService {
         if (operations.isEmpty()) {
             return;
         }
-        ChatMessage toolCalls = new ChatMessage();
+        ConversationTurn toolCalls = new ConversationTurn();
         toolCalls.setRole(MessageRoleEnum.ASSISTANT.wireValue());
-        toolCalls.setToolCalls(operations.stream().map(operation -> new ChatToolCall(operation.getToolCallId(), "function",
-                new ChatToolCallFunction(operation.getTool(), operation.getArguments()))).collect(Collectors.toList()));
-        List<ChatMessage> restored = new ArrayList<>();
+        toolCalls.setToolCalls(operations.stream().map(operation -> new TurnToolCall(operation.getToolCallId(),
+                operation.getTool(), operation.getArguments())).collect(Collectors.toList()));
+        List<ConversationTurn> restored = new ArrayList<>();
         restored.add(toolCalls);
         for (AgentRunOperationEntity operation : operations) {
-            ChatMessage toolResult = new ChatMessage();
+            ConversationTurn toolResult = new ConversationTurn();
             toolResult.setRole(MessageRoleEnum.TOOL.wireValue());
             toolResult.setToolCallId(operation.getToolCallId());
             toolResult.setContent(operation.getResult());
@@ -694,13 +677,13 @@ public class ConversationService {
         if (source.isEmpty()) {
             return;
         }
-        ChatMessage system = new ChatMessage();
+        ConversationTurn system = new ConversationTurn();
         system.setRole(MessageRoleEnum.SYSTEM.wireValue());
         system.setContent(promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_CONTEXT_SUMMARY_SYSTEM));
-        ChatMessage content = new ChatMessage();
+        ConversationTurn content = new ConversationTurn();
         content.setRole(MessageRoleEnum.USER.wireValue());
         content.setContent(source);
-        List<ChatMessage> summaryHistory = new ArrayList<>();
+        List<ConversationTurn> summaryHistory = new ArrayList<>();
         summaryHistory.add(system);
         summaryHistory.add(content);
         conversation.setContextSummary(client.chat(summaryHistory));
@@ -754,7 +737,7 @@ public class ConversationService {
         if (attachments.isEmpty()) {
             return message.getContent();
         }
-        List<ChatContentPart> parts = new ArrayList<>();
+        List<TurnPart> parts = new ArrayList<>();
         if (StringUtils.isNotBlank(message.getContent())) {
             parts.add(textPart(message.getContent()));
         }
@@ -764,24 +747,24 @@ public class ConversationService {
         return parts;
     }
 
-    private ChatContentPart attachmentPart(AttachmentEntity attachment) {
+    private TurnPart attachmentPart(AttachmentEntity attachment) {
         if (!isImage(attachment)) {
-            return textPart("[Attachment: " + attachment.getName() + "]\n"
+            return TurnPart.text("[Attachment: " + attachment.getName() + "]\n"
                     + StringUtils.defaultString(attachment.getParsedText())
                     + "\n[End attachment: " + attachment.getName() + "]");
         }
         return imagePart(attachment);
     }
 
-    private ChatContentPart textPart(String text) {
-        return new ChatContentPart("text", text, null);
+    private TurnPart textPart(String text) {
+        return TurnPart.text(text);
     }
 
-    private ChatContentPart imagePart(AttachmentEntity attachment) {
+    private TurnPart imagePart(AttachmentEntity attachment) {
         String contentType = imageContentType(attachment);
         String dataUrl = "data:" + contentType + ";base64,"
                 + Base64.getEncoder().encodeToString(attachmentService.readOriginalBytes(attachment));
-        return new ChatContentPart("image_url", null, dataUrl);
+        return TurnPart.imageUrl(dataUrl);
     }
 
     private boolean isImage(AttachmentEntity attachment) {

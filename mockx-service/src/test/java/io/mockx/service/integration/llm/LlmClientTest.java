@@ -1,7 +1,7 @@
 package io.mockx.service.integration.llm;
 
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.integration.llm.ChatMessage;
+import io.mockx.service.service.ConversationTurn;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -44,8 +44,8 @@ class LlmClientTest {
         return new LlmClient(chatModel, environment);
     }
 
-    private static ChatMessage userMessage() {
-        ChatMessage message = new ChatMessage();
+    private static ConversationTurn userMessage() {
+        ConversationTurn message = new ConversationTurn();
         message.setRole("user");
         message.setContent("hi");
         return message;

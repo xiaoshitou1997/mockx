@@ -4,11 +4,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
 
 import io.mockx.service.response.endpoint.PageEndpointItem;
-import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.response.scene.PageSceneItem;
 import io.mockx.service.entity.enums.ResponseModeEnum;
-import io.mockx.service.integration.llm.OpenAiToolDefinition;
 import io.mockx.service.entity.enums.AgentModeEnum;
 import io.mockx.common.util.JsonUtils;
 import io.mockx.common.util.MatchUtils;
@@ -91,8 +89,8 @@ class AgentToolHandlerTest {
                 .containsExactly("get_server_info", "create_scene", "update_scene", "delete_scene");
     }
 
-    private List<String> toolNames(List<OpenAiToolDefinition> definitions) {
-        return definitions.stream().map(definition -> definition.getFunction().getName()).toList();
+    private List<String> toolNames(List<ToolSpec> definitions) {
+        return definitions.stream().map(ToolSpec::getName).toList();
     }
 
     private static Map<String, Object> endpointArgs() {

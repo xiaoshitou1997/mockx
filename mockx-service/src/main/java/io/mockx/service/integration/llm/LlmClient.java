@@ -9,7 +9,11 @@ import io.mockx.service.integration.llm.ChatContentPart;
 import io.mockx.service.integration.llm.ChatMessage;
 import io.mockx.service.integration.llm.ChatToolCall;
 import io.mockx.service.integration.llm.ChatToolCallFunction;
-import io.mockx.service.integration.llm.OpenAiToolDefinition;
+import io.mockx.service.service.AgentTurnResult;
+import io.mockx.service.service.ConversationTurn;
+import io.mockx.service.service.ToolSpec;
+import io.mockx.service.service.TurnPart;
+import io.mockx.service.service.TurnToolCall;
 import io.mockx.common.error.ServiceException;
 import io.mockx.common.util.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -30,6 +34,7 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -60,19 +65,25 @@ public class LlmClient {
         this.chatModel = chatModel;
     }
 
-    public String chat(List<ChatMessage> history) {
+    public String chat(List<ConversationTurn> history) {
         ChatCompletionResponse response = callApi(history, null);
         String content = extractContent(response);
         Asserts.isTrue(content != null, LlmErrorCodeEnum.LLM_NO_CHAT_CONTENT);
         return content;
     }
 
-    public ChatCompletionResponse chatWithTools(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
-        return callApi(history, tools);
+    public AgentTurnResult chatWithTools(List<ConversationTurn> history, List<ToolSpec> tools) {
+        ChatCompletionResponse response = callApi(history, tools);
+        Asserts.isTrue(response != null && !CollectionUtils.isEmpty(response.getChoices()),
+                LlmErrorCodeEnum.LLM_INVALID_RESPONSE);
+        ChatCompletionMessage message = response.getChoices().get(0).getMessage();
+        Asserts.isTrue(message != null, LlmErrorCodeEnum.LLM_INVALID_RESPONSE);
+        String content = message.getContent() == null ? "" : message.getContent();
+        return new AgentTurnResult(content, toBusinessToolCalls(message.getToolCalls()));
     }
 
 
-    private ChatCompletionResponse callApi(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
+    private ChatCompletionResponse callApi(List<ConversationTurn> history, List<ToolSpec> tools) {
         Asserts.isTrue(StringUtils.isNotBlank(environment.getProperty("spring.ai.openai.api-key")),
                 LlmErrorCodeEnum.LLM_API_KEY_MISSING);
         try {
@@ -144,10 +155,10 @@ public class LlmClient {
         return message == null ? null : message.getContent();
     }
 
-    private Prompt toPrompt(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
+    private Prompt toPrompt(List<ConversationTurn> history, List<ToolSpec> tools) {
         Map<String, String> toolNamesById = toolNamesById(history);
         List<Message> messages = new ArrayList<>();
-        for (ChatMessage item : history) {
+        for (ConversationTurn item : history) {
             switch (safeRole(item)) {
                 case "system" -> messages.add(new SystemMessage(textOf(item.getContent())));
                 case "user" -> messages.add(toUserMessage(item));
@@ -172,20 +183,15 @@ public class LlmClient {
         return new Prompt(messages, options.build());
     }
 
-    private UserMessage toUserMessage(ChatMessage item) {
+    private UserMessage toUserMessage(ConversationTurn item) {
         if (!(item.getContent() instanceof List<?> parts)) {
             return new UserMessage(textOf(item.getContent()));
         }
         StringBuilder text = new StringBuilder();
         List<Media> media = new ArrayList<>();
         for (Object part : parts) {
-            if (part instanceof ChatContentPart typed) {
-                collectPart(typed.getType(), typed.getText(), typed.getImageUrl() == null ? null : typed.getImageUrl().getUrl(), text, media);
-            } else if (part instanceof Map<?, ?> raw) {
-                Object imageUrl = ((Map<?, ?>) raw.get("image_url")) instanceof Map<?, ?> holder ? holder.get("url") : null;
-                collectPart(String.valueOf(raw.get("type")),
-                        raw.get("text") == null ? null : String.valueOf(raw.get("text")),
-                        imageUrl == null ? null : String.valueOf(imageUrl), text, media);
+            if (part instanceof TurnPart typed) {
+                collectPart(typed.type(), typed.text(), typed.dataUrl(), text, media);
             }
         }
         UserMessage.Builder builder = UserMessage.builder().text(text.toString());
@@ -223,31 +229,27 @@ public class LlmClient {
         return new Media(MimeType.valueOf(mimeType), new ByteArrayResource(bytes));
     }
 
-    private List<AssistantMessage.ToolCall> toAssistantToolCalls(List<ChatToolCall> toolCalls) {
+    private List<AssistantMessage.ToolCall> toAssistantToolCalls(List<TurnToolCall> toolCalls) {
         List<AssistantMessage.ToolCall> result = new ArrayList<>();
         if (toolCalls == null) {
             return result;
         }
-        for (ChatToolCall toolCall : toolCalls) {
-            ChatToolCallFunction function = toolCall.getFunction();
-            if (function == null) {
-                continue;
-            }
-            result.add(new AssistantMessage.ToolCall(toolCall.getId(), "function",
-                    function.getName(), function.getArguments()));
+        for (TurnToolCall toolCall : toolCalls) {
+            result.add(new AssistantMessage.ToolCall(toolCall.id(), "function",
+                    toolCall.name(), toolCall.arguments()));
         }
         return result;
     }
 
-    private List<ToolCallback> toSchemaOnlyCallbacks(List<OpenAiToolDefinition> tools) {
+    private List<ToolCallback> toSchemaOnlyCallbacks(List<ToolSpec> tools) {
         List<ToolCallback> callbacks = new ArrayList<>();
-        for (OpenAiToolDefinition definition : tools) {
-            if (definition == null || definition.getFunction() == null) {
+        for (ToolSpec definition : tools) {
+            if (definition == null) {
                 continue;
             }
-            String name = definition.getFunction().getName();
-            String description = definition.getFunction().getDescription();
-            String schema = JsonUtils.write(definition.getFunction().getParameters());
+            String name = definition.getName();
+            String description = definition.getDescription();
+            String schema = JsonUtils.write(definition.getParameters());
             callbacks.add(new ToolCallback() {
                 @Override
                 public ToolDefinition getToolDefinition() {
@@ -295,25 +297,40 @@ public class LlmClient {
         return toolCalls;
     }
 
-    private Map<String, String> toolNamesById(List<ChatMessage> history) {
+    private List<TurnToolCall> toBusinessToolCalls(List<ChatToolCall> toolCalls) {
+        if (toolCalls == null) {
+            return List.of();
+        }
+        List<TurnToolCall> result = new ArrayList<>();
+        for (ChatToolCall toolCall : toolCalls) {
+            ChatToolCallFunction function = toolCall.getFunction();
+            if (function == null) {
+                continue;
+            }
+            result.add(new TurnToolCall(toolCall.getId(), function.getName(), function.getArguments()));
+        }
+        return result;
+    }
+
+    private Map<String, String> toolNamesById(List<ConversationTurn> history) {
         Map<String, String> names = new HashMap<>();
         if (history == null) {
             return names;
         }
-        for (ChatMessage item : history) {
+        for (ConversationTurn item : history) {
             if (!"assistant".equals(safeRole(item)) || item.getToolCalls() == null) {
                 continue;
             }
-            for (ChatToolCall toolCall : item.getToolCalls()) {
-                if (toolCall.getFunction() != null && toolCall.getId() != null) {
-                    names.put(toolCall.getId(), toolCall.getFunction().getName());
+            for (TurnToolCall toolCall : item.getToolCalls()) {
+                if (toolCall.id() != null) {
+                    names.put(toolCall.id(), toolCall.name());
                 }
             }
         }
         return names;
     }
 
-    private String safeRole(ChatMessage item) {
+    private String safeRole(ConversationTurn item) {
         return item == null || item.getRole() == null ? "" : item.getRole();
     }
 
@@ -327,16 +344,11 @@ public class LlmClient {
         if (content instanceof List<?> parts) {
             StringBuilder text = new StringBuilder();
             for (Object part : parts) {
-                if (part instanceof ChatContentPart typed && typed.getText() != null) {
+                if (part instanceof TurnPart typed && typed.text() != null) {
                     if (text.length() > 0) {
                         text.append('\n');
                     }
-                    text.append(typed.getText());
-                } else if (part instanceof Map<?, ?> raw && raw.get("text") != null) {
-                    if (text.length() > 0) {
-                        text.append('\n');
-                    }
-                    text.append(raw.get("text"));
+                    text.append(typed.text());
                 }
             }
             return text.toString();

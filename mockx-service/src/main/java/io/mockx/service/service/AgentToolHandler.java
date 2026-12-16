@@ -10,8 +10,6 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.endpoint.CreateEndpointReq;
 import io.mockx.service.response.endpoint.PageEndpointItem;
 import io.mockx.service.request.endpoint.UpdateEndpointReq;
-import io.mockx.service.integration.llm.OpenAiToolDefinition;
-import io.mockx.service.integration.llm.ToolExecutionResult;
 import io.mockx.service.request.scene.CreateSceneReq;
 import io.mockx.service.response.scene.PageSceneItem;
 import io.mockx.service.request.scene.UpdateSceneReq;
@@ -79,25 +77,25 @@ public class AgentToolHandler {
         this.sceneService = sceneService;
     }
 
-    public List<OpenAiToolDefinition> toolDefinitions(AgentModeEnum mode, boolean endpointScoped) {
-        List<OpenAiToolDefinition> tools = new ArrayList<>();
-        tools.add(OpenAiToolDefinition.function(TOOL_GET_SERVER_INFO,
+    public List<ToolSpec> toolDefinitions(AgentModeEnum mode, boolean endpointScoped) {
+        List<ToolSpec> tools = new ArrayList<>();
+        tools.add(ToolSpec.function(TOOL_GET_SERVER_INFO,
                 "Get current server info including all endpoints and scenes",
                 params(req("server_id", "integer", "Server ID"))));
         if (mode == AgentModeEnum.PLAN) {
-            tools.add(OpenAiToolDefinition.function(SUBMIT_MOCK_PLAN,
+            tools.add(ToolSpec.function(SUBMIT_MOCK_PLAN,
                     "Submit a protocol-native mock plan draft for user review. The plan does not modify any endpoint or scene.",
                     params(req("plan", "object", mockPlanDescription()))));
             return tools;
         }
         if (!endpointScoped) {
-            tools.add(OpenAiToolDefinition.function(TOOL_CREATE_ENDPOINT, "Create endpoint",
+            tools.add(ToolSpec.function(TOOL_CREATE_ENDPOINT, "Create endpoint",
                     params(req("server_id", "integer", "Server ID"), req("name", "string", "Endpoint name"),
                             req("route", "object", "ProtocolEnum-native route fields"))));
-            tools.add(OpenAiToolDefinition.function(TOOL_UPDATE_ENDPOINT, "Update endpoint",
+            tools.add(ToolSpec.function(TOOL_UPDATE_ENDPOINT, "Update endpoint",
                     params(req("endpoint_id", "integer", "Endpoint ID"), opt("name", "string", "Endpoint name"),
                             opt("route", "object", "ProtocolEnum-native route fields"))));
-            tools.add(OpenAiToolDefinition.function(TOOL_DELETE_ENDPOINT, "Delete endpoint",
+            tools.add(ToolSpec.function(TOOL_DELETE_ENDPOINT, "Delete endpoint",
                     params(req("endpoint_id", "integer", "Endpoint ID"))));
             return tools;
         }
@@ -113,17 +111,17 @@ public class AgentToolHandler {
                 + "All Map-typed fields must be object literals, not arrays.";
     }
 
-    private List<OpenAiToolDefinition> sceneToolDefinitions() {
-        List<OpenAiToolDefinition> tools = new ArrayList<>();
-        tools.add(OpenAiToolDefinition.function(TOOL_CREATE_SCENE, "Create scene",
+    private List<ToolSpec> sceneToolDefinitions() {
+        List<ToolSpec> tools = new ArrayList<>();
+        tools.add(ToolSpec.function(TOOL_CREATE_SCENE, "Create scene",
                 params(req("endpoint_id", "integer", "Endpoint ID"), req("name", "string", "Scene name"),
                         req("response", "object", "Response payload"), opt("condition", "object", "Match condition"),
                         opt("priority", "integer", "Priority"))));
-        tools.add(OpenAiToolDefinition.function(TOOL_UPDATE_SCENE, "Update scene",
+        tools.add(ToolSpec.function(TOOL_UPDATE_SCENE, "Update scene",
                 params(req("scene_id", "integer", "Scene ID"), opt("name", "string", "Scene name"),
                         opt("response", "object", "Response payload"), opt("condition", "object", "Match condition"),
                         opt("priority", "integer", "Priority"))));
-        tools.add(OpenAiToolDefinition.function(TOOL_DELETE_SCENE, "Delete scene",
+        tools.add(ToolSpec.function(TOOL_DELETE_SCENE, "Delete scene",
                 params(req("scene_id", "integer", "Scene ID"))));
         return tools;
     }

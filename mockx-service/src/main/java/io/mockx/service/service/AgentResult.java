@@ -1,4 +1,4 @@
-package io.mockx.service.integration.llm;
+package io.mockx.service.service;
 
 import lombok.Getter;
 

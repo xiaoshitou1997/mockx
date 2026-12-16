@@ -8,11 +8,10 @@ import io.mockx.common.util.MatchUtils;
 import io.mockx.common.util.JsonUtils;
 import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.request.llm.ChatReq;
-import io.mockx.service.integration.llm.ChatCompletionChoice;
-import io.mockx.service.integration.llm.ChatCompletionMessage;
-import io.mockx.service.integration.llm.ChatCompletionResponse;
-import io.mockx.service.integration.llm.ChatToolCall;
-import io.mockx.service.integration.llm.ChatToolCallFunction;
+import io.mockx.service.service.AgentTurnResult;
+import io.mockx.service.service.ConversationTurn;
+import io.mockx.service.service.TurnPart;
+import io.mockx.service.service.TurnToolCall;
 import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.GetMockPlanResp;
 import io.mockx.service.request.llm.UpdateConversationReq;
@@ -71,8 +70,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.mockx.service.exception.ConversationErrorCodeEnum;
-import io.mockx.service.integration.llm.ChatContentPart;
-import io.mockx.service.integration.llm.ChatMessage;
 import io.mockx.service.integration.llm.LlmClient;
 
 class ConversationServiceTest {
@@ -112,10 +109,7 @@ class ConversationServiceTest {
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
         when(messageRepository.findByConversationIdOrderByIdAsc(6L)).thenReturn(Collections.emptyList());
         when(messageRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(client.chatWithTools(any(), any())).thenReturn(
-                new io.mockx.service.integration.llm.ChatCompletionResponse(java.util.Collections.singletonList(
-                        new io.mockx.service.integration.llm.ChatCompletionChoice(
-                                new io.mockx.service.integration.llm.ChatCompletionMessage("assistant", "Which HTTP method should be used?", null)))));
+        when(client.chatWithTools(any(), any())).thenReturn(new AgentTurnResult("Which HTTP method should be used?", null));
         authenticate();
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
                 mock(EndpointRepository.class), serverService, client);
@@ -153,10 +147,7 @@ class ConversationServiceTest {
         when(attachmentRepository.findByMessageIdInOrderByIdAsc(Collections.singletonList(20L)))
                 .thenReturn(Collections.singletonList(attachment));
         when(serverService.getOrThrow(4L)).thenReturn(httpServer());
-        when(client.chatWithTools(any(), any())).thenReturn(
-                new io.mockx.service.integration.llm.ChatCompletionResponse(java.util.Collections.singletonList(
-                        new io.mockx.service.integration.llm.ChatCompletionChoice(
-                                new io.mockx.service.integration.llm.ChatCompletionMessage("assistant", "I need the expected response details.", null)))));
+        when(client.chatWithTools(any(), any())).thenReturn(new AgentTurnResult("I need the expected response details.", null));
         when(messageRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         authenticate();
         ConversationService service = service(conversationRepository, messageRepository, attachmentRepository,
@@ -166,12 +157,12 @@ class ConversationServiceTest {
 
         ArgumentCaptor<List> historyCaptor = ArgumentCaptor.forClass(List.class);
         verify(client).chatWithTools(historyCaptor.capture(), any());
-        io.mockx.service.integration.llm.ChatMessage userMessage = (io.mockx.service.integration.llm.ChatMessage) historyCaptor.getValue().get(1);
+        ConversationTurn userMessage = (ConversationTurn) historyCaptor.getValue().get(1);
         java.util.List<?> parts = (java.util.List<?>) userMessage.getContent();
-        io.mockx.service.integration.llm.ChatContentPart firstPart = (io.mockx.service.integration.llm.ChatContentPart) parts.get(0);
-        assertThat(firstPart.getText()).isEqualTo("Use this reference");
-        io.mockx.service.integration.llm.ChatContentPart secondPart = (io.mockx.service.integration.llm.ChatContentPart) parts.get(1);
-        assertThat(secondPart.getText()).isEqualTo("[Attachment: contract.txt]\nGET /health\n[End attachment: contract.txt]");
+        TurnPart firstPart = (TurnPart) parts.get(0);
+        assertThat(firstPart.text()).isEqualTo("Use this reference");
+        TurnPart secondPart = (TurnPart) parts.get(1);
+        assertThat(secondPart.text()).isEqualTo("[Attachment: contract.txt]\nGET /health\n[End attachment: contract.txt]");
     }
 
     @Test
@@ -581,18 +572,13 @@ class ConversationServiceTest {
         return message;
     }
 
-    private static ChatCompletionResponse toolResponse(int sequence) {
-        ChatToolCall toolCall = new ChatToolCall("call", "function",
-                new ChatToolCallFunction("create_endpoint", "{\"path\":\"/endpoint-" + sequence + "\"}"));
-        return completionResponse(new ChatCompletionMessage("assistant", null, Collections.singletonList(toolCall)));
+    private static AgentTurnResult toolResponse(int sequence) {
+        return new AgentTurnResult(null, Collections.singletonList(
+                new TurnToolCall("call", "create_endpoint", "{\"path\":\"/endpoint-" + sequence + "\"}")));
     }
 
-    private static ChatCompletionResponse completionResponse(String content) {
-        return completionResponse(new ChatCompletionMessage("assistant", content, null));
-    }
-
-    private static ChatCompletionResponse completionResponse(ChatCompletionMessage message) {
-        return new ChatCompletionResponse(Collections.singletonList(new ChatCompletionChoice(message)));
+    private static AgentTurnResult completionResponse(String content) {
+        return new AgentTurnResult(content, null);
     }
 
     private static void authenticate() {
