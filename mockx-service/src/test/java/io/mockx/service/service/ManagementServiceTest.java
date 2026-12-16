@@ -6,15 +6,15 @@ import java.util.Optional;
 import java.util.Collections;
 import java.util.Arrays;
 import io.mockx.service.response.cache.CacheSnapshotEntry;
-import io.mockx.service.store.ServerStoreRegistry;
-import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.response.server.GetServerManagementResp;
-import io.mockx.service.enums.ServerStatusEnum;
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.protocol.ProtocolServer;
+import io.mockx.service.service.protocol.ProtocolServer;
 import io.mockx.service.repository.ServerRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,11 +31,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.mockx.service.exception.ServerErrorCodeEnum;
-import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 import io.mockx.service.service.ManagementService;
 import io.mockx.service.service.RequestLogService;
 import io.mockx.service.service.ServerManager;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class ManagementServiceTest {

@@ -1,6 +1,6 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.AvpTypeEnum;
+import io.mockx.service.entity.enums.AvpTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 

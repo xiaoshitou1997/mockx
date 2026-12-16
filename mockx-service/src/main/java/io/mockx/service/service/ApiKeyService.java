@@ -7,7 +7,7 @@ import io.mockx.common.error.Asserts;
 import io.mockx.common.util.PageUtils;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.repository.ApiKeyRepository;
-import io.mockx.service.security.SecurityUtils;
+import io.mockx.service.service.security.SecurityUtils;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;

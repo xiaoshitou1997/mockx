@@ -7,7 +7,7 @@ import io.mockx.service.response.role.PageRoleItem;
 import io.mockx.service.request.role.UpdateRolePermissionsReq;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.entity.RoleEntity;
-import io.mockx.service.enums.PermissionNodeTypeEnum;
+import io.mockx.service.entity.enums.PermissionNodeTypeEnum;
 import io.mockx.service.repository.PermissionRepository;
 import io.mockx.service.repository.RoleRepository;
 import io.mockx.service.repository.UserRepository;

@@ -3,9 +3,9 @@ package io.mockx;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.protocol.http.HttpProtocolServer;
-import io.mockx.service.protocol.log.RequestLogEvent;
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.service.protocol.http.HttpProtocolServer;
+import io.mockx.service.service.protocol.log.RequestLogEvent;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;

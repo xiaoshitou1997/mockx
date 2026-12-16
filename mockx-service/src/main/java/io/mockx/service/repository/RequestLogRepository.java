@@ -1,7 +1,7 @@
 package io.mockx.service.repository;
 
 import io.mockx.service.response.dashboard.DashboardLog;
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.service.entity.RequestLogEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

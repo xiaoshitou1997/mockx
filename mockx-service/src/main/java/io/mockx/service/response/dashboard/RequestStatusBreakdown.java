@@ -1,6 +1,6 @@
 package io.mockx.service.response.dashboard;
 
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

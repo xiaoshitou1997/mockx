@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.response.requestlog.RecordRequestResp;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;

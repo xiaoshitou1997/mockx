@@ -6,27 +6,27 @@ import java.net.BindException;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.protocol.ProtocolServer;
-import io.mockx.service.protocol.coap.CoapProtocolServer;
-import io.mockx.service.protocol.diameter.DiameterProtocolServer;
-import io.mockx.service.protocol.diameter.codec.AvpDictionary;
-import io.mockx.service.protocol.diameter.codec.DiameterCodec;
-import io.mockx.service.protocol.http.HttpProtocolServer;
-import io.mockx.service.protocol.ldap.LdapProtocolServer;
-import io.mockx.service.protocol.radius.RadiusProtocolServer;
-import io.mockx.service.protocol.smpp.SmppProtocolServer;
-import io.mockx.service.protocol.snmp.SnmpProtocolServer;
-import io.mockx.service.protocol.websocket.WebSocketProtocolServer;
-import io.mockx.service.protocol.log.RequestLogSink;
-import io.mockx.service.protocol.resolution.EndpointResponseResolver;
+import io.mockx.service.service.protocol.ProtocolServer;
+import io.mockx.service.service.protocol.coap.CoapProtocolServer;
+import io.mockx.service.service.protocol.diameter.DiameterProtocolServer;
+import io.mockx.service.service.protocol.diameter.codec.AvpDictionary;
+import io.mockx.service.service.protocol.diameter.codec.DiameterCodec;
+import io.mockx.service.service.protocol.http.HttpProtocolServer;
+import io.mockx.service.service.protocol.ldap.LdapProtocolServer;
+import io.mockx.service.service.protocol.radius.RadiusProtocolServer;
+import io.mockx.service.service.protocol.smpp.SmppProtocolServer;
+import io.mockx.service.service.protocol.snmp.SnmpProtocolServer;
+import io.mockx.service.service.protocol.websocket.WebSocketProtocolServer;
+import io.mockx.service.service.protocol.log.RequestLogSink;
+import io.mockx.service.service.protocol.resolution.EndpointResponseResolver;
 import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
-import io.mockx.service.cache.ServerCacheRegistry;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,10 +42,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import io.mockx.service.exception.ServerErrorCodeEnum;
-import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 
 import io.mockx.service.service.ServerStatusStore;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 
 @Component
 public class ServerManager {

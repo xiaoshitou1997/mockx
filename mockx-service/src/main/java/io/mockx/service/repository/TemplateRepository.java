@@ -1,7 +1,7 @@
 package io.mockx.service.repository;
 
 import io.mockx.service.entity.TemplateEntity;
-import io.mockx.service.enums.TemplateScopeEnum;
+import io.mockx.service.entity.enums.TemplateScopeEnum;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

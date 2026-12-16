@@ -5,7 +5,7 @@ import io.mockx.service.response.requestlog.RecordRequestResp;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.RequestLogEntity;
 import io.mockx.service.entity.SceneEntity;
-import io.mockx.service.enums.ResponseModeEnum;
+import io.mockx.service.entity.enums.ResponseModeEnum;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.RequestLogRepository;

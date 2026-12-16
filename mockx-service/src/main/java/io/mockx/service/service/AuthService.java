@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.service.enums.UserStatusEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.request.auth.ChangePasswordReq;
 import io.mockx.service.request.auth.UpdateProfileReq;
 import io.mockx.service.exception.AdminErrorCodeEnum;
@@ -10,10 +10,10 @@ import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.auth.LoginResp;
 import io.mockx.service.response.user.GetCurrentUserResp;
 import io.mockx.service.entity.UserEntity;
-import io.mockx.service.security.JwtService;
-import io.mockx.service.security.PermissionResolver;
-import io.mockx.service.security.SecurityUtils;
-import io.mockx.service.security.TokenBlacklistService;
+import io.mockx.service.service.security.JwtService;
+import io.mockx.service.service.security.PermissionResolver;
+import io.mockx.service.service.security.SecurityUtils;
+import io.mockx.service.service.security.TokenBlacklistService;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

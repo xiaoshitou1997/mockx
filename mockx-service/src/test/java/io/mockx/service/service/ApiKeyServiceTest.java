@@ -4,7 +4,7 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.service.response.apikey.CreateApiKeyResp;
 import io.mockx.service.entity.ApiKeyEntity;
 import io.mockx.service.repository.ApiKeyRepository;
-import io.mockx.service.security.UserPrincipal;
+import io.mockx.service.service.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

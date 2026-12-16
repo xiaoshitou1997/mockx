@@ -2,7 +2,7 @@ package io.mockx.service.service;
 
 import io.mockx.service.response.user.CreateUserResp;
 import io.mockx.common.util.PageUtils;
-import io.mockx.service.enums.UserStatusEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.common.error.Asserts;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.user.CreateUserReq;

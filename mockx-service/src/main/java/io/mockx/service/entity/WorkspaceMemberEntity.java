@@ -1,6 +1,6 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.WorkspaceMemberRoleEnum;
+import io.mockx.service.entity.enums.WorkspaceMemberRoleEnum;
 import lombok.Getter;
 import lombok.Setter;
 

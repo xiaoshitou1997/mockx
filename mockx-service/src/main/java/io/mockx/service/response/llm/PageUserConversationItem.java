@@ -1,6 +1,6 @@
 package io.mockx.service.response.llm;
 
-import io.mockx.service.enums.ConversationStatusEnum;
+import io.mockx.service.entity.enums.ConversationStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 import java.util.List;
 
-import io.mockx.service.enums.AgentRunStatusEnum;
+import io.mockx.service.entity.enums.AgentRunStatusEnum;
 
 
 public interface AgentRunRepository extends JpaRepository<AgentRunEntity, Long> {

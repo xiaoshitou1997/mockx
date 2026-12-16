@@ -1,8 +1,8 @@
 package io.mockx.service.request.requestlog;
 
 import io.mockx.common.web.PageReq;
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.Instant;
 import io.swagger.v3.oas.annotations.media.Schema;

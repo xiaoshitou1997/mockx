@@ -8,10 +8,10 @@ import io.mockx.service.response.server.ServerSummary;
 import io.mockx.service.response.requestlog.PageRequestLogItem;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.common.error.ServiceException;
-import io.mockx.service.protocol.ProtocolServer;
+import io.mockx.service.service.protocol.ProtocolServer;
 import io.mockx.service.repository.ServerRepository;
-import io.mockx.service.cache.ServerCacheRegistry;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,12 +25,12 @@ import java.util.Map;
 
 import org.springframework.context.MessageSource;
 import io.mockx.service.exception.ServerErrorCodeEnum;
-import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 
 import io.mockx.service.service.RequestLogService;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.ServerService;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 @Service
 public class ManagementService {
 

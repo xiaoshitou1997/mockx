@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.auth.LoginResp;
 import io.mockx.service.response.user.GetCurrentUserResp;
-import io.mockx.service.security.SessionCookieService;
+import io.mockx.service.service.security.SessionCookieService;
 import io.mockx.service.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 

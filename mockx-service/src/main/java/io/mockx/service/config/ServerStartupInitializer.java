@@ -2,7 +2,7 @@ package io.mockx.service.config;
 
 import org.springframework.data.domain.PageRequest;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 import io.mockx.service.repository.ServerRepository;
 import io.mockx.service.service.ServerManager;
 import org.slf4j.Logger;

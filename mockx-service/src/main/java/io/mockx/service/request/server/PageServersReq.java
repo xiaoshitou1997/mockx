@@ -1,9 +1,9 @@
 package io.mockx.service.request.server;
 
 import io.mockx.common.web.PageReq;
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.ServerEnvironmentEnum;
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ServerEnvironmentEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;

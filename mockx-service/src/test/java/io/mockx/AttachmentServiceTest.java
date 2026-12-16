@@ -1,9 +1,9 @@
 package io.mockx;
 
 import io.mockx.service.entity.AttachmentEntity;
-import io.mockx.service.enums.AttachmentParseStatusEnum;
+import io.mockx.service.entity.enums.AttachmentParseStatusEnum;
 import io.mockx.service.repository.AttachmentRepository;
-import io.mockx.service.security.UserPrincipal;
+import io.mockx.service.service.security.UserPrincipal;
 import io.mockx.service.service.AttachmentParserService;
 import io.mockx.service.service.AttachmentService;
 import io.mockx.service.service.AttachmentTxService;

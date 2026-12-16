@@ -2,8 +2,8 @@ package io.mockx.service.service;
 
 import io.mockx.service.entity.AgentRunEntity;
 import io.mockx.service.entity.ConversationEntity;
-import io.mockx.service.enums.AgentModeEnum;
-import io.mockx.service.enums.AgentRunStatusEnum;
+import io.mockx.service.entity.enums.AgentModeEnum;
+import io.mockx.service.entity.enums.AgentRunStatusEnum;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.repository.AgentRunRepository;
 import io.mockx.service.repository.ConversationRepository;

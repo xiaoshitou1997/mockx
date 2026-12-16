@@ -1,6 +1,6 @@
 package io.mockx.service.response.user;
 
-import io.mockx.service.enums.UserStatusEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.response.permission.NavigationEntry;
 import io.swagger.v3.oas.annotations.media.Schema;
 

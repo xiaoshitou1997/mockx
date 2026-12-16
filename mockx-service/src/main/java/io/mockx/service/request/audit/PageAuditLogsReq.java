@@ -1,8 +1,8 @@
 package io.mockx.service.request.audit;
 
 import io.mockx.common.web.PageReq;
-import io.mockx.service.enums.AuditActionEnum;
-import io.mockx.service.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.AuditActionEnum;
+import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;

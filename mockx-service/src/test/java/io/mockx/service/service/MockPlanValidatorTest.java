@@ -4,7 +4,7 @@ import io.mockx.service.response.llm.MockPlan;
 import io.mockx.service.response.llm.MockPlanEndpoint;
 import io.mockx.service.response.llm.MockPlanScene;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.HttpMethod;

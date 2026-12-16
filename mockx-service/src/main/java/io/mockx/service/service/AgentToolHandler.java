@@ -18,12 +18,12 @@ import io.mockx.service.request.scene.UpdateSceneReq;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.enums.ResponseModeEnum;
+import io.mockx.service.entity.enums.ResponseModeEnum;
 import io.mockx.common.util.JsonUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import io.mockx.service.enums.AgentModeEnum;
+import io.mockx.service.entity.enums.AgentModeEnum;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,7 +36,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import io.mockx.service.exception.AgentErrorCodeEnum;
 import io.mockx.service.exception.EndpointErrorCodeEnum;
 import io.mockx.service.exception.ServerErrorCodeEnum;
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.service.AgentToolExecution;
 import io.mockx.service.service.EndpointService;
 

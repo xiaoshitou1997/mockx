@@ -1,6 +1,6 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.AttachmentParseStatusEnum;
+import io.mockx.service.entity.enums.AttachmentParseStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 

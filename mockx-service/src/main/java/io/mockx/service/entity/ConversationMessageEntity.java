@@ -1,7 +1,7 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.MessageRoleEnum;
-import io.mockx.service.persistence.MessageRoleConverter;
+import io.mockx.service.entity.enums.MessageRoleEnum;
+import io.mockx.service.entity.MessageRoleConverter;
 import jakarta.persistence.Convert;
 
 import lombok.Getter;

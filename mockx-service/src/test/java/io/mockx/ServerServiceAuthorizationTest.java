@@ -15,7 +15,7 @@ import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
 import io.mockx.service.repository.UserRepository;
-import io.mockx.service.security.UserPrincipal;
+import io.mockx.service.service.security.UserPrincipal;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.ServerService;
 import org.junit.jupiter.api.AfterEach;

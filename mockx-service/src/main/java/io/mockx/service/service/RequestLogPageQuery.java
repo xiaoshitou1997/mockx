@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 
 public record RequestLogPageQuery(long serverId, Integer pageNumber, Integer pageSize, RequestLogStatusEnum status, Long endpointId) {
 

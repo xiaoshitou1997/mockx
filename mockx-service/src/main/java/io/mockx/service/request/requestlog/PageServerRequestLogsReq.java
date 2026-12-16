@@ -1,7 +1,7 @@
 package io.mockx.service.request.requestlog;
 
 import io.mockx.common.web.PageReq;
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;

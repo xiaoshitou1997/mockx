@@ -1,6 +1,6 @@
 package io.mockx.service.response.dashboard;
 
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

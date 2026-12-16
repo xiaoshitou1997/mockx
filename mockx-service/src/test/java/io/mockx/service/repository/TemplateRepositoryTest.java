@@ -3,8 +3,8 @@ package io.mockx.service.repository;
 import io.mockx.service.config.JpaAuditingConfig;
 
 import io.mockx.service.entity.TemplateEntity;
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.TemplateScopeEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.TemplateScopeEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;

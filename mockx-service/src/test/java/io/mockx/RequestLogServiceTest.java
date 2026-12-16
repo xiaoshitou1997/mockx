@@ -5,11 +5,11 @@ import tools.jackson.databind.SerializationFeature;
 import io.mockx.common.util.JsonUtils;
 import io.mockx.common.util.MatchUtils;
 
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.config.RequestLogProperties;
 import io.mockx.service.entity.RequestLogEntity;
-import io.mockx.service.protocol.log.RequestLogEvent;
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.service.protocol.log.RequestLogEvent;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.service.repository.RequestLogRepository;
 import io.mockx.service.service.RequestLogService;
 import org.junit.jupiter.api.Test;

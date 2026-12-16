@@ -7,13 +7,13 @@ import tools.jackson.databind.SerializationFeature;
 import io.mockx.common.util.JsonUtils;
 import io.mockx.common.util.MatchUtils;
 
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.AuditActionEnum;
-import io.mockx.service.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.AuditActionEnum;
+import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.request.endpoint.CreateEndpointReq;
 import io.mockx.service.response.endpoint.PageEndpointItem;
 import io.mockx.service.request.endpoint.UpdateEndpointReq;
-import io.mockx.service.enums.ResponseModeEnum;
+import io.mockx.service.entity.enums.ResponseModeEnum;
 import io.mockx.common.error.ServiceException;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;

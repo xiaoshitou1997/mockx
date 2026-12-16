@@ -1,7 +1,7 @@
 package io.mockx.service.config;
 
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 import io.mockx.service.repository.ServerRepository;
 import io.mockx.service.service.ServerManager;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.ResponseModeEnum;
-import io.mockx.service.persistence.JsonMapConverter;
+import io.mockx.service.entity.enums.ResponseModeEnum;
+import io.mockx.service.entity.JsonMapConverter;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;

@@ -1,8 +1,8 @@
 package io.mockx.service.service;
 
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.ServerEnvironmentEnum;
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ServerEnvironmentEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 
 public record ServerPageQuery(Long workspaceId, Integer pageNumber, Integer pageSize, ProtocolEnum protocol, ServerStatusEnum status,
                               ServerEnvironmentEnum environment, String tag, String keyword) {

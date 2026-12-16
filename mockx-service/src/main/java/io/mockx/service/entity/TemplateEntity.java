@@ -1,8 +1,8 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.TemplateScopeEnum;
-import io.mockx.service.enums.TemplateSourceEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.TemplateScopeEnum;
+import io.mockx.service.entity.enums.TemplateSourceEnum;
 import lombok.Getter;
 import lombok.Setter;
 

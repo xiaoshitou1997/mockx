@@ -1,6 +1,6 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.PermissionNodeTypeEnum;
+import io.mockx.service.entity.enums.PermissionNodeTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 

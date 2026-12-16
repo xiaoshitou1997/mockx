@@ -12,9 +12,9 @@ import com.unboundid.util.ssl.TrustAllTrustManager;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.protocol.ldap.LdapProtocolServer;
-import io.mockx.service.protocol.log.RequestLogEvent;
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.service.protocol.ldap.LdapProtocolServer;
+import io.mockx.service.service.protocol.log.RequestLogEvent;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import io.mockx.service.util.TestSelfSignedCertificate;
 import org.junit.jupiter.api.Test;
 

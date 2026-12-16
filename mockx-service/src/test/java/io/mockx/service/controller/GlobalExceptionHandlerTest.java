@@ -5,7 +5,7 @@ import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.error.ErrorCode;
 import io.mockx.common.web.GlobalExceptionHandler;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

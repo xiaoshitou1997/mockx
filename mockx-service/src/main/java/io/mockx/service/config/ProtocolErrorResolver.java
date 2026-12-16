@@ -3,7 +3,7 @@ package io.mockx.service.config;
 import tools.jackson.databind.exc.InvalidFormatException;
 import io.mockx.common.error.ErrorCode;
 import io.mockx.common.web.UnreadableBodyCodeResolver;
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.stereotype.Component;
 import io.mockx.service.exception.ServerErrorCodeEnum;

@@ -1,7 +1,7 @@
 package io.mockx.service.repository;
 
 import io.mockx.service.entity.ConversationEntity;
-import io.mockx.service.enums.ConversationStatusEnum;
+import io.mockx.service.entity.enums.ConversationStatusEnum;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -4,9 +4,9 @@ import io.mockx.service.config.JpaAuditingConfig;
 
 import io.mockx.service.entity.ConversationEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.enums.ConversationStatusEnum;
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ConversationStatusEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;

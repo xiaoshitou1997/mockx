@@ -1,9 +1,9 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.ServerEnvironmentEnum;
-import io.mockx.service.enums.ServerStatusEnum;
-import io.mockx.service.persistence.StringListConverter;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ServerEnvironmentEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
+import io.mockx.service.entity.StringListConverter;
 import lombok.Getter;
 import lombok.Setter;
 

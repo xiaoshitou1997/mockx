@@ -7,7 +7,7 @@ import io.mockx.service.request.user.UpdateUserReq;
 import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.entity.UserEntity;
-import io.mockx.service.enums.UserStatusEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.repository.RoleRepository;
 import io.mockx.service.repository.UserRepository;
 import org.junit.jupiter.api.Test;

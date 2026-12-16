@@ -1,7 +1,7 @@
 package io.mockx.service.response.audit;
 
-import io.mockx.service.enums.AuditActionEnum;
-import io.mockx.service.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.AuditActionEnum;
+import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

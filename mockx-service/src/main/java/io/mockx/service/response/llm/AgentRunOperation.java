@@ -3,7 +3,7 @@ package io.mockx.service.response.llm;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.mockx.service.enums.AgentRunOperationStatusEnum;
+import io.mockx.service.entity.enums.AgentRunOperationStatusEnum;
 
 
 @Data

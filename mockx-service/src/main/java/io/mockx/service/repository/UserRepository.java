@@ -1,6 +1,6 @@
 package io.mockx.service.repository;
 
-import io.mockx.service.enums.UserStatusEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.entity.UserEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

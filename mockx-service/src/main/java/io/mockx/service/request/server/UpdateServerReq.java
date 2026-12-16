@@ -1,7 +1,7 @@
 package io.mockx.service.request.server;
 
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.ServerEnvironmentEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ServerEnvironmentEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

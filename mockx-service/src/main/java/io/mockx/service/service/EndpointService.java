@@ -2,11 +2,11 @@ package io.mockx.service.service;
 
 import io.mockx.service.response.endpoint.GetEndpointResp;
 import io.mockx.service.response.endpoint.CreateEndpointResp;
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
-import io.mockx.service.enums.AuditActionEnum;
-import io.mockx.service.enums.AuditResourceTypeEnum;
-import io.mockx.service.enums.ResponseModeEnum;
+import io.mockx.service.entity.enums.AuditActionEnum;
+import io.mockx.service.entity.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.ResponseModeEnum;
 import io.mockx.common.web.PageResp;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.request.endpoint.CreateEndpointReq;

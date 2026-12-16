@@ -3,8 +3,8 @@ package io.mockx.service.repository;
 import io.mockx.service.config.JpaAuditingConfig;
 
 import io.mockx.service.entity.RequestLogEntity;
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

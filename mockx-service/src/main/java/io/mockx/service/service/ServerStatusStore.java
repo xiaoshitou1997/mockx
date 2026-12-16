@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.enums.ServerStatusEnum;
+import io.mockx.service.entity.enums.ServerStatusEnum;
 import io.mockx.service.repository.ServerRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;

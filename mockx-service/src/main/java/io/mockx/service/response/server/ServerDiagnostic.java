@@ -1,8 +1,8 @@
 package io.mockx.service.response.server;
 
-import io.mockx.service.enums.DiagnosticActionEnum;
-import io.mockx.service.enums.DiagnosticSeverityEnum;
-import io.mockx.service.enums.ServerDiagnosticCodeEnum;
+import io.mockx.service.entity.enums.DiagnosticActionEnum;
+import io.mockx.service.entity.enums.DiagnosticSeverityEnum;
+import io.mockx.service.entity.enums.ServerDiagnosticCodeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

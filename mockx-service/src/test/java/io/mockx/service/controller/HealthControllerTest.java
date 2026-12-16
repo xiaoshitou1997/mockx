@@ -1,9 +1,9 @@
 package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
-import io.mockx.service.security.ApiKeyAuthenticationFilter;
-import io.mockx.service.security.CsrfOriginGuardFilter;
-import io.mockx.service.security.JwtAuthenticationFilter;
+import io.mockx.service.service.security.ApiKeyAuthenticationFilter;
+import io.mockx.service.service.security.CsrfOriginGuardFilter;
+import io.mockx.service.service.security.JwtAuthenticationFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.LivenessState;

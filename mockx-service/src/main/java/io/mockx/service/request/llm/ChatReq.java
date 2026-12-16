@@ -1,6 +1,6 @@
 package io.mockx.service.request.llm;
 
-import io.mockx.service.enums.AgentModeEnum;
+import io.mockx.service.entity.enums.AgentModeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 

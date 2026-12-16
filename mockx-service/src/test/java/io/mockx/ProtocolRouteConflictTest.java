@@ -1,6 +1,6 @@
 package io.mockx;
 
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;

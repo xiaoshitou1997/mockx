@@ -1,6 +1,6 @@
 package io.mockx.service.service;
 
-import io.mockx.service.enums.AgentModeEnum;
+import io.mockx.service.entity.enums.AgentModeEnum;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;

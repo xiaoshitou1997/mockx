@@ -21,16 +21,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
-import io.mockx.service.cache.ServerCacheRegistry;
-import io.mockx.service.cache.ServerCache;
-import io.mockx.service.store.ServerStoreRegistry;
-import io.mockx.service.store.ServerStore;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.cache.ServerCache;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.store.ServerStore;
 import io.mockx.service.exception.ScriptErrorCodeEnum;
-import io.mockx.service.cache.ServerCache;
-import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.cache.ServerCache;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 import io.mockx.service.service.ScriptEngineService;
-import io.mockx.service.store.ServerStore;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.store.ServerStore;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 
 @ExtendWith(MockitoExtension.class)
 

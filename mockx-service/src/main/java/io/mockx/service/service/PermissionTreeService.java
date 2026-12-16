@@ -5,11 +5,11 @@ import io.mockx.service.response.permission.NavigationEntry;
 import io.mockx.service.response.permission.PermissionNode;
 import io.mockx.service.response.permission.GetPermissionTreeResp;
 import io.mockx.service.entity.PermissionEntity;
-import io.mockx.service.enums.PermissionNodeTypeEnum;
+import io.mockx.service.entity.enums.PermissionNodeTypeEnum;
 import io.mockx.service.repository.PermissionRepository;
 import org.springframework.data.domain.PageRequest;
-import io.mockx.service.security.PermissionResolver;
-import io.mockx.service.security.SecurityUtils;
+import io.mockx.service.service.security.PermissionResolver;
+import io.mockx.service.service.security.SecurityUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

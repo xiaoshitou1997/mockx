@@ -1,6 +1,6 @@
 package io.mockx.service.request.endpoint;
 
-import io.mockx.service.enums.ResponseModeEnum;
+import io.mockx.service.entity.enums.ResponseModeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

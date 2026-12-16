@@ -1,7 +1,7 @@
 package io.mockx.service.config;
 
 import io.mockx.service.entity.UserEntity;
-import io.mockx.service.enums.UserStatusEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

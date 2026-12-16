@@ -3,7 +3,7 @@ package io.mockx;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.protocol.coap.CoapProtocolServer;
+import io.mockx.service.service.protocol.coap.CoapProtocolServer;
 import org.eclipse.californium.core.CoapClient;
 import org.eclipse.californium.core.CoapResponse;
 import org.junit.jupiter.api.Test;

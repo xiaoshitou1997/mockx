@@ -1,15 +1,15 @@
 package io.mockx.service.service;
 
-import io.mockx.service.protocol.diameter.codec.TestAvpDefinitions;
+import io.mockx.service.service.protocol.diameter.codec.TestAvpDefinitions;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.enums.ServerStatusEnum;
-import io.mockx.service.protocol.log.RequestLogSink;
-import io.mockx.service.protocol.resolution.EndpointResponseResolver;
+import io.mockx.service.entity.enums.ServerStatusEnum;
+import io.mockx.service.service.protocol.log.RequestLogSink;
+import io.mockx.service.service.protocol.resolution.EndpointResponseResolver;
 import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
-import io.mockx.service.cache.ServerCacheRegistry;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -17,10 +17,10 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import io.mockx.service.cache.ServerCacheRegistry;
+import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.ServerStatusStore;
-import io.mockx.service.store.ServerStoreRegistry;
+import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 
 class ServerManagerTest {
 

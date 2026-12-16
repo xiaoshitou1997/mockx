@@ -1,6 +1,6 @@
 package io.mockx.service.config;
 
-import io.mockx.service.security.UserPrincipal;
+import io.mockx.service.service.security.UserPrincipal;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.AuditorAware;

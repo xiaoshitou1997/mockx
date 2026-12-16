@@ -1,10 +1,10 @@
 package io.mockx;
 
-import io.mockx.service.enums.AvpTypeEnum;
-import io.mockx.service.protocol.diameter.codec.AvpDictionary;
-import io.mockx.service.protocol.diameter.codec.DiameterCodec;
-import io.mockx.service.protocol.diameter.codec.TestAvpDefinitions;
-import io.mockx.service.protocol.diameter.codec.DiameterMessage;
+import io.mockx.service.entity.enums.AvpTypeEnum;
+import io.mockx.service.service.protocol.diameter.codec.AvpDictionary;
+import io.mockx.service.service.protocol.diameter.codec.DiameterCodec;
+import io.mockx.service.service.protocol.diameter.codec.TestAvpDefinitions;
+import io.mockx.service.service.protocol.diameter.codec.DiameterMessage;
 import io.netty.buffer.ByteBuf;
 import org.junit.jupiter.api.Test;
 

@@ -1,6 +1,6 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.ConversationStatusEnum;
+import io.mockx.service.entity.enums.ConversationStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 

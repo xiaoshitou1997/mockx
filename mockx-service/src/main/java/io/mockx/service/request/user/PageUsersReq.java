@@ -1,7 +1,7 @@
 package io.mockx.service.request.user;
 
 import io.mockx.common.web.PageReq;
-import io.mockx.service.enums.UserStatusEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;

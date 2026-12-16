@@ -3,7 +3,7 @@ package io.mockx;
 import com.sun.net.httpserver.HttpServer;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.protocol.http.HttpProtocolServer;
+import io.mockx.service.service.protocol.http.HttpProtocolServer;
 import org.junit.jupiter.api.Test;
 
 import java.net.HttpURLConnection;

@@ -6,8 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.List;
-import io.mockx.service.enums.AgentModeEnum;
-import io.mockx.service.enums.AgentRunStatusEnum;
+import io.mockx.service.entity.enums.AgentModeEnum;
+import io.mockx.service.entity.enums.AgentRunStatusEnum;
 import io.mockx.service.response.llm.AgentRunOperation;
 
 

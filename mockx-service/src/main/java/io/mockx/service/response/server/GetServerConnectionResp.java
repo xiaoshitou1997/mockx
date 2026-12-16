@@ -3,7 +3,7 @@ package io.mockx.service.response.server;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import io.mockx.service.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
 
 
 @Schema(description = "Server 的连接信息与可直接使用的调用示例")

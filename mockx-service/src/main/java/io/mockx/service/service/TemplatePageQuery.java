@@ -1,7 +1,7 @@
 package io.mockx.service.service;
 
-import io.mockx.service.enums.ProtocolEnum;
-import io.mockx.service.enums.TemplateScopeEnum;
+import io.mockx.service.entity.enums.ProtocolEnum;
+import io.mockx.service.entity.enums.TemplateScopeEnum;
 
 public record TemplatePageQuery(Integer pageNumber, Integer pageSize, String keyword, ProtocolEnum protocol, String category,
                                 TemplateScopeEnum scope) {

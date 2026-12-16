@@ -3,7 +3,7 @@ package io.mockx;
 import io.mockx.service.entity.EndpointEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
-import io.mockx.service.protocol.websocket.WebSocketProtocolServer;
+import io.mockx.service.service.protocol.websocket.WebSocketProtocolServer;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;

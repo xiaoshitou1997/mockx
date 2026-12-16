@@ -16,7 +16,7 @@ import io.mockx.service.response.llm.GetMockPlanResp;
 import io.mockx.service.request.llm.PageUserConversationsReq;
 import io.mockx.service.response.llm.PageUserConversationItem;
 import io.mockx.service.request.llm.UpdateConversationReq;
-import io.mockx.service.enums.AgentModeEnum;
+import io.mockx.service.entity.enums.AgentModeEnum;
 import io.mockx.service.service.ChatWithAttachmentsRequest;
 import io.mockx.service.service.ConversationService;
 import io.swagger.v3.oas.annotations.Operation;

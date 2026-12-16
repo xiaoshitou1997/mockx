@@ -1,7 +1,7 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.AuditActionEnum;
-import io.mockx.service.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.AuditActionEnum;
+import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import lombok.Getter;
 import lombok.Setter;
 

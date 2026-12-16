@@ -1,6 +1,6 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.enums.AgentRunOperationStatusEnum;
+import io.mockx.service.entity.enums.AgentRunOperationStatusEnum;
 import lombok.Getter;
 import lombok.Setter;
 
