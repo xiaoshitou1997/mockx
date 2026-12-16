@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { FiberManualRecordOutlined } from "@mui/icons-material";
 import { Iconify } from "../../components/iconify";
 import { varAlpha } from "../../theme";
@@ -116,7 +117,7 @@ export function ServerDetail() {
   if (!server) {
     return loadFailed
       ? <LoadError title={t("Server")} onRetry={load} />
-      : <Box className="page-loader"><CircularProgress size={28} /></Box>;
+      : <Paper variant="outlined" className="section"><ListSkeleton rows={6} /></Paper>;
   }
   return (
     <Page
@@ -412,7 +413,7 @@ export function EndpointDetail() {
   if (!endpoint || !server) {
     return loadFailed
       ? <LoadError title={t("Endpoint")} onRetry={load} />
-      : <Box className="page-loader"><CircularProgress size={28} /></Box>;
+      : <Paper variant="outlined" className="section"><ListSkeleton rows={6} /></Paper>;
   }
   const routeRecord = asRecord(endpoint.route);
   const curlSample = `curl -X ${String(routeRecord.method || "GET").toUpperCase()} "${server.tlsEnabled ? "https" : "http"}://${server.host}:${server.port}${String(routeRecord.path || "")}"`;
@@ -442,7 +443,7 @@ export function EndpointDetail() {
     {metrics && <MetricsStrip items={[
       [t("Requests"), metrics.requests ?? 0], [t("Hit rate"), `${hitRate(metrics)}%`],
       [t("Scenes"), metrics.scenes ?? scenes.length], [t("Failed"), metrics.failedRequests ?? 0],
-      [t("Last request"), metrics.lastRequestAt ? new Date(metrics.lastRequestAt).toLocaleString(locale) : t("None")],
+      [t("Last request"), metrics.lastRequestAt ? dateTime(metrics.lastRequestAt, locale) : t("None")],
     ]} />}
     <Paper variant="outlined" className="section">
       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }} spacing={1} mb={2}>

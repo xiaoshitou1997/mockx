@@ -9,7 +9,7 @@ import { DashboardResponse, dashboardApi, RequestLogStatus, TemplateSummary, tem
 import { useAuth } from "../../auth";
 import { Chart, ChartLegends, useChart } from "../../components/chart";
 import { useI18n } from "../../i18n";
-import { LoadError, Metric, notify, type MetricTrend } from "../../shared/components/Page";
+import { LoadError, Metric, notify, shortDateTime, type MetricTrend } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { sparkFrom, type TrendPoint } from "./spark";
@@ -253,7 +253,7 @@ export function Dashboard() {
                 </Box>
                 <Box className="activity-meta">
                   <Typography variant="caption">{item.durationMs} ms</Typography>
-                  <Typography variant="caption">{new Date(item.createdAt).toLocaleString(locale)}</Typography>
+                  <Typography variant="caption">{shortDateTime(item.createdAt, locale)}</Typography>
                 </Box>
                 <Iconify icon="eva:arrow-forward-outline" size={20} />
               </Button>)}
@@ -307,7 +307,7 @@ function TrendCard({ trend, rangeHours, rangeLabel, locale, value, onChange }: {
   const matchedLabel = t("Matched");
   const failedLabel = t("Missed or failed");
   const format = (amount: number) => amount.toLocaleString(locale);
-  const categories = trend.map((point) => new Date(point.bucketStart).toLocaleString(locale, rangeHours === 24
+  const categories = trend.map((point) => new Date(point.bucketStart).toLocaleString(locale, rangeHours === 24 // time-gate: allow 图表轴标签
     ? { hour: "2-digit", minute: "2-digit" }
     : { month: "short", day: "numeric" }));
   const matched = trend.map((point) => point.requests - point.failed);

@@ -227,8 +227,8 @@ const [dense, applyDense] = useGlobalDense();
                   <Stack direction="row" spacing={1} alignItems="center">
                     <FiberManualRecord className={`log-dot log-dot-${log.status.toLowerCase()}`} />
                     <Box minWidth={0}>
-                      <Typography variant="body2">{new Date(log.createdAt).toLocaleTimeString(locale)}</Typography>
-                      <Typography variant="caption" color="text.secondary">{new Date(log.createdAt).toLocaleDateString(locale)}</Typography>
+                      <Typography variant="body2">{new Date(log.createdAt).toLocaleTimeString(locale) /* time-gate: allow 请求日志秒级两行制既定特例 */}</Typography>
+                      <Typography variant="caption" color="text.secondary">{new Date(log.createdAt).toLocaleDateString(locale) /* time-gate: allow */}</Typography>
                     </Box>
                   </Stack>
                 </TableCell>

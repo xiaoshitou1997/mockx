@@ -8,7 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuditLog, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { notify, Page, EmptyRow, shortDateTime } from "../../shared/components/Page";
+import { dateTime, notify, Page, EmptyRow, shortDateTime } from "../../shared/components/Page";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
@@ -197,7 +197,7 @@ const [dense, applyDense] = useGlobalDense();
             <Stack spacing={1.5}>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="caption" color="text.secondary">{t("Time")}</Typography>
-                <Typography variant="body2" fontWeight={600}>{new Date(selectedLog.createdAt).toLocaleString(locale)}</Typography>
+                <Typography variant="body2" fontWeight={600}>{dateTime(selectedLog.createdAt, locale)}</Typography>
               </Stack>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="caption" color="text.secondary">{t("Action")}</Typography>

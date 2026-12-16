@@ -45,8 +45,8 @@ function formatValue(value: unknown, type?: string, t: (key: string, params?: Re
   }
   if (type === "datetime") {
     const n = Number(value);
-    if (!isNaN(n) && n > 1e12) return new Date(n).toLocaleString();
-    if (!isNaN(n) && n > 1e9) return new Date(n * 1000).toLocaleString();
+    if (!isNaN(n) && n > 1e12) return new Date(n).toLocaleString(); // time-gate: allow 面板动态数据渲染
+    if (!isNaN(n) && n > 1e9) return new Date(n * 1000).toLocaleString(); // time-gate: allow
     return String(value);
   }
   if (Array.isArray(value)) return "[" + t("{count} items", { count: value.length }) + "]";
