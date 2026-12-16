@@ -1,16 +1,15 @@
 import { Icon, addCollection } from "@iconify/react";
 import { Box } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
-import evaCollection from "@iconify-json/eva/icons.json";
-import solarCollection from "@iconify-json/solar/icons.json";
+import usedIcons from "./used-icons.json";
 
 /**
  * 图标体系（对齐 minimals pro 的 eva/solar 图形语言，2026-12-13 H2）：
- * 离线注册整集（@iconify-json/eva + solar），构建期打包、运行时零请求。
+ * 按需注册子集（used-icons.json 由 scripts/gen-used-icons.mjs 构建期扫描生成），运行时零请求且不打包全集。
  * 用法：<Iconify icon="eva:search-outline" size={20} />
  */
-addCollection(evaCollection);
-addCollection(solarCollection);
+addCollection(usedIcons.eva);
+addCollection(usedIcons.solar);
 
 export function Iconify({ icon, size = 20, sx }: {
   icon: string;
