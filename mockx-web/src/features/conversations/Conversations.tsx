@@ -612,23 +612,23 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
         {/* PLAN 阶段模型可能只调工具不产出文本：空 assistant 气泡不渲染；
             pending（乐观插入）的用户消息必须渲染，否则发送后输入内容从界面消失、失败重试不可见 */}
         {messages.filter((m) => !(m.role === "assistant" && !(m.content || "").trim() && !m.attachments?.length)).map((m) => (
-          <Paper key={m.id} className={`message ${m.role}`}>
-            <Typography variant="caption">{m.role === "user" ? t("You") : t("AI")}</Typography>
-            <pre>{m.content}</pre>
-            {"pending" in m
-              ? <>
-                {m.files.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
-                  {m.files.map((file, index) => <AttachmentPreview key={`${m.id}-${index}`} attachment={file} pending />)}
-                </Stack>}
-                {m.failed && <Stack direction="row" spacing={1} mt={1} alignItems="center">
-                  <Typography variant="caption" color="error">{t("Failed")}</Typography>
-                  <Button size="small" disabled={sending || !canConverse} onClick={() => send(m)}>{t("Retry")}</Button>
-                </Stack>}
-              </>
-              : m.attachments && m.attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
-                {m.attachments.map((attachment) => <AttachmentPreview key={attachment.id} attachment={attachment} />)}
+          <Box key={m.id} sx={{ display: "flex", flexDirection: "column", alignItems: m.role === "user" ? "flex-end" : "flex-start", minWidth: 0, maxWidth: "100%" }}>
+            <Paper className={`message ${m.role}${"pending" in m && m.failed ? " failed" : ""}`}>
+              {m.role !== "user" && <Typography variant="caption">{t("AI")}</Typography>}
+              <pre>{m.content}</pre>
+              {"pending" in m && m.files.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
+                {m.files.map((file, index) => <AttachmentPreview key={`${m.id}-${index}`} attachment={file} pending />)}
               </Stack>}
-          </Paper>
+              {"pending" in m || (m.attachments && m.attachments.length > 0 && <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" className="attachment-list">
+                {m.attachments.map((attachment) => <AttachmentPreview key={attachment.id} attachment={attachment} />)}
+              </Stack>)}
+            </Paper>
+            {"pending" in m && m.failed && <Box className="message-failed">
+              <Iconify icon="eva:alert-triangle-fill" size={14} />
+              <Typography variant="caption" color="error">{t("Failed")}</Typography>
+              <Button size="small" color="inherit" disabled={sending || !canConverse} onClick={() => send(m)} sx={{ py: 0, px: 0.75, minHeight: 0, fontWeight: 600 }}>{t("Retry")}</Button>
+            </Box>}
+          </Box>
         ))}
         {sending && <Stack direction="row" spacing={1} alignItems="center" px={1} py={0.5}>
           <CircularProgress size={14} />
@@ -680,11 +680,32 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
             value={agentMode}
             onChange={(event) => setAgentMode(event.target.value as "PLAN" | "BUILD")}
             disabled={sending || archived || !canConverse}
+            renderValue={(v) => t(v === "PLAN" ? "Plan" : "Build")}
             aria-label={t("Agent mode")}
-            sx={{ flexShrink: 0, width: 116 }}
+            sx={{ flexShrink: 0, height: 36, borderRadius: 1, color: "text.secondary", fontWeight: 600, fontSize: 13,
+              "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+              "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "none" },
+              "& .MuiSelect-select": { px: 1.25, py: 0.75, minWidth: 52 },
+              "&:hover:not(.Mui-disabled)": { bgcolor: "action.hover" } }}
           >
-            <MenuItem value="PLAN">{t("Plan")}</MenuItem>
-            <MenuItem value="BUILD">{t("Build")}</MenuItem>
+            <MenuItem value="PLAN" sx={{ py: 1 }}>
+              <Stack direction="row" spacing={1} alignItems="flex-start">
+                <Iconify icon="eva:checkmark-fill" size={18} sx={{ mt: 0.25, visibility: agentMode === "PLAN" ? "visible" : "hidden", color: "primary.main" }} />
+                <Box>
+                  <Typography variant="body2" fontWeight={600}>{t("Plan")}</Typography>
+                  <Typography variant="caption" color="text.secondary">{t("Plan & confirm before changes")}</Typography>
+                </Box>
+              </Stack>
+            </MenuItem>
+            <MenuItem value="BUILD" sx={{ py: 1 }}>
+              <Stack direction="row" spacing={1} alignItems="flex-start">
+                <Iconify icon="eva:checkmark-fill" size={18} sx={{ mt: 0.25, visibility: agentMode === "BUILD" ? "visible" : "hidden", color: "primary.main" }} />
+                <Box>
+                  <Typography variant="body2" fontWeight={600}>{t("Build")}</Typography>
+                  <Typography variant="caption" color="text.secondary">{t("Apply changes directly")}</Typography>
+                </Box>
+              </Stack>
+            </MenuItem>
           </Select>
           <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
           <Button component="label" startIcon={<Iconify icon="eva:attach-outline" size={20} />} disabled={sending || archived || !canConverse}>

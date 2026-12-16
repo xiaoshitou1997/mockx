@@ -511,6 +511,8 @@ const zhCN: Record<string, string> = {
   "Clear filters": "清除筛选",
   "Default workspace (built-in)": "默认工作区（内置）",
   "No conversations": "暂无对话",
+  "Plan & confirm before changes": "先规划确认，再变更",
+  "Apply changes directly": "直接变更端点与场景",
   "Loading…": "加载中…",
   "Preferences": "界面偏好",
   "Interface preferences": "界面偏好",
