@@ -333,9 +333,9 @@ export function Conversations() {
                   bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.16) : "primary.lighter") : "transparent",
                   "&:hover": { bgcolor: (theme) => selected ? (theme.palette.mode === "dark" ? varAlpha(theme.palette.primary.main, 0.24) : "primary.lighter") : "action.hover" },
                   // 行内操作（规范 D2/G6）：⋮ 绝对定位 hover 浮现（opacity 过渡，不改行几何）；时间淡出让位；触屏常显
-                  "& .conversation-more": { position: "absolute", right: 0, top: "50%", transform: "translateY(-50%)", opacity: 0, pointerEvents: "none", transition: "opacity .12s ease" },
+                  "& .conversation-more": { position: "absolute", right: 0, top: "50%", transform: "translateY(-50%)", opacity: 0, pointerEvents: "none", transition: (t) => t.transitions.create("opacity", { duration: t.transitions.duration.shortest, easing: t.transitions.easing.easeOut }) },
                   "&:hover .conversation-more": { opacity: 1, pointerEvents: "auto" },
-                  "& .conversation-time": { transition: "opacity .12s ease" },
+                  "& .conversation-time": { transition: (t) => t.transitions.create("opacity", { duration: t.transitions.duration.shortest, easing: t.transitions.easing.easeOut }) },
                   "&:hover .conversation-time": { opacity: 0 },
                   "@media (hover: none)": { "& .conversation-more": { opacity: 1, pointerEvents: "auto" } },
                 }}

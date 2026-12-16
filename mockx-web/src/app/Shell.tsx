@@ -116,6 +116,7 @@ function Shell({ children }: { children: ReactNode }) {
         {can("workspace:page:create") && (
           <ButtonBase
             onClick={() => setWorkspaceDialogOpen(true)}
+            aria-label={t("+ Workspace")}
             title={t("+ Workspace")}
             sx={{ px: isCollapsed ? 0 : 2, height: 40, borderRadius: 0.75, typography: "body2", fontWeight: 600, color: "text.secondary", justifyContent: isCollapsed ? "center" : "flex-start" }}
           >
@@ -126,6 +127,7 @@ function Shell({ children }: { children: ReactNode }) {
         {workspace?.role === "OWNER" && (
           <ButtonBase
             onClick={() => setSettingsDialogOpen(true)}
+            aria-label={t("Settings")}
             title={t("Settings")}
             sx={{ px: isCollapsed ? 0 : 2, height: 40, borderRadius: 0.75, typography: "body2", fontWeight: 600, color: "text.secondary", justifyContent: isCollapsed ? "center" : "flex-start" }}
           >

@@ -24,7 +24,7 @@ export function CardGridSkeleton({ cards = 6 }: { cards?: number }) {
   return (
     <Stack direction="row" flexWrap="wrap" gap={2.5} className="card-grid-skeleton" sx={{ py: 1 }}>
       {Array.from({ length: cards }).map((_, index) => (
-        <Skeleton key={index} variant="rounded" width={340} height={168} sx={{ borderRadius: 3 }} />
+        <Skeleton key={index} variant="rounded" width={340} height={168} sx={{ borderRadius: 2 }} />
       ))}
     </Stack>
   );

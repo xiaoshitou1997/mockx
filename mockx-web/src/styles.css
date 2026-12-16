@@ -278,11 +278,11 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
 /* Chip 内代码沿用 Chip 自身的对比色，避免深绿文字落在紫底上（对比度 < 2） */
 .MuiChip-root code { color: inherit; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; } }
-@media (max-width: 1100px) { .metrics-strip { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 950px) { .server-toolbar .toolbar-search { flex-basis: 100%; max-width: none; } .server-toolbar .toolbar-view { margin-left: 0; } }
+@media (max-width: 1200px) { .metrics-strip { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 900px) { .server-toolbar .toolbar-search { flex-basis: 100%; max-width: none; } .server-toolbar .toolbar-view { margin-left: 0; } }
 @media (max-width: 600px) { .toolbar-select { flex: 1 1 calc(50% - 10px); width: auto; } .server-grid { grid-template-columns: 1fr; } .server-card { padding: 18px; } .server-detail-hero { padding: 18px; } .connection-example { width: 100%; } }
-@media (max-width: 1199px) { .main { padding: 32px 24px; } }
-@media (max-width: 800px) { .auth-layout { display: block; min-height: calc(100vh - 72px); padding: 56px 0; } .auth-intro { display: none; } .auth-card { max-width: 420px; margin: 0 auto; } }
+@media (max-width: 1200px) { .main { padding: 32px 24px; } }
+@media (max-width: 900px) { .auth-layout { display: block; min-height: calc(100vh - 72px); padding: 56px 0; } .auth-intro { display: none; } .auth-card { max-width: 420px; margin: 0 auto; } }
 @media (max-width: 600px) { .main { padding: 24px 16px; } .app-header .MuiToolbar-root { padding: 0 12px; } .dashboard-overview { margin-top: -24px; } .welcome-panel { min-height: 504px; flex-direction: column; justify-content: space-between; padding: 44px 24px; text-align: center; } .welcome-copy { max-width: 100%; } .welcome-copy .MuiStack-root { justify-content: center; } .welcome-mark { width: 150px; height: 150px; flex-basis: 150px; transform: none; } .welcome-mark .MuiSvgIcon-root { font-size: 64px; } .request-spotlight { padding: 24px; } .metric { min-height: 150px; } .metrics-strip { grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; } .section + .metrics-strip { margin-top: 16px; } .metric-compact { padding: 11px 12px; } .activity, .section { padding: 18px; margin-top: 16px; } .activity-meta { display: none; } .activity-row { gap: 8px; } .insight-panel .MuiFormControl-root { min-width: 0; flex: 1; } .protocol-row { grid-template-columns: 72px minmax(60px, 1fr) 32px; gap: 8px; } .embedded-table { margin: 0 -18px; width: calc(100% + 36px); } .embedded-table .MuiTableCell-root:first-child { padding-left: 18px; } .embedded-table .MuiTableCell-root:last-child { padding-right: 18px; } .editor-dialog-content { padding: 16px !important; } .editor-dialog-content > .MuiStack-root { padding: 16px; } .auth-page { padding: 16px; } .auth-layout { padding: 40px 0; } .page-actions { width: 100%; } .page-actions > * { width: 100%; } .page-actions .MuiStack-root { justify-content: flex-start; } .attachment-card { width: min(176px, calc(100vw - 68px)); } .dialog-actions { padding: 16px !important; } }
 .server-description {
   display: -webkit-box;
@@ -335,7 +335,8 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
   top: 0;
   z-index: 2000;
   padding: 10px 16px;
-  background: var(--primary-main);
+  /* 钉死亮色品牌绿：--primary-main 暗色翻浅绿，白字 1.61 不可读（U-4 探针 2026-12-16） */
+  background: #00A76F;
   color: #fff;
   border-radius: 0 0 8px 0;
   font-weight: 600;

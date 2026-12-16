@@ -155,7 +155,7 @@ export function Dashboard() {
             {/* pro 实测（2026-12-15）：指示点在左上、6px 圆点（激活=主绿），箭头仍在右上 */}
             <Box sx={{ position: "absolute", top: 16, left: 16, zIndex: 9, display: "flex", gap: 0.5 }}>
               {(featured || []).map((_, index) => (
-                <Box key={index} onClick={() => setFeaturedIndex(index)} sx={{ width: 6, height: 6, borderRadius: "50%", cursor: "pointer", bgcolor: index === featuredIndex ? "primary.main" : "common.white", opacity: index === featuredIndex ? 1 : 0.4, transition: "all 0.3s" }} />
+                <Box key={index} onClick={() => setFeaturedIndex(index)} sx={{ width: 6, height: 6, borderRadius: "50%", cursor: "pointer", bgcolor: index === featuredIndex ? "primary.main" : "common.white", opacity: index === featuredIndex ? 1 : 0.4, transition: (t) => t.transitions.create(["background-color", "opacity"], { duration: t.transitions.duration.standard }) }} />
               ))}
             </Box>
             <Box sx={{ position: "absolute", top: 16, right: 16, zIndex: 9, display: "flex", alignItems: "center", gap: 1 }}>

@@ -248,7 +248,7 @@ export function Templates() {
       />
       <Box className="templates-grid" ref={gridRef} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)", lg: "repeat(4, 1fr)" }, gap: 2 }}>
         {(sortBy === "featured" ? rows : applySort(rows || [], (a: TemplateSummary, b: TemplateSummary) => sortBy === "nameAsc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name))).map((r) => (
-          <Paper key={r.id} variant="outlined" sx={{ p: 0, display: "flex", flexDirection: "column", overflow: "hidden", transition: "box-shadow .2s, transform .2s", "&:hover": { boxShadow: 6, transform: "translateY(-2px)" } }}>
+          <Paper key={r.id} variant="outlined" sx={{ p: 0, display: "flex", flexDirection: "column", overflow: "hidden", transition: (t) => t.transitions.create(["box-shadow", "transform"], { duration: t.transitions.duration.shorter }), "&:hover": { boxShadow: 6, transform: "translateY(-2px)" } }}>
             <Box sx={{ p: 2.5, flex: 1, display: "flex", flexDirection: "column" }}>
               <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={1}>
                 <Typography variant="subtitle2" sx={{ pr: 1 }}>{r.name}</Typography>
