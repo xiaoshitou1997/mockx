@@ -399,7 +399,7 @@ export function Conversations() {
             <FormControl>
               <InputLabel>{t("Server")}</InputLabel>
               <Select label={t("Server")} value={form.serverId} onChange={(e) => setForm({ ...form, serverId: String(e.target.value), endpointId: "" })}>
-                {servers.map((server) => <MenuItem key={server.id} value={String(server.id)}>{server.name}</MenuItem>)}
+                {servers.map((server) => <MenuItem key={server.id} value={String(server.id)}><Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>{server.name}</Typography></MenuItem>)}
               </Select>
             </FormControl>
             <FormControl>
@@ -681,6 +681,7 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
             onChange={(event) => setAgentMode(event.target.value as "PLAN" | "BUILD")}
             disabled={sending || archived || !canConverse}
             renderValue={(v) => t(v === "PLAN" ? "Plan" : "Build")}
+            MenuProps={{ anchorOrigin: { vertical: "top", horizontal: "left" }, transformOrigin: { vertical: "bottom", horizontal: "left" }, slotProps: { paper: { sx: { borderRadius: "12px", boxShadow: (t2) => t2.customShadows.card } }, root: { sx: {} } }, MenuListProps: { sx: { py: 0.75, px: 0.75 } } }}
             aria-label={t("Agent mode")}
             sx={{ flexShrink: 0, height: 36, borderRadius: 1, color: "text.secondary", fontWeight: 600, fontSize: 13,
               "& .MuiOutlinedInput-notchedOutline": { border: "none" },
@@ -688,7 +689,7 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
               "& .MuiSelect-select": { px: 1.25, py: 0.75, minWidth: 52 },
               "&:hover:not(.Mui-disabled)": { bgcolor: "action.hover" } }}
           >
-            <MenuItem value="PLAN" sx={{ py: 1 }}>
+            <MenuItem value="PLAN" sx={{ py: 1, borderRadius: 1.5, "&.Mui-selected": { bgcolor: "transparent" }, "&.Mui-selected:hover": { bgcolor: "action.hover" } }}>
               <Stack direction="row" spacing={1} alignItems="flex-start">
                 <Iconify icon="eva:checkmark-fill" size={18} sx={{ mt: 0.25, visibility: agentMode === "PLAN" ? "visible" : "hidden", color: "primary.main" }} />
                 <Box>
@@ -697,7 +698,7 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
                 </Box>
               </Stack>
             </MenuItem>
-            <MenuItem value="BUILD" sx={{ py: 1 }}>
+            <MenuItem value="BUILD" sx={{ py: 1, borderRadius: 1.5, "&.Mui-selected": { bgcolor: "transparent" }, "&.Mui-selected:hover": { bgcolor: "action.hover" } }}>
               <Stack direction="row" spacing={1} alignItems="flex-start">
                 <Iconify icon="eva:checkmark-fill" size={18} sx={{ mt: 0.25, visibility: agentMode === "BUILD" ? "visible" : "hidden", color: "primary.main" }} />
                 <Box>
