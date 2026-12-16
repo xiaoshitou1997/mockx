@@ -12,6 +12,7 @@ import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { useNotification } from "../../shared/components/Notification";
 import { dateTime, LoadError, Page, EmptyRow } from "../../shared/components/Page";
+import { ToolbarSearch, ToolbarSelect } from "../../shared/components/Toolbar";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
 import { applySort, getComparator } from "../../shared/components/table/table-utils";
@@ -157,18 +158,14 @@ const [dense, applyDense] = useGlobalDense();
     <Button variant="contained" startIcon={<Iconify icon="eva:refresh-outline" size={20} />} onClick={load}>{t("Refresh")}</Button>
   </Stack>}>
     <Paper variant="outlined" className="log-filter-rail">
-        <TextField placeholder={t("Search resources or errors")} value={filters.keyword} onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
-          slotProps={{
-            input: { startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment> },
-            htmlInput: { "aria-label": t("Search resources or errors") },
-          }} />
+        <ToolbarSearch placeholder={t("Search resources or errors")} value={filters.keyword} onChange={(v) => setFilters({ ...filters, keyword: v })} ariaLabel={t("Search resources or errors")} />
         <TextField label={t("Trace ID")} value={filters.traceId} onChange={(event) => setFilters({ ...filters, traceId: event.target.value })} />
-        <FormControl className="toolbar-select"><InputLabel>{t("Server")}</InputLabel><Select label={t("Server")} value={filters.serverId} onChange={(event) => setFilters({ ...filters, serverId: String(event.target.value) })} renderValue={(v) => { const hit = servers.find((sv) => String(sv.id) === v); return <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>{v && hit ? hit.name : t("All servers")}</Typography>; }}>
+        <ToolbarSelect label={t("Server")} value={filters.serverId} onChange={(v) => setFilters({ ...filters, serverId: v })} renderValue={(v) => { const hit = servers.find((sv) => String(sv.id) === v); return <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>{v && hit ? hit.name : t("All servers")}</Typography>; }}>
           <MenuItem value="">{t("All servers")}</MenuItem>{servers.map((server) => <MenuItem value={server.id} key={server.id}><Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>{server.name}</Typography></MenuItem>)}
-        </Select></FormControl>
-        <FormControl className="toolbar-select"><InputLabel>{t("Protocol")}</InputLabel><Select label={t("Protocol")} value={filters.protocol} onChange={(event) => setFilters({ ...filters, protocol: event.target.value })}>
+        </ToolbarSelect>
+        <ToolbarSelect label={t("Protocol")} value={filters.protocol} onChange={(v) => setFilters({ ...filters, protocol: v })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
-        </Select></FormControl>
+        </ToolbarSelect>
         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={locale === "zh-CN" ? "zh-cn" : "en"}>
           <Box sx={{ flex: "0 1 200px", maxWidth: "none" }}>
             <DateTimePicker ampm={false} value={filters.from ? dayjs(filters.from) : null}

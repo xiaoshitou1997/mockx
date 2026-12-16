@@ -15,6 +15,7 @@ import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { EmptyRow, LoadError, notify, Page, status } from "../../shared/components/Page";
+import { ToolbarSearch, ToolbarSelect } from "../../shared/components/Toolbar";
 import { EmptyContent } from "../../shared/components/EmptyContent";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { CardGridSkeleton, ListSkeleton } from "../../shared/components/ListSkeleton";
@@ -321,24 +322,13 @@ const [dense, applyDense] = useGlobalDense();
 
   const toolbar = (
       <Paper variant="outlined" className="server-toolbar">
-        <TextField
-          placeholder={t("Search servers")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="toolbar-search"
-          slotProps={{
-            input: { startAdornment: (
-              <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment>
-            ) },
-            htmlInput: { "aria-label": t("Search servers") },
-          }}
-        />
-        <TextField select className="toolbar-select" label={t("Protocol")} value={query.protocol} onChange={(event) => setQuery({ ...query, protocol: event.target.value, page: 1 })}>
+        <ToolbarSearch placeholder={t("Search servers")} value={search} onChange={setSearch} ariaLabel={t("Search servers")} />
+        <ToolbarSelect label={t("Protocol")} value={query.protocol} onChange={(v) => setQuery({ ...query, protocol: v, page: 1 })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}
-        </TextField>
-        <TextField select className="toolbar-select" label={t("Environment")} value={query.environment} onChange={(event) => setQuery({ ...query, environment: event.target.value, page: 1 })}>
+        </ToolbarSelect>
+        <ToolbarSelect label={t("Environment")} value={query.environment} onChange={(v) => setQuery({ ...query, environment: v, page: 1 })}>
           <MenuItem value="">{t("All environments")}</MenuItem>{environments.map((environment) => <MenuItem value={environment} key={environment}>{t(environment)}</MenuItem>)}
-        </TextField>
+        </ToolbarSelect>
         <TextField className="toolbar-select" label={t("Filter by tag")} value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} />
 
         <ToggleButtonGroup className="toolbar-view" exclusive size="small" value={view} onChange={(_, next) => {

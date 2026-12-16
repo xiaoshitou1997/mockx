@@ -10,6 +10,7 @@ import { AuditLog, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { dateTime, notify, Page, EmptyRow, shortDateTime } from "../../shared/components/Page";
+import { ToolbarSearch, ToolbarSelect } from "../../shared/components/Toolbar";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
@@ -113,19 +114,15 @@ const [dense, applyDense] = useGlobalDense();
     <Paper variant="outlined" className="list-card">
       <Box className="list-card-toolbar">
         <Box className="server-toolbar">
-      <TextField className="toolbar-search" placeholder={t("Search actor or resource")} value={search} onChange={(event) => setSearch(event.target.value)}
-        slotProps={{
-          input: { startAdornment: <InputAdornment position="start"><Iconify icon="eva:search-outline" size={20} sx={{ color: "text.disabled" }} /></InputAdornment> },
-          htmlInput: { "aria-label": t("Search actor or resource") },
-        }} />
-      <TextField select className="toolbar-select" label={t("Resource type")} value={query.resourceType} onChange={(event) => setQuery({ ...query, resourceType: event.target.value, page: 1 })}>
+      <ToolbarSearch placeholder={t("Search actor or resource")} value={search} onChange={setSearch} ariaLabel={t("Search actor or resource")} />
+      <ToolbarSelect label={t("Resource type")} value={query.resourceType} onChange={(v) => setQuery({ ...query, resourceType: v, page: 1 })}>
         <MenuItem value="">{t("All resource types")}</MenuItem>
         {resourceTypes.map((type) => <MenuItem value={type} key={type}>{t(type)}</MenuItem>)}
-      </TextField>
-      <TextField select className="toolbar-select" label={t("Action")} value={query.action} onChange={(event) => setQuery({ ...query, action: event.target.value, page: 1 })}>
+      </ToolbarSelect>
+      <ToolbarSelect label={t("Action")} value={query.action} onChange={(v) => setQuery({ ...query, action: v, page: 1 })}>
         <MenuItem value="">{t("All actions")}</MenuItem>
         {actions.map((action) => <MenuItem value={action} key={action}>{t(action)}</MenuItem>)}
-      </TextField>
+      </ToolbarSelect>
       </Box>
     </Box>
       <FilterFeedback
