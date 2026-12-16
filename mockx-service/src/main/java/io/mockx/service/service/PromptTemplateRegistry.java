@@ -55,7 +55,7 @@ public class PromptTemplateRegistry {
             return StreamUtils.copyToString(new ClassPathResource(PROMPT_ROOT + name + PROMPT_EXTENSION)
                     .getInputStream(), StandardCharsets.UTF_8);
         } catch (Exception e) {
-            throw new ServiceException(PromptErrorCodeEnum.PROMPT_NOT_FOUND, name);
+            throw Asserts.fail(PromptErrorCodeEnum.PROMPT_NOT_FOUND, name);
         }
     }
 }

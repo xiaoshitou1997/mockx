@@ -122,7 +122,7 @@ public class AttachmentService {
                 ossClient.remove(objectKey);
             }
             log.error("Attachment upload failed: name={}, objectKey={}", name, objectKey, e);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_UPLOAD_FAILED, objectKey);
+            throw Asserts.fail(AttachmentErrorCodeEnum.ATTACHMENT_UPLOAD_FAILED, objectKey);
         }
     }
 

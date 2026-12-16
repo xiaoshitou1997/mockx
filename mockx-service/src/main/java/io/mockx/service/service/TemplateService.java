@@ -131,7 +131,7 @@ public class TemplateService {
         try {
             return ProtocolEnum.valueOf(protocol.trim().toUpperCase());
         } catch (IllegalArgumentException exception) {
-            throw new ServiceException(ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
+            throw Asserts.fail(ServerErrorCodeEnum.PROTOCOL_NOT_SUPPORTED);
         }
     }
 
@@ -460,7 +460,7 @@ public class TemplateService {
         try {
             return ResponseModeEnum.valueOf(responseMode);
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(EndpointErrorCodeEnum.RESPONSE_MODE_INVALID);
+            throw Asserts.fail(EndpointErrorCodeEnum.RESPONSE_MODE_INVALID);
         }
     }
 
@@ -490,7 +490,7 @@ public class TemplateService {
                 return p;
             }
         }
-        throw new ServiceException(ServerErrorCodeEnum.PORT_IN_USE);
+        throw Asserts.fail(ServerErrorCodeEnum.PORT_IN_USE);
     }
 
     private String serializePanels(ServerTemplate dto) {

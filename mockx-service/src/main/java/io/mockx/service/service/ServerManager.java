@@ -1,4 +1,5 @@
 package io.mockx.service.service;
+import io.mockx.common.error.Asserts;
 
 import java.net.BindException;
 
@@ -90,7 +91,7 @@ public class ServerManager {
         try {
             protocol = server.getProtocol();
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(ServerErrorCodeEnum.SERVER_START_FAILED, server.getProtocol().name());
+            throw Asserts.fail(ServerErrorCodeEnum.SERVER_START_FAILED, server.getProtocol().name());
         }
         ProtocolServer ps = null;
         try {
@@ -107,14 +108,14 @@ public class ServerManager {
                 ps.stop();
             }
             serverStatusStore.update(server.getId(), ServerStatusEnum.ERROR);
-            throw new ServiceException(ServerErrorCodeEnum.SERVER_PORT_BIND_FAILED, String.valueOf(server.getPort()));
+            throw Asserts.fail(ServerErrorCodeEnum.SERVER_PORT_BIND_FAILED, String.valueOf(server.getPort()));
         } catch (Exception e) {
             if (ps != null) {
                 ps.stop();
             }
             serverStatusStore.update(server.getId(), ServerStatusEnum.ERROR);
             log.error("Server start failed: id={}", server.getId(), e);
-            throw new ServiceException(ServerErrorCodeEnum.SERVER_START_FAILED, String.valueOf(server.getId()));
+            throw Asserts.fail(ServerErrorCodeEnum.SERVER_START_FAILED, String.valueOf(server.getId()));
         }
     }
 

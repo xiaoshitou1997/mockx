@@ -26,4 +26,8 @@ public final class Asserts {
         }
         return collection;
     }
+
+    public static ServiceException fail(ErrorCode errorCode, Object... args) {
+        throw new ServiceException(errorCode, args);
+    }
 }

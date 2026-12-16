@@ -429,7 +429,7 @@ public class ConversationService {
                 return result;
             }
         }
-        throw new ServiceException(AgentErrorCodeEnum.AGENT_LOOP_LIMIT_EXCEEDED);
+        throw Asserts.fail(AgentErrorCodeEnum.AGENT_LOOP_LIMIT_EXCEEDED);
     }
 
     private ChatCompletionMessage nextAssistantMessage(List<ChatMessage> history, List<OpenAiToolDefinition> tools) {
@@ -899,7 +899,7 @@ public class ConversationService {
         try {
             plan = JsonUtils.convertValue(values.get("plan"), MockPlan.class);
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new ServiceException(MockPlanErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID);
+            throw Asserts.fail(MockPlanErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID);
         }
         return mockPlanService.createDraft(conversation, Asserts.notNull(plan,
                 MockPlanErrorCodeEnum.MOCK_PLAN_ARGUMENTS_INVALID));

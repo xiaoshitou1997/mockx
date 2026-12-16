@@ -1,4 +1,5 @@
 package io.mockx.service.service;
+import io.mockx.common.error.Asserts;
 
 import io.mockx.service.response.script.GetScriptLanguagesResp;
 import io.mockx.common.error.ServiceException;
@@ -103,34 +104,32 @@ public class ScriptEngineService {
             return task.get(EXECUTE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             task.cancel(true);
-            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
+            throw Asserts.fail(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof ServiceException biz) {
                 throw biz;
             }
             log.error("Script execution failed: language={}, cause={}",
                     request.language(), e.getCause() == null ? null : e.getCause().getClass().getSimpleName());
-            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+            throw Asserts.fail(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
         } catch (CancellationException e) {
-            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
+            throw Asserts.fail(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_INTERRUPTED);
+            throw Asserts.fail(ScriptErrorCodeEnum.SCRIPT_EXECUTION_INTERRUPTED);
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
             log.error("Script execution failed: language={}, cause={}",
                     request.language(), e.getClass().getSimpleName());
-            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+            throw Asserts.fail(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
         }
     }
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> evaluate(ScriptExecutionRequest request) throws Exception {
         ScriptEngine engine = newEngine(request.language());
-        if (engine == null) {
-            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, request.language());
-        }
+        Asserts.isTrue(engine != null, ScriptErrorCodeEnum.SCRIPT_LANGUAGE_UNAVAILABLE, request.language());
         Bindings bindings = engine.createBindings();
         bindings.put("request", request.requestPayload());
         bindings.put("protocol", request.protocol());
@@ -143,9 +142,7 @@ public class ScriptEngineService {
         Object value = engine.eval(request.script(), bindings);
         Object response = bindings.getOrDefault("response", value);
         Map<String, Object> result = JsonUtils.convertValue(response, Map.class);
-        if (result == null) {
-            throw new ServiceException(ScriptErrorCodeEnum.SCRIPT_RESULT_INVALID);
-        }
+        Asserts.isTrue(result != null, ScriptErrorCodeEnum.SCRIPT_RESULT_INVALID);
         return new LinkedHashMap<>(result);
     }
 

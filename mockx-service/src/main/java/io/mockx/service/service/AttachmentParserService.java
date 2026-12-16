@@ -1,4 +1,5 @@
 package io.mockx.service.service;
+import io.mockx.common.error.Asserts;
 
 import io.mockx.common.error.ServiceException;
 import org.apache.poi.xslf.usermodel.XSLFShape;
@@ -68,27 +69,27 @@ public class AttachmentParserService {
             case PPTX:
                 return pptx(bytes);
             default:
-                throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_UNSUPPORTED);
+                throw Asserts.fail(AttachmentErrorCodeEnum.ATTACHMENT_UNSUPPORTED);
         }
     }
 
     public ContentTypeEnum detect(String declaredContentType, String name, byte[] bytes) {
-        if (bytes == null || bytes.length == 0) {
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_EMPTY);
-        }
+        Asserts.isTrue(bytes != null && bytes.length > 0, AttachmentErrorCodeEnum.ATTACHMENT_EMPTY);
         ContentTypeEnum detected = sniff(bytes);
         if (detected == null) {
             detected = detectPlainText(bytes);
         }
-        if (detected == null) {
+        boolean undetectable = detected == null;
+        if (undetectable) {
             log.warn("Attachment content type could not be detected: name={}", name);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_TYPE_UNDETECTABLE);
         }
-        if (isMismatch(declaredContentType, detected)) {
+        Asserts.isTrue(!undetectable, AttachmentErrorCodeEnum.ATTACHMENT_TYPE_UNDETECTABLE);
+        boolean mismatched = isMismatch(declaredContentType, detected);
+        if (mismatched) {
             log.warn("Attachment content type mismatch: name={}, declared={}, detected={}",
                     name, declaredContentType, detected);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_TYPE_MISMATCH);
         }
+        Asserts.isTrue(!mismatched, AttachmentErrorCodeEnum.ATTACHMENT_TYPE_MISMATCH);
         return detected;
     }
 
@@ -215,7 +216,7 @@ public class AttachmentParserService {
             return text;
         } catch (Exception e) {
             log.warn("Failed to parse PDF attachment", e);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
+            throw Asserts.fail(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
@@ -226,7 +227,7 @@ public class AttachmentParserService {
             return out.toString();
         } catch (Exception e) {
             log.warn("Failed to parse DOCX attachment", e);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
+            throw Asserts.fail(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
@@ -236,7 +237,7 @@ public class AttachmentParserService {
             return extractor.getText();
         } catch (Exception e) {
             log.warn("Failed to parse DOC attachment", e);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
+            throw Asserts.fail(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
@@ -253,7 +254,7 @@ public class AttachmentParserService {
             return out.toString();
         } catch (Exception e) {
             log.warn("Failed to parse XLSX attachment", e);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
+            throw Asserts.fail(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 
@@ -270,7 +271,7 @@ public class AttachmentParserService {
             return out.toString();
         } catch (Exception e) {
             log.warn("Failed to parse PPTX attachment", e);
-            throw new ServiceException(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
+            throw Asserts.fail(AttachmentErrorCodeEnum.ATTACHMENT_PARSE_FAILED);
         }
     }
 }

@@ -347,7 +347,7 @@ public class AgentToolHandler {
         try {
             return Long.parseLong(String.valueOf(v));
         } catch (NumberFormatException e) {
-            throw new ServiceException(AgentErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
+            throw Asserts.fail(AgentErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
         }
     }
 
@@ -358,7 +358,7 @@ public class AgentToolHandler {
         try {
             return Integer.parseInt(String.valueOf(v));
         } catch (NumberFormatException e) {
-            throw new ServiceException(AgentErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
+            throw Asserts.fail(AgentErrorCodeEnum.TOOL_ARGUMENTS_INVALID);
         }
     }
 

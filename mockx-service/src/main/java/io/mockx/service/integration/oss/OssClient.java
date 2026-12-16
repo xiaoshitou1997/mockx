@@ -1,4 +1,5 @@
 package io.mockx.service.integration.oss;
+import io.mockx.common.error.Asserts;
 
 import io.mockx.service.config.OssProperties;
 import io.mockx.common.error.ServiceException;
@@ -36,14 +37,12 @@ public class OssClient {
             s3Client.putObject(b -> b.bucket(properties.getBucket()).key(key).contentType(contentType).build(),
                     RequestBody.fromBytes(bytes));
             byte[] stored = s3Client.getObjectAsBytes(b -> b.bucket(properties.getBucket()).key(key).build()).asByteArray();
-            if (stored.length != bytes.length) {
-                throw new ServiceException(OssErrorCodeEnum.OSS_WRITE_FAILED, key);
-            }
+            Asserts.isTrue(stored.length == bytes.length, OssErrorCodeEnum.OSS_WRITE_FAILED, key);
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
             log.error("Object storage write failed: key={}", key, e);
-            throw new ServiceException(OssErrorCodeEnum.OSS_WRITE_FAILED, key);
+            throw Asserts.fail(OssErrorCodeEnum.OSS_WRITE_FAILED, key);
         }
     }
 
@@ -64,7 +63,7 @@ public class OssClient {
             throw e;
         } catch (Exception e) {
             log.error("Object storage read failed: key={}", key, e);
-            throw new ServiceException(OssErrorCodeEnum.OSS_READ_FAILED, key);
+            throw Asserts.fail(OssErrorCodeEnum.OSS_READ_FAILED, key);
         }
     }
 
@@ -86,8 +85,6 @@ public class OssClient {
     }
 
     private void requireConfigured() {
-        if (StringUtils.isBlank(properties.getBucket())) {
-            throw new ServiceException(OssErrorCodeEnum.OSS_NOT_CONFIGURED);
-        }
+        Asserts.isTrue(StringUtils.isNotBlank(properties.getBucket()), OssErrorCodeEnum.OSS_NOT_CONFIGURED);
     }
 }

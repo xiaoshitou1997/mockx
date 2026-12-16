@@ -1,4 +1,5 @@
 package io.mockx.service.service;
+import io.mockx.common.error.Asserts;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -65,7 +66,7 @@ public class ManagementService {
 
     public GetServerManagementResp getOverview(long serverId, int logLimit) {
         ServerEntity server = serverService == null
-                ? serverRepository.findById(serverId).orElseThrow(() -> new ServiceException(ServerErrorCodeEnum.SERVER_NOT_FOUND))
+                ? serverRepository.findById(serverId).orElseThrow(() -> Asserts.fail(ServerErrorCodeEnum.SERVER_NOT_FOUND))
                 : serverService.getOrThrow(serverId);
 
         ServerSummary serverView = new ServerSummary(
@@ -117,7 +118,7 @@ public class ManagementService {
             });
         } catch (Exception e) {
             log.error("Server panel configuration could not be parsed", e);
-            throw new ServiceException(ServerErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
+            throw Asserts.fail(ServerErrorCodeEnum.MANAGEMENT_PANELS_INVALID);
         }
     }
 }
