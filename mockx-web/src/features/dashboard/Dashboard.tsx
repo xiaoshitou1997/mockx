@@ -1,4 +1,5 @@
 import { Iconify } from "../../components/iconify";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import {
   Box, Button, Card, CardHeader, Divider, FormControl, Grid2 as Grid, IconButton, MenuItem, Paper, Select, Skeleton, Stack,
   Typography, useMediaQuery, useTheme,
@@ -45,18 +46,18 @@ export function Dashboard() {
   useEffect(() => {
     templateApi.page({ page: 1, size: 3 }).then((page) => setFeatured(page.items)).catch(() => setFeatured([]));
   }, []);
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   const load = () => {
     if (!isAdmin && !workspace) return;
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoadFailed(false);
     notify(
       (isAdmin ? dashboardApi.admin(rangeHours) : dashboardApi.mine(rangeHours)).then((next) => {
-        if (sequence === requestSequence.current) setData(next);
+        if (isCurrent(sequence)) setData(next);
       }),
       () => {},
-      (message) => { if (sequence === requestSequence.current) notifyError(message); },
-      () => { if (sequence === requestSequence.current) setLoadFailed(true); },
+      (message) => { if (isCurrent(sequence)) notifyError(message); },
+      () => { if (isCurrent(sequence)) setLoadFailed(true); },
     );
   };
   useEffect(() => {

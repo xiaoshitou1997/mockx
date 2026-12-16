@@ -1,4 +1,5 @@
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { FiberManualRecordOutlined } from "@mui/icons-material";
 import { Iconify } from "../../components/iconify";
 import { varAlpha } from "../../theme";
@@ -62,9 +63,9 @@ export function ServerDetail() {
   const { notifyError, notifySuccess } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
   // 请求序号：翻页/切换服务器时丢弃过期响应，避免旧结果覆盖新结果。
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   const load = () => {
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoadFailed(false);
     notify(
       // 分区降级：仅服务器本体失败才整页报错；单块失败只影响对应分区
@@ -75,7 +76,7 @@ export function ServerDetail() {
         serverApi.connection(id).catch(() => null),
         serverApi.health(id).catch(() => null),
       ]).then(([s, e, metrics, connectionInfo, healthInfo]) => {
-        if (sequence !== requestSequence.current) return;
+        if (!isCurrent(sequence)) return;
         setServer(s);
         setEnds(e ? e.items : []);
         setEndpointTotal(e ? e.total : 0);
@@ -85,8 +86,8 @@ export function ServerDetail() {
         setHealth(healthInfo ?? undefined);
       }),
       () => {},
-      (message) => { if (sequence === requestSequence.current) notifyError(message); },
-      () => { if (sequence === requestSequence.current) setLoadFailed(true); },
+      (message) => { if (isCurrent(sequence)) notifyError(message); },
+      () => { if (isCurrent(sequence)) setLoadFailed(true); },
     );
   };
   useEffect(() => {
@@ -384,9 +385,9 @@ export function EndpointDetail() {
   const [dryResult, setDryResult] = useState<{ matched: boolean; sceneName?: string } | null>(null);
   const { notifyError, notifySuccess } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   const load = () => {
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoadFailed(false);
     notify(
     endpointApi.get(id).then(async (loadedEndpoint) => {
@@ -395,7 +396,7 @@ export function EndpointDetail() {
         sceneApi.page(id, sceneQuery).catch(() => null),
         endpointApi.dashboard(id).catch(() => null),
       ]);
-      if (sequence !== requestSequence.current) return;
+      if (!isCurrent(sequence)) return;
       setEndpoint(loadedEndpoint);
       setServer(loadedServer);
        setScenes(loadedScenes ? loadedScenes.items : []);
@@ -404,8 +405,8 @@ export function EndpointDetail() {
       setMetrics(loadedMetrics ?? undefined);
     }),
     () => {},
-    (message) => { if (sequence === requestSequence.current) notifyError(message); },
-    () => { if (sequence === requestSequence.current) setLoadFailed(true); },
+    (message) => { if (isCurrent(sequence)) notifyError(message); },
+    () => { if (isCurrent(sequence)) setLoadFailed(true); },
     );
   };
   useEffect(() => { load(); }, [id, sceneQuery]);

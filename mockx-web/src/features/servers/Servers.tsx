@@ -1,4 +1,5 @@
 import { Iconify } from "../../components/iconify";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import {
   Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl,
   FormControlLabel, IconButton, InputAdornment, InputLabel, Menu, MenuList, MenuItem, menuItemClasses, Paper, Popover, Select, Stack, Switch,
@@ -178,24 +179,24 @@ const [dense, applyDense] = useGlobalDense();
   const [deleteTarget, setDeleteTarget] = useState<any>();
   const [deleting, setDeleting] = useState(false);
   const { notifyError, notifySuccess, notifyWarning } = useNotification();
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   const load = () => {
     // 连续筛选时只接受最后一次响应
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoadFailed(false);
     notify(
       serverApi.page(query).then((data) => {
-        if (sequence !== requestSequence.current) return;
+        if (!isCurrent(sequence)) return;
         setRows(data.items);
         setTotal(data.total);
       }),
       () => {},
-      (message) => { if (sequence === requestSequence.current) notifyError(message); },
-      () => { if (sequence === requestSequence.current) setLoadFailed(true); },
+      (message) => { if (isCurrent(sequence)) notifyError(message); },
+      () => { if (isCurrent(sequence)) setLoadFailed(true); },
     );
     serverApi.stats({ protocol: query.protocol || undefined, environment: query.environment || undefined, tag: query.tag || undefined, keyword: query.keyword || undefined })
-      .then((result) => { if (sequence === requestSequence.current) setStatusCounts(result); })
-      .catch(() => { if (sequence === requestSequence.current) setStatusCounts(undefined); });
+      .then((result) => { if (isCurrent(sequence)) setStatusCounts(result); })
+      .catch(() => { if (isCurrent(sequence)) setStatusCounts(undefined); });
   };
 
   useEffect(() => { load(); }, [query]);

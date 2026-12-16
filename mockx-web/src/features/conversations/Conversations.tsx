@@ -1,4 +1,5 @@
 import { Iconify } from "../../components/iconify";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, Skeleton, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -195,28 +196,28 @@ export function Conversations() {
   const { notifyError, notifySuccess } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
   // 请求序号：连续筛选/翻页时丢弃过期响应，避免旧结果覆盖新结果（同 Servers 列表约定）
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   // 右栏线程刷新序号：重命名/归档等列表侧操作完成后线程头部状态同步
   const [threadReload, setThreadReload] = useState(0);
   const load = () => {
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoadFailed(false);
     notify(conversationApi.page({ page: 1, size: CONV_PAGE_SIZE, keyword: query.keyword }).then((data) => {
-      if (sequence !== requestSequence.current) return;
+      if (!isCurrent(sequence)) return;
       setRows(data.items);
       setTotal(data.total);
-    }), () => {}, (message) => { if (sequence === requestSequence.current) notifyError(message); }, () => { if (sequence === requestSequence.current) setLoadFailed(true); });
+    }), () => {}, (message) => { if (isCurrent(sequence)) notifyError(message); }, () => { if (isCurrent(sequence)) setLoadFailed(true); });
   };
   // 渐进式「加载更多」：追加下一页并按请求序号丢弃过期响应
   const loadMore = () => {
     if (!rows || loadingMore) return;
     setLoadingMore(true);
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     notify(conversationApi.page({ page: Math.floor(rows.length / CONV_PAGE_SIZE) + 1, size: CONV_PAGE_SIZE, keyword: query.keyword }).then((data) => {
-      if (sequence !== requestSequence.current) return;
+      if (!isCurrent(sequence)) return;
       setRows((current) => [...(current || []), ...data.items]);
       setTotal(data.total);
-    }).finally(() => setLoadingMore(false)), () => {}, (message) => { if (sequence === requestSequence.current) notifyError(message); });
+    }).finally(() => setLoadingMore(false)), () => {}, (message) => { if (isCurrent(sequence)) notifyError(message); });
   };
   useEffect(() => { load(); }, [query]);
   useEffect(() => {

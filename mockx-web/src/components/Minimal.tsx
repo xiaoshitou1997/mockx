@@ -1,4 +1,5 @@
 import { Iconify } from "./iconify";
+import { useRequestSequence } from "../shared/hooks/useRequestSequence";
 import { Box, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Typography } from "@mui/material";
 import { useId, useRef, useState } from "react";
 import SimpleBar from "simplebar-react";
@@ -70,17 +71,17 @@ export function NotificationsPopover() {
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [rows, setRows] = useState<AuditRow[]>([]);
   // 请求序号：连续开关面板时只接受最后一次请求的响应
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
 
   const open = (event: React.MouseEvent<HTMLButtonElement>) => {
     setAnchorEl(event.currentTarget);
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     auditApi.page({ page: 1, size: 5 })
       .then((page) => {
-        if (sequence !== requestSequence.current) return;
+        if (!isCurrent(sequence)) return;
         setRows(page.items);
       })
-      .catch(() => { if (sequence === requestSequence.current) setRows([]); });
+      .catch(() => { if (isCurrent(sequence)) setRows([]); });
   };
 
   // 通知数据来自审计日志且点击跳转审计页：无审计权限时不展示入口，避免空列表/无权限页

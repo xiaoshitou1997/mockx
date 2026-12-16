@@ -1,4 +1,5 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Drawer, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { Iconify } from "../../components/iconify";
@@ -87,18 +88,18 @@ export function Templates() {
   const [loadFailed, setLoadFailed] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
 
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   const load = () => {
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoadFailed(false);
     notify(templateApi.page(query).then((result) => {
-      if (sequence !== requestSequence.current) return;
+      if (!isCurrent(sequence)) return;
       setRows(result.items);
       setTotal(result.total);
     }), () => {}, (message) => {
-      if (sequence === requestSequence.current) notifyError(message);
+      if (isCurrent(sequence)) notifyError(message);
     }, () => {
-      if (sequence === requestSequence.current) setLoadFailed(true);
+      if (isCurrent(sequence)) setLoadFailed(true);
     });
   };
   useEffect(() => { load(); }, [query]);

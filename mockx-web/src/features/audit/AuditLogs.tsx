@@ -3,6 +3,7 @@ import {
   Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
 import { Iconify } from "../../components/iconify";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuditLog, auditApi } from "../../api";
@@ -72,21 +73,21 @@ const [dense, applyDense] = useGlobalDense();
   const sortedRows = useMemo(() => applySort(rows || [], getComparator(sort.order, sort.orderBy as keyof AuditLog)), [rows, sort]);
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<AuditLog | undefined>();
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
 
   useEffect(() => {
     // 连续筛选时只接受最后一次响应
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoading(true);
     notify(
       auditApi.page(query).then((data) => {
-        if (sequence !== requestSequence.current) return;
+        if (!isCurrent(sequence)) return;
         setRows(data.items);
         setTotal(data.total);
       }),
       () => {},
-      (message) => { if (sequence === requestSequence.current) notifyError(message); },
-    ).finally(() => { if (sequence === requestSequence.current) setLoading(false); });
+      (message) => { if (isCurrent(sequence)) notifyError(message); },
+    ).finally(() => { if (isCurrent(sequence)) setLoading(false); });
   }, [query]);
   useEffect(() => {
     const timer = window.setTimeout(() => {

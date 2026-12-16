@@ -3,6 +3,7 @@ import {
   MenuItem, Paper, Select, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableRow, Tabs, TextField, Tooltip, Typography,
 } from "@mui/material";
 import { FiberManualRecord } from "@mui/icons-material";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { Iconify } from "../../components/iconify";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -88,31 +89,31 @@ const [dense, applyDense] = useGlobalDense();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, size, filters]);
   const requestLogsSyncParams = true;
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   const filtersInitialized = useRef(false);
 
   const load = () => {
     // 筛选连续变化时只接受最后一次响应，避免慢请求覆盖新结果
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     setLoading(true);
     setLoadFailed(false);
     // 起止时间控件产出浏览器本地墙钟时间；后端 from/to 现为绝对时刻（Instant），发送前转成 UTC ISO 串
     const toInstant = (value: string) => value ? new Date(value).toISOString() : undefined;
     requestLogApi.page({ page, size, ...filters, serverId: filters.serverId || undefined, from: toInstant(filters.from), to: toInstant(filters.to) })
       .then((result) => {
-        if (sequence !== requestSequence.current) return;
+        if (!isCurrent(sequence)) return;
         setLogs(result.items);
         setTotal(result.total);
       })
       .catch((error) => {
-        if (sequence !== requestSequence.current) return;
+        if (!isCurrent(sequence)) return;
         notifyError(error.message);
         setLoadFailed(true);
       })
-      .finally(() => { if (sequence === requestSequence.current) setLoading(false); });
+      .finally(() => { if (isCurrent(sequence)) setLoading(false); });
     requestLogApi.stats({ keyword: filters.keyword || undefined, traceId: filters.traceId || undefined, protocol: filters.protocol || undefined, serverId: filters.serverId || undefined, from: toInstant(filters.from), to: toInstant(filters.to) })
-      .then((result) => { if (sequence === requestSequence.current) setCounts(result); })
-      .catch(() => { if (sequence === requestSequence.current) setCounts(undefined); });
+      .then((result) => { if (isCurrent(sequence)) setCounts(result); })
+      .catch(() => { if (isCurrent(sequence)) setCounts(undefined); });
   };
 
   useEffect(load, [page, size, workspace?.id]);

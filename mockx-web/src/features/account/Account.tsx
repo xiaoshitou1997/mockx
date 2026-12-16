@@ -1,4 +1,5 @@
 import { Iconify } from "../../components/iconify";
+import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import {
   Avatar, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, InputAdornment, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tooltip,
@@ -67,22 +68,22 @@ export function Users() {
   const [selected, setSelected] = useState<number[]>([]);
   const [roles, setRoles] = useState<{ id: number; name: string; system?: boolean }[]>([]);
   const { notifyError } = useNotification();
-  const requestSequence = useRef(0);
+  const { begin, isCurrent } = useRequestSequence();
   // Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
   const [dense, applyDense] = useGlobalDense();
   const [menuTarget, setMenuTarget] = useState<{ user: UserRow; anchor: HTMLElement } | undefined>();
   const load = () => {
-    const sequence = ++requestSequence.current;
+    const sequence = begin();
     notify(userApi.page(query), (d) => {
-      if (sequence !== requestSequence.current) return;
+      if (!isCurrent(sequence)) return;
       setRows(d.items);
       setTotal(d.total);
     }, (message) => {
-      if (sequence === requestSequence.current) notifyError(message);
-    }, () => { if (sequence === requestSequence.current) setRows([]); });
+      if (isCurrent(sequence)) notifyError(message);
+    }, () => { if (isCurrent(sequence)) setRows([]); });
     userApi.stats(query.keyword || undefined)
-      .then((result) => { if (sequence === requestSequence.current) setStatusCounts(result); })
-      .catch(() => { if (sequence === requestSequence.current) setStatusCounts(undefined); });
+      .then((result) => { if (isCurrent(sequence)) setStatusCounts(result); })
+      .catch(() => { if (isCurrent(sequence)) setStatusCounts(undefined); });
   };
   useEffect(() => {
     load();
