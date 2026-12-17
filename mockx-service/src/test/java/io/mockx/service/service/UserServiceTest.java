@@ -78,18 +78,6 @@ class UserServiceTest {
     }
 
     @Test
-    void createRejectsGrantingAdminRole() {
-        when(userRepository.countByUsername("bob")).thenReturn(0L);
-        when(passwordEncoder.encode("secret123")).thenReturn("$2a$hash");
-        CreateUserReq request = new CreateUserReq("bob", "secret123", "Bob", "ADMIN");
-
-        ServiceException ex = catchThrowableOfType(() -> service().create(request), ServiceException.class);
-        assertThat(ex).isNotNull();
-
-        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_ROLE_ASSIGN_FORBIDDEN);
-    }
-
-    @Test
     void createRejectsUnknownRole() {
         when(userRepository.countByUsername("bob")).thenReturn(0L);
         when(passwordEncoder.encode(any())).thenReturn("$2a$hash");
@@ -126,17 +114,6 @@ class UserServiceTest {
     }
 
     @Test
-    void updateRejectsChangingAdminAccountRole() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
-
-        ServiceException ex = catchThrowableOfType(() -> service().update(1L, new UpdateUserReq("Admin", "USER")), ServiceException.class);
-        assertThat(ex).isNotNull();
-
-        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_ACCOUNT_LOCKED);
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
     void resetPasswordRejectsMissingUser() {
         when(userRepository.findById(7L)).thenReturn(Optional.empty());
 
@@ -144,17 +121,6 @@ class UserServiceTest {
         assertThat(ex).isNotNull();
 
         assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USER_NOT_FOUND);
-    }
-
-    @Test
-    void resetPasswordRejectsAdminAccount() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
-
-        ServiceException ex = catchThrowableOfType(() -> service().resetPassword(1L, "newpass123"), ServiceException.class);
-
-        assertThat(ex).isNotNull();
-        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
-        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -168,17 +134,6 @@ class UserServiceTest {
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository).save(captor.capture());
         assertThat(captor.getValue().getPassword()).isEqualTo("$2a$new");
-    }
-
-    @Test
-    void setStatusRejectsDisablingAdmin() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "ADMIN", UserStatusEnum.ENABLED)));
-
-        ServiceException ex = catchThrowableOfType(() -> service().disable(1L), ServiceException.class);
-        assertThat(ex).isNotNull();
-
-        assertThat(ex.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_CANNOT_DISABLE);
-        verify(serverManager, never()).stopAllOfUser(any());
     }
 
     @Test

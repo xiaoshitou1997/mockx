@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import io.mockx.service.repository.RoleRepository;
-import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.RoleErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.service.ServerManager;
@@ -83,7 +82,6 @@ public class UserService {
     }
 
     private void applyRole(UserEntity user, String roleName) {
-        Asserts.isTrue(!"ADMIN".equals(roleName), AdminErrorCodeEnum.ADMIN_ROLE_ASSIGN_FORBIDDEN);
         RoleEntity role = Asserts.notNull(roleRepository.findByName(roleName).orElse(null),
                 RoleErrorCodeEnum.ROLE_NOT_FOUND);
         user.setRole(role.getName());
@@ -101,8 +99,7 @@ public class UserService {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
-            Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_ACCOUNT_LOCKED);
-            applyRole(user, request.getRole().trim());
+                applyRole(user, request.getRole().trim());
         }
         userRepository.save(user);
     }
@@ -110,12 +107,25 @@ public class UserService {
     @Transactional
     public void resetPassword(Long id, String newPassword) {
         UserEntity user = getByIdOrThrow(id);
-        Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
     }
 
+    /** 管理端配额设置：null 字段保持不变（V22 两表分离，配额列随迁移落地）。 */
     @Transactional
+    public void updateQuota(Long id, Long quotaServer, Long quotaEndpoint, Long quotaRps) {
+        UserEntity user = getByIdOrThrow(id);
+        if (quotaServer != null) {
+            user.setQuotaServer(quotaServer);
+        }
+        if (quotaEndpoint != null) {
+            user.setQuotaEndpoint(quotaEndpoint);
+        }
+        if (quotaRps != null) {
+            user.setQuotaRps(quotaRps);
+        }
+        userRepository.save(user);
+    }
 
     public void enable(Long id) {
         setStatus(id, true);
@@ -126,7 +136,6 @@ public class UserService {
     }
     private UserEntity setStatus(Long id, boolean enabled) {
         UserEntity user = getByIdOrThrow(id);
-        Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_CANNOT_DISABLE);
         user.setStatus(enabled ? UserStatusEnum.ENABLED : UserStatusEnum.DISABLED);
         userRepository.save(user);
         if (!enabled) {

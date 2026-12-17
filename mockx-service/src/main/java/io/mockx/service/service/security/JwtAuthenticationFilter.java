@@ -63,6 +63,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     chain.doFilter(request, response);
                     return;
                 }
+                if ("ADMIN".equals(claims.get("principalType", String.class))) {
+                    SecurityContextHolder.clearContext();
+                    chain.doFilter(request, response);
+                    return;
+                }
                 Long userId = Long.valueOf(claims.getSubject());
                 UserEntity user = userRepository.findById(userId).orElse(null);
                 if (user == null || user.getStatus() == UserStatusEnum.DISABLED) {

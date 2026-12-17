@@ -1,8 +1,9 @@
 package io.mockx.service.config;
 
-import io.mockx.service.entity.UserEntity;
+import io.mockx.service.entity.AdminAccountEntity;
+import io.mockx.service.entity.enums.AdminRoleEnum;
 import io.mockx.service.entity.enums.UserStatusEnum;
-import io.mockx.service.repository.UserRepository;
+import io.mockx.service.repository.AdminAccountRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -12,19 +13,22 @@ import org.springframework.stereotype.Component;
 
 import io.mockx.service.config.AdminProperties;
 
+/**
+ * 初始管理员种子（2026-12-17 两表分离）：upsert 到 administrators 表（SUPER），
+ * 密码哈希来自环境变量（MOCKX_ADMIN_USERNAME / MOCKX_ADMIN_PASSWORD_HASH）。
+ */
 @Component
 public class AdminInitializer implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminInitializer.class);
-    private static final String ADMIN_ROLE = "ADMIN";
 
-    private final UserRepository userRepository;
+    private final AdminAccountRepository adminAccountRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminProperties adminProperties;
 
-    public AdminInitializer(UserRepository userRepository, PasswordEncoder passwordEncoder,
+    public AdminInitializer(AdminAccountRepository adminAccountRepository, PasswordEncoder passwordEncoder,
                             AdminProperties adminProperties) {
-        this.userRepository = userRepository;
+        this.adminAccountRepository = adminAccountRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminProperties = adminProperties;
     }
@@ -40,30 +44,30 @@ public class AdminInitializer implements ApplicationRunner {
         if (username == null || username.isBlank()) {
             throw new IllegalStateException("MOCKX_ADMIN_USERNAME not configured: the initial admin username must be injected via environment variable, refusing to start");
         }
-        UserEntity existing = userRepository.findByUsername(username);
+        AdminAccountEntity existing = adminAccountRepository.findByUsername(username);
         if (existing == null) {
             if (passwordHash == null || passwordHash.isBlank()) {
                 throw new IllegalStateException("MOCKX_ADMIN_PASSWORD_HASH not configured: the initial admin password hash must be injected via environment variable, refusing to start");
             }
             requireBcryptHash(passwordHash);
-            UserEntity admin = new UserEntity();
+            AdminAccountEntity admin = new AdminAccountEntity();
             admin.setUsername(username);
             admin.setPassword(passwordHash);
             admin.setName("Administrator");
-            admin.setRole(ADMIN_ROLE);
+            admin.setRole(AdminRoleEnum.SUPER);
             admin.setStatus(UserStatusEnum.ENABLED);
-            userRepository.save(admin);
-            log.info("Initial admin account created: {}", username);
+            adminAccountRepository.save(admin);
+            log.info("Initial administrator account created: {}", username);
             return;
         }
         if (passwordHash != null && !passwordHash.isBlank() && !passwordHash.equals(existing.getPassword())) {
             requireBcryptHash(passwordHash);
             existing.setPassword(passwordHash);
-            userRepository.save(existing);
-            log.info("Initial admin account updated: {}", username);
+            adminAccountRepository.save(existing);
+            log.info("Initial administrator account updated: {}", username);
             return;
         }
-        log.info("Initial admin account unchanged, seeding skipped: {}", username);
+        log.info("Initial administrator account unchanged, seeding skipped: {}", username);
     }
 
     private void requireBcryptHash(String passwordHash) {

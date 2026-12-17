@@ -3,6 +3,7 @@ package io.mockx.service.controller;
 import io.mockx.common.web.Result;
 import io.mockx.service.service.security.ApiKeyAuthenticationFilter;
 import io.mockx.service.service.security.CsrfOriginGuardFilter;
+import io.mockx.service.service.security.AdminJwtAuthenticationFilter;
 import io.mockx.service.service.security.JwtAuthenticationFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.availability.ApplicationAvailability;
@@ -27,7 +28,7 @@ import io.mockx.service.service.HealthService;
 @WebMvcTest(value = HealthController.class,
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                 classes = {ApiKeyAuthenticationFilter.class, JwtAuthenticationFilter.class,
-                        CsrfOriginGuardFilter.class}))
+                        AdminJwtAuthenticationFilter.class, CsrfOriginGuardFilter.class}))
 @AutoConfigureMockMvc(addFilters = false)
 class HealthControllerTest {
 

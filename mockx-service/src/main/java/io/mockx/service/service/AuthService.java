@@ -4,7 +4,6 @@ import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.request.auth.ChangePasswordReq;
 import io.mockx.service.request.auth.UpdateProfileReq;
-import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.auth.LoginResp;
@@ -109,7 +108,6 @@ public class AuthService {
     public void changePassword(ChangePasswordReq request) {
         Long userId = SecurityUtils.currentUserId();
         UserEntity user = userService.getByIdOrThrow(userId);
-        Asserts.isTrue(!"ADMIN".equals(user.getRole()), AdminErrorCodeEnum.ADMIN_PASSWORD_RESET_FORBIDDEN);
         Asserts.isTrue(passwordEncoder.matches(request.getOldPassword(), user.getPassword()),
                 CommonErrorCodeEnum.COMMON_LOGIN_FAILED);
         userService.resetPassword(userId, request.getNewPassword());

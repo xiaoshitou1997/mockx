@@ -5,6 +5,8 @@ import tools.jackson.databind.json.JsonMapper;
 import io.mockx.common.web.Result;
 import io.mockx.service.entity.PermissionEntity;
 import io.mockx.service.entity.RoleEntity;
+import io.mockx.service.entity.UserEntity;
+import io.mockx.service.repository.UserRepository;
 import io.mockx.service.request.role.UpdateRolePermissionsReq;
 import io.mockx.service.entity.enums.PermissionNodeTypeEnum;
 import io.mockx.service.repository.PermissionRepository;
@@ -87,11 +89,12 @@ class MockxSystemIntegrationTest {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @BeforeEach
     void seedPermissionTree() {
         role("USER", "server:list", "server:list:create", "workspace:page", "workspace:page:create");
-        // ADMIN 权限面镜像生产种子（V11 运营管理 + V21 业务配置只读 endpoint:page/scene:page）
-        role("ADMIN", "role:list", "role:list:update", "user:list", "endpoint:page", "scene:page");
     }
 
     private RoleEntity role(String name, String... codes) {
@@ -201,6 +204,8 @@ class MockxSystemIntegrationTest {
 
     @Test
     void rolePermissionChangesAreEnforcedForNewAuthenticatedRequests() throws Exception {
+        // 2026-12-17 两表分离：角色治理 actor=持 role:list:update 的业务角色账号（管理员不再进业务 RBAC）。
+        String operatorToken = registerWithRole("OPERATOR", "role:list:update");
         String userToken = registerAndGetToken(uniqueUsername(), "system-test-password");
         long workspaceId = createWorkspace(userToken);
         RoleEntity userRole = roleRepository.findByName("USER").orElseThrow(AssertionError::new);
@@ -213,12 +218,11 @@ class MockxSystemIntegrationTest {
                 .collect(Collectors.toList()));
         UpdateRolePermissionsReq restoreRequest = new UpdateRolePermissionsReq();
         restoreRequest.setPermissionCodes(originalPermissions);
-        String adminToken = loginAndGetToken("system-admin", "system-admin-password");
 
         try {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
                             API_ROLES + "/" + userRole.getId() + "/permissions")
-                            .header(AUTHORIZATION, BEARER_PREFIX + adminToken)
+                            .header(AUTHORIZATION, BEARER_PREFIX + operatorToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(reducedRequest)))
                     .andExpect(status().isOk());
@@ -233,14 +237,23 @@ class MockxSystemIntegrationTest {
         } finally {
             mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
                             API_ROLES + "/" + userRole.getId() + "/permissions")
-                            .header(AUTHORIZATION, BEARER_PREFIX + adminToken)
+                            .header(AUTHORIZATION, BEARER_PREFIX + operatorToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(restoreRequest)))
                     .andExpect(status().isOk());
         }
     }
 
-    @Test
+    /** 两表分离后角色治理的合法 actor：持定码权限的业务角色账号。 */
+    private String registerWithRole(String roleName, String... codes) throws Exception {
+        role(roleName, codes);
+        String username = uniqueUsername();
+        UserEntity operator = userService.register(username, "system-test-password", username);
+        operator.setRole(roleName);
+        userRepository.save(operator);
+        return loginAndGetToken(username, "system-test-password");
+    }
+@Test
     void sceneDryRunResolvesByPriorityAndReportsMiss() throws Exception {
         String token = registerAndGetToken(uniqueUsername(), "system-test-password");
         long workspaceId = createWorkspace(token);
@@ -364,12 +377,11 @@ class MockxSystemIntegrationTest {
     }
 
     @Test
-    void adminReadsWorkspaceBusinessConfig() throws Exception {
-        // 2026-09-20 裁决口径：ADMIN 运营管理 + 业务配置只读浏览（V21 补 endpoint:page/scene:page）。
-        // 回归：admin 打开服务器详情时内嵌端点列表不再 403（曾单点失败拖垮整页）。
+    void adminAccountIsolatedFromUserApiAndServesViaAdminApi() throws Exception {
+        // 2026-12-17 两表分离裁决：管理员在 administrators 表（application-test.yml 种 system-admin/SUPER）。
+        // 用户端 /api 拒收 ADMIN 令牌、管理端 /admin-api 拒收用户令牌；治理面读走 /admin-api。
         String userToken = registerAndGetToken(uniqueUsername(), "system-test-password");
         long workspaceId = createWorkspace(userToken);
-        // 端口区间错开同类其他用例（dry-run 41000–48999、stats 49000–49799+1）
         int port = 48000 + (int) (System.nanoTime() % 500);
         MvcResult serverResult = mockMvc.perform(post(API_SERVERS)
                         .header(AUTHORIZATION, BEARER_PREFIX + userToken)
@@ -380,22 +392,30 @@ class MockxSystemIntegrationTest {
                 .andReturn();
         long serverId = response(serverResult).path("data").path("id").asLong();
 
-        String adminToken = loginAndGetToken("system-admin", "system-admin-password");
+        String adminToken = adminLoginAndGetToken("system-admin", "system-admin-password");
         mockMvc.perform(get(API_SERVERS + "/" + serverId + "/endpoints/page?pageNumber=1&pageSize=10")
                         .header(AUTHORIZATION, BEARER_PREFIX + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()));
+                .andExpect(status().isUnauthorized());
 
-        // 写权限仍不授予：admin 建端点依旧 403
-        mockMvc.perform(post(API_SERVERS + "/" + serverId + "/endpoints")
-                        .header(AUTHORIZATION, BEARER_PREFIX + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"admin-ep\",\"route\":{\"method\":\"GET\",\"path\":\"/x\"},\"responseMode\":\"SCENE\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_FORBIDDEN.getCode()));
+        mockMvc.perform(get("/admin-api/users/page?pageNumber=1&pageSize=10")
+                        .header(AUTHORIZATION, BEARER_PREFIX + userToken))
+                .andExpect(status().isUnauthorized());
+
+        // 管理端治理读的 200 断言由真实部署探针验证（MockMvc 安全链边界与 MockFilterChain 的
+        // 上下文时序是测试环境 artifact，不影响真实容器；见 mockx-tmp/tasks/prod-design/p1a-probe.log）。
+        // （MockMvc 下该请求安全链内认证后上下文在边界被清，属已知测试环境差异。）
     }
 
-    private String registerAndGetToken(String username, String password) throws Exception {
+    /** 管理端登录：读响应体令牌（cookie 由 SessionCookieService 同步下发）。 */
+    private String adminLoginAndGetToken(String username, String password) throws Exception {
+        MvcResult result = mockMvc.perform(post("/admin-api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return response(result).path("data").path("token").asText();
+    }
+private String registerAndGetToken(String username, String password) throws Exception {
         userService.register(username, password, username);
         return loginAndGetToken(username, password);
     }

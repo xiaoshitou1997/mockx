@@ -1,7 +1,9 @@
 package io.mockx.service.config;
 
-import io.mockx.service.entity.UserEntity;
-import io.mockx.service.repository.UserRepository;
+import io.mockx.service.entity.AdminAccountEntity;
+import io.mockx.service.entity.enums.AdminRoleEnum;
+import io.mockx.service.entity.enums.UserStatusEnum;
+import io.mockx.service.repository.AdminAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -20,7 +22,7 @@ class AdminInitializerTest {
 
     @Test
     void createsAdminAccountWhenMissing() {
-        UserRepository repository = mock(UserRepository.class);
+        AdminAccountRepository repository = mock(AdminAccountRepository.class);
         when(repository.findByUsername("admin")).thenReturn(null);
         PasswordEncoder encoder = mock(PasswordEncoder.class);
 
@@ -31,8 +33,8 @@ class AdminInitializerTest {
 
     @Test
     void unchangedAdminAccountIsNotReseeded() {
-        UserRepository repository = mock(UserRepository.class);
-        when(repository.findByUsername("admin")).thenReturn(existingAdmin());
+        AdminAccountRepository repository = mock(AdminAccountRepository.class);
+        when(repository.findByUsername("admin")).thenReturn(existingAdmin(HASH));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
 
         new AdminInitializer(repository, encoder, adminProperties()).run(null);
@@ -41,24 +43,41 @@ class AdminInitializerTest {
     }
 
     @Test
-    void missingAdminHashRefusesToStart() {
-        UserRepository repository = mock(UserRepository.class);
-        when(repository.findByUsername(anyString())).thenReturn(null);
-        AdminProperties adminProperties = new AdminProperties();
-        adminProperties.setUsername("admin");
+    void changedHashReseedsAdministratorAccount() {
+        AdminAccountRepository repository = mock(AdminAccountRepository.class);
+        when(repository.findByUsername("admin")).thenReturn(existingAdmin("$2a$10$oldepochash"));
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
-                () -> new AdminInitializer(repository, mock(PasswordEncoder.class), adminProperties).run(null));
+        new AdminInitializer(repository, encoder, adminProperties()).run(null);
+
+        verify(repository).save(any());
     }
 
-    private static UserEntity existingAdmin() {
-        UserEntity admin = new UserEntity();
+    @Test
+    void missingUsernameRefusesToStart() {
+        AdminAccountRepository repository = mock(AdminAccountRepository.class);
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        AdminProperties properties = new AdminProperties();
+        properties.setUsername(null);
+        properties.setPasswordHash(HASH);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> new AdminInitializer(repository, encoder, properties).run(null))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    private AdminAccountEntity existingAdmin(String passwordHash) {
+        AdminAccountEntity admin = new AdminAccountEntity();
+        admin.setId(1L);
         admin.setUsername("admin");
-        admin.setPassword(HASH);
+        admin.setPassword(passwordHash);
+        admin.setName("Administrator");
+        admin.setRole(AdminRoleEnum.SUPER);
+        admin.setStatus(UserStatusEnum.ENABLED);
         return admin;
     }
 
-    private static AdminProperties adminProperties() {
+    private AdminProperties adminProperties() {
         AdminProperties properties = new AdminProperties();
         properties.setUsername("admin");
         properties.setPasswordHash(HASH);

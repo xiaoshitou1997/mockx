@@ -28,11 +28,21 @@ public class JwtService {
     }
 
     public String generate(Long userId, String username, String role) {
+        return build(userId, username, role, "USER");
+    }
+
+    /** 管理端令牌：principalType=ADMIN，用户端过滤器对它一律不认证。 */
+    public String generateAdmin(Long userId, String username, String role) {
+        return build(userId, username, role, "ADMIN");
+    }
+
+    private String build(Long userId, String username, String role, String principalType) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("username", username)
                 .claim("role", role)
+                .claim("principalType", principalType)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expireMillis)))
                 .signWith(key)

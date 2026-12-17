@@ -9,6 +9,7 @@ import io.mockx.service.request.user.CreateUserReq;
 import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.service.security.ApiKeyAuthenticationFilter;
 import io.mockx.service.service.security.CsrfOriginGuardFilter;
+import io.mockx.service.service.security.AdminJwtAuthenticationFilter;
 import io.mockx.service.service.security.JwtAuthenticationFilter;
 import io.mockx.service.service.UserService;
 import org.junit.jupiter.api.AfterEach;
@@ -66,7 +67,7 @@ import io.mockx.service.controller.UserController;
 @WebMvcTest(value = UserController.class,
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                 classes = {ApiKeyAuthenticationFilter.class, JwtAuthenticationFilter.class,
-                        CsrfOriginGuardFilter.class}))
+                        AdminJwtAuthenticationFilter.class, CsrfOriginGuardFilter.class}))
 @AutoConfigureMockMvc
 @Import({GlobalExceptionHandler.class, io.mockx.common.i18n.I18nConfig.class, UserControllerSliceTest.SliceConfig.class})
 class UserControllerSliceTest {

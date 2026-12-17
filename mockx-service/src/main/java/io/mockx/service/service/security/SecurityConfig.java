@@ -9,6 +9,7 @@ import io.mockx.service.config.CorsProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -30,26 +31,30 @@ import tools.jackson.databind.json.JsonMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import io.mockx.service.service.security.ApiKeyAuthenticationFilter;
-import io.mockx.service.service.security.CsrfOriginGuardFilter;
-import io.mockx.service.service.security.JwtAuthenticationFilter;
 
+/**
+ * 双链安全配置（2026-12-17 两表分离）：/admin-api/** 走管理员链（administrators 表令牌），
+ * 其余走用户链（users 表令牌）；两类令牌带 principalType 声明并在对侧过滤器被拒绝，互不互通。
+ */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final AdminJwtAuthenticationFilter adminJwtAuthenticationFilter;
     private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
     private final CsrfOriginGuardFilter csrfOriginGuardFilter;
     private final MessageSourceAccessor messageSourceAccessor;
     private final JsonMapper jsonMapper;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                          AdminJwtAuthenticationFilter adminJwtAuthenticationFilter,
                           ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
                           CsrfOriginGuardFilter csrfOriginGuardFilter,
                           MessageSourceAccessor messageSourceAccessor,
                           JsonMapper jsonMapper) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.adminJwtAuthenticationFilter = adminJwtAuthenticationFilter;
         this.apiKeyAuthenticationFilter = apiKeyAuthenticationFilter;
         this.csrfOriginGuardFilter = csrfOriginGuardFilter;
         this.messageSourceAccessor = messageSourceAccessor;
@@ -77,12 +82,39 @@ public class SecurityConfig {
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
         source.registerCorsConfiguration("/api/**", configuration);
+        source.registerCorsConfiguration("/admin-api/**", configuration);
         return source;
     }
 
+    /** 管理端链：只匹配 /admin-api/**，认证主体来自 administrators 表。 */
     @Bean
+    @Order(1)
+    public SecurityFilterChain adminFilterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource) throws Exception {
+        http
+                .securityMatcher("/admin-api/**")
+                .csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/admin-api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.OPTIONS, "/admin-api/**").permitAll()
+                        .requestMatchers("/admin-api/**").authenticated())
+                .exceptionHandling(eh -> eh
+                        .authenticationEntryPoint((request, response, ex) ->
+                                writeError(request, response, entryPointCode(request, AdminJwtAuthenticationFilter.SESSION_EXPIRED_ATTRIBUTE)))
+                        .accessDeniedHandler((request, response, ex) ->
+                                writeError(request, response, CommonErrorCodeEnum.COMMON_FORBIDDEN)))
+                .addFilterBefore(csrfOriginGuardFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(adminJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
+
+    /** 用户端链：业务 /api/** 与静态资源，认证主体来自 users 表。 */
+    @Bean
+    @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
+                .securityMatcher("/api/**", "/", "/index.html", "/assets/**", "/favicon.ico", "/error")
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
@@ -94,7 +126,7 @@ public class SecurityConfig {
                         .anyRequest().permitAll())
                 .exceptionHandling(eh -> eh
                         .authenticationEntryPoint((request, response, ex) ->
-                                writeError(request, response, entryPointCode(request)))
+                                writeError(request, response, entryPointCode(request, JwtAuthenticationFilter.SESSION_EXPIRED_ATTRIBUTE)))
                         .accessDeniedHandler((request, response, ex) ->
                                 writeError(request, response, CommonErrorCodeEnum.COMMON_FORBIDDEN)))
                 .addFilterBefore(csrfOriginGuardFilter, UsernamePasswordAuthenticationFilter.class)
@@ -103,8 +135,8 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private ErrorCode entryPointCode(HttpServletRequest request) {
-        return Boolean.TRUE.equals(request.getAttribute(JwtAuthenticationFilter.SESSION_EXPIRED_ATTRIBUTE))
+    private ErrorCode entryPointCode(HttpServletRequest request, String expiredAttribute) {
+        return Boolean.TRUE.equals(request.getAttribute(expiredAttribute))
                 ? CommonErrorCodeEnum.COMMON_SESSION_EXPIRED
                 : CommonErrorCodeEnum.COMMON_UNAUTHORIZED;
     }
