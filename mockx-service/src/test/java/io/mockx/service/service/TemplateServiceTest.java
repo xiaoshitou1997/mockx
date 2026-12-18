@@ -123,11 +123,12 @@ class TemplateServiceTest {
     }
 
     @Test
-    void pageUsesSystemOnlyVisibilityForAdmin() {
+    void pageUsesSystemPlusOwnVisibilityForAdmin() {
+        // 动线分离（2026-12-19）：admin 模板市场=系统模板+自己创建的（不再看全平台用户模板）
         authenticate(1L, true);
         TemplateEntity sys = template(1L, "a", ProtocolEnum.HTTP, null, TemplateScopeEnum.SYSTEM);
         when(templateRepository.findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM.name())),
-                eq(TemplateScopeEnum.USER.name()), isNull(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
+                eq(TemplateScopeEnum.USER.name()), eq(1L), isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(sys)));
 
         PageResp<PageTemplateItem> result = service().page(0, 0, null, null, null, null);
@@ -135,7 +136,7 @@ class TemplateServiceTest {
         assertThat(result.getItems().size()).isEqualTo(1);
         ArgumentCaptor<Pageable> normalized = ArgumentCaptor.forClass(Pageable.class);
         verify(templateRepository).findPage(eq(Collections.singletonList(TemplateScopeEnum.SYSTEM.name())),
-                eq(TemplateScopeEnum.USER.name()), isNull(), isNull(), isNull(), isNull(), isNull(), normalized.capture());
+                eq(TemplateScopeEnum.USER.name()), eq(1L), isNull(), isNull(), isNull(), isNull(), normalized.capture());
         assertThat(normalized.getValue().getPageNumber()).isEqualTo(0);
         assertThat(normalized.getValue().getPageSize()).isEqualTo(20);
     }

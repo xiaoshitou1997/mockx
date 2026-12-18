@@ -22,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -289,12 +290,27 @@ class MockxSystemIntegrationTest {
         mockMvc.perform(get(API_AUTH_ME).header(AUTHORIZATION, BEARER_PREFIX + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("SUPER"));
+        // 动线分离（2026-12-19）：admin 无工作区头 → 400（用户面归工作区视野，跨用户归 /admin-api）
         mockMvc.perform(get(API_SERVERS + "?pageNumber=1&pageSize=10")
                         .header(AUTHORIZATION, BEARER_PREFIX + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED.getCode()));
+        MvcResult adminWsResult = mockMvc.perform(post("/api/workspaces")
+                        .header(AUTHORIZATION, BEARER_PREFIX + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"it-admin-ws\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long adminWsId = response(adminWsResult).path("data").path("id").asLong();
+        mockMvc.perform(get(API_SERVERS + "?pageNumber=1&pageSize=10")
+                        .header(AUTHORIZATION, BEARER_PREFIX + adminToken)
+                        .header("X-Workspace-Id", String.valueOf(adminWsId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_SUCCESS.getCode()))
-                .andExpect(jsonPath("$.data.total").isNumber())
                 .andExpect(jsonPath("$.data.items").isArray());
+        mockMvc.perform(delete("/api/workspaces/" + adminWsId)
+                        .header(AUTHORIZATION, BEARER_PREFIX + adminToken))
+                .andExpect(status().isOk());
         mockMvc.perform(get(API_SERVERS + "/" + serverId)
                         .header(AUTHORIZATION, BEARER_PREFIX + adminToken))
                 .andExpect(status().isOk())

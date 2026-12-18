@@ -112,7 +112,7 @@ public class TemplateService {
         TemplateScopeEnum scopeFilter = query.scope();
         var result = templateRepository.findPage(
                 Collections.singletonList(TemplateScopeEnum.SYSTEM.name()), TemplateScopeEnum.USER.name(),
-                SecurityUtils.isAdmin() ? null : SecurityUtils.currentUserId(),
+                SecurityUtils.currentUserId(),
                 StringUtils.trimToNull(query.keyword()),
                 protocolFilter == null ? null : protocolFilter.name(),
                 StringUtils.trimToNull(query.category()),

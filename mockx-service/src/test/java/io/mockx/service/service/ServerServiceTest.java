@@ -427,19 +427,14 @@ class ServerServiceTest {
     }
 
     @Test
-    void pageReturnsViewsForAdminWithoutWorkspace() {
+    void pageRejectsAdminWithoutWorkspace() {
+        // 动线分离（2026-12-19）：admin 用户面列表归工作区视野，无工作区头一律 400（深链特权走 getOrThrow 保留）
         authenticate(1L, true);
-        ServerEntity s = server(1L, 2L, null, ServerStatusEnum.RUNNING);
-        Pageable pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"));
-        when(serverRepository.findPage(null, null, null, null, null, null, pageable))
-                .thenReturn(new PageImpl<>(Collections.singletonList(s), pageable, 1));
-        UserEntity u = new UserEntity(); u.setId(2L); u.setName("alice");
-        when(userRepository.findByIdIn(Collections.singletonList(2L))).thenReturn(Collections.singletonList(u));
-
-        PageResp<PageServerItem> result = service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null));
-
-        assertThat(result.getItems().size()).isEqualTo(1);
-        assertThat(result.getItems().get(0).getUserName()).isEqualTo("alice");
+        ServiceException e = catchThrowableOfType(
+                () -> service().page(new ServerPageQuery(null, 1, 10, null, null, null, null, null)),
+                ServiceException.class);
+        assertThat(e).isNotNull();
+        assertThat(e.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
     }
 
     @Test

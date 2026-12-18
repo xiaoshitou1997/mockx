@@ -32,7 +32,7 @@ export default function App() {
         <Route path="/admin/audit" element={<RequireAdmin><Protected><AdminAuditView /></Protected></RequireAdmin>} />
         <Route path="/admin/announcements" element={<RequireAdmin><Protected><AdminAnnouncementsView /></Protected></RequireAdmin>} />
         <Route path="/admin/users" element={<RequireAdmin><Protected><AdminUsersView /></Protected></RequireAdmin>} />
-        <Route path="/admin/workspaces" element={<RequireAdmin><AdminWorkspacesView readOnly={false} /></RequireAdmin>} />
+        <Route path="/admin/workspaces" element={<RequireAdmin><Protected><AdminWorkspacesView /></Protected></RequireAdmin>} />
 
         <Route path="/account" element={<Protected><AccountSettings /></Protected>} />
         <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />

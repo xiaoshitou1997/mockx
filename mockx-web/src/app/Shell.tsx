@@ -1,6 +1,6 @@
 import { Iconify } from "../components/iconify";
 import {
-  Alert, AppBar, Box, Button, ButtonBase, Divider, Drawer, GlobalStyles, IconButton, List,
+  Alert, AppBar, Box, Button, ButtonBase, Collapse, Divider, Drawer, GlobalStyles, IconButton, List,
   ListItem, ListItemButton, Paper, Stack, Toolbar, Typography,
 } from "@mui/material";
 import { ReactNode, useEffect, useMemo, useState } from "react";
@@ -45,6 +45,15 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { localStorage.setItem("mockx_nav_collapsed", collapsed ? "1" : "0"); }, [collapsed]);
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
+  // 分组可折叠（设计稿 §2 树形导航）：状态持久化 localStorage，默认全展开
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem("mockx.nav-collapsed-groups") || "{}") as Record<string, boolean>; } catch { return {}; }
+  });
+  const toggleGroup = (key: string) => setCollapsedGroups((prev) => {
+    const next = { ...prev, [key]: !prev[key] };
+    try { localStorage.setItem("mockx.nav-collapsed-groups", JSON.stringify(next)); } catch { /* 持久化失败不阻断 */ }
+    return next;
+  });
 
   // 导航来自后端下发的权限树页面节点（GET /api/auth/me 的 navigation 字段）：菜单不再在前端另立一棵树。
   // M1 分组化：navigation 带 groupLabelKey（V23 分组目录），按后端顺序分组渲染（第 1 层=分组标签，第 2 层=页面项）。
@@ -61,17 +70,19 @@ function Shell({ children }: { children: ReactNode }) {
       ] as [string, string, string]);
     }
     const groups = order.map((g) => ({ key: g, label: g ? t(g) : "", items: byGroup.get(g)! }));
-    // R1' 合表：管理视图融入同一侧栏（同一页面零跳转）——管理员三角色追加「管理」组
+    // R1' 合表：管理视图融入同一侧栏（同一页面零跳转）；动线分离（设计稿 §1）——管理台按 平台/治理 两组呈现
     if (isAdmin) {
-      groups.push({
-        key: "NavAdmin", label: t("Admin console"), items: [
+      groups.push(
+        { key: "NavAdminPlatform", label: t("AdminPlatform"), items: [
           ["eva:home-outline", t("Platform dashboard"), "/admin"],
           ["eva:shield-outline", t("Platform audit"), "/admin/audit"],
           ["eva:bell-outline", t("Announcements"), "/admin/announcements"],
+        ] as [string, string, string][] },
+        { key: "NavAdminGovernance", label: t("AdminGovernance"), items: [
           ["eva:people-outline", t("User governance"), "/admin/users"],
           ["eva:folder-outline", t("Workspace oversight"), "/admin/workspaces"],
-        ] as [string, string, string][],
-      });
+        ] as [string, string, string][] },
+      );
     }
     return groups;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -108,8 +119,18 @@ function Shell({ children }: { children: ReactNode }) {
           {groups.map((group) => (
             <Box component="li" key={group.key || "ungrouped"} sx={{ display: "list-item", listStyle: "none" }}>
               {!isCollapsed && group.label && (
-                <Typography className="nav-section-label" sx={{ pt: 1.5 }}>{group.label}</Typography>
+              <ButtonBase
+                className="nav-section-label"
+                onClick={() => toggleGroup(group.key || "ungrouped")}
+                aria-expanded={!collapsedGroups[group.key || "ungrouped"]}
+                aria-label={group.label}
+                sx={{ pt: 1, pl: 2, pr: 1.5, width: 1, justifyContent: "space-between", alignItems: "center", typography: "caption", fontWeight: 600, color: "text.disabled", textTransform: "none" }}
+              >
+                {group.label}
+                <Iconify icon={collapsedGroups[group.key || "ungrouped"] ? "eva:arrow-ios-downward-outline" : "eva:arrow-ios-upward-outline"} size={16} />
+              </ButtonBase>
               )}
+              <Collapse in={isCollapsed || !collapsedGroups[group.key || "ungrouped"]} sx={{ display: "flex", flexDirection: "column" }}>
               <Box component="ul" sx={{ gap: 0.5, display: "flex", flexDirection: "column" }}>
               {group.items.map(([icon, label, path]) => {
                 const active = isActive(path);
@@ -122,7 +143,7 @@ function Shell({ children }: { children: ReactNode }) {
                         pl: isCollapsed ? 0 : 2, py: 1, gap: 2, pr: isCollapsed ? 0 : 1.5, borderRadius: 1,
                         justifyContent: isCollapsed ? "center" : "flex-start",
                         typography: "body2", fontWeight: "fontWeightMedium",
-                        color: "text.secondary", minHeight: 44,
+                        color: "text.secondary", minHeight: 40,
                         ...(active && {
                           fontWeight: 600,
                           color: mode === "dark" ? "primary.light" : "primary.main",
@@ -139,6 +160,7 @@ function Shell({ children }: { children: ReactNode }) {
                 );
               })}
               </Box>
+              </Collapse>
             </Box>
           ))}
         </Box>

@@ -62,7 +62,7 @@ public class AuditLogService {
     @Transactional(readOnly = true)
     public PageResp<PageAuditLogItem> page(Long workspaceId, long page, long size, AuditActionEnum action,
                                          AuditResourceTypeEnum resourceType, String keyword) {
-        Asserts.isTrue(workspaceId != null || SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
+        Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         if (workspaceId != null) {
             workspaceService.requireRead(workspaceId);
         }

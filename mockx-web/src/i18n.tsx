@@ -67,7 +67,8 @@ const zhCN: Record<string, string> = {
   "NavObserve": "观测",
   "NavCollab": "协作",
   // R1' 同页形态：侧栏「管理」组（管理员三角色可见）
-  "Admin console": "管理",
+  "AdminPlatform": "平台",
+  "AdminGovernance": "治理",
   "Platform dashboard": "平台仪表盘",
   "Platform audit": "平台审计",
   "Announcements": "公告管理",

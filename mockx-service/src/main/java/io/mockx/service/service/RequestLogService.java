@@ -21,7 +21,6 @@ import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.RequestLogRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
-import io.mockx.service.service.security.SecurityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.task.TaskRejectedException;
@@ -272,9 +271,6 @@ public class RequestLogService implements RequestLogSink {
     }
 
     private Long requireWorkspace(Long workspaceId) {
-        if (SecurityUtils.isAdmin()) {
-            return workspaceId;
-        }
         Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         workspaceService.requireRead(workspaceId);
         return workspaceId;

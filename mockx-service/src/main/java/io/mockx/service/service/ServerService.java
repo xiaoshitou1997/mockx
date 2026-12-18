@@ -337,11 +337,8 @@ public class ServerService {
     @Transactional(readOnly = true)
     public PageResp<PageServerItem> page(ServerPageQuery query) {
         Long workspaceId = query.workspaceId();
-        if (workspaceId != null) {
-            workspaceService.requireRead(workspaceId);
-        } else {
-            Asserts.isTrue(SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
-        }
+        Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
+        workspaceService.requireRead(workspaceId);
         Pageable pageable = PageUtils.of(query.pageNumber(), query.pageSize(),
                 Sort.by(Sort.Direction.DESC, "id"));
         ServerStatusEnum serverStatus = query.status();
@@ -350,7 +347,7 @@ public class ServerService {
         var result = serverRepository.findPage(serverProtocol == null ? null : serverProtocol.name(),
                 serverStatus == null ? null : serverStatus.name(),
                 serverEnvironment == null ? null : serverEnvironment.name(),
-                StringUtils.trimToNull(query.tag()), SecurityUtils.isAdmin() ? null : workspaceId,
+                StringUtils.trimToNull(query.tag()), workspaceId,
                 StringUtils.trimToNull(query.keyword()), pageable);
         Map<Long, String> userNames = resolveUserNames(result.getContent());
         return PageResp.of(result, s -> toResponse(s, userNames.get(s.getUserId())));
@@ -361,17 +358,14 @@ public class ServerService {
     @Transactional(readOnly = true)
     public Map<String, Long> stats(ServerPageQuery query) {
         Long workspaceId = query.workspaceId();
-        if (workspaceId != null) {
-            workspaceService.requireRead(workspaceId);
-        } else {
-            Asserts.isTrue(SecurityUtils.isAdmin(), WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
-        }
+        Asserts.isTrue(workspaceId != null, WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
+        workspaceService.requireRead(workspaceId);
         ServerEnvironmentEnum serverEnvironment = query.environment();
         List<Object[]> rows = serverRepository.statsByFilters(
                 query.protocol() == null ? null : query.protocol().name(),
                 serverEnvironment == null ? null : serverEnvironment.name(),
                 StringUtils.trimToNull(query.tag()),
-                SecurityUtils.isAdmin() ? null : workspaceId,
+                workspaceId,
                 StringUtils.trimToNull(query.keyword()));
         Map<String, Long> result = new LinkedHashMap<>();
         for (Object[] row : rows) {
