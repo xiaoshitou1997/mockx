@@ -66,7 +66,6 @@ import java.util.Base64;
 import java.util.stream.Collectors;
 
 import java.util.Set;
-import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.AgentErrorCodeEnum;
 import io.mockx.service.exception.ConversationErrorCodeEnum;
 import io.mockx.service.exception.EndpointErrorCodeEnum;
@@ -139,7 +138,6 @@ public class ConversationService {
 
     @Transactional
     public CreateConversationResp createConversation(Long serverId, Long endpointId, CreateConversationReq request) {
-        Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_CONVERSATION);
         Long resolvedServerId = serverId;
         Long resolvedEndpointId = endpointId != null ? endpointId : request.getEndpointId();
         if (resolvedEndpointId != null) {

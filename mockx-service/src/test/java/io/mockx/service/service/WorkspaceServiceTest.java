@@ -39,7 +39,6 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
-import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
 import io.mockx.service.entity.ServerEntity;
@@ -80,11 +79,16 @@ class WorkspaceServiceTest {
     }
 
     @Test
-    void createRejectsAdmin() {
+    void createAllowsAdminAsPrivilegedUser() {
         authenticate(1L, true);
-        ServiceException e = catchThrowableOfType(() -> service().create("admin-ws"), ServiceException.class);
-        assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_WORKSPACE);
+        when(workspaceRepository.save(any(WorkspaceEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service().create("admin-ws");
+
+        org.mockito.ArgumentCaptor<WorkspaceEntity> captor = org.mockito.ArgumentCaptor.forClass(WorkspaceEntity.class);
+        org.mockito.Mockito.verify(workspaceRepository).save(captor.capture());
+        assertThat(captor.getValue().getName()).isEqualTo("admin-ws");
+        org.junit.jupiter.api.Assertions.assertEquals(1L, captor.getValue().getUserId());
     }
 
     @Test
@@ -134,11 +138,10 @@ class WorkspaceServiceTest {
     }
 
     @Test
-    void requireWriteRejectsAdminEvenAsMember() {
+    void requireWriteAllowsAdminOwner() {
         authenticate(1L, true);
-        ServiceException e = catchThrowableOfType(() -> service().requireWrite(5L), ServiceException.class);
-        assertThat(e).isNotNull();
-        assertThat(e.getErrorCode()).isEqualTo(AdminErrorCodeEnum.ADMIN_ONLY_VIEW);
+        when(workspaceRepository.findById(5L)).thenReturn(Optional.of(ownedWorkspace(5L, 1L)));
+        service().requireWrite(5L);
     }
 
     @Test

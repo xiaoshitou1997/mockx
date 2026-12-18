@@ -188,9 +188,10 @@ class TestAdminConsole:
         page.wait_for_timeout(1200)
         assert "工作区监管" not in page.inner_text("body") or page.url.endswith("/dashboard")
 
-def test_user_token_cannot_open_admin_console(self, ui):
-        # R1'：管理台是前端路由守卫（role ∈ SUPER/OPS/AUDITOR）——USER 访问 /admin 回首页（品牌 404 占位）
+    def test_user_token_cannot_open_admin_console(self, ui):
+        # R1'：管理台是前端路由守卫（role ∈ SUPER/OPS/AUDITOR）——USER 访问 /admin 被 RequireAdmin 回 /dashboard
         page = ui
         page.goto(f"{WEB}/admin", wait_until="networkidle")
         page.wait_for_timeout(1200)
-        assert "404" in page.inner_text("body")
+        assert page.url.endswith("/dashboard"), f"USER 访问 /admin 应回 /dashboard，实际 {page.url}"
+        assert "工作区监管" not in page.inner_text("body")

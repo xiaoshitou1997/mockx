@@ -27,7 +27,6 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
 import io.mockx.service.service.ServerService;
@@ -55,7 +54,6 @@ public class WorkspaceService {
 
     @Transactional
     public CreateWorkspaceResp create(String name) {
-        Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_CANNOT_CREATE_WORKSPACE);
         WorkspaceEntity workspace = new WorkspaceEntity();
         workspace.setName(StringUtils.trim(name));
         workspace.setUserId(SecurityUtils.currentUserId());
@@ -94,7 +92,6 @@ public class WorkspaceService {
     }
 
     public void requireWrite(Long workspaceId) {
-        Asserts.isTrue(!SecurityUtils.isAdmin(), AdminErrorCodeEnum.ADMIN_ONLY_VIEW);
         requireRole(workspaceId, WorkspaceMemberRoleEnum.EDITOR, false);
     }
 

@@ -37,8 +37,7 @@ class TestConversationCrud:
         c = e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sid}/conversations",
                                    json={"title": "e2e 对话"}), "create conv")
         cid = c["id"]
-        assert c["status"] == "ACTIVE"
-        # 重命名
+        # 重命名（创建响应仅含 id；ACTIVE 态经下方归档/恢复断言覆盖）
         e2e_api.ok(e2e_api.req("PUT", f"/api/conversations/{cid}", json={"title": "改名"}))
         got = e2e_api.ok(e2e_api.req("GET", f"/api/conversations/{cid}"))
         assert got["title"] == "改名"

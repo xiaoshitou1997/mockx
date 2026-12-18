@@ -63,6 +63,26 @@ class TestWorkspace:
         e2e_api.req("DELETE", f"/api/servers/{sv['id']}", workspace=wid1)
         e2e_api.req("DELETE", f"/api/workspaces/{wid1}")
 
+    def test_admin_full_user_face_chain(self, admin_api, free_port):
+        """R1' 终态：管理员=特权用户，用户面全量可用——建区/建服务器/建对话/清理全链 200。"""
+        ws = admin_api.ok(admin_api.req(
+            "POST", "/api/workspaces", json={"name": f"{PREFIX}admin-face-{rand()}"}), "admin create ws")
+        wid = ws["id"] if isinstance(ws, dict) else ws
+        try:
+            sv = admin_api.ok(admin_api.req("POST", "/api/servers", workspace=wid, json={
+                "name": f"{PREFIX}admin-sv-{rand()}", "protocol": "HTTP",
+                "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}), "admin create server")
+            c = admin_api.ok(admin_api.req(
+                "POST", f"/api/servers/{sv['id']}/conversations", workspace=wid,
+                json={"title": f"{PREFIX}admin 对话"}), "admin create conversation")
+            assert c["id"], "创建对话返回 id"
+            admin_api.ok(admin_api.req(
+                "DELETE", f"/api/conversations/{c['id']}", workspace=wid), "admin delete conversation")
+            admin_api.ok(admin_api.req(
+                "DELETE", f"/api/servers/{sv['id']}", workspace=wid), "admin delete server")
+        finally:
+            admin_api.req("DELETE", f"/api/workspaces/{wid}")
+
 
 class TestUserManagement:
     def test_admin_lists_users(self, admin_api):
