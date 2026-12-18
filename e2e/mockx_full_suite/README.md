@@ -1,7 +1,7 @@
 # MockX 全量测试套件（API + UI）
 
 覆盖后端全部接口域、前端全部页面/路由/交互，以及 HTTP 协议 wire 级真实闭环。
-与旧 `mockx-service/src/test/python/test_suite.py` 相互独立，可直接对比运行。
+本套件是接口与 UI 验证的唯一事实源（2026-12-18 退役 `mockx-service/src/test/python` 旧三件套）。
 
 ## 前置条件
 
