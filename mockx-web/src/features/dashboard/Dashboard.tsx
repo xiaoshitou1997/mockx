@@ -115,25 +115,13 @@ export function Dashboard() {
                 <Typography variant="h6" sx={{ color: "common.white", mb: 1 }}>
                   {user?.name || user?.username} · {isAdmin ? t("All workspaces") : workspace?.name}
                 </Typography>
-                {/* 介绍性文案不进工作界面；CTA = 各自角色的高频下一步：admin 开账号管权限，用户造桩 */}
+                {/* 介绍性文案不进工作界面；CTA = 高频下一步：造桩动线（M1 收口：账号/权限治理归管理台） */}
                 <Stack direction="row" spacing={1} mt={3} flexWrap="wrap" useFlexGap>
-                  {isAdmin ? (
-                    <>
-                      <Button variant="contained" onClick={() => navigate("/users")}>{t("Users")}</Button>
-                      <Button color="inherit" variant="outlined" onClick={() => navigate("/roles")} endIcon={<Iconify icon="eva:arrow-forward-outline" size={20} />}
-                        sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
-                        {t("Roles")}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<Iconify icon="eva:arrow-forward-outline" size={20} />}
-                        sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
-                        {t("Browse templates")}
-                      </Button>
-                      <Button variant="contained" onClick={() => navigate("/servers")}>{t("View servers")}</Button>
-                    </>
-                  )}
+                  <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<Iconify icon="eva:arrow-forward-outline" size={20} />}
+                    sx={{ color: "common.white", borderColor: "rgba(255,255,255,0.48)", "&:hover": { borderColor: "common.white", bgcolor: "rgba(255,255,255,0.08)" } }}>
+                    {t("Browse templates")}
+                  </Button>
+                  <Button variant="contained" onClick={() => navigate("/servers")}>{t("View servers")}</Button>
                 </Stack>
               </Box>
               <Box aria-hidden="true" sx={{ position: "absolute", right: -24, top: -24, bottom: -24, width: 280, pointerEvents: "none", display: { xs: "none", lg: "block" }} }>
@@ -181,7 +169,7 @@ export function Dashboard() {
         <Grid size={{ xs: 12 }}>
           <Grid container spacing={3}>
 {([
-              ...(isAdmin ? [{ label: t("Users"), value: data.users, note: t("Login accounts"), color: "secondary" as const, to: "/users" }] : []),
+              // M1 收口：Users 账号统计卡摘除（治理统计唯一入口 = 管理台平台总览）
               // 非 admin 第四卡=请求总量（2026-12-15 裁决）：值=全量计数、徽标=窗口环比、迷你图=趋势桶，直达请求日志
               ...(isAdmin ? [] : [{ label: t("Total requests"), value: data.requests, note: t("{count} requests in this range", { count: data.trendComparison?.requests ?? 0 }), color: "primary" as const, to: "/requests",
                 spark: sparkFrom(data.requestTrend, "requests", locale), trend: metricTrend(data.trendComparison?.requestsChangeRate) }]),

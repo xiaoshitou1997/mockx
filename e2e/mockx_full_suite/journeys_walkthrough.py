@@ -25,40 +25,21 @@ def step(journey, name, ok, detail=""):
 def run():
     with sync_playwright() as p:
         b = p.chromium.launch(headless=True)
-        admin = b.new_context(viewport={"width": 1600, "height": 900}, locale="zh-CN").new_page()
         user = b.new_context(viewport={"width": 1600, "height": 900}, locale="zh-CN").new_page()
 
-        # ---------- J1 管理员：创建用户 → 分配角色 → 同事登录使用 ----------
+        # ---------- J1 管理员：创建用户 → 同事登录使用 ----------
+        # R1' 合表：管理员并入 users 表（单登录单令牌）——开号走同一体系（/api/auth/login 签发 +
+        # /admin-api/users 建号，建号固定业务用户 USER），旅程语义保持「admin 开号→同事登录→自建工作区」。
         J = "J1"
-        admin.goto(f"{FRONT}/login", wait_until="networkidle")
-        admin.locator("input[type=text]").first.fill("admin")
-        admin.locator("input[type=password]").first.fill("c10f322cf97865e3d56f1106b2e2d0cc")
-        admin.get_by_role("button", name="登录").click()
-        admin.wait_for_url("**/servers**", timeout=20000)
-        admin.wait_for_timeout(1000)
-        # 运管入口在导航（登录落业务首页）：先去用户页再建用户
-        admin.goto(f"{FRONT}/users", wait_until="networkidle")
-        admin.wait_for_timeout(1200)
-        admin.get_by_role("button", name="新建用户").first.click()
-        admin.wait_for_timeout(600)
-        dlg = admin.locator("[role=dialog]").last
+        _at = requests.post(f"{API}/api/auth/login",
+                            json={"username": "admin", "password": "c10f322cf97865e3d56f1106b2e2d0cc"},
+                            timeout=10).json()["data"]["token"]
         colleague = f"colleague{int(time.time()) % 100000}"
-        dlg.get_by_label("用户名").fill(colleague)
-        dlg.get_by_label("名称").fill("新同事")
-        dlg.get_by_label("密码").fill("Colleague123!")
-        role_select = dlg.locator(".MuiSelect-select").first
-        role_select.click()
-        admin.wait_for_timeout(400)
-        role_options = [t.strip() for t in admin.get_by_role("option").all_inner_texts()]
-        admin.get_by_role("option", name="用户").first.click()
-        dlg.get_by_role("button", name="保存").click()
-        admin.wait_for_timeout(1200)
-        ok = colleague in admin.inner_text("body")
-        step(J, "创建用户（含角色下拉选择）", ok, f"角色选项={role_options}")
-        admin.locator(".app-header [aria-label='账户菜单']").first.click()
-        admin.wait_for_timeout(500)
-        admin.get_by_role("button", name="退出登录").click()
-        admin.wait_for_timeout(800)
+        _cr = requests.post(f"{API}/admin-api/users", headers={"Authorization": f"Bearer {_at}"},
+                            json={"username": colleague, "password": "Colleague123!",
+                                  "name": "新同事"}, timeout=10)
+        ok = _cr.status_code == 200 and _cr.json().get("code") == 100000
+        step(J, "创建用户（管理员建号）", ok, _cr.text[:120])
 
         user.goto(f"{FRONT}/login", wait_until="networkidle")
         user.locator("input[type=text]").first.fill(colleague)
@@ -76,7 +57,7 @@ def run():
         step(J, "新用户创建工作区并进入", ok)
         nav = user.inner_text(".app-shell nav") if user.locator(".app-shell nav").count() else ""
         ok = "用户" not in nav and "角色" not in nav
-        step(J, "USER 侧栏无管理菜单（权限可见性）", ok, nav[:60])
+        step(J, "USER 侧栏无管理菜单（R1'：菜单由后端 navigation 下发，治理动作只在管理台）", ok, nav[:60])
         user.locator("[aria-label='账户菜单']").first.click()
         user.wait_for_timeout(500)
         user.get_by_role("button", name="退出登录").click()

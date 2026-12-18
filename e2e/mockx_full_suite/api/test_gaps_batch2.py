@@ -147,47 +147,30 @@ class TestLogFilters:
 class TestTemplateManagement:
     """K4-K6：模板导入/保存为模板/删除。"""
 
-    def test_save_server_as_template_and_delete(self, e2e_api, admin_api, free_port):
-        """存为模板受 template:list:create 管控（种子角色均未授予，孤儿权限）：
-        先建自定义角色授权 + 专用账号，走「建角色→建号→建服→存模板→删模板」真实链路。"""
+    def test_save_server_as_template_and_delete(self, e2e_api, free_port):
+        """存为模板走真实链路：建服→存模板→列表可见→删模板
+        （R1' RBAC 退役：template:list:create 权限点与角色授权前置已删，工作区写者即可存模板）。"""
         import random as _random
         import string as _string
-        from conftest import USER_PASS, e2e_token_for
         suffix = "".join(_random.choices(_string.ascii_lowercase, k=6))
-        uname, role_name = f"e2etpl_{suffix}", f"E2E-TPLAUTH-{suffix}"
-        roles = admin_api.ok(admin_api.req("GET", "/api/roles"))["items"]
-        base_codes = next(r["permissionCodes"] for r in roles if r["name"] == "USER")
-        rid = admin_api.ok(admin_api.req("POST", "/api/roles", json={
-            "name": role_name,
-            "permissionCodes": sorted(set(base_codes) | {"template:list:create"})}), "create role")["id"]
-        uid = admin_api.ok(admin_api.req("POST", "/api/users", json={
-            "username": uname, "password": USER_PASS, "name": "模板作者"}), "create user")["id"]
-        admin_api.ok(admin_api.req("PUT", f"/api/users/{uid}", json={"name": "模板作者", "role": role_name}), "assign role")
-        tok = e2e_token_for(uname)
-        ws = admin_api.ok(admin_api.req("POST", "/api/workspaces", token=tok,
-                                        json={"name": f"{PREFIX}tpl-ws-{suffix}"}))
-        wid = ws["id"] if isinstance(ws, dict) else ws
-        sv = admin_api.ok(admin_api.req("POST", "/api/servers", token=tok, workspace=wid, json={
+        sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}tplsrc-{free_port}", "protocol": "HTTP",
             "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         try:
-            admin_api.ok(admin_api.req("POST", f"/api/servers/{sv['id']}/endpoints", token=tok, workspace=wid,
-                                       json={"name": "e", "route": {"method": "GET", "path": "/t"}}))
-            d = admin_api.ok(admin_api.req("POST", f"/api/templates/from-server/{sv['id']}", token=tok, workspace=wid,
-                                           json={"name": f"{PREFIX}模板-{suffix}"}))
+            e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/endpoints",
+                                   json={"name": "e", "route": {"method": "GET", "path": "/t"}}))
+            d = e2e_api.ok(e2e_api.req("POST", f"/api/templates/from-server/{sv['id']}",
+                                       json={"name": f"{PREFIX}模板-{suffix}"}))
             tid = d["templateId"]
-            lst = admin_api.ok(admin_api.req("GET", "/api/templates", token=tok, workspace=wid, params={"pageSize": 100}))
+            lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"pageSize": 100}))
             items = lst.get("items") if isinstance(lst, dict) else lst
             assert any(t["id"] == tid for t in items)
-            admin_api.ok(admin_api.req("DELETE", f"/api/templates/{tid}", token=tok, workspace=wid), "delete template")
-            lst = admin_api.ok(admin_api.req("GET", "/api/templates", token=tok, workspace=wid, params={"pageSize": 100}))
+            e2e_api.ok(e2e_api.req("DELETE", f"/api/templates/{tid}"), "delete template")
+            lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"pageSize": 100}))
             items = lst.get("items") if isinstance(lst, dict) else lst
             assert not any(t["id"] == tid for t in items)
         finally:
-            admin_api.req("DELETE", f"/api/servers/{sv['id']}", token=tok, workspace=wid)
-            admin_api.req("DELETE", f"/api/workspaces/{wid}", token=tok)
-            admin_api.req("POST", f"/api/users/{uid}/disable")
-            admin_api.req("DELETE", f"/api/roles/{rid}")  # 用户仍引用该角色 → 400 引用保护，容忍残留
+            e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
     def test_import_builtin_template_round_trip(self, e2e_api):
         lst = e2e_api.ok(e2e_api.req("GET", "/api/templates", params={"scope": "SYSTEM", "pageSize": 100}))

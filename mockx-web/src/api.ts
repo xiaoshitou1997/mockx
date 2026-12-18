@@ -5,7 +5,8 @@ import { translate } from './i18n'
 export interface Page<T> { pageNumber?: number; pageSize?: number; total: number; items: T[] }
 // 非分页全量列表容器（与后端 List${Entity}Response 同源）：仅 items，不回显 total
 export interface ListResponse<T> { items: T[] }
-export enum UserRole { ADMIN = 'ADMIN', USER = 'USER' }
+// R1' 合表改向：单一 users 表四值角色（RBAC ADMIN/USER 二值枚举与权限点体系退役）
+export type UserRole = 'USER' | 'SUPER' | 'OPS' | 'AUDITOR'
 export enum WorkspaceMemberRole { EDITOR = 'EDITOR', VIEWER = 'VIEWER' }
 export type WorkspaceAccessRole = 'OWNER' | WorkspaceMemberRole
 export interface WorkspaceMember { userId: number; username: string; name?: string; role: string }
@@ -40,7 +41,6 @@ export interface RecordedStub { endpointId: number }
 export type RequestLogStatus = 'MATCHED' | 'ENDPOINT_MISS' | 'SCENE_MISS' | 'ERROR'
 // 请求/响应负载是按协议变化的自由 JSON 结构，统一按动态对象读取（对照后端 SceneRow/RequestLogRow）
 export interface Scene { id: number; endpointId: number; name: string; priority?: number; condition?: Record<string, unknown>; responsePayload?: Record<string, unknown> }
-export interface UserRow { id: number; username: string; name?: string; role: string; status: string; createdAt?: string }
 export interface MessageAttachment { id: number; name: string; contentType?: string; sizeBytes?: number }
 export interface MessageRow { id: number; role: 'user' | 'assistant'; content: string; attachments?: MessageAttachment[]; createdAt?: string }
 export interface RequestLog {
@@ -172,17 +172,16 @@ export const dashboardApi = {
 }
 export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, { page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get(`/servers/${serverId}/endpoints/page`, { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardResponse>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/endpoints/${id}`) }
 export const sceneApi = { page: (endpointId: number, { page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get(`/endpoints/${endpointId}/scenes/page`, { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<Scene>>, get: (id: number) => http.get(`/scenes/${id}`) as Promise<Scene>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/scenes/${id}`), dryRun: (endpointId: number, payload: unknown) => http.post(`/endpoints/${endpointId}/scenes/dry-run`, { payload }) as Promise<{ matched: boolean; sceneId?: number; sceneName?: string }> }
-export const userApi = { page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/users', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<UserRow>>, create: (body: unknown) => http.post('/users', body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/users/${id}`, body) as Promise<void>, resetPassword: (id: number, newPassword: string) => http.post(`/users/${id}/reset-password`, { newPassword }), enable: (id: number) => http.post(`/users/${id}/enable`) as Promise<void>, disable: (id: number) => http.post(`/users/${id}/disable`) as Promise<void>, stats: (keyword?: string) => http.get('/users/stats', { params: { keyword: keyword || undefined } }) as Promise<Record<string, number>> }
 export const apiKeyApi = {
   page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/api-keys/page', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
   create: (name: string) => http.post('/api-keys', { name }) as Promise<{ id: number; name: string; key: string; message: string }>,
   revoke: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
 }
 
-/** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse 契约字段一一对应） */
-export interface SessionProfile { userId: number; id?: number; username: string; name?: string; role: string; permissionCodes?: string[]; navigation?: NavigationEntry[] }
+/** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse/GetCurrentUserResp 契约字段一一对应；R1' 无 permissionCodes） */
+export interface SessionProfile { userId: number; id?: number; username: string; name?: string; role: string; navigation?: NavigationEntry[] }
 /** 菜单条目 = 权限树的页面节点（后端下发，前端不再另立菜单树） */
-export interface NavigationEntry { code: string; route: string; labelKey: string; iconKey: string }
+export interface NavigationEntry { code: string; route: string; labelKey: string; iconKey: string; groupLabelKey?: string }
 
 export const authApi = {
   login: (username: string, password: string) => http.post('/auth/login', { username, password }) as Promise<SessionProfile>,
@@ -266,17 +265,8 @@ export interface TemplateDetail extends TemplateSummary {
     scenes: Array<{ id: number; name: string; sortOrder?: number; priority?: number; condition?: Record<string, unknown>; responsePayload?: Record<string, unknown> }>;
   }>;
 }
-export interface Role { id: number; name: string; description?: string; system: boolean; permissionCodes: string[] }
 /** 权限树节点：后端 permissions 表是唯一事实源；labelKey 经前端 i18n 渲染，与导航同一契约 */
 export interface PermissionNode { code: string; parentCode?: string; nodeType: string; sortOrder: number; routePath?: string; labelKey?: string; iconKey?: string; children: PermissionNode[] }
-export const roleApi = {
-  list: () => http.get('/roles') as Promise<ListResponse<Role>>,
-  tree: () => http.get('/permissions/tree').then(pick<PermissionNode[]>('roots')) as Promise<PermissionNode[]>,
-  updatePermissions: (id: number, permissionCodes: string[]) => http.put(`/roles/${id}/permissions`, { permissionCodes }) as Promise<void>,
-  create: (body: { name: string; description?: string; permissionCodes: string[] }) => http.post('/roles', body) as Promise<{ id: number }>,
-  rename: (id: number, body: { name?: string; description?: string }) => http.put(`/roles/${id}`, body) as Promise<void>,
-  remove: (id: number) => http.delete(`/roles/${id}`) as Promise<void>,
-}
 export const templateApi = {
   page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/templates', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<TemplateSummary>>,
   detail: (id: number) => http.get(`/templates/${id}`) as Promise<TemplateDetail>,

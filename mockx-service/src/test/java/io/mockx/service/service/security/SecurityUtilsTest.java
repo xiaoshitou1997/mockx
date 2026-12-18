@@ -52,8 +52,12 @@ class SecurityUtilsTest {
     }
 
     @Test
-    void isAdminTrueForAdminRole() {
-        authenticate(new UserPrincipal(1L, "root", "ADMIN"));
+    void isAdminTrueForPlatformAdminRoles() {
+        authenticate(new UserPrincipal(1L, "root", "SUPER"));
+        assertThat(SecurityUtils.isAdmin()).isTrue();
+        authenticate(new UserPrincipal(4L, "ops", "OPS"));
+        assertThat(SecurityUtils.isAdmin()).isTrue();
+        authenticate(new UserPrincipal(6L, "auditor", "AUDITOR"));
         assertThat(SecurityUtils.isAdmin()).isTrue();
     }
 
@@ -65,7 +69,7 @@ class SecurityUtilsTest {
 
     @Test
     void userPrincipalIsAdmin() {
-        assertThat(new UserPrincipal(1L, "root", "ADMIN").isAdmin()).isTrue();
+        assertThat(new UserPrincipal(1L, "root", "SUPER").isAdmin()).isTrue();
         assertThat(new UserPrincipal(2L, "eve", "USER").isAdmin()).isFalse();
     }
 

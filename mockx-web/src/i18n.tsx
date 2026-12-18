@@ -53,6 +53,13 @@ const zhCN: Record<string, string> = {
   "Administrator account governance": "管理员账号治理",
   "Admin account credentials are fully managed by infrastructure orchestration (Docker Compose / K8s secrets) to prevent unauthorized tampering.": "管理员账户凭证由基础设施编排（Docker Compose / K8s 密钥）集中托管注入，防止越权篡改。",
   "Dashboard": "仪表盘",
+  // M1 菜单分组目录（V23 nav_* DIRECTORY labelKey）：分组标题为新增词条，既有菜单项文案不动
+  "Overview": "概览",
+  "Next": "下一页",
+  "Previous": "上一页",
+  "Business": "业务",
+  "Observability": "观测",
+  "Collaboration": "协作",
   "Servers": "服务器",
   "Conversations": "对话",
   "Plan": "规划",

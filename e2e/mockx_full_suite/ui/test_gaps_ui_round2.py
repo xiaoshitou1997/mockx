@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
 """UI 第二轮补漏（对照 TEST_CASES.md）：
-WS-05 工作区切换/重命名、USR-03 用户页交互、LOG-06 日志筛选/导出、AUD-03 审计筛选、
+WS-05 工作区切换/重命名、LOG-06 日志筛选/导出、AUD-03 审计筛选、
 SRV-14/15 状态筛选/合法导入、EP-08 各协议路由编辑器、UIX-05 后端不可用 UX。
-锚点遵守红线（docs/HLD.md §5）：不得改动 class 名与中文文案。"""
+锚点遵守红线（docs/HLD.md §5）：不得改动 class 名与中文文案。
+（M1：USR-03 用户页交互随 /users 页摘除退役，见文件内注释。）"""
 import json
 import time
 
-import pytest
-
-from conftest import ADMIN_PASS, WIRE_HOST, WEB, login_via_ui
+from conftest import WIRE_HOST, WEB
 
 PREFIX = "E2E-UI2-"
 
@@ -73,53 +72,8 @@ class TestWorkspaceSwitchAndRename:
             api.ok(api.req("DELETE", f"/api/workspaces/{ws['id']}"))
 
 
-class TestUsersPageInteractions:
-    """USR-03（旧 H4/H5）：admin 用户页 新建/搜索/禁用/启用。
-    锚点来自 Account.tsx：新建用户、Search users 搜索框（无中文翻译回落英文）、
-    行内 pro 形态（铅笔+三点，2026-12-12）：启停走三点菜单 MenuItem。"""
-
-    @pytest.fixture()
-    def admin_ui(self, page, admin_api):
-        page.api = admin_api  # noqa
-        login_via_ui(page, "admin", ADMIN_PASS)
-        return page
-
-    def test_user_create_search_disable_enable(self, admin_ui):
-        page = admin_ui
-        api = page.api
-        uname = f"e2eui2_{int(time.time())}"
-        page.goto(f"{WEB}/users", wait_until="networkidle")
-        page.wait_for_timeout(1500)
-        # 新建（批次 D：改页面双卡动线 /users/new）
-        page.get_by_role("button", name="新建用户").first.click()
-        page.wait_for_url("**/users/new**", timeout=10000)
-        page.wait_for_timeout(600)
-        page.get_by_label("用户名").fill(uname)
-        page.get_by_label("名称").fill("E2E UI2")
-        page.get_by_label("密码").fill("Changeme123!")
-        page.get_by_role("button", name="保存").click()
-        page.wait_for_url("**/users**", timeout=10000)
-        page.wait_for_timeout(1500)
-        # 客户端搜索框（placeholder=Search users，minimal 工具栏风格无浮动 label）
-        search = page.get_by_placeholder("Search users")
-        if search.count():
-            search.first.fill(uname)
-            page.wait_for_timeout(800)
-        assert uname in page.inner_text("body"), "新建用户应出现在列表"
-        # 行内 pro 形态：铅笔（编辑）+ 三点菜单（编辑/重置密码/启停）
-        def toggle_user(action: str) -> None:
-            row = page.locator("tbody tr", has_text=uname).first
-            row.locator("button[aria-label*='的操作']").click()
-            page.get_by_role("menuitem", name=action).click()
-            page.wait_for_timeout(1000)
-
-        toggle_user("禁用")
-        users = api.ok(api.req("GET", f"/api/users?keyword={uname}"))
-        rec = (users.get("items") or [])[0]
-        assert rec["status"] == "DISABLED", f"UI 禁用应落库: {rec}"
-        toggle_user("启用")
-        rec = (api.ok(api.req("GET", f"/api/users?keyword={uname}")).get("items") or [])[0]
-        assert rec["status"] == "ENABLED", f"UI 启用应落库: {rec}"
+# M1：/users 页已摘除，建户动线由管理台承载（API 层 test_platform 覆盖）——
+# 原 TestUsersPageInteractions（USR-03 新建/搜索/禁用/启用 UI 流，含 /users/new 双卡动线）整体退役。
 
 
 class TestRequestLogsFiltersAndExport:

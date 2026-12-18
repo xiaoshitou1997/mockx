@@ -5,7 +5,6 @@ import { useId, useRef, useState } from "react";
 import SimpleBar from "simplebar-react";
 import { useNavigate } from "react-router-dom";
 import { auditApi } from "../api";
-import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
 
 /** Logo / Scrollbar / Notifications 移植自 minimal-ui-kit (MIT) src/components/；图表另见 components/chart。 */
@@ -66,7 +65,6 @@ type AuditRow = { id: number; action: string; resourceType: string; resourceName
 
 export function NotificationsPopover() {
   const { t } = useI18n();
-  const { can } = useAuth();
   const nav = useNavigate();
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [rows, setRows] = useState<AuditRow[]>([]);
@@ -84,9 +82,7 @@ export function NotificationsPopover() {
       .catch(() => { if (isCurrent(sequence)) setRows([]); });
   };
 
-  // 通知数据来自审计日志且点击跳转审计页：无审计权限时不展示入口，避免空列表/无权限页
-  if (!can("audit:list")) return null;
-
+  // 通知数据来自审计日志且点击跳转审计页（R1' RBAC 退役：入口不再按权限点隐藏）
   return (
     <>
       <IconButton onClick={open} aria-label={t("Notifications")}>

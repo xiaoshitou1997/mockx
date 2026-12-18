@@ -43,7 +43,7 @@ const PROTOCOL_COLORS: Record<string, "primary" | "info" | "warning" | "secondar
 export function ServerDetail() {
   const { locale, t } = useI18n();
   const id = Number(useParams().id);
-  const { isAdmin, can, canWrite } = useAuth();
+  const { isAdmin, canWrite } = useAuth();
   const nav = useNavigate();
   const [server, setServer] = useState<Server>();
   usePageTitle(server?.name);
@@ -126,22 +126,22 @@ export function ServerDetail() {
       breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: server.name }] }
       action={
         <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
-          {can("request_log:list") && <Button onClick={() => nav(`/requests?serverId=${id}`)}>{t("Request logs")}</Button>}
-          {can(server.status === "RUNNING" ? "server:detail:stop" : "server:detail:start") && canWrite && <Button variant={server.status === "RUNNING" ? "outlined" : "contained"} onClick={() => notify(server.status === "RUNNING" ? serverApi.stop(id) : serverApi.start(id), load, notifyError)}>{server.status === "RUNNING" ? t("Stop") : t("Start")}</Button>}
-          {can("server:detail:restart") && canWrite && server.status === "RUNNING" && <Tooltip title={t("Rebind the listener and reload all endpoints.")}><Button startIcon={<Iconify icon="eva:refresh-outline" size={20} />} onClick={() => notify(serverApi.restart(id), load, notifyError)}>{t("Restart")}</Button></Tooltip>}
+          <Button onClick={() => nav(`/requests?serverId=${id}`)}>{t("Request logs")}</Button>
+          {canWrite && <Button variant={server.status === "RUNNING" ? "outlined" : "contained"} onClick={() => notify(server.status === "RUNNING" ? serverApi.stop(id) : serverApi.start(id), load, notifyError)}>{server.status === "RUNNING" ? t("Stop") : t("Start")}</Button>}
+          {canWrite && server.status === "RUNNING" && <Tooltip title={t("Rebind the listener and reload all endpoints.")}><Button startIcon={<Iconify icon="eva:refresh-outline" size={20} />} onClick={() => notify(serverApi.restart(id), load, notifyError)}>{t("Restart")}</Button></Tooltip>}
           <IconButton aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMoreAnchor(event.currentTarget)}>
             <Iconify icon="eva:more-vertical-fill" size={24} />
           </IconButton>
           <Popover open={Boolean(moreAnchor)} anchorEl={moreAnchor} onClose={() => setMoreAnchor(null)}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
           <MenuList disablePadding sx={{ p: 0.75, gap: 0.5, display: "flex", flexDirection: "column", [`& .${menuItemClasses.root}`]: { px: 1.5, gap: 1.5, borderRadius: 0.75 } }}>
-            {can("request_log:list") && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.verify(id, { minCount: 1, sinceMinutes: 5, condition: {} }), (result) => notifySuccess(result.matches ? t("Traffic received in the last 5 minutes.") : t("No traffic received in the last 5 minutes.")), notifyError); }}>
+            <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.verify(id, { minCount: 1, sinceMinutes: 5, condition: {} }), (result) => notifySuccess(result.matches ? t("Traffic received in the last 5 minutes.") : t("No traffic received in the last 5 minutes.")), notifyError); }}>
               <Iconify icon="eva:checkmark-square-outline" size={18} sx={{ mr: 1.5 }} />{t("Verify traffic")}
-            </MenuItem>}
-            {can("scene:page:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.recordAll(id, 20), (result) => { notifySuccess(t("Created {count} scenes from requests.", { count: result.created })); load(); }, notifyError); }}>
+            </MenuItem>
+            {canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(serverApi.recordAll(id, 20), (result) => { notifySuccess(t("Created {count} scenes from requests.", { count: result.created })); load(); }, notifyError); }}>
               <FiberManualRecordOutlined sx={{ fontSize: 18, mr: 1.5 }} />{t("Record requests")}
             </MenuItem>}
-            {can("template:list:create") && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(templateApi.fromServer(id, { name: `${server.name.slice(0, 119)} template`, description: server.description, category: server.environment, version: "1.0" }), () => notifySuccess(t("Server saved as template")), notifyError); }}>
+            {canWrite && <MenuItem onClick={() => { setMoreAnchor(null); notify(templateApi.fromServer(id, { name: `${server.name.slice(0, 119)} template`, description: server.description, category: server.environment, version: "1.0" }), () => notifySuccess(t("Server saved as template")), notifyError); }}>
               <Iconify icon="eva:bookmark-outline" size={18} sx={{ mr: 1.5 }} />{t("Save as template")}
             </MenuItem>}
             {!isAdmin && canWrite && <MenuItem onClick={() => { setMoreAnchor(null); nav(`/conversations?serverId=${id}&target=endpoint`); }}>

@@ -102,7 +102,7 @@ export function Searchbar() {
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
   const [query, setQuery] = useState("");
-  const { workspaces, can } = useAuth();
+  const { workspaces } = useAuth();
 
   const handleClose = () => { setOpen(false); setQuery(""); };
 
@@ -118,15 +118,16 @@ export function Searchbar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  // R1' RBAC 退役：⌘K 页面搜索不再按权限点过滤（导航固定 7 页，由后端 navigation 下发）
   const pages = [
     { label: t("Dashboard"), to: "/dashboard" },
     { label: t("Servers"), to: "/servers" },
-    { label: t("Request logs"), to: "/requests", ok: can("request_log:list") },
-    { label: t("Audit logs"), to: "/audit", ok: can("audit:list") },
-    { label: t("Conversations"), to: "/conversations", ok: can("conversation:list") },
+    { label: t("Request logs"), to: "/requests" },
+    { label: t("Audit logs"), to: "/audit" },
+    { label: t("Conversations"), to: "/conversations" },
     { label: t("Templates"), to: "/templates" },
     { label: t("Account settings"), to: "/account" },
-  ].filter((item) => item.ok !== false);
+  ];
 
   const q = query.trim().toLowerCase();
   const pageHits = pages.filter((item) => !q || item.label.toLowerCase().includes(q));

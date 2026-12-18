@@ -9,7 +9,6 @@ import io.mockx.service.request.user.CreateUserReq;
 import io.mockx.service.request.user.UpdateUserReq;
 import io.mockx.service.response.user.PageUserItem;
 import io.mockx.service.entity.UserEntity;
-import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.repository.UserRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Pageable;
@@ -25,10 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import io.mockx.service.repository.RoleRepository;
-import io.mockx.service.exception.RoleErrorCodeEnum;
-import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.service.ServerManager;
+import io.mockx.service.exception.UserErrorCodeEnum;
 
 @Service
 public class UserService {
@@ -36,18 +33,15 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final ServerManager serverManager;
-    private final RoleRepository roleRepository;
 
     private static final String DEFAULT_ROLE = "USER";
 
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
-                       ServerManager serverManager,
-                       RoleRepository roleRepository) {
+                       ServerManager serverManager) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.serverManager = serverManager;
-        this.roleRepository = roleRepository;
     }
 
     public UserEntity findByUsername(String username) {
@@ -73,18 +67,10 @@ public class UserService {
 
     @Transactional
     public CreateUserResp create(CreateUserReq request) {
+        // R1' 退役：角色由管理员体系管理，业务侧角色固定 USER（入参 role 一律忽略）
         UserEntity user = register(request.getUsername(), request.getPassword(), request.getName());
-        if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
-            applyRole(user, request.getRole().trim());
-        }
         userRepository.save(user);
         return new CreateUserResp(user.getId());
-    }
-
-    private void applyRole(UserEntity user, String roleName) {
-        RoleEntity role = Asserts.notNull(roleRepository.findByName(roleName).orElse(null),
-                RoleErrorCodeEnum.ROLE_NOT_FOUND);
-        user.setRole(role.getName());
     }
 
     @Transactional
@@ -98,9 +84,7 @@ public class UserService {
     public void update(Long id, UpdateUserReq request) {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
-        if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
-                applyRole(user, request.getRole().trim());
-        }
+        // R1' 退役：角色由管理员体系管理，业务侧角色固定 USER（update 不再改 role）
         userRepository.save(user);
     }
 

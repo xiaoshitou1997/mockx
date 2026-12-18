@@ -6,11 +6,11 @@ import io.mockx.service.request.auth.ChangePasswordReq;
 import io.mockx.service.request.auth.UpdateProfileReq;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.request.auth.LoginReq;
+import io.mockx.service.response.permission.NavigationEntry;
 import io.mockx.service.response.auth.LoginResp;
 import io.mockx.service.response.user.GetCurrentUserResp;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.service.security.JwtService;
-import io.mockx.service.service.security.PermissionResolver;
 import io.mockx.service.service.security.SecurityUtils;
 import io.mockx.service.service.security.TokenBlacklistService;
 import org.apache.commons.lang3.StringUtils;
@@ -22,11 +22,8 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
-import io.mockx.service.service.PermissionTreeService;
 import io.mockx.service.service.UserService;
 
 @Service
@@ -37,9 +34,7 @@ public class AuthService {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final PermissionResolver permissionResolver;
     private final TokenBlacklistService tokenBlacklistService;
-    private final PermissionTreeService permissionTreeService;
 
     private final Map<String, Integer> failWindows = new ConcurrentHashMap<>();
     private final Map<String, Long> failWindowStart = new ConcurrentHashMap<>();
@@ -47,15 +42,11 @@ public class AuthService {
     private static final int FAIL_LIMIT = 10;
 
     public AuthService(UserService userService, PasswordEncoder passwordEncoder,
-                       JwtService jwtService, PermissionResolver permissionResolver,
-                       TokenBlacklistService tokenBlacklistService,
-                       PermissionTreeService permissionTreeService) {
+                       JwtService jwtService, TokenBlacklistService tokenBlacklistService) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.permissionResolver = permissionResolver;
         this.tokenBlacklistService = tokenBlacklistService;
-        this.permissionTreeService = permissionTreeService;
     }
 
     public LoginResp login(LoginReq request) {
@@ -95,9 +86,8 @@ public class AuthService {
 
     public GetCurrentUserResp getCurrentUser() {
         UserEntity user = userService.getByIdOrThrow(SecurityUtils.currentUserId());
-        List<String> permissionCodes = permissionResolver.resolveGlobal(user.getRole()).stream().sorted().collect(Collectors.toList());
         return new GetCurrentUserResp(user.getId(), user.getUsername(), user.getName(), user.getRole(),
-                user.getStatus(), user.getCreatedAt(), permissionCodes, permissionTreeService.getNavigation(user.getRole()));
+                user.getStatus(), user.getCreatedAt(), FIXED_NAVIGATION);
     }
 
     public void updateProfile(UpdateProfileReq request) {
@@ -137,11 +127,19 @@ public class AuthService {
         failWindows.merge(key, 1, Integer::sum);
     }
 
+    /** R1' RBAC 退役：菜单固定下发（业务用户登录即全功能，不再按角色过滤）。 */
+    private static final List<NavigationEntry> FIXED_NAVIGATION = List.of(
+            new NavigationEntry("platform:dashboard", "/dashboard", "Dashboard", "dashboard", "NavOverview"),
+            new NavigationEntry("server:list", "/servers", "Servers", "servers", "NavBusiness"),
+            new NavigationEntry("template:list", "/templates", "Templates", "templates", "NavBusiness"),
+            new NavigationEntry("conversation:list", "/conversations", "Conversations", "conversations", "NavBusiness"),
+            new NavigationEntry("request_log:list", "/requests", "Request logs", "request-logs", "NavObserve"),
+            new NavigationEntry("audit:list", "/audit", "Audit logs", "audit-logs", "NavObserve"),
+            new NavigationEntry("api_key:list", "/keys", "API keys", "api-keys", "NavCollab"));
+
     private LoginResp toLoginResponse(UserEntity user) {
-        Set<String> permissions = permissionResolver.resolveGlobal(user.getRole());
-        List<String> permissionList = permissions.stream().sorted().collect(Collectors.toList());
         String token = jwtService.generate(user.getId(), user.getUsername(), user.getRole());
         return new LoginResp(token, user.getId(), user.getUsername(), user.getName(),
-                user.getRole(), permissionList, permissionTreeService.getNavigation(user.getRole()));
+                user.getRole(), FIXED_NAVIGATION);
     }
 }

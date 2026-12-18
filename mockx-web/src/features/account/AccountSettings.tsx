@@ -147,7 +147,7 @@ export function AccountSettings() {
                   <Chip
                     size="small"
                     variant="outlined"
-                    label={user?.role === "ADMIN" ? t("Administrator") : user?.role === "USER" ? t("Users") : user?.role}
+                    label={user?.role && user.role !== "USER" ? t("Administrator") : t("Users")}
                   />
                 </Stack>
                 <Divider sx={{ borderStyle: "dashed", width: "100%", my: 1.5 }} />

@@ -23,12 +23,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 
-import io.mockx.service.service.security.JwtService;
-import io.mockx.service.service.security.PermissionResolver;
-import io.mockx.service.service.security.SessionCookieService;
-import io.mockx.service.service.security.TokenBlacklistService;
-import io.mockx.service.service.security.UserPrincipal;
-
+/**
+ * 统一认证过滤器（R1' 合表改向）：单一令牌体系，claims.role ∈ USER/SUPER/OPS/AUDITOR，
+ * authorities = ROLE_<role>；平台管理面（/admin-api/**）由 SecurityFilterChain 的
+ * hasAnyAuthority(ROLE_SUPER/OPS/AUDITOR) 守卫，用户面登录即全功能（业务约束在 Service 层：
+ * 工作区归属 + 配额）。管理员=特权用户（sub2api/GitLab 同款形态）。
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -38,15 +38,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
-    private final PermissionResolver permissionResolver;
     private final TokenBlacklistService tokenBlacklistService;
 
     public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository,
-                                   PermissionResolver permissionResolver,
                                    TokenBlacklistService tokenBlacklistService) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
-        this.permissionResolver = permissionResolver;
         this.tokenBlacklistService = tokenBlacklistService;
     }
 
@@ -54,43 +51,38 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,
                                     @NonNull FilterChain chain) throws ServletException, IOException {
+        // 链内无条件清上下文：JSESSIONID 是全 ServletContext 共享的 Tomcat 会话，
+        // SecurityContextHolderFilter 会从共享 session 恢复旧上下文——认证上下文只能来自本 filter。
+        SecurityContextHolder.clearContext();
+
         String token = resolveToken(request);
         if (token != null) {
             try {
                 Claims claims = jwtService.parse(token);
                 if (tokenBlacklistService.isRevoked(claims, token)) {
-                    SecurityContextHolder.clearContext();
-                    chain.doFilter(request, response);
-                    return;
-                }
-                if ("ADMIN".equals(claims.get("principalType", String.class))) {
-                    // 拒收但不 clearContext：扁平注册实例晚于管理链运行，清掉会破坏管理端
-                    // 已设置的上下文（AdminUserController 401 事故 2026-12-18）。跳过即拒收。
                     chain.doFilter(request, response);
                     return;
                 }
                 Long userId = Long.valueOf(claims.getSubject());
                 UserEntity user = userRepository.findById(userId).orElse(null);
                 if (user == null || user.getStatus() == UserStatusEnum.DISABLED) {
-                    SecurityContextHolder.clearContext();
                     chain.doFilter(request, response);
                     return;
                 }
                 String username = claims.get("username", String.class);
-                String roleName = claims.get("role", String.class);
+                String roleName = user.getRole();
                 UserPrincipal principal = new UserPrincipal(userId, username, roleName);
-                principal.setPermissions(permissionResolver.resolveGlobal(roleName));
-                List<SimpleGrantedAuthority> authorities = permissionResolver.authoritiesFor(roleName);
-                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);
+                List<SimpleGrantedAuthority> authorities =
+                        List.of(new SimpleGrantedAuthority("ROLE_" + roleName));
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(principal, null, authorities);
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (ExpiredJwtException e) {
                 log.debug("Session credential expired");
-                SecurityContextHolder.clearContext();
                 request.setAttribute(SESSION_EXPIRED_ATTRIBUTE, Boolean.TRUE);
             } catch (Exception e) {
                 log.debug("Ignoring invalid credential: {}", e.getMessage());
-                SecurityContextHolder.clearContext();
             }
         }
         chain.doFilter(request, response);

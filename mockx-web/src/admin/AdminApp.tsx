@@ -1,88 +1,100 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AppBar, Box, Button, Stack, Tab, Tabs, Toolbar, Typography } from '@mui/material'
+import { useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { Box, Button, ButtonBase, Chip, Stack, Typography } from '@mui/material'
 import { Iconify } from '../components/iconify'
-import { AdminMeResp, login as apiLogin, me as apiMe, logout as apiLogout } from './adminApi'
-import AdminLoginPage from './AdminLoginPage'
+import { varAlpha } from '../theme'
+import { ADMIN_ROLES, useAuth } from '../auth'
 import AdminUsersView from './AdminUsersView'
 import AdminWorkspacesView from './AdminWorkspacesView'
 
-const STORAGE_KEY = 'mockx_admin_user'
-
-function readStored(): AdminMeResp | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as AdminMeResp) : null
-  } catch {
-    return null
-  }
-}
+/** R1' 合表改向：管理员并入 users 表（role ∈ SUPER/OPS/AUDITOR），单登录单令牌。
+ * 管理台挂主 SPA /admin 前端路由，与用户面共用同一会话（AuthContext，mockx_admin_user 独立会话域已删）：
+ * 组件内按角色守卫——非管理员（含未登录）一律回首页；侧栏两组，AUDITOR 只读徽标保留。 */
+const NAV: { key: 'users' | 'workspaces'; label: string; icon: string }[] = [
+  { key: 'users', label: '账号治理', icon: 'eva:people-outline' },
+  { key: 'workspaces', label: '工作区监管', icon: 'eva:folder-outline' },
+]
 
 export default function AdminApp() {
-  const [admin, setAdmin] = useState<AdminMeResp | null>(readStored)
+  const { user, logout } = useAuth()
+  const nav = useNavigate()
   const [view, setView] = useState<'users' | 'workspaces'>('users')
-  const [checking, setChecking] = useState(admin != null)
-  const [sessionGone, setSessionGone] = useState(false)
 
-  useEffect(() => {
-    if (!admin) return
-    apiMe().then((me) => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(me))
-      setAdmin(me)
-      setChecking(false)
-    }).catch(() => {
-      localStorage.removeItem(STORAGE_KEY)
-      setAdmin(null)
-      setSessionGone(true)
-      setChecking(false)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const handleLogin = useCallback(async (username: string, password: string) => {
-    const resp = await apiLogin(username, password)
-    const identity: AdminMeResp = { adminId: resp.adminId, username: resp.username, name: resp.name, role: resp.role, status: resp.status }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(identity))
-    setAdmin(identity)
-  }, [])
-
-  const handleLogout = useCallback(async () => {
-    try { await apiLogout() } catch { /* 会话已失效视为登出成功 */ }
-    localStorage.removeItem(STORAGE_KEY)
-    setAdmin(null)
-  }, [])
-
-  if (!admin) {
-    return <AdminLoginPage onLogin={handleLogin} notice={sessionGone ? '会话已失效，请重新登录' : undefined} />
+  if (!user || !ADMIN_ROLES.includes(user.role)) {
+    // 非管理员：回用户面首页（未登录由业务面路由守卫接去登录页）
+    return <Navigate to="/" replace />
   }
-  if (checking) return null
+
+  const handleLogout = async () => {
+    // 服务端吊销会话并清 HttpOnly Cookie；管理台与用户面同会话域
+    await logout()
+    nav('/login')
+  }
+
+  const auditor = user.role === 'AUDITOR'
 
   return (
-    <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default' }}>
-      <AppBar position="static" color="default" elevation={0} sx={{ borderBottom: (t) => `1px dashed ${t.palette.divider}` }}>
-        <Toolbar>
-          <Iconify icon="eva:shield-outline" sx={{ mr: 1.5, color: 'primary.main' }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 700, flex: 1 }}>MockX 管理控制台</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mr: 2 }}>
-            {admin.name || admin.username} · {admin.role}
-          </Typography>
-          <Button size="small" color="inherit" startIcon={<Iconify icon="eva:power-outline" />} onClick={handleLogout}>
+    <Box sx={{ minHeight: '100dvh', display: 'flex', bgcolor: 'background.default' }}>
+      {/* 侧栏（minimal NavDesktop 同构：Logo → 导航 → 底部账户） */}
+      <Box
+        component="aside"
+        className="admin-sidebar"
+        sx={{
+          width: 240, flex: '0 0 auto', display: 'flex', flexDirection: 'column',
+          position: 'sticky', top: 0, height: '100dvh',
+          borderRight: (t) => `1px dashed ${t.palette.divider}`, bgcolor: 'background.paper',
+        }}
+      >
+        <Stack direction="row" alignItems="center" spacing={1.5} sx={{ px: 2.5, pt: 2.5, pb: 2 }}>
+          <Iconify icon="eva:shield-outline" sx={{ color: 'primary.main' }} />
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>MockX 管理控制台</Typography>
+        </Stack>
+        <Box component="nav" className="admin-nav" sx={{ px: 1.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          {NAV.map((item) => {
+            const active = view === item.key
+            return (
+              <ButtonBase
+                key={item.key}
+                onClick={() => setView(item.key)}
+                className="admin-nav-item"
+                aria-current={active ? 'page' : undefined}
+                sx={{
+                  px: 2, height: 40, borderRadius: 1, justifyContent: 'flex-start', gap: 2,
+                  typography: 'body2', fontWeight: active ? 600 : 500, color: active ? 'primary.main' : 'text.secondary',
+                  ...(active && { bgcolor: (t) => varAlpha(t.palette.primary.main, 0.08) }),
+                  '&:hover': { bgcolor: (t) => varAlpha(t.palette.primary.main, 0.16) },
+                }}
+              >
+                <Box component="span" sx={{ width: 24, height: 24, flex: '0 0 auto' }}>
+                  <Iconify icon={item.icon} size={20} />
+                </Box>
+                {item.label}
+              </ButtonBase>
+            )
+          })}
+        </Box>
+        <Box sx={{ mt: 'auto', px: 2, pb: 2.5 }}>
+          <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>
+              {user.name || user.username}
+            </Typography>
+            <Chip size="small" label={user.role} color={auditor ? 'warning' : 'primary'} variant="outlined" />
+          </Stack>
+          <Button fullWidth size="small" color="inherit" startIcon={<Iconify icon="eva:power-outline" />} onClick={handleLogout}>
             退出登录
           </Button>
-        </Toolbar>
-      </AppBar>
-      <Box sx={{ p: 3 }}>
-        <Stack direction="row" alignItems="center" sx={{ mb: 2 }}>
-          <Tabs value={view} onChange={(_, v) => setView(v)}>
-            <Tab value="users" label="账号治理" />
-            <Tab value="workspaces" label="工作区监管" />
-          </Tabs>
-        </Stack>
-        {view === 'users'
-          ? <AdminUsersView readOnly={admin.role === 'AUDITOR'} />
-          : <AdminWorkspacesView />}
+        </Box>
       </Box>
-      <Box component="footer" sx={{ px: 3, pb: 2, color: 'text.disabled', typography: 'caption' }}>
-        两表分离模型（2026-12-17 裁决）：管理员凭据与业务用户完全隔离，本控制台仅做治理动作，不承载业务数据 CRUD。
+
+      {/* 主内容列 */}
+      <Box component="main" sx={{ flex: 1, minWidth: 0, p: 3 }}>
+        {view === 'users' && <AdminUsersView readOnly={auditor} />}
+        {view === 'workspaces' && <AdminWorkspacesView />}
+        <Box component="footer" sx={{ mt: 4, color: 'text.disabled', typography: 'caption' }}>
+          R1' 合表改向：管理员并入 users 表（role ∈ USER/SUPER/OPS/AUDITOR），单登录单令牌；/admin-api 治理面由后端
+          hasAnyAuthority(ROLE_SUPER/OPS/AUDITOR) 守卫（USER 令牌 403；AUDITOR 写操作后端拒绝、前端只读）。
+          角色权限视图随 RBAC 退役删除。本控制台仅做治理动作，不承载业务数据 CRUD。
+        </Box>
       </Box>
     </Box>
   )

@@ -98,7 +98,8 @@ jobs:
           SPRING_DATA_REDIS_PORT: '6379'
           MOCKX_JWT_SECRET: ${{ env.CI_JWT_SECRET }}
           MOCKX_ADMIN_USERNAME: admin
-          MOCKX_ADMIN_PASSWORD_HASH: ${{ env.CI_ADMIN_PASSWORD_HASH }}
+          # R1' 合表改向：AdminInitializer 收明文口令（容器内 BCrypt 编码），不再收预哈希
+          MOCKX_ADMIN_PASSWORD: ${{ env.CI_ADMIN_PASSWORD }}
         run: |
           nohup java -jar mockx-service/target/*.jar > /tmp/mockx.log 2>&1 &
           for i in $(seq 1 60); do

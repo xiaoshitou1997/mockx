@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
@@ -34,7 +33,6 @@ public class RequestLogController {
 
     @Operation(summary = "分页查询工作区内的请求日志")
     @GetMapping
-    @PreAuthorize("hasAuthority('request_log:list')")
     public Result<PageResp<PageRequestLogItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute PageRequestLogsReq request) {
@@ -43,7 +41,6 @@ public class RequestLogController {
 
     @Operation(summary = "按 ID 查询单条请求日志详情")
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('request_log:list')")
     public Result<GetRequestLogResp> get(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @PathVariable Long id) {
@@ -52,14 +49,12 @@ public class RequestLogController {
 
     @Operation(summary = "查询请求日志的保留时长与分页上限配置")
     @GetMapping("/settings")
-    @PreAuthorize("hasAuthority('request_log:list')")
     public Result<GetRequestLogSettingsResp> getSettings() {
         return Result.success(requestLogService.getSettings());
     }
 
     @Operation(summary = "按状态分组计数（筛选 Tabs 徽标）：与列表同筛选条件去掉状态维度")
     @GetMapping("/stats")
-    @PreAuthorize("hasAuthority('request_log:list')")
     public Result<Map<String, Long>> stats(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute PageRequestLogsReq request) {

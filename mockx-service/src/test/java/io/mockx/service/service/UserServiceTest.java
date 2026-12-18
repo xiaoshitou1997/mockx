@@ -5,10 +5,8 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.service.request.user.CreateUserReq;
 import io.mockx.service.request.user.UpdateUserReq;
 import io.mockx.service.response.user.PageUserItem;
-import io.mockx.service.entity.RoleEntity;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.enums.UserStatusEnum;
-import io.mockx.service.repository.RoleRepository;
 import io.mockx.service.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,7 +28,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.mockx.service.exception.AdminErrorCodeEnum;
-import io.mockx.service.exception.RoleErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.UserService;
@@ -39,12 +36,11 @@ import io.mockx.service.service.UserService;
 class UserServiceTest {
 
     @Mock UserRepository userRepository;
-    @Mock RoleRepository roleRepository;
     @Mock PasswordEncoder passwordEncoder;
     @Mock ServerManager serverManager;
 
     private UserService service() {
-        return new UserService(userRepository, passwordEncoder, serverManager, roleRepository);
+        return new UserService(userRepository, passwordEncoder, serverManager);
     }
 
     private UserEntity user(long id, String role, UserStatusEnum status) {
@@ -78,39 +74,36 @@ class UserServiceTest {
     }
 
     @Test
-    void createRejectsUnknownRole() {
+    void createIgnoresRequestedRoleAndForcesUser() {
         when(userRepository.countByUsername("bob")).thenReturn(0L);
         when(passwordEncoder.encode(any())).thenReturn("$2a$hash");
-        when(roleRepository.findByName("GHOST")).thenReturn(Optional.empty());
-        CreateUserReq request = new CreateUserReq("bob", "secret123", "Bob", "GHOST");
-
-        ServiceException ex = catchThrowableOfType(() -> service().create(request), ServiceException.class);
-        assertThat(ex).isNotNull();
-
-        assertThat(ex.getErrorCode()).isEqualTo(RoleErrorCodeEnum.ROLE_NOT_FOUND);
-    }
-
-    @Test
-    void createAssignsExistingCustomRole() {
-        when(userRepository.countByUsername("bob")).thenReturn(0L);
-        when(passwordEncoder.encode(any())).thenReturn("$2a$hash");
-        RoleEntity role = new RoleEntity();
-        role.setName("OPS");
-        when(roleRepository.findByName("OPS")).thenReturn(Optional.of(role));
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> {
             UserEntity u = invocation.getArgument(0);
             u.setId(9L);
             return u;
         });
 
-        CreateUserResp view = service().create(new CreateUserReq("bob", "secret123", "Bob", "OPS"));
+        CreateUserResp view = service().create(new CreateUserReq("bob", "secret123", "Bob", "SUPER"));
 
-        assertThat(view.getId()).isEqualTo(9L);
         org.mockito.ArgumentCaptor<UserEntity> saved = org.mockito.ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository, org.mockito.Mockito.times(2)).save(saved.capture());
-        assertThat(saved.getValue().getRole()).isEqualTo("OPS");
+        assertThat(view.getId()).isEqualTo(9L);
+        assertThat(saved.getValue().getRole()).isEqualTo("USER");
         assertThat(saved.getValue().getUsername()).isEqualTo("bob");
         assertThat(saved.getValue().getStatus()).isEqualTo(UserStatusEnum.ENABLED);
+    }
+
+    @Test
+    void updateKeepsRoleUntouched() {
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L, "USER", UserStatusEnum.ENABLED)));
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service().update(7L, new UpdateUserReq("New Name", "SUPER"));
+
+        ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getName()).isEqualTo("New Name");
+        assertThat(captor.getValue().getRole()).isEqualTo("USER");
     }
 
     @Test

@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
@@ -30,14 +29,12 @@ public class DashboardController {
 
     @Operation(summary = "查询管理端全局总览统计")
     @GetMapping("/dashboard/admin")
-    @PreAuthorize("hasAuthority('platform:dashboard:view_all')")
     public Result<GetDashboardResp> getAdminDashboard(@Valid @ModelAttribute GetDashboardReq request) {
         return Result.success(dashboardService.getAdminDashboard(request.getRangeHours()));
     }
 
     @Operation(summary = "查询指定工作区的总览统计")
     @GetMapping("/dashboard/me")
-    @PreAuthorize("hasAuthority('platform:dashboard')")
     public Result<GetDashboardResp> getMyDashboard(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute GetDashboardReq request) {
@@ -46,14 +43,12 @@ public class DashboardController {
 
     @Operation(summary = "查询指定服务器的总览统计")
     @GetMapping("/servers/{id}/dashboard")
-    @PreAuthorize("hasAuthority('server:detail')")
     public Result<GetDashboardResp> getServerDashboard(@PathVariable Long id) {
         return Result.success(dashboardService.getServerDashboard(id));
     }
 
     @Operation(summary = "查询指定端点的总览统计")
     @GetMapping("/endpoints/{id}/dashboard")
-    @PreAuthorize("hasAuthority('endpoint:page')")
     public Result<GetDashboardResp> getEndpointDashboard(@PathVariable Long id) {
         return Result.success(dashboardService.getEndpointDashboard(id));
     }

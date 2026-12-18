@@ -15,11 +15,11 @@ class JwtServiceTest {
     @Test
     void generateProducesVerifiableToken() {
         JwtService svc = new JwtService(properties);
-        String token = svc.generate(7L, "alice", "ADMIN");
+        String token = svc.generate(7L, "alice", "SUPER");
         Claims claims = svc.parse(token);
         assertThat(claims.getSubject()).isEqualTo("7");
         assertThat(claims.get("username", String.class)).isEqualTo("alice");
-        assertThat(claims.get("role", String.class)).isEqualTo("ADMIN");
+        assertThat(claims.get("role", String.class)).isEqualTo("SUPER");
         assertThat(claims.getExpiration().after(new Date())).isTrue();
     }
 

@@ -58,7 +58,7 @@ export function Templates() {
   const protocols = useDictValues("protocol");
   const templateScopes = useDictValues("template_scope");
   usePageTitle(t("Templates"));
-  const { workspace, can, canWrite } = useAuth();
+  const { workspace, canWrite } = useAuth();
   const nav = useNavigate();
   const { notifyError, notifySuccess, notifyWarning } = useNotification();
   const [rows, setRows] = useState<TemplateSummary[]>();
@@ -193,7 +193,7 @@ export function Templates() {
   }
 
   return (
-    <Page title={t("Templates")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Templates"), href: "/templates" }, { name: t("List") }]} action={can("template:list:import") && canWrite && <>
+    <Page title={t("Templates")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Templates"), href: "/templates" }, { name: t("List") }]} action={canWrite && <>
       <input ref={importInput} hidden type="file" accept="application/json,.json" onChange={doImport} />
       <Button variant="outlined" startIcon={<Iconify icon="eva:upload-outline" size={20} />} disabled={importing}
         onClick={() => importInput.current?.click()}>{importing ? t("Importing...") : t("Import template")}</Button>
@@ -270,9 +270,9 @@ export function Templates() {
             <Stack direction="row" spacing={0} alignItems="center" sx={{ px: 1, py: 0.5 }}>
               {/* 「打开详情 / 实例化」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
               <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
-              {can("template:list:instantiate") && canWrite && <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
+              {canWrite && <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
               <IconButton onClick={() => doExport(r)} aria-label={t("Export template")}><Iconify icon="eva:download-outline" size={20} /></IconButton>
-              {r.scope !== "SYSTEM" && can("template:list:delete") && canWrite && <IconButton color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>}
+              {r.scope !== "SYSTEM" && canWrite && <IconButton color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>}
             </Stack>
           </Paper>
         ))}
@@ -356,16 +356,14 @@ export function Templates() {
 
             <Stack direction="row" spacing={1.5} justifyContent="flex-end" pt={2} borderTop={1} borderColor="divider">
               <Button onClick={() => setDetail(undefined)}>{t("Close")}</Button>
-              {can("template:list:export") && canWrite && (
+              {canWrite && (
                 <Button variant="outlined" startIcon={<Iconify icon="eva:download-outline" size={20} />} onClick={() => doExport(detail)}>
                   {t("Export")}
                 </Button>
               )}
-              {can("template:list:instantiate") && (
-                <Button onClick={() => { const d = detail; setDetail(undefined); openInstantiate(d); }} variant="contained" startIcon={<Iconify icon="solar:play-bold" size={20} />}>
-                  {t("Instantiate")}
-                </Button>
-              )}
+              <Button onClick={() => { const d = detail; setDetail(undefined); openInstantiate(d); }} variant="contained" startIcon={<Iconify icon="solar:play-bold" size={20} />}>
+                {t("Instantiate")}
+              </Button>
             </Stack>
           </Box>
         )}

@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import io.mockx.service.request.audit.PageAuditLogsReq;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -29,7 +28,6 @@ public class AuditLogController {
 
     @Operation(summary = "分页查询操作审计日志")
     @GetMapping
-    @PreAuthorize("hasAuthority('audit:list')")
     public Result<PageResp<PageAuditLogItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute PageAuditLogsReq request) {

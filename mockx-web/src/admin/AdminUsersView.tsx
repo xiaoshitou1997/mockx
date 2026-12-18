@@ -41,7 +41,7 @@ export default function AdminUsersView({ readOnly }: { readOnly: boolean }) {
   return (
     <Stack spacing={2}>
       <Stack direction="row" spacing={1.5} alignItems="center">
-        <TextField size="small" placeholder="搜索用户名/姓名" value={keyword}
+        <TextField size="small" label="搜索用户名/姓名" aria-label="搜索用户名/姓名" value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { setPageNumber(1); setApplied(keyword.trim()) } }}
           sx={{ width: 260 }} />

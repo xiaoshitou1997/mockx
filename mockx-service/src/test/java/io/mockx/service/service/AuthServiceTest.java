@@ -5,7 +5,6 @@ import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.service.security.JwtService;
-import io.mockx.service.service.security.PermissionResolver;
 import io.mockx.service.service.security.TokenBlacklistService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,15 +12,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.Collections;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.service.service.AuthService;
-import io.mockx.service.service.PermissionTreeService;
 import io.mockx.service.service.UserService;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,13 +26,10 @@ class AuthServiceTest {
     @Mock UserService userService;
     @Mock PasswordEncoder passwordEncoder;
     @Mock JwtService jwtService;
-    @Mock PermissionResolver permissionResolver;
     @Mock TokenBlacklistService tokenBlacklistService;
-    @Mock PermissionTreeService permissionTreeService;
 
     private AuthService service() {
-        return new AuthService(userService, passwordEncoder, jwtService, permissionResolver,
-                tokenBlacklistService, permissionTreeService);
+        return new AuthService(userService, passwordEncoder, jwtService, tokenBlacklistService);
     }
 
     private UserEntity user(String username, String passwordHash, UserStatusEnum status) {
@@ -85,7 +78,6 @@ class AuthServiceTest {
         when(userService.findByUsername("bob")).thenReturn(enabled);
         when(passwordEncoder.matches("right", "$2a$hash")).thenReturn(true);
         when(jwtService.generate(1L, "bob", "USER")).thenReturn("jwt-token");
-        when(permissionResolver.resolveGlobal("USER")).thenReturn(Collections.emptySet());
 
         var response = service().login(new LoginReq("bob", "right"));
 

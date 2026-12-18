@@ -89,7 +89,7 @@ class TemplateServiceTest {
     private void authenticate(long userId, boolean admin) {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
-                        new UserPrincipal(userId, "u" + userId, admin ? "ADMIN" : "USER"),
+                        new UserPrincipal(userId, "u" + userId, admin ? "SUPER" : "USER"),
                         null, Collections.emptyList()));
     }
 

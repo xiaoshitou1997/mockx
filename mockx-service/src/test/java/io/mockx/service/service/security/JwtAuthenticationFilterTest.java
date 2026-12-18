@@ -23,7 +23,6 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import io.mockx.service.service.security.JwtAuthenticationFilter;
 import io.mockx.service.service.security.JwtService;
-import io.mockx.service.service.security.PermissionResolver;
 import io.mockx.service.service.security.TokenBlacklistService;
 import io.mockx.service.service.security.UserPrincipal;
 
@@ -86,6 +85,7 @@ class JwtAuthenticationFilterTest {
         UserEntity user = new UserEntity();
         user.setStatus(UserStatusEnum.ENABLED);
         user.setUsername("bob");
+        user.setRole("USER");
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
 
         newFilter().doFilter(request, response, chain);
@@ -94,11 +94,12 @@ class JwtAuthenticationFilterTest {
         assertThat(auth).isNotNull();
         UserPrincipal principal = (UserPrincipal) auth.getPrincipal();
         assertThat(principal).isNotNull();
+        assertThat(principal.getRole()).isEqualTo("USER");
         assertThat(auth.getAuthorities()).isNotNull();
     }
 
     private JwtAuthenticationFilter newFilter() {
-        return new JwtAuthenticationFilter(service(), userRepository, org.mockito.Mockito.mock(io.mockx.service.service.security.PermissionResolver.class),
+        return new JwtAuthenticationFilter(service(), userRepository,
                 new io.mockx.service.service.security.TokenBlacklistService(
                         org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class)));
     }
@@ -111,6 +112,6 @@ class JwtAuthenticationFilterTest {
     }
 
     private String token() {
-        return service().generate(7L, "bob", "ADMIN");
+        return service().generate(7L, "bob", "USER");
     }
 }

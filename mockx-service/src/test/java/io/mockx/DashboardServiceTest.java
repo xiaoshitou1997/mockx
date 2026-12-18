@@ -129,7 +129,7 @@ class DashboardServiceTest {
 
     @Test
     void adminCanViewEndpointDashboard() {
-        authenticate(99L, "ADMIN");
+        authenticate(99L, "SUPER");
 
         GetDashboardResp view = service.getEndpointDashboard(20L);
 
@@ -236,7 +236,7 @@ class DashboardServiceTest {
 
     @Test
     void adminKeepsGlobalTotalsWithoutWorkspaceScope() {
-        authenticate(99L, "ADMIN");
+        authenticate(99L, "SUPER");
         when(userRepository.count()).thenReturn(12L);
         when(serverRepository.count()).thenReturn(9L);
         when(serverRepository.countByStatus(ServerStatusEnum.RUNNING)).thenReturn(6L);

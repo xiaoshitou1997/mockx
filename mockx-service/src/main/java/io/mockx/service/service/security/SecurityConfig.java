@@ -13,7 +13,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -33,28 +32,25 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * 双链安全配置（2026-12-17 两表分离）：/admin-api/** 走管理员链（administrators 表令牌），
- * 其余走用户链（users 表令牌）；两类令牌带 principalType 声明并在对侧过滤器被拒绝，互不互通。
+ * 双链安全配置（R1' 合表改向）：单一令牌体系（users 表统一认证，JwtAuthenticationFilter）。
+ * /admin-api/** 由框架级角色守卫 hasAnyAuthority(ROLE_SUPER/OPS/AUDITOR) 把关，
+ * 业务 /api/** 登录即全功能（业务约束在 Service 层：工作区归属 + 配额）。
  */
 @Configuration
-@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    private final AdminJwtAuthenticationFilter adminJwtAuthenticationFilter;
     private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
     private final CsrfOriginGuardFilter csrfOriginGuardFilter;
     private final MessageSourceAccessor messageSourceAccessor;
     private final JsonMapper jsonMapper;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
-                          AdminJwtAuthenticationFilter adminJwtAuthenticationFilter,
                           ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
                           CsrfOriginGuardFilter csrfOriginGuardFilter,
                           MessageSourceAccessor messageSourceAccessor,
                           JsonMapper jsonMapper) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-        this.adminJwtAuthenticationFilter = adminJwtAuthenticationFilter;
         this.apiKeyAuthenticationFilter = apiKeyAuthenticationFilter;
         this.csrfOriginGuardFilter = csrfOriginGuardFilter;
         this.messageSourceAccessor = messageSourceAccessor;
@@ -86,26 +82,26 @@ public class SecurityConfig {
         return source;
     }
 
-    /** 管理端链：只匹配 /admin-api/**，认证主体来自 administrators 表。 */
+    /** 管理端链：只匹配 /admin-api/**，ROLE_SUPER/OPS/AUDITOR 帧守卫（AUDITOR 只读由控制器内 requireWriteRole 二道把关）。 */
     @Bean
     @Order(1)
-    public SecurityFilterChain adminFilterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource) throws Exception {
+    public SecurityFilterChain adminFilterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource,
+                                                JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
         http
                 .securityMatcher("/admin-api/**")
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/admin-api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/admin-api/**").permitAll()
-                        .requestMatchers("/admin-api/**").authenticated())
+                        .anyRequest().hasAnyAuthority("ROLE_SUPER", "ROLE_OPS", "ROLE_AUDITOR"))
                 .exceptionHandling(eh -> eh
                         .authenticationEntryPoint((request, response, ex) ->
-                                writeError(request, response, entryPointCode(request, AdminJwtAuthenticationFilter.SESSION_EXPIRED_ATTRIBUTE)))
+                                writeError(request, response, entryPointCode(request, JwtAuthenticationFilter.SESSION_EXPIRED_ATTRIBUTE)))
                         .accessDeniedHandler((request, response, ex) ->
                                 writeError(request, response, CommonErrorCodeEnum.COMMON_FORBIDDEN)))
                 .addFilterBefore(csrfOriginGuardFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(adminJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

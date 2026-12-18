@@ -33,7 +33,6 @@ import io.mockx.service.exception.MockPlanErrorCodeEnum;
 import io.mockx.service.exception.OssErrorCodeEnum;
 import io.mockx.service.exception.PromptErrorCodeEnum;
 import io.mockx.service.exception.RequestLogErrorCodeEnum;
-import io.mockx.service.exception.RoleErrorCodeEnum;
 import io.mockx.service.exception.SceneErrorCodeEnum;
 import io.mockx.service.exception.ScriptErrorCodeEnum;
 import io.mockx.service.exception.ServerErrorCodeEnum;
@@ -54,7 +53,6 @@ class ErrorCodeContractTest {
             Map.entry(AttachmentErrorCodeEnum.class, 107),
             Map.entry(TemplateErrorCodeEnum.class, 108),
             Map.entry(UserErrorCodeEnum.class, 109),
-            Map.entry(RoleErrorCodeEnum.class, 110),
             Map.entry(AdminErrorCodeEnum.class, 111),
             Map.entry(LlmErrorCodeEnum.class, 112),
             Map.entry(AgentErrorCodeEnum.class, 113),

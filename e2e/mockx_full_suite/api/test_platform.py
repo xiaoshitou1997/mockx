@@ -6,7 +6,7 @@ import string
 
 import pytest
 
-from conftest import WIRE_HOST, ADMIN_PASS, ADMIN_USER, API_BASE, data_of, e2e_token_for
+from conftest import WIRE_HOST, API_BASE, data_of, e2e_token_for
 
 PREFIX = "E2E-"
 
@@ -66,32 +66,32 @@ class TestWorkspace:
 
 class TestUserManagement:
     def test_admin_lists_users(self, admin_api):
-        d = admin_api.ok(admin_api.req("GET", "/api/users"), "list users")
-        assert len(records(d)) >= 2  # admin + e2e
+        d = admin_api.ok(admin_api.req("GET", "/admin-api/users/page"), "list users")
+        assert len(records(d)) >= 1  # e2e 账号（R1' 合表：admin 也在 users 表）
 
     def test_admin_create_update_disable_enable_delete_cycle(self, admin_api):
         uname = f"e2euser_{rand()}"
-        u = admin_api.ok(admin_api.req("POST", "/api/users", json={
+        u = admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "临时"}), "create user")
         uid = u["id"] if isinstance(u, dict) else u
-        # 更新
-        admin_api.ok(admin_api.req("PUT", f"/api/users/{uid}", json={
-            "name": "改名", "role": "USER"}), "update user")
+        # 更新（R1'：角色分配随 RBAC 退役删除，仅改资料）
+        admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}", json={
+            "name": "改名"}), "update user")
         # 禁用 → 本地口令登录被拒（非播种账号本就不允许口令登录，禁用后 e2e 通道同样拒绝）
-        admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/disable"), "disable")
+        admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}/disable"), "disable")
         r = admin_api.req("POST", "/api/auth/login",
                           json={"username": uname, "password": "Passw0rd!"})
         assert r.status_code in (400, 401, 403), "disabled user must not login"
         # 启用 → 口令登录恢复
-        admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/enable"), "enable")
+        admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}/enable"), "enable")
         tok = e2e_token_for(uname)
         assert tok
         # 重置密码成功（口令登录面向管理员建号用户，重置结果以接口成功码为准）
-        admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/reset-password",
+        admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}/reset-password",
                                    json={"newPassword": "Reset!234"}), "reset pw")
 
     def test_admin_cannot_create_duplicate_username(self, admin_api):
-        r = admin_api.req("POST", "/api/users", json={
+        r = admin_api.req("POST", "/admin-api/users", json={
             "username": "e2e", "password": "Passw0rd!", "name": "dup"})
         assert r.status_code in (400, 409) or r.json().get("code") != 100000
 
@@ -102,7 +102,7 @@ class TestUserManagement:
         import requests as _rq
         base = API_BASE
         uname = f"e2estop_{rand()}"
-        u = admin_api.ok(admin_api.req("POST", "/api/users", json={
+        u = admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "待禁用"}))
         uid = u["id"] if isinstance(u, dict) else u
         from conftest import e2e_token_for
@@ -123,7 +123,7 @@ class TestUserManagement:
                     break
                 _t.sleep(0.5)
             assert st == "RUNNING"
-            admin_api.ok(admin_api.req("POST", f"/api/users/{uid}/disable"), "disable")
+            admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}/disable"), "disable")
             _t.sleep(2)
             # 断言端口已释放（Netty 通道关闭）——当前实现失败，即 xfail
             # 远端栈发布段端口被 docker-proxy 常驻监听：以「禁用后服务器已停止」为释放判据
@@ -131,18 +131,23 @@ class TestUserManagement:
             if WIRE_HOST in ("127.0.0.1", "localhost"):
                 assert not port_listening(free_port), "禁用用户后端口必须释放（当前泄漏）"
             else:
-                ad = admin_api.ok(admin_api.req("GET", f"/api/servers/{sid}"))
+                # R1'：禁用会吊销该用户令牌 → 临时恢复启用换新令牌查状态
+                # （服务器已随禁用停机，重新启用不会自行拉起；finally 仍会再 disable 收尾）
+                admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}/enable"), "re-enable to inspect")
+                itok = e2e_token_for(uname)
+                ad = data_of(_rq.get(f"{base}/api/servers/{sid}", headers={
+                    "Authorization": f"Bearer {itok}", "X-Workspace-Id": str(wid)}, timeout=10))
                 assert ad["status"] == "STOPPED", f"禁用用户后服务器应已停止，实际 {ad.get('status')}"
         finally:
             # 失败路径也必须清理，否则每跑一次泄漏一台 RUNNING 服务器 + 端口
-            admin_api.req("POST", f"/api/users/{uid}/enable")
+            admin_api.req("PUT", f"/admin-api/users/{uid}/enable")
             tk = e2e_token_for(uname)
             if tk:
                 h2 = {"Authorization": f"Bearer {tk}", "X-Workspace-Id": str(wid)}
                 _rq.post(f"{base}/api/servers/{sid}/stop", headers=h2, timeout=10)
                 _rq.delete(f"{base}/api/servers/{sid}", headers=h2, timeout=10)
                 _rq.delete(f"{base}/api/workspaces/{wid}", headers=h2, timeout=10)
-            admin_api.req("POST", f"/api/users/{uid}/disable")
+            admin_api.req("PUT", f"/admin-api/users/{uid}/disable")
 
 
 class TestDict:
@@ -158,37 +163,30 @@ class TestDict:
         assert r.status_code == 404, f"{r.status_code} {r.text[:120]}"
 
 
-class TestRoles:
-    def test_admin_lists_roles_and_permissions(self, admin_api):
-        d = admin_api.ok(admin_api.req("GET", "/api/roles"), "roles")["items"]
-        assert len(records(d) if isinstance(d, list) is False else d) >= 2
-        perms = admin_api.ok(admin_api.req("GET", "/api/permissions/tree"), "permissionTree")
-        assert perms  # 非空（角色可分配的权限点全集已翻案权限树）
-
-    def test_user_cannot_manage_roles(self, e2e_api):
-        r = e2e_api.req("GET", "/api/roles")
-        assert r.status_code in (200, 403)
-        r2 = e2e_api.req("PUT", "/api/roles/1/permissions", json={"permissionCodes": []})
-        assert r2.status_code == 403
+# R1' RBAC 退役：TestRoles（/admin-api/roles、/admin-api/permissions/tree）随治理端点删除——
+# role ∈ USER/SUPER/OPS/AUDITOR 固定四值，不再有角色/权限点治理面；用户面 /api/roles 同样不存在（404）。
 
 
 class TestAuditLog:
-    def test_admin_views_audit(self, admin_api):
-        r = admin_api.req("GET", "/api/audit-logs")
-        assert r.status_code == 200
-
+    # R1'：/admin-api 下无审计治理端点，原 test_admin_views_audit（admin 令牌 401 断言）随双链语义退役；
+    # SUPER 令牌经业务链 /api/audit-logs 同样可读（users 表特权账号）。
     def test_user_can_view_own_workspace_audit(self, e2e_api):
         # USER 角色默认含 AUDIT_VIEW（工作区范围内）
         d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs", params={"pageSize": 5}))
         assert d is not None
 
-    def test_audit_records_login_events(self, admin_api):
-        # 触发一次登录再查审计
-        admin_api.login(ADMIN_USER, ADMIN_PASS)
-        d = admin_api.ok(admin_api.req("GET", "/api/audit-logs", params={"pageSize": 20}))
-        assert isinstance(d, dict) or isinstance(d, list)
-        items = records(d)
-        assert items, "audit log should not be empty after logins"
+    def test_audit_records_workspace_actions(self, e2e_api, free_port):
+        # 业务用户触发一条带工作区上下文的审计动作（建服）后断言其工作区审计可见
+        # （R1'：管理令牌与业务令牌同体系，SUPER 经业务链同样可读，不再单列断言）
+        sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
+            "name": f"{PREFIX}audit-{free_port}", "protocol": "HTTP",
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
+        try:
+            d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs", params={"pageSize": 20}))
+            items = records(d)
+            assert items, "audit log should record workspace actions"
+        finally:
+            e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
 
 class TestApiKey:
@@ -235,11 +233,13 @@ class TestDashboard:
         assert d is not None
 
     def test_admin_dashboard_denied_for_user(self, e2e_api):
+        # R1'：/api/dashboard/admin 由 DashboardService.isAdmin（SUPER/OPS/AUDITOR）守卫 → USER 令牌 403
         r = e2e_api.req("GET", "/api/dashboard/admin")
         assert r.status_code == 403
 
-    def test_admin_dashboard_ok(self, admin_api):
-        d = admin_api.ok(admin_api.req("GET", "/api/dashboard/admin"), "admin dash")
+    def test_admin_dashboard_allowed_for_admin_token(self, admin_api):
+        # R1' 合表：管理令牌与业务令牌同一体系，SUPER 打 /api/dashboard/admin 应 200（Service 层 isAdmin 放行）
+        d = admin_api.ok(admin_api.req("GET", "/api/dashboard/admin", params={"rangeHours": 24}), "admin dash")
         assert d is not None
 
     def test_server_scoped_dashboard(self, e2e_api, free_port):

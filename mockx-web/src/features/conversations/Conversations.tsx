@@ -162,10 +162,8 @@ const conversationQueryFromParams = (params: URLSearchParams): ConversationListQ
 export function Conversations() {
   const { locale, t } = useI18n();
   usePageTitle(t("Conversations"));
-  const { can } = useAuth();
-  // RBAC：对话写操作后端分别要求 conversation:list:chat / manage_plan 等权限点，前端按钮同步禁用
-  // （2026-09-20 裁决：admin 为纯管理角色，不参与业务对话）
-  const canConverse = can("conversation:list:chat");
+  // R1' RBAC 退役：对话写权限点已删，全部登录用户可对话（业务约束在 Service 层）
+  const canConverse = true;
   const nav = useNavigate();
   const location = useLocation();
   const routeId = useParams().id;

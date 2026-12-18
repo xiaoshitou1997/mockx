@@ -18,7 +18,6 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
@@ -34,21 +33,18 @@ public class AttachmentController {
 
     @Operation(summary = "登记服务下的附件元数据")
     @PostMapping("/api/servers/{serverId}/attachments")
-    @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<CreateAttachmentResp> createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentReq request) {
         return Result.success(attachmentService.createAttachment(serverId, request));
     }
 
     @Operation(summary = "上传附件文件")
     @PostMapping(value = "/api/servers/{serverId}/attachments/upload", consumes = "multipart/form-data")
-    @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<UploadAttachmentResp> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
         return Result.success(attachmentService.uploadAttachment(serverId, file));
     }
 
     @Operation(summary = "下载当前用户附件的原始内容")
     @GetMapping("/api/attachments/{id}/content")
-    @PreAuthorize("hasAuthority('conversation:list')")
     public ResponseEntity<byte[]> getAttachmentContent(@PathVariable Long id) {
         var content = attachmentService.getCurrentUserAttachmentContent(id);
         MediaType contentType;

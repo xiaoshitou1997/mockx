@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""最后收尾：B4 admin 跨工作区视图（bug）/ D13 端点 dashboard / I4 时间与 traceId 筛选 /
-I7 嵌套脱敏 / G3 成员删除 / F12 六协议全并发（V2.8 收敛后） / P4 英文界面 UI。"""
+"""最后收尾：D13 端点 dashboard / I4 时间与 traceId 筛选 /
+I7 嵌套脱敏 / G3 成员删除 / F12 六协议全并发（V2.8 收敛后） / P4 英文界面 UI。
+（R1' 合表：B4 admin 跨工作区视图随 RBAC-ADMIN 业务账号语义退役删除，见文件内注释。）"""
 import time
 
 import pytest
@@ -26,35 +27,9 @@ def drop_server(api, sid):
     api.req("DELETE", f"/api/servers/{sid}")
 
 
-class TestAdminCrossWorkspaceView:
-    """B4：SERVER_VIEW_ALL 承诺管理员跨工作区只读视图。"""
-
-    def _seed_e2e_server(self, api, port):
-        return make_server(api, f"{PREFIX}b4-{port}", port)
-
-    def test_admin_lists_all_workspaces_without_header(self, e2e_api, admin_api, free_port):
-        sv = self._seed_e2e_server(e2e_api, free_port)
-        try:
-            r = rq.get(f"{API_BASE}/api/servers",
-                       headers={"Authorization": f"Bearer {admin_api.token}"},
-                       params={"pageSize": 100}, timeout=10)
-            assert r.status_code == 200, "admin without ws header must see all servers"
-            recs = data_of(r)["items"]
-            assert any(s["id"] == sv["id"] for s in recs), "must include e2e's server"
-        finally:
-            drop_server(e2e_api, sv["id"])
-
-    def test_admin_reads_single_server_detail(self, e2e_api, admin_api, free_port):
-        """单服务器详情 admin 本应可读（Service 放行 isAdmin）——如实验证。"""
-        sv = self._seed_e2e_server(e2e_api, free_port)
-        try:
-            r = admin_api.req("GET", f"/api/servers/{sv['id']}", workspace=False)
-            # 控制器要求 SERVER_VIEW 权限；admin 只有 SERVER_VIEW_ALL → 403
-            assert r.status_code in (200, 403)
-            if r.status_code == 200:
-                assert data_of(r)["id"] == sv["id"]
-        finally:
-            drop_server(e2e_api, sv["id"])
+# R1' RBAC 退役：原 TestAdminCrossWorkspaceView（B4 跨工作区视图，依赖 ensure_user(role="ADMIN")
+# 建业务管理员账号）整体删除——管理员即 users 表特权用户（SUPER/OPS/AUDITOR），
+# 跨工作区只读浏览由用户面 isAdmin 分支直接承载，不再有独立 RBAC-ADMIN 业务账号语义。
 
 
 class TestEndpointDashboard:
@@ -156,9 +131,9 @@ class TestWorkspaceMemberRemoval:
         rand = "".join(_r.choices(_s.ascii_lowercase + _s.digits, k=6))
         oname, mname = f"rmo_{rand}", f"rmm_{rand}"
         from conftest import e2e_token_for
-        admin_api.ok(admin_api.req("POST", "/api/users", json={
+        admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
             "username": oname, "password": "Passw0rd!", "name": oname}))
-        admin_api.ok(admin_api.req("POST", "/api/users", json={
+        admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
             "username": mname, "password": "Passw0rd!", "name": mname}))
         # 管理员建号（带初始密码）后走正常口令登录签发令牌
         otok = e2e_token_for(oname)
@@ -173,7 +148,7 @@ class TestWorkspaceMemberRemoval:
             assert rq.get(f"{API_BASE}/api/servers", headers=mh, timeout=10).status_code == 200
             # owner 移除成员
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"pageSize": 100}))["items"]
+                admin_api.req("GET", "/admin-api/users/page", params={"pageSize": 100}))["items"]
                 if u["username"] == mname)
             admin_api.ok(admin_api.req("DELETE", f"/api/workspaces/{wid}/members/{uid}",
                                        token=otok))
@@ -183,9 +158,9 @@ class TestWorkspaceMemberRemoval:
             for n in (oname, mname):
                 try:
                     u = next(u["id"] for u in admin_api.ok(
-                        admin_api.req("GET", "/api/users", params={"pageSize": 100}))["items"]
+                        admin_api.req("GET", "/admin-api/users/page", params={"pageSize": 100}))["items"]
                         if u["username"] == n)
-                    admin_api.req("POST", f"/api/users/{u}/disable")
+                    admin_api.req("PUT", f"/admin-api/users/{u}/disable")
                 except StopIteration:
                     pass
 

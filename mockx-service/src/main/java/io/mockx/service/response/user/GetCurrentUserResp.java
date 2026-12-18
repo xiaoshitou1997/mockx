@@ -15,6 +15,5 @@ public record GetCurrentUserResp(
         @Schema(description = "用户所属角色名称") String role,
         @Schema(description = "账号状态，取值 ENABLED/DISABLED") UserStatusEnum status,
         @Schema(description = "账号创建时间") Instant createdAt,
-        @Schema(description = "角色解析后的权限点编码列表，按字典序排列") List<String> permissionCodes,
         @Schema(description = "该角色可见的导航入口列表") List<NavigationEntry> navigation) {
 }

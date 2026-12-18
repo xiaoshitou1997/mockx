@@ -102,14 +102,7 @@ class TestConversationTemplateFieldLimits:
         e2e_api.req("POST", f"/api/conversations/{c['id']}/archive")
         e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
-    def test_role_description_256_rejected(self, admin_api):
-        r = admin_api.req("POST", "/api/roles",
-                          json={"name": f"{PREFIX}role-{stamp()}", "description": "d" * 256})
-        assert r.status_code == 400, f"角色描述 256 应 400，实际 {r.status_code}"
-        ok = admin_api.ok(admin_api.req("POST", "/api/roles",
-                                        json={"name": f"{PREFIX}role-{stamp()}", "description": "d" * 255}),
-                          "角色描述 255 边界放行")
-        admin_api.req("DELETE", f"/api/roles/{ok['id']}")
+    # R1' RBAC 退役：原 test_role_description_256_rejected（角色描述长度口径）随 /admin-api/roles 治理端点删除。
 
     def test_api_key_name_65_rejected(self, admin_api):
         r = admin_api.req("POST", "/api/api-keys", json={"name": "k" * 65})

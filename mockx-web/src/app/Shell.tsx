@@ -3,7 +3,7 @@ import {
   Alert, AppBar, Box, Button, ButtonBase, Divider, Drawer, GlobalStyles, IconButton, List,
   ListItem, ListItemButton, Paper, Stack, Toolbar, Typography,
 } from "@mui/material";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
@@ -36,7 +36,7 @@ const NAV_ICONS: Record<string, string> = {
 function Shell({ children }: { children: ReactNode }) {
   const { locale, t } = useI18n();
   const { mode, toggleColorMode, stretch } = useSettings();
-  const { user, can, isAdmin, logout, workspace, setWorkspace, backendDown } = useAuth();
+  const { user, isAdmin, logout, workspace, setWorkspace, backendDown } = useAuth();
   const nav = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -46,12 +46,23 @@ function Shell({ children }: { children: ReactNode }) {
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
 
-  // 导航来自后端下发的权限树页面节点（GET /api/auth/me 的 navigation 字段）：菜单不再在前端另立一棵树
-  const items: [string, string, string][] = (user?.navigation ?? []).map((entry) => [
-    NAV_ICONS[entry.iconKey] ?? "eva:hard-drive-outline",
-    t(entry.labelKey),
-    entry.route,
-  ] as [string, string, string]);
+  // 导航来自后端下发的权限树页面节点（GET /api/auth/me 的 navigation 字段）：菜单不再在前端另立一棵树。
+  // M1 分组化：navigation 带 groupLabelKey（V23 分组目录），按后端顺序分组渲染（第 1 层=分组标签，第 2 层=页面项）。
+  const groups = useMemo(() => {
+    const order: string[] = [];
+    const byGroup = new Map<string, [string, string, string][]>();
+    for (const entry of user?.navigation ?? []) {
+      const g = entry.groupLabelKey ?? "";
+      if (!byGroup.has(g)) { byGroup.set(g, []); order.push(g); }
+      byGroup.get(g)!.push([
+        NAV_ICONS[entry.iconKey] ?? "eva:hard-drive-outline",
+        t(entry.labelKey),
+        entry.route,
+      ] as [string, string, string]);
+    }
+    return order.map((g) => ({ key: g, label: g ? t(g) : "", items: byGroup.get(g)! }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.navigation, locale]);
 
   // 路由变化关闭移动端抽屉（minimal NavMobile 行为）
   useEffect(() => { setOpen(false); }, [location.pathname]);
@@ -78,42 +89,49 @@ function Shell({ children }: { children: ReactNode }) {
       </Box>
 
       <Box component="nav" sx={{ display: "flex", flex: "1 1 auto", flexDirection: "column", minHeight: 0 }}>
-        {!isCollapsed && <Typography className="nav-section-label">{t("Workspace")}</Typography>}
         <Scrollbar sx={{ minHeight: 0, flex: "1 1 auto" }}>
         <Box component="ul" sx={{ gap: 0.5, display: "flex", flexDirection: "column" }}>
-          {items.map(([icon, label, path]) => {
-            const active = isActive(path);
-            return (
-              <ListItem key={path} disableGutters disablePadding sx={{ display: "list-item" }}>
-                <ListItemButton
-                  disableGutters
-                  onClick={() => nav(path)}
-                  sx={{
-                    pl: isCollapsed ? 0 : 2, py: 1, gap: 2, pr: isCollapsed ? 0 : 1.5, borderRadius: 1,
-                    justifyContent: isCollapsed ? "center" : "flex-start",
-                    typography: "body2", fontWeight: "fontWeightMedium",
-                    color: "text.secondary", minHeight: 44,
-                    ...(active && {
-                      fontWeight: 600,
-                      color: mode === "dark" ? "primary.light" : "primary.main",
-                      bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.08),
-                      "&:hover": { bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.16) },
-                    }),
-                  }}
-                  aria-current={active ? "page" : undefined}
-                >
-                  <Box component="span" sx={{ width: 24, height: 24, flex: "0 0 auto" }}><Iconify icon={icon} size={22} /></Box>
-                  {!isCollapsed && <Box component="span" sx={{ flexGrow: 1 }}>{label}</Box>}
-                </ListItemButton>
-              </ListItem>
-            );
-          })}
+          {groups.map((group) => (
+            <Box component="li" key={group.key || "ungrouped"} sx={{ display: "list-item", listStyle: "none" }}>
+              {!isCollapsed && group.label && (
+                <Typography className="nav-section-label" sx={{ pt: 1.5 }}>{group.label}</Typography>
+              )}
+              <Box component="ul" sx={{ gap: 0.5, display: "flex", flexDirection: "column" }}>
+              {group.items.map(([icon, label, path]) => {
+                const active = isActive(path);
+                return (
+                  <ListItem key={path} disableGutters disablePadding sx={{ display: "list-item" }}>
+                    <ListItemButton
+                      disableGutters
+                      onClick={() => nav(path)}
+                      sx={{
+                        pl: isCollapsed ? 0 : 2, py: 1, gap: 2, pr: isCollapsed ? 0 : 1.5, borderRadius: 1,
+                        justifyContent: isCollapsed ? "center" : "flex-start",
+                        typography: "body2", fontWeight: "fontWeightMedium",
+                        color: "text.secondary", minHeight: 44,
+                        ...(active && {
+                          fontWeight: 600,
+                          color: mode === "dark" ? "primary.light" : "primary.main",
+                          bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.08),
+                          "&:hover": { bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.16) },
+                        }),
+                      }}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <Box component="span" sx={{ width: 24, height: 24, flex: "0 0 auto" }}><Iconify icon={icon} size={22} /></Box>
+                      {!isCollapsed && <Box component="span" sx={{ flexGrow: 1 }}>{label}</Box>}
+                    </ListItemButton>
+                  </ListItem>
+                );
+              })}
+              </Box>
+            </Box>
+          ))}
         </Box>
         </Scrollbar>
       </Box>
 
       <Stack spacing={0.5} sx={{ pb: 1 }}>
-        {can("workspace:page:create") && (
           <ButtonBase
             onClick={() => setWorkspaceDialogOpen(true)}
             aria-label={t("+ Workspace")}
@@ -123,7 +141,6 @@ function Shell({ children }: { children: ReactNode }) {
             <Iconify icon="eva:grid-outline" size={24} />
             {!isCollapsed && <Box component="span" sx={{ ml: 2 }}>{t("+ Workspace")}</Box>}
           </ButtonBase>
-        )}
         {workspace?.role === "OWNER" && (
           <ButtonBase
             onClick={() => setSettingsDialogOpen(true)}
@@ -207,7 +224,7 @@ function Shell({ children }: { children: ReactNode }) {
               <Iconify icon="eva:menu-2-outline" size={24} />
             </IconButton>
             {/* admin 为纯管理角色（无工作区业务）：头部不出现工作区选择器 */}
-            {!isAdmin && <WorkspacesPopover />}
+<WorkspacesPopover />
             <Searchbar />
             <Box sx={{ flexGrow: 1 }} />
             <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0, sm: 0.75 } }}>
@@ -239,8 +256,8 @@ function Shell({ children }: { children: ReactNode }) {
         </Box>
 
         <Box component="main" id="main-content" className="main" sx={{ px: { xs: 2, sm: 3, md: 4 }, pt: 1, pb: 6, maxWidth: stretch ? "none" : 1440, mx: "auto", width: "100%" }}>
-          {/* 2026-09-20 裁决：admin 为纯管理角色——无工作区时不显示建工作区引导，直接进入全平台只读浏览 */}
-        {!workspace && can("workspace:page:create") ? (
+{/* R1' 合表改向（方案2原话）：管理员=特权用户，建工作区引导/入口对全员常显 */}
+{!workspace ? (
             <Stack alignItems="center" justifyContent="center" sx={{ minHeight: "70vh", p: 3 }}>
               <Paper variant="outlined" sx={{ p: 5, maxWidth: 460, textAlign: "center" }}>
                 <Iconify icon="eva:grid-outline" size={56} sx={{ color: "text.secondary", mb: 1 }} />
@@ -280,29 +297,15 @@ function AccountAvatar() {
 
 export function Protected({
   children,
-  permission,
 }: {
   children: ReactNode;
-  permission?: string;
 }) {
-  const { user, can } = useAuth();
-  const { t } = useI18n();
+  // R1' RBAC 退役：permission 属性删除，仅判登录（页面可见性由后端 navigation 下发与 Service 层业务约束承载）
+  const { user } = useAuth();
   const location = useLocation();
   if (!user) {
     // 记录来源页：登录成功后由 AuthPage 读取 state.from 回跳
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
-  }
-  if (permission && !can(permission)) {
-    // 已登录但无该页权限：显式提示，不再静默跳转（PRD §4.5 体验要求）
-    return (
-      <Shell>
-        <Paper sx={{ p: 6, textAlign: "center", m: 3, border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
-          <Typography variant="h5" fontWeight={700} gutterBottom>{t("No access to this page")}</Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>{t("Your account does not have permission to view this page. Contact an administrator if you need access.")}</Typography>
-          <Button variant="contained" onClick={() => { window.location.href = window.location.origin + "/servers"; }}>{t("Back to servers")}</Button>
-        </Paper>
-      </Shell>
-    );
   }
   return <Shell>{children}</Shell>;
 }

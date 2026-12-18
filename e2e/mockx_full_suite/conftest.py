@@ -31,14 +31,13 @@ USER_PASS = "Passw0rd!"
 PORT_RANGE = (18100, 18599)
 
 
-def ensure_user(admin_api, username, password=USER_PASS, name=None, role=None):
-    """管理员经系统建号功能创建用户（幂等）：用户名已存在（USERNAME_EXISTS）时跳过。"""
+def ensure_user(admin_api, username, password=USER_PASS, name=None):
+    """管理员经系统建号功能创建用户（幂等）：用户名已存在（USERNAME_EXISTS）时跳过。
+    R1' 合表：建号固定业务用户（USER），角色分配随 RBAC 退役删除。"""
     body = {"username": username, "password": password}
     if name:
         body["name"] = name
-    if role:
-        body["role"] = role
-    r = admin_api.req("POST", "/api/users", json=body)
+    r = admin_api.req("POST", "/admin-api/users", json=body)
     if r.status_code == 200 and r.json().get("code") == 100000:
         return
     body_json = r.json() if r.content else {}
@@ -65,9 +64,9 @@ CARRIER_FIELDS = [
     (r"/api/servers/\d+$", "PUT", "server"),
     (r"/api/servers/import$", "POST", "server"),
     (r"/api/servers/\d+/clone$", "POST", "server"),
-    (r"/api/users/?(\?.*)?$", "POST", "user"),
-    (r"/api/users/\d+$", "PUT", "user"),
-    (r"/api/users/\d+/(enable|disable)$", "POST", "user"),
+    (r"/admin-api/users/?(\?.*)?$", "POST", "user"),
+    (r"/admin-api/users/\d+$", "PUT", "user"),
+    (r"/admin-api/users/\d+/(enable|disable)$", "PUT", "user"),
     (r"/api/servers/\d+/endpoints$", "POST", "endpoint"),
     (r"/api/endpoints/\d+$", "GET", "endpoint"),
     (r"/api/endpoints/\d+$", "PUT", "endpoint"),
@@ -83,17 +82,12 @@ CARRIER_FIELDS = [
     (r"/api/conversations/\d+/mock-plans/\d+/execute$", "POST", "message"),
     (r"/api/servers/\d+/attachments$", "POST", "attachment"),
     (r"/api/servers/\d+/attachments/upload$", "POST", "attachment"),
-    (r"/api/roles/?(\?.*)?$", "POST", "role"),
-    (r"/api/roles/\d+$", "PUT", "role"),
-    (r"/api/roles/\d+/permissions$", "PUT", "role"),
-    (r"/api/roles/permissions$", "GET", "permissionCodes"),
     (r"/api/workspaces/?(\?.*)?$", "POST", "workspace"),
     (r"/api/workspaces/\d+$", "PUT", "workspace"),
     (r"/api/request-logs/\d+$", "GET", "requestLog"),
     (r"/api/servers/\d+/requests/\d+$", "GET", "requestLog"),
     (r"/api/diameter/dictionary$", "GET", "definitions"),
     (r"/api/scripts/languages$", "GET", "languages"),
-    (r"/api/permissions/navigation$", "GET", "entries"),
     (r"/api/templates/\d+/export$", "GET", "template"),
 ]
 
@@ -396,12 +390,13 @@ def e2e_api(admin_api):
 
 @pytest.fixture(scope="session")
 def admin_api():
-    """已登录 admin 的 API 客户端。"""
+    """已登录管理员（SUPER）的 API 客户端（R1' 合表：单登录单令牌，/api/auth/login 签发，
+    同一令牌通业务面 /api/** 与治理面 /admin-api/**）。"""
     a = Api()
-    a.login(ADMIN_USER, ADMIN_PASS)
-    a.cleanup()
+    r = a.req("POST", "/api/auth/login", json={"username": ADMIN_USER, "password": ADMIN_PASS})
+    assert r.status_code == 200 and r.json()["code"] == 100000, f"admin login failed: {r.text[:200]}"
+    a.token = r.json()["data"]["token"]
     yield a
-    a.cleanup()
 
 
 @pytest.fixture(scope="session")
@@ -432,7 +427,7 @@ def pw():
 
 @pytest.fixture
 def page(pw):
-    browser = pw.chromium.launch(headless=HEADLESS)
+    browser = pw.chromium.launch(headless=HEADLESS, args=["--no-proxy-server"])  # 被测栈为内网直连，禁走系统代理（DLP 环境代理会拒内网 IP：requests 403 / chromium refused）
     ctx = browser.new_context(viewport={"width": 1600, "height": 900}, locale="zh-CN")
     pg = ctx.new_page()
     pg.set_default_timeout(15000)
@@ -451,7 +446,8 @@ def ui(page, e2e_api):
 
 
 def login_via_ui(page, username, password):
-    """登录并等待落点：所有角色统一落业务首页 /servers（admin 兼具普通用户身份，2026-09-17 裁决）。
+    """登录并等待落点：业务用户统一落业务首页 /servers（R1' 合表：管理员登录后按角色分流落 /admin，
+    走 admin_login_via_ui，本函数只用于业务用户登录）。
     fill 后必须确认受控值真实进入 React state（偶发挂载未完时 fill 只改 DOM 不触发 onChange，
     提交空凭据=100005 假失败），未生效则重试。"""
     page.goto(f"{WEB}/login", wait_until="networkidle")
@@ -467,6 +463,26 @@ def login_via_ui(page, username, password):
     page.locator("input[type=password]").fill(password)
     page.get_by_role("button", name="登录").click()
     page.wait_for_url("**/servers**", timeout=20000)
+
+
+def admin_login_via_ui(page, username=None, password=None):
+    """R1' 合表：管理员与业务用户共用 /login 登录页（单登录单令牌），成功后按角色分流落 /admin，
+    侧栏 .admin-sidebar 可见。fill 后确认受控值真实进入 React state（同 login_via_ui 的防挂载未完重试）。"""
+    username = username or ADMIN_USER
+    password = password or ADMIN_PASS
+    page.goto(f"{WEB}/login", wait_until="networkidle")
+    page.locator("input[type=text]").first.wait_for(state="visible", timeout=10000)
+    for _ in range(3):
+        page.locator("input[type=text]").first.fill(username)
+        pw_box = page.locator("input[type=password]").first
+        pw_box.fill(password)
+        if (page.locator("input[type=text]").first.input_value() == username
+                and pw_box.input_value() == password):
+            break
+        page.wait_for_timeout(400)
+    page.get_by_role("button", name="登录").click()
+    page.wait_for_url("**/admin**", timeout=20000)
+    page.locator(".admin-sidebar").wait_for(state="visible", timeout=20000)
 
 
 def dump_state(page, name):

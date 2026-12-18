@@ -76,7 +76,7 @@ class TestWorkspaceDeletionCascade:
 
     def test_delete_workspace_with_running_server(self, admin_api, free_port):
         uname = f"g6_{rand()}"
-        admin_api.ok(admin_api.req("POST", "/api/users", json={
+        admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "g6"}))
         from conftest import e2e_token_for
         tok = e2e_token_for(uname)
@@ -113,9 +113,9 @@ class TestWorkspaceDeletionCascade:
             assert not any(x["id"] == ws["id"] for x in (w2.get("items") or [])), "workspace 应已删除"
         finally:
             uid = next(u["id"] for u in admin_api.ok(
-                admin_api.req("GET", "/api/users", params={"pageSize": 100}))["items"]
+                admin_api.req("GET", "/admin-api/users/page", params={"pageSize": 100}))["items"]
                 if u["username"] == uname)
-            admin_api.req("POST", f"/api/users/{uid}/disable")
+            admin_api.req("PUT", f"/admin-api/users/{uid}/disable")
 
 
 class TestTemplateInstantiateEdgeCases:

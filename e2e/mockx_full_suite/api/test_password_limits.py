@@ -12,7 +12,7 @@ ASCII_64 = "a" * 64
 
 
 def test_create_user_beyond_72_utf8_bytes_rejected(admin_api):
-    r = admin_api.req("POST", "/api/users",
+    r = admin_api.req("POST", "/admin-api/users",
                       json={"username": f"E2E-PWDX-{int(time.time())}", "password": HANZI_25})
     assert r.status_code == 400, f"应 400 校验错，实际 {r.status_code}: {r.text[:200]}"
     assert r.json().get("code") != 100001, "超字节密码落到通用 500 兜底（缺陷复现）"
@@ -20,7 +20,7 @@ def test_create_user_beyond_72_utf8_bytes_rejected(admin_api):
 
 def test_create_user_at_72_utf8_bytes_ok(admin_api):
     username = f"E2E-PWD-{int(time.time())}"
-    admin_api.ok(admin_api.req("POST", "/api/users",
+    admin_api.ok(admin_api.req("POST", "/admin-api/users",
                                json={"username": username, "password": HANZI_24}))
     login = admin_api.req("POST", "/api/auth/login",
                           json={"username": username, "password": HANZI_24})
@@ -29,11 +29,11 @@ def test_create_user_at_72_utf8_bytes_ok(admin_api):
 
 def test_reset_password_beyond_72_utf8_bytes_rejected(admin_api):
     username = f"E2E-PWDR-{int(time.time())}"
-    user = admin_api.ok(admin_api.req("POST", "/api/users",
+    user = admin_api.ok(admin_api.req("POST", "/admin-api/users",
                                       json={"username": username, "password": ASCII_64}))
     uid = user.get("id") if isinstance(user, dict) else None
     assert uid, "创建回执应含 id"
-    r = admin_api.req("POST", f"/api/users/{uid}/reset-password",
+    r = admin_api.req("PUT", f"/admin-api/users/{uid}/reset-password",
                       json={"newPassword": HANZI_25})
     assert r.status_code == 400, f"重置超字节密码应 400，实际 {r.status_code}"
     login = admin_api.req("POST", "/api/auth/login",

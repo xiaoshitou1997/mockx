@@ -20,10 +20,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.List;
 
-import io.mockx.service.service.security.PermissionResolver;
 import io.mockx.service.service.security.UserPrincipal;
 
+/**
+ * API Key 认证过滤器（R1' 与 JwtAuthenticationFilter 同语义）：authorities = ROLE_<users.role>，
+ * principal = UserPrincipal；权限点体系已退役，不再解析全局权限集。
+ */
 @Component
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
@@ -32,13 +36,10 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private final ApiKeyRepository apiKeyRepository;
     private final UserRepository userRepository;
-    private final PermissionResolver permissionResolver;
 
-    public ApiKeyAuthenticationFilter(ApiKeyRepository apiKeyRepository, UserRepository userRepository,
-                                      PermissionResolver permissionResolver) {
+    public ApiKeyAuthenticationFilter(ApiKeyRepository apiKeyRepository, UserRepository userRepository) {
         this.apiKeyRepository = apiKeyRepository;
         this.userRepository = userRepository;
-        this.permissionResolver = permissionResolver;
     }
 
     @Override
@@ -62,10 +63,9 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             UserPrincipal principal = new UserPrincipal(user.getId(), user.getUsername(), user.getRole());
-            principal.setPermissions(permissionResolver.resolveGlobal(user.getRole()));
             UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                     principal, null,
-                    permissionResolver.authoritiesFor(user.getRole()));
+                    List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
             SecurityContextHolder.getContext().setAuthentication(auth);
         } catch (Exception e) {
             log.debug("API key authentication failed", e);

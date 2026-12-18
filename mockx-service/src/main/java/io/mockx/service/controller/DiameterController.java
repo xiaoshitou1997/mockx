@@ -4,7 +4,6 @@ import io.mockx.common.web.Result;
 import io.mockx.service.response.diameter.GetDiameterDictionaryResp;
 import io.mockx.service.service.DiameterService;
 import io.swagger.v3.oas.annotations.Operation;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,7 +21,6 @@ public class DiameterController {
 
     @Operation(summary = "查询 Diameter AVP 字典全部定义")
     @GetMapping("/dictionary")
-    @PreAuthorize("hasAuthority('platform:diameter_dict')")
     public Result<GetDiameterDictionaryResp> getDictionary() {
         return Result.success(diameterService.getDictionary());
     }

@@ -32,7 +32,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
@@ -51,21 +50,18 @@ public class ConversationController {
 
     @Operation(summary = "在服务下新建对话")
     @PostMapping("/api/servers/{serverId}/conversations")
-    @PreAuthorize("hasAuthority('conversation:list:create')")
     public Result<CreateConversationResp> createServerConversation(@PathVariable Long serverId, @Valid @RequestBody CreateConversationReq request) {
         return Result.success(conversationService.createConversation(serverId, null, request));
     }
 
     @Operation(summary = "在接口下新建对话")
     @PostMapping("/api/endpoints/{endpointId}/conversations")
-    @PreAuthorize("hasAuthority('conversation:list:create')")
     public Result<CreateConversationResp> createEndpointConversation(@PathVariable Long endpointId, @Valid @RequestBody CreateConversationReq request) {
         return Result.success(conversationService.createConversation(null, endpointId, request));
     }
 
     @Operation(summary = "分页查询当前用户的对话列表")
     @GetMapping("/api/conversations/page")
-    @PreAuthorize("hasAuthority('conversation:list')")
     public Result<PageResp<PageUserConversationItem>> pageUserConversations(
             @Valid @ModelAttribute PageUserConversationsReq request) {
         return Result.success(conversationService.pageUserConversations(request.safePageNumber(), request.safePageSize(), request.getKeyword(), request.getStatus()));
@@ -73,14 +69,12 @@ public class ConversationController {
 
     @Operation(summary = "查询单个对话详情")
     @GetMapping("/api/conversations/{id}")
-    @PreAuthorize("hasAuthority('conversation:list')")
     public Result<GetUserConversationResp> getUserConversation(@PathVariable Long id) {
         return Result.success(conversationService.getUserConversation(id));
     }
 
     @Operation(summary = "重命名对话")
     @PutMapping("/api/conversations/{id}")
-    @PreAuthorize("hasAuthority('conversation:list:rename')")
     public Result<Void> rename(@PathVariable Long id,
                                              @Valid @RequestBody UpdateConversationReq request) {
         conversationService.rename(id, request);
@@ -89,7 +83,6 @@ public class ConversationController {
 
     @Operation(summary = "归档对话")
     @PostMapping("/api/conversations/{id}/archive")
-    @PreAuthorize("hasAuthority('conversation:list:archive')")
     public Result<Void> archive(@PathVariable Long id) {
         conversationService.archive(id);
         return Result.success();
@@ -97,7 +90,6 @@ public class ConversationController {
 
     @Operation(summary = "恢复已归档的对话")
     @PostMapping("/api/conversations/{id}/restore")
-    @PreAuthorize("hasAuthority('conversation:list:restore')")
     public Result<Void> restore(@PathVariable Long id) {
         conversationService.restore(id);
         return Result.success();
@@ -105,7 +97,6 @@ public class ConversationController {
 
     @Operation(summary = "删除对话")
     @DeleteMapping("/api/conversations/{id}")
-    @PreAuthorize("hasAuthority('conversation:list:delete')")
     public Result<Void> delete(@PathVariable Long id) {
         conversationService.delete(id);
         return Result.success();
@@ -113,7 +104,6 @@ public class ConversationController {
 
     @Operation(summary = "分页查询服务下的对话列表")
     @GetMapping("/api/servers/{serverId}/conversations/page")
-    @PreAuthorize("hasAuthority('conversation:list')")
     public Result<PageResp<PageConversationItem>> pageConversations(@PathVariable Long serverId,
                                                        @Valid @ModelAttribute PageServerConversationsReq request) {
         return Result.success(conversationService.pageConversations(serverId, request.safePageNumber(), request.safePageSize()));
@@ -121,7 +111,6 @@ public class ConversationController {
 
     @Operation(summary = "分页查询对话的消息列表（按 id 倒序，第 0 页为最新）")
     @GetMapping("/api/conversations/{id}/messages/page")
-    @PreAuthorize("hasAuthority('conversation:list')")
     public Result<PageResp<PageMessageItem>> pageMessages(@PathVariable Long id,
                                                               @RequestParam(defaultValue = "1") long page,
                                                               @RequestParam(defaultValue = "50") long size) {
@@ -130,35 +119,30 @@ public class ConversationController {
 
     @Operation(summary = "查询对话最近一次 Agent 运行")
     @GetMapping("/api/conversations/{id}/agent-runs/latest")
-    @PreAuthorize("hasAuthority('conversation:list')")
     public Result<GetAgentRunResp> getLatestAgentRun(@PathVariable Long id) {
         return Result.success(conversationService.findLatestAgentRun(id));
     }
 
     @Operation(summary = "查询对话最近一次 Mock 方案")
     @GetMapping("/api/conversations/{id}/mock-plans/latest")
-    @PreAuthorize("hasAuthority('conversation:list')")
     public Result<GetMockPlanResp> findLatestMockPlan(@PathVariable Long id) {
         return Result.success(conversationService.findLatestMockPlan(id));
     }
 
     @Operation(summary = "执行 Mock 方案落地为服务端配置")
     @PostMapping("/api/conversations/{id}/mock-plans/{planId}/execute")
-    @PreAuthorize("hasAuthority('conversation:list:manage_plan')")
     public Result<ExecuteMockPlanResp> executeMockPlan(@PathVariable Long id, @PathVariable Long planId) {
         return Result.success(conversationService.executeMockPlan(id, planId));
     }
 
     @Operation(summary = "校验 Mock 方案的场景是否符合预期")
     @PostMapping("/api/conversations/{id}/mock-plans/{planId}/validate")
-    @PreAuthorize("hasAuthority('conversation:list:manage_plan')")
     public Result<GetMockPlanResp> validateMockPlan(@PathVariable Long id, @PathVariable Long planId) {
         return Result.success(conversationService.validateMockPlan(id, planId));
     }
 
     @Operation(summary = "取消进行中的 Agent 运行")
     @PostMapping("/api/conversations/{id}/agent-runs/{runId}/cancel")
-    @PreAuthorize("hasAuthority('conversation:list:manage_plan')")
     public Result<Void> cancelAgentRun(@PathVariable Long id, @PathVariable Long runId) {
         conversationService.cancelAgentRun(id, runId);
         return Result.success();
@@ -166,21 +150,18 @@ public class ConversationController {
 
     @Operation(summary = "发送对话消息（纯文本）")
     @PostMapping("/api/conversations/{id}/messages")
-    @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<ChatResp> chat(@PathVariable Long id, @Valid @RequestBody ChatReq request) {
         return Result.success(conversationService.chat(id, request));
     }
 
     @Operation(summary = "继续上一轮中断的 Agent 运行")
     @PostMapping("/api/conversations/{id}/continue")
-    @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<ContinueChatResp> continueChat(@PathVariable Long id) {
         return Result.success(conversationService.continueChat(id));
     }
 
     @Operation(summary = "发送对话消息并携带附件")
     @PostMapping(value = "/api/conversations/{id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('conversation:list:chat')")
     public Result<ChatResp> chatWithAttachments(@PathVariable Long id,
                                             @RequestPart(value = "content", required = false) String content,
                                             @RequestParam(required = false) AgentModeEnum mode,

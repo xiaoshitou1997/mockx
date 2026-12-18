@@ -10,14 +10,14 @@
 违反即失败并输出具体控件与实测值。
 
 覆盖页面：登录/Servers(卡片+表格+新建对话框)/详情(含更多菜单打开)/
-Endpoint 详情/日志筛选/模板筛选/对话筛选/审计/仪表盘/用户/角色。
+Endpoint 详情/日志筛选/模板筛选/对话筛选/审计/仪表盘/管理台治理视图（R1' 合表：/admin 路由，侧栏两组）。
 """
 import os
 
 import pytest
 from playwright.sync_api import sync_playwright
 
-from conftest import WIRE_HOST, ADMIN_PASS, WEB
+from conftest import WIRE_HOST, WEB, admin_login_via_ui
 
 COLLECT_JS = """() => {
   const out = [];
@@ -171,22 +171,20 @@ class TestUIConsistencyGate:
         finally:
             e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
-    def test_users_and_roles_pages(self, ui, page):
-        # 用户/角色页需要 admin
+    def test_admin_console_governance_views(self, ui, page):
+        # R1' 合表：治理一致性断言走管理台对应视图（侧栏两组：账号治理/工作区监管；角色权限视图随 RBAC 退役删除）
         # locale 必须显式指定：WSL/无中文宿主上 headless 默认 en-US，界面回退英文导致中文锚点全部落空
         admin_page = page.context.browser.new_context(viewport={"width": 1600, "height": 900}, locale="zh-CN").new_page()
         try:
-            admin_page.goto(f"{WEB}/login", wait_until="networkidle")
-            admin_page.wait_for_timeout(1500)
-            admin_page.locator('input[type="text"]').fill("admin")
-            admin_page.locator('input[type="password"]').fill(ADMIN_PASS)
-            admin_page.get_by_role("button", name="登录").click()
-            admin_page.wait_for_url("**/servers**", timeout=20000)
-            admin_page.wait_for_timeout(1600)
-            errors = audit("用户", collect(admin_page))
-            admin_page.goto(f"{WEB}/roles", wait_until="networkidle")
+            admin_login_via_ui(admin_page)
+            # 「账号治理」视图
+            admin_page.locator(".admin-sidebar .admin-nav-item", has_text="账号治理").first.click()
             admin_page.wait_for_timeout(1200)
-            errors += audit("角色", collect(admin_page))
+            errors = audit("账号治理", collect(admin_page))
+            # 「工作区监管」视图可切换
+            admin_page.locator(".admin-sidebar .admin-nav-item", has_text="工作区监管").first.click()
+            admin_page.wait_for_timeout(1200)
+            errors += audit("工作区监管", collect(admin_page))
             assert not errors, "\n".join(errors)
         finally:
             admin_page.context.close()

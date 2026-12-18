@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 
 import jakarta.validation.Valid;
 
@@ -36,14 +35,12 @@ public class ApiKeyController {
 
     @Operation(summary = "创建 API Key 并返回完整密钥明文")
     @PostMapping
-    @PreAuthorize("hasAuthority('api_key:list:create')")
     public Result<CreateApiKeyResp> create(@Valid @RequestBody CreateApiKeyReq request) {
         return Result.success(apiKeyService.create(request.getName()));
     }
 
     @Operation(summary = "分页查询当前用户的 API Key 列表")
     @GetMapping("/page")
-    @PreAuthorize("hasAuthority('api_key:list')")
     public Result<PageResp<PageApiKeyItem>> page(@Valid @ModelAttribute PageApiKeysReq request) {
         return Result.success(apiKeyService.page(request.safePageNumber(), request.safePageSize()));
     }
@@ -51,7 +48,6 @@ public class ApiKeyController {
 
     @Operation(summary = "吊销指定的 API Key")
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('api_key:list:revoke')")
     public Result<Void> revoke(@PathVariable Long id) {
         apiKeyService.revoke(id);
         return Result.success();

@@ -46,7 +46,10 @@ public class AdminUserController {
     @GetMapping("/page")
     public Result<PageResp<PageUserItem>> page(@Valid PageUsersReq request) {
         requireAnyAdminRole();
-        return Result.success(userService.page(request.getPageNumber(), request.getPageSize(),
+        // 分页参数可缺省（缺省 1/20）——P1b 缺陷：直接拆箱导致无参调用 500（M1 e2e 首次暴露）
+        return Result.success(userService.page(
+                request.getPageNumber() == null ? 1L : request.getPageNumber(),
+                request.getPageSize() == null ? 20L : request.getPageSize(),
                 request.getStatus(), request.getKeyword()));
     }
 

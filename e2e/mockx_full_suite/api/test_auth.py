@@ -22,16 +22,16 @@ class TestLogin:
         assert d["token"].count(".") == 2  # JWT 三段
         assert d["role"] == "USER"
 
-    def test_login_admin_role_and_permissions(self, admin_api):
-        # 2026-09-20 裁决：admin 为纯管理角色——只有管理运营 + 只读浏览权限，无业务写权限
-        d = admin_api.login(ADMIN_USER, ADMIN_PASS)
-        assert d["role"] == "ADMIN"
-        perms = d.get("permissionCodes", [])
-        assert "user:list" in perms
-        assert "server:manage:view_all" in perms
-        for business in ("server:list:create", "server:detail:start", "workspace:page:create",
-                         "conversation:list:chat", "template:list:instantiate", "api_key:list"):
-            assert business not in perms
+    def test_login_admin_role_and_permissions(self, e2e_api):
+        # R1' 合表：管理员并入 users 表，唯一登录入口 /api/auth/login，单登录单令牌
+        r = e2e_api.req("POST", "/api/auth/login", json={"username": ADMIN_USER, "password": ADMIN_PASS})
+        assert r.status_code == 200, f"admin login failed: {r.text[:200]}"
+        d = r.json()["data"]
+        assert d["role"] == "SUPER"
+        # /api/auth/me 同一会话体系回执管理身份（navigation 固定 7 页，无 permissionCodes）
+        me = e2e_api.req("GET", "/api/auth/me", token=d["token"]).json()["data"]
+        assert me["role"] == "SUPER"
+        assert me["username"] == ADMIN_USER
 
     def test_login_wrong_password(self, e2e_api):
         r = e2e_api.req("POST", "/api/auth/login",
@@ -73,7 +73,7 @@ class TestLogin:
 
     def test_me_returns_current_user(self, e2e_api):
         d = e2e_api.ok(e2e_api.req("GET", "/api/auth/me"), "me")
-        assert d["username"] == "e2e"
+        assert d["username"] == E2E_USER
 
     def test_me_requires_auth(self, e2e_api):
         r = e2e_api.req("GET", "/api/auth/me", token="bad")
@@ -119,19 +119,22 @@ class TestRemovedChangePasswordChannel:
 
 
 class TestPermissionBoundary:
-    """USER 角色访问管理端接口必须被拒（403/COMMON_FORBIDDEN）。"""
+    """业务令牌与治理面的边界（R1' 合表）：用户面治理端点已摘除 → 404；USER 令牌打 /admin-api/** 被角色守卫拒绝 → 403。"""
 
     def test_user_cannot_list_users(self, e2e_api):
+        # M1：/api/users 治理端点已随用户面收口摘除，不再按权限拒绝而是端点不存在
         r = e2e_api.req("GET", "/api/users")
-        assert r.status_code == 403
-        assert r.json()["code"] == 100006
+        assert r.status_code == 404
+        assert r.json()["code"] != 100000
 
     def test_user_cannot_access_platform_dashboard(self, e2e_api):
+        # R1'：/api/dashboard/admin 由 DashboardService.isAdmin（SUPER/OPS/AUDITOR）守卫 → USER 令牌 403
         r = e2e_api.req("GET", "/api/dashboard/admin")
         assert r.status_code == 403
 
     def test_user_cannot_create_user(self, e2e_api):
-        r = e2e_api.req("POST", "/api/users", json={
+        # R1' 合表：/admin-api/** 由后端 hasAnyAuthority(ROLE_SUPER/OPS/AUDITOR) 守卫 → USER 令牌 403
+        r = e2e_api.req("POST", "/admin-api/users", json={
             "username": f"hax_{rand_suffix()}", "password": "Passw0rd!", "name": "x"
         })
         assert r.status_code == 403

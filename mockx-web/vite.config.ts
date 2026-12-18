@@ -13,11 +13,8 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
-      // 双入口：用户端 index.html 与管理端 admin.html 独立打包（管理端代码不进用户端 bundle）
-      input: {
-        main: 'index.html',
-        admin: 'admin.html'
-      },
+      // R1' 合表：管理台并入主 SPA（/admin 前端路由），双入口退役——单入口 index.html
+      input: 'index.html',
       output: {
         // 拆出稳定的第三方依赖块，利于浏览器缓存并降低首屏主包体积
         manualChunks: {

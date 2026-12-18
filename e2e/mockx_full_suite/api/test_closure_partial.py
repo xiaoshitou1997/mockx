@@ -4,9 +4,10 @@
 - TPL-04 模板 scope 筛选：API 侧 SYSTEM/USER 过滤正确 + 非法 scope 400；
   USER 模板经 from-server 真实创建后可筛出（UI 侧筛选见 ui/test_templates_scope_ui.py）
 - DASH-02 仪表盘统计与真实流量对账：单服务器命中 3 + 未命中 2，
-  server/endpoint/admin 三级 dashboard 数值、状态分布、协议分布、
+  server/endpoint/工作区三级 dashboard 数值、状态分布、协议分布、
   趋势、问题服务器、最近请求逐项对账（failed 口径 = requests - matched）；
   环比对比（trendComparison，2026-12-15 批）窗口计数与变化率同响应自洽（1 位小数 HALF_UP）
+  （M1：管理令牌不通业务链，原全局 admin 级对账降为同构的工作区 me 视图）
 - AI-06 Agent run 取消：BUILD 运行中取消 → run CANCELLED + 计划 CANCELLED 级联；
   非 RUNNING run 取消 → 404（注：AgentResult.paused「上限暂停」无任何触发路径，
   属未实现特性而非测试缺口，已在清单注明）
@@ -74,7 +75,7 @@ class TestTemplateScopeFilter:
 # ============================== DASH-02 ==============================
 
 class TestDashboardReconciliation:
-    def test_server_endpoint_admin_dashboards_reconcile_with_wire_traffic(self, e2e_api, admin_api, free_port):
+    def test_server_endpoint_workspace_dashboards_reconcile_with_wire_traffic(self, e2e_api, free_port):
         MATCHED_N, MISS_N = 3, 2
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={
             "name": f"{PREFIX}dash-{free_port}", "protocol": "HTTP",
@@ -86,7 +87,8 @@ class TestDashboardReconciliation:
             "responsePayload": {"status_code": 200, "body": {"ok": True}}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
 
-        before = admin_api.ok(admin_api.req("GET", "/api/dashboard/admin", params={"rangeHours": 168}))
+        # M1：管理令牌不通业务链 → 全局总览对账降级为同构的工作区 me 视图（GetDashboardResp 同一载体）
+        before = e2e_api.ok(e2e_api.req("GET", "/api/dashboard/me", params={"rangeHours": 168}))
         try:
             codes_hit, codes_miss = [], []
             for _ in range(MATCHED_N):
@@ -114,8 +116,8 @@ class TestDashboardReconciliation:
             assert de["requests"] == MATCHED_N and de["matchedRequests"] == MATCHED_N, de
             assert de["failedRequests"] == 0, de
 
-            # --- admin 级：全局增量对账 ---
-            after = admin_api.ok(admin_api.req("GET", "/api/dashboard/admin", params={"rangeHours": 168}))
+            # --- 工作区级增量对账（与全局 admin 视图同一 GetDashboardResp 载体，范围限本工作区）---
+            after = e2e_api.ok(e2e_api.req("GET", "/api/dashboard/me", params={"rangeHours": 168}))
             assert after["requests"] - before["requests"] == MATCHED_N + MISS_N
             assert after["matchedRequests"] - before["matchedRequests"] == MATCHED_N
             assert after["failedRequests"] - before["failedRequests"] == MISS_N

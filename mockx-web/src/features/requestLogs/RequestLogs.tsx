@@ -49,7 +49,7 @@ export function RequestLogs() {
   const protocols = useDictValues("protocol");
   const requestLogStatuses = useDictValues("request_log_status");
   usePageTitle(t("Request logs"));
-  const { workspace, can, canWrite } = useAuth();
+  const { workspace, canWrite } = useAuth();
   const { notifyError, notifySuccess } = useNotification();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -254,7 +254,7 @@ const [dense, applyDense] = useGlobalDense();
         <Stack direction="row" spacing={1} className="log-inspector-actions">
           <Tooltip title={t("Copy trace ID")}><Button startIcon={<Iconify icon="eva:copy-outline" size={20} />} onClick={() => copy(selected.traceId)}>{selected.traceId}</Button></Tooltip>
           {selected.serverAvailable && <Button onClick={() => navigate(`/servers/${selected.serverId}`)}>{t("Open server")}</Button>}
-          {selected.serverAvailable && can("scene:page:create") && canWrite && <Button variant="contained" onClick={record}>{t("Record as mock")}</Button>}
+          {selected.serverAvailable && canWrite && <Button variant="contained" onClick={record}>{t("Record as mock")}</Button>}
         </Stack>
         <Divider />
         <Box className="log-inspector-meta"><span>{t("Protocol")}<strong>{selected.protocol}</strong></span><span>{t("Duration")}<strong>{selected.durationMs} ms</strong></span><span>{t("Created")}<strong>{dateTime(selected.createdAt, locale)}</strong></span></Box>

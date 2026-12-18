@@ -1,24 +1,19 @@
 package io.mockx.service.service.security;
 
-import lombok.AllArgsConstructor;
+import io.mockx.service.entity.enums.AdminRoleEnum;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
-import java.util.HashSet;
-import java.util.Set;
-
-
+/**
+ * 认证主体（R1' 合表改向）：单一 users 表账号，role ∈ USER/SUPER/OPS/AUDITOR。
+ * isAdmin = role ∈ SUPER/OPS/AUDITOR（平台管理员=特权用户）；
+ * 权限点体系已退役——业务约束在 Service 层（工作区归属 + 配额）。
+ */
 @Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
 public class UserPrincipal {
 
-    private Long userId;
-    private String username;
-    private String role;
-    private Set<String> permissions = new HashSet<>();
+    private final Long userId;
+    private final String username;
+    private final String role;
 
     public UserPrincipal(Long userId, String username, String role) {
         this.userId = userId;
@@ -26,11 +21,16 @@ public class UserPrincipal {
         this.role = role;
     }
 
+    /** 平台管理员判定：role ∈ SUPER/OPS/AUDITOR（AdminRoleEnum 值域）。 */
     public boolean isAdmin() {
-        return "ADMIN".equals(role);
-    }
-
-    public boolean hasPermission(String permission) {
-        return permissions != null && permissions.contains(permission);
+        if (role == null) {
+            return false;
+        }
+        try {
+            AdminRoleEnum.valueOf(role);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 }

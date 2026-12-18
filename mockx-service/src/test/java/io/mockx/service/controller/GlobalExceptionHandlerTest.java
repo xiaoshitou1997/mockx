@@ -31,7 +31,6 @@ import io.mockx.service.exception.MockPlanErrorCodeEnum;
 import io.mockx.service.exception.OssErrorCodeEnum;
 import io.mockx.service.exception.PromptErrorCodeEnum;
 import io.mockx.service.exception.RequestLogErrorCodeEnum;
-import io.mockx.service.exception.RoleErrorCodeEnum;
 import io.mockx.service.exception.SceneErrorCodeEnum;
 import io.mockx.service.exception.ScriptErrorCodeEnum;
 import io.mockx.service.exception.ServerErrorCodeEnum;
@@ -99,7 +98,7 @@ class GlobalExceptionHandlerTest {
                 ApiKeyErrorCodeEnum.values(), AttachmentErrorCodeEnum.values(), ConversationErrorCodeEnum.values(),
                 DictErrorCodeEnum.values(), EndpointErrorCodeEnum.values(), LlmErrorCodeEnum.values(),
                 MessageErrorCodeEnum.values(), MockPlanErrorCodeEnum.values(), OssErrorCodeEnum.values(),
-                PromptErrorCodeEnum.values(), RequestLogErrorCodeEnum.values(), RoleErrorCodeEnum.values(),
+                PromptErrorCodeEnum.values(), RequestLogErrorCodeEnum.values(),
                 SceneErrorCodeEnum.values(), ScriptErrorCodeEnum.values(), ServerErrorCodeEnum.values(),
                 TemplateErrorCodeEnum.values(), UserErrorCodeEnum.values(), WorkspaceErrorCodeEnum.values());
         for (ErrorCode[] family : families) {

@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
 import io.mockx.service.request.endpoint.PageEndpointsReq;
@@ -38,7 +37,6 @@ public class EndpointController {
 
     @Operation(summary = "在 Server 下创建 Endpoint")
     @PostMapping("/api/servers/{serverId}/endpoints")
-    @PreAuthorize("hasAuthority('endpoint:page:create')")
     public Result<CreateEndpointResp> create(@PathVariable Long serverId,
                                          @Valid @RequestBody CreateEndpointReq request) {
         return Result.success(endpointService.create(serverId, request));
@@ -46,7 +44,6 @@ public class EndpointController {
 
     @Operation(summary = "分页查询 Server 下的 Endpoint")
     @GetMapping("/api/servers/{serverId}/endpoints/page")
-    @PreAuthorize("hasAuthority('endpoint:page')")
     public Result<PageResp<PageEndpointItem>> page(@PathVariable Long serverId,
                                                       @Valid @ModelAttribute PageEndpointsReq request) {
         return Result.success(endpointService.pageByServer(serverId, request.safePageNumber(), request.safePageSize()));
@@ -54,14 +51,12 @@ public class EndpointController {
 
     @Operation(summary = "查询 Endpoint 详情")
     @GetMapping("/api/endpoints/{id}")
-    @PreAuthorize("hasAuthority('endpoint:page')")
     public Result<GetEndpointResp> get(@PathVariable Long id) {
         return Result.success(endpointService.get(id));
     }
 
     @Operation(summary = "更新 Endpoint")
     @PutMapping("/api/endpoints/{id}")
-    @PreAuthorize("hasAuthority('endpoint:page:update')")
     public Result<Void> update(@PathVariable Long id,
                                          @Valid @RequestBody UpdateEndpointReq request) {
         endpointService.update(id, request);
@@ -70,7 +65,6 @@ public class EndpointController {
 
     @Operation(summary = "删除 Endpoint")
     @DeleteMapping("/api/endpoints/{id}")
-    @PreAuthorize("hasAuthority('endpoint:page:delete')")
     public Result<Void> delete(@PathVariable Long id) {
         endpointService.delete(id);
         return Result.success();

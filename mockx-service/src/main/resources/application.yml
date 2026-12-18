@@ -83,8 +83,9 @@ mockx:
     secret:
     expire-minutes: 720
   admin:
-    # 初始管理员账号与口令哈希一律经环境变量注入（MOCKX_ADMIN_USERNAME / MOCKX_ADMIN_PASSWORD_HASH，宽松绑定）；
-    # 文件层不声明键（R9：初始管理员凭据只 env 注入）；缺失任一项时拒绝启动（AdminInitializer fail-fast）
+    # R1' 合表改向：引导管理员=users 表 role=SUPER 幂等 upsert（AdminInitializer，ApplicationRunner）。
+    # 凭据仅经环境变量注入：MOCKX_ADMIN_USERNAME / MOCKX_ADMIN_PASSWORD（缺省 admin / system-admin-password）；
+    # 文件层不声明键；账号已存在且已 SUPER+ENABLED 时不改写。
   llm:
     read-timeout-ms: 300000
     context-summary-message-limit: 20

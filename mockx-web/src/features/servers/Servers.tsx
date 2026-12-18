@@ -127,7 +127,7 @@ export function Servers() {
   const protocols = useDictValues("protocol");
   const environments = useDictValues("server_environment");
   const serverStatuses = useDictValues("server_status");
-  const { isAdmin, can, canWrite } = useAuth();
+  const { isAdmin, canWrite } = useAuth();
   // 2026-09-20 裁决：admin 为纯管理角色，无业务写权限（后端 requireWrite 同步拒绝）
   const canOperate = (_server: Server) => canWrite;
   const nav = useNavigate();
@@ -265,16 +265,16 @@ const [dense, applyDense] = useGlobalDense();
   const [menuTarget, setMenuTarget] = useState<any>();
   const actions = (server: Server, compact = false) => {
     const menuItems = <>
-      {can("server:detail:update") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setForm({ ...server, tagsText: (server.tags || []).join(", "), certPem: "", keyPem: "" }); }}>
+      {canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setForm({ ...server, tagsText: (server.tags || []).join(", "), certPem: "", keyPem: "" }); }}>
         <Iconify icon="solar:pen-bold" size={18} sx={{ mr: 1.5 }} />{t("Edit")}
       </MenuItem>}
-      {can("server:detail:clone") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); clone(server); }}>
+      {canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); clone(server); }}>
         <Iconify icon="eva:copy-outline" size={18} sx={{ mr: 1.5 }} />{t("Clone")}
       </MenuItem>}
-      {can("server:detail:export") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); exportServer(server); }}>
+      {canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); exportServer(server); }}>
         <Iconify icon="eva:download-outline" size={18} sx={{ mr: 1.5 }} />{t("Export")}
       </MenuItem>}
-      {can("server:detail:delete") && canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setDeleteTarget(server); }} sx={{ color: "error.main" }}>
+      {canOperate(server) && <MenuItem onClick={() => { setMenuTarget(undefined); setDeleteTarget(server); }} sx={{ color: "error.main" }}>
         <Iconify icon="eva:trash-2-outline" size={18} sx={{ mr: 1.5 }} />{t("Delete")}
       </MenuItem>}
     </>;
@@ -293,12 +293,12 @@ const [dense, applyDense] = useGlobalDense();
       <Stack direction="row" spacing={0.5} alignItems="center">
         {/* 「打开详情」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
         <Button color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
-        {can(server.status === "RUNNING" ? "server:detail:stop" : "server:detail:start") && canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
+        {canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
           <IconButton sx={{ width: 36, height: 36, borderRadius: "50%" }} aria-label={server.status === "RUNNING" ? t("Stop") : t("Start")} color={server.status === "RUNNING" ? "default" : "success"} onClick={() => lifecycle(server)}>
             {server.status === "RUNNING" ? <Iconify icon="eva:power-outline" size={24} /> : <Iconify icon="solar:play-bold" size={24} />}
           </IconButton>
         </Tooltip>}
-        {(can("server:detail:update") || can("server:detail:clone") || can("server:detail:export") || can("server:detail:delete")) && canOperate(server) && (
+        {canOperate(server) && (
           <IconButton sx={{ width: 36, height: 36, borderRadius: "50%", ...(compact ? { opacity: 0, pointerEvents: "none", "tr:hover &": { opacity: 1, pointerEvents: "auto" }, "@media (hover: none)": { opacity: 1, pointerEvents: "auto" } } : {}) /* 空间恒预留（批 A 同款）：display 切换会挤动配置/启动 */ }} aria-label={t("More")} aria-haspopup="menu" onClick={(event) => setMenuTarget({ server, anchor: event.currentTarget })}>
             <Iconify icon="eva:more-vertical-fill" size={24} />
           </IconButton>
@@ -349,10 +349,10 @@ const [dense, applyDense] = useGlobalDense();
   );
 
   return <Page title={t("Servers")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: t("List") }]} action={<Stack direction="row" spacing={1}>
-    {can("server:list:import") && canWrite && <Button component="label" variant="outlined" startIcon={<Iconify icon="eva:upload-outline" size={20} />}>
+    {canWrite && <Button component="label" variant="outlined" startIcon={<Iconify icon="eva:upload-outline" size={20} />}>
       {t("Import")}<input hidden type="file" accept="application/json,.json" onChange={importServer} />
     </Button>}
-    {can("server:list:create") && canWrite && <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={create}>{t("New server")}</Button>}
+    {canWrite && <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={create}>{t("New server")}</Button>}
   </Stack>}>
     {view !== "table" && <>{statusTabsNode}{toolbar}</>}
 
@@ -365,7 +365,7 @@ const [dense, applyDense] = useGlobalDense();
       <EmptyContent
         title={query.keyword || query.protocol || query.status || query.environment || query.tag ? t("No servers match these filters.") : t("Create your first mock server")}
         description={query.keyword || query.protocol || query.status || query.environment || query.tag ? t("Try clearing search or filters.") : t("Choose a protocol, define endpoints, and start sending traffic.")}
-        action={!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && can("server:list:create") && canWrite && (
+        action={!query.keyword && !query.protocol && !query.status && !query.environment && !query.tag && canWrite && (
           <Button variant="contained" color="inherit" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={create}>{t("New server")}</Button>
         )}
       />

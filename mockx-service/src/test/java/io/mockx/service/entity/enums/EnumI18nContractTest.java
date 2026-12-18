@@ -22,7 +22,6 @@ import io.mockx.service.entity.enums.DiagnosticActionEnum;
 import io.mockx.service.entity.enums.DiagnosticSeverityEnum;
 import io.mockx.service.entity.enums.MatchResultEnum;
 import io.mockx.service.entity.enums.MessageRoleEnum;
-import io.mockx.service.entity.enums.PermissionNodeTypeEnum;
 import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.service.entity.enums.ResponseModeEnum;
 import io.mockx.service.entity.enums.RuntimeServerStatusEnum;
@@ -40,7 +39,7 @@ class EnumI18nContractTest {
     private static final List<Class<? extends Enum<?>>> DOMAINS = List.of(
             AgentModeEnum.class, AgentRunOperationStatusEnum.class, AgentRunStatusEnum.class, AttachmentParseStatusEnum.class, AvpTypeEnum.class,
             AuditActionEnum.class, AuditResourceTypeEnum.class, ConversationStatusEnum.class, DiagnosticActionEnum.class,
-            DiagnosticSeverityEnum.class, MatchResultEnum.class, MessageRoleEnum.class, PermissionNodeTypeEnum.class, ProtocolEnum.class,
+            DiagnosticSeverityEnum.class, MatchResultEnum.class, MessageRoleEnum.class, ProtocolEnum.class,
             RequestLogStatusEnum.class, ResponseModeEnum.class, RuntimeServerStatusEnum.class, ServerDiagnosticCodeEnum.class,
             ServerEnvironmentEnum.class, ServerLimitationEnum.class, ServerStatusEnum.class, TemplateScopeEnum.class, TemplateSourceEnum.class,
             UserStatusEnum.class, WorkspaceMemberRoleEnum.class);

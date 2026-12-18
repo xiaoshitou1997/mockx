@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""UI：登录/路由守卫/Shell 导航/主题/语言/账户菜单/移动端（本地注册通道已移除）。"""
+"""UI：登录/路由守卫/Shell 导航/主题/语言/账户菜单/移动端（本地注册通道已移除；M1：治理迁管理台）。"""
 
-from conftest import ADMIN_PASS, WEB, login_via_ui
+from conftest import WEB, admin_login_via_ui, login_via_ui
 
 NAV_ITEMS = ["仪表盘", "服务器", "请求日志", "审计日志", "对话", "模板"]
 
@@ -69,22 +69,16 @@ class TestRouteGuards:
         page.wait_for_timeout(1500)
         assert "/login" in page.url
 
-    def test_user_sees_no_access_on_admin_pages(self, page):
+    def test_user_pages_users_roles_removed(self, page):
+        # M1：用户面 /users、/roles 页面已摘除（治理迁入管理台）——业务用户访问按未知路由落品牌化 404
         login_via_ui(page, "e2e", "changeme123")
         for admin_path in ("/users", "/roles"):
             page.goto(f"{WEB}{admin_path}", wait_until="networkidle")
             page.wait_for_timeout(1200)
-            # 路由守卫现状：不跳转 URL，直接渲染「无权访问该页面」占位页（Protected 实现）
-            # 用 wait_for 而非 is_visible()：后者不自动等待，大批量跑时首帧未渲染会假失败
-            page.get_by_text("无权访问该页面").first.wait_for(state="visible", timeout=8000)
+            assert "404" in page.inner_text("body"), f"{admin_path} 页面应已摘除（404）"
 
-    def test_admin_unknown_route_goes_to_servers(self, page):
-        login_via_ui(page, "admin", ADMIN_PASS)
-        page.goto(f"{WEB}/nope-nope", wait_until="networkidle")
-        page.wait_for_timeout(1500)
-        # 同上：未知路由落品牌化 404 页
-        assert "/nope-nope" in page.url
-        assert "404" in page.inner_text("body")
+    # M1：原 test_admin_unknown_route_goes_to_servers 退役——admin 无业务面身份，业务面登录直接失败；
+    # 管理台自身的登录门与导航由 TestAdminConsole 用例覆盖。
 
 
 class TestShell:
@@ -164,20 +158,22 @@ class TestMobileShell:
         browser.close()
 
 
-class TestAdminDualBlock:
-    """admin 为纯管理角色（2026-09-20 裁决）：业务入口按权限隐藏，运管区（用户/角色）可达。"""
+class TestAdminConsole:
+    """R1' 合表：管理员=users 表特权账号（SUPER/OPS/AUDITOR）——与业务用户同一登录页（单登录单令牌），
+    登录成功后按角色分流落 /admin 管理台（前端路由守卫 + 两组侧栏：账号治理/工作区监管）。"""
 
-    def test_admin_create_workspace_and_server_via_ui(self, page):
-        login_via_ui(page, "admin", ADMIN_PASS)
-        # admin 落业务首页 /servers（无工作区时不再显示建工作区引导，直接只读浏览）
-        assert "/servers" in page.url
-        # 业务区：+ Workspace / 新建服务器按钮对 admin 隐藏（前端门禁，后端 403 双层）
-        assert page.get_by_role("button", name="+ Workspace").count() == 0, "admin 不应看到 + Workspace"
-        assert page.get_by_role("button", name="新建服务器").count() == 0, "admin 不应看到新建服务器"
-        # 头部工作区选择器对 admin 隐藏（admin 无工作区业务，「暂无工作区」是噪音）
-        assert page.get_by_text("暂无工作区").count() == 0, "admin 头部不应出现工作区选择器"
-        # 运管区：用户/角色页可达
-        for admin_path in ("/users", "/roles"):
-            page.goto(f"{WEB}{admin_path}", wait_until="networkidle")
-            page.wait_for_timeout(1000)
-            assert admin_path in page.url, f"admin 运管页 {admin_path} 应可达"
+    def test_admin_login_redirects_to_console_and_nav_groups(self, page):
+        # admin 经 /login 正常登录（R1'：双链隔离已废），按角色分流落 /admin；侧栏两组
+        admin_login_via_ui(page)
+        items = page.locator(".admin-sidebar .admin-nav-item")
+        assert items.count() == 2, f"管理台侧栏应 2 个分组项，实际 {items.count()}"
+        texts = [items.nth(i).inner_text() for i in range(items.count())]
+        for label in ("账号治理", "工作区监管"):
+            assert any(label in t for t in texts), f"管理台侧栏缺 {label}: {texts}"
+
+    def test_user_token_cannot_open_admin_console(self, ui):
+        # R1'：管理台是前端路由守卫（role ∈ SUPER/OPS/AUDITOR）——USER 访问 /admin 回首页（品牌 404 占位）
+        page = ui
+        page.goto(f"{WEB}/admin", wait_until="networkidle")
+        page.wait_for_timeout(1200)
+        assert "404" in page.inner_text("body")

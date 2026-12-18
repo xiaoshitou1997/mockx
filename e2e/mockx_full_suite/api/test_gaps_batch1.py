@@ -22,7 +22,7 @@ def rand(n=6):
 
 
 def mk_user(admin_api, username):
-    admin_api.ok(admin_api.req("POST", "/api/users", json={
+    admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
         "username": username, "password": "Passw0rd!", "name": username}), "create user")
     # 管理员建号（带初始密码）后走正常口令登录签发令牌
     from conftest import e2e_token_for
@@ -30,14 +30,14 @@ def mk_user(admin_api, username):
 
 
 def disable_user(admin_api, uid):
-    admin_api.req("POST", f"/api/users/{uid}/disable")
+    admin_api.req("PUT", f"/admin-api/users/{uid}/disable")
 
 
 def uid_of(admin_api, username):
     """轮询用户列表直到新用户可见（批量运行时创建有延迟）。"""
     import time as _t
     for _ in range(10):
-        d = admin_api.ok(admin_api.req("GET", "/api/users", params={"pageSize": 100, "pageNumber": 1}))
+        d = admin_api.ok(admin_api.req("GET", "/admin-api/users/page", params={"pageSize": 100, "pageNumber": 1}))
         recs = d.get("items") or []
         hit = next((u["id"] for u in recs if u["username"] == username), None)
         if hit:
@@ -46,7 +46,7 @@ def uid_of(admin_api, username):
             # 深分页兜底：按关键字找到所在页
             pages = (d["total"] + 199) // 200
             for pg in range(1, pages + 1):
-                dd = admin_api.ok(admin_api.req("GET", "/api/users",
+                dd = admin_api.ok(admin_api.req("GET", "/admin-api/users/page",
                                                 params={"pageSize": 100, "pageNumber": pg}))
                 hit = next((u["id"] for u in dd.get("items") or []
                             if u["username"] == username), None)
@@ -437,39 +437,5 @@ class TestQuickWins:
         assert r.json()["code"] == 107006
         e2e_api.req("DELETE", f"/api/servers/{sv['id']}")
 
-    def test_role_permission_update_takes_effect(self, admin_api, e2e_api):
-        """B5：修改角色权限后即时生效（去掉 USER 的 SERVER_CREATE → USER 建服被拒）。
-        2026-09 裁决后 admin 兼具普通用户身份（含 SERVER_CREATE），被拒断言改用 e2e（USER）。"""
-        # 找 USER 角色与 e2e 用户
-        roles = admin_api.ok(admin_api.req("GET", "/api/roles"))
-        role_list = roles if isinstance(roles, list) else roles.get("items", [])
-        user_role = next(r for r in role_list if str(r.get("name", "")).upper() == "USER")
-        tree = admin_api.ok(admin_api.req("GET", "/api/permissions/tree"))
-        all_ids = []
-        def _walk(nodes):
-            for n in nodes or []:
-                if n.get("nodeType") != "DIRECTORY":
-                    all_ids.append(n["code"])
-                _walk(n.get("children"))
-        _walk(tree.get("roots"))
-        # 读取当前权限
-        try:
-            cur = user_role.get("permissionCodes") or []
-            cur_ids = [p["id"] if isinstance(p, dict) else p for p in cur]
-        except Exception:
-            cur_ids = all_ids
-        without_create = [p for p in cur_ids if p != "server:list:create"] \
-            if all(isinstance(p, str) for p in cur_ids) else cur_ids
-        try:
-            r = admin_api.req("PUT", f"/api/roles/{user_role['id']}/permissions",
-                              json={"permissionCodes": without_create})
-            admin_api.ok(r, "update role perms")
-            # USER（e2e）建服应 403/400
-            rr = e2e_api.req("POST", "/api/servers", json={
-                "name": f"{PREFIX}denied", "protocol": "HTTP",
-                "host": "0.0.0.0", "port": 18390, "tlsEnabled": False})
-            assert rr.status_code in (400, 403)
-        finally:
-            # 恢复
-            admin_api.req("PUT", f"/api/roles/{user_role['id']}/permissions",
-                          json={"permissionCodes": cur_ids})
+    # R1' RBAC 退役：原 test_role_permission_update_takes_effect（B5 改角色权限即时生效）随
+    # /admin-api/roles 与权限点体系一并删除——业务约束下沉 Service 层（工作区归属+配额），无可替换断言。

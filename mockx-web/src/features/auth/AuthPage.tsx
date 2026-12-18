@@ -2,7 +2,8 @@ import { Iconify } from "../../components/iconify";
 import { Box, Button, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
 import { FormEvent, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../../auth";
+import { ADMIN_ROLES, useAuth } from "../../auth";
+import type { UserRole } from "../../api";
 import { Logo } from "../../components/Minimal";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
@@ -40,8 +41,8 @@ export function AuthPage() {
     setBusy(true);
     notify(
       auth.login(form.username, form.password).finally(() => setBusy(false)),
-      // admin 兼具普通用户身份（2026-09-17 裁决）：统一落业务首页，运管入口（用户/角色/审计）在导航
-      () => nav(afterLoginPath),
+      // R1' 合表分流：管理员（SUPER/OPS/AUDITOR）落管理台 /admin，业务用户落业务首页；深链回跳（state.from）优先
+      (profile) => nav(!stateFrom && ADMIN_ROLES.includes((profile?.role ?? "") as UserRole) ? "/admin" : afterLoginPath),
       notifyError,
     );
   };

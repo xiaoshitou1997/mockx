@@ -75,7 +75,7 @@ class TestStatsEndpoints:
 
     def test_user_stats_keyword_scoped(self, e2e_api, admin_api):
         uname = f"apists{int(time.time() * 1000) % 100000000}"
-        admin_api.ok(admin_api.req("POST", "/api/users", json={
+        admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "stats样例"}))
-        r = admin_api.ok(admin_api.req("GET", f"/api/users/stats?keyword={uname}"))
+        r = admin_api.ok(admin_api.req("GET", f"/admin-api/users/stats?keyword={uname}"))
         assert r.get("ENABLED") == 1, f"关键字应只命中样例账号: {r}"

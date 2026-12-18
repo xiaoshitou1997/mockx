@@ -92,13 +92,13 @@ class ServerServiceAuthorizationTest {
 
     @Test
     void adminCanReadServer() {
-        authenticate(99L, "ADMIN");
+        authenticate(99L, "SUPER");
         assertThat(service.getOrThrow(10L)).isSameAs(server);
     }
 
     @Test
     void adminCannotWriteOthersServer() {
-        authenticate(99L, "ADMIN");
+        authenticate(99L, "SUPER");
         io.mockx.service.service.WorkspaceService workspaceService =
                 org.mockito.Mockito.mock(io.mockx.service.service.WorkspaceService.class);
         org.mockito.Mockito.doThrow(new ServiceException(ServerErrorCodeEnum.SERVER_FORBIDDEN))

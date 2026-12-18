@@ -1,86 +1,96 @@
 package io.mockx.service.config;
 
-import io.mockx.service.entity.AdminAccountEntity;
-import io.mockx.service.entity.enums.AdminRoleEnum;
+import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.enums.UserStatusEnum;
-import io.mockx.service.repository.AdminAccountRepository;
+import io.mockx.service.repository.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import io.mockx.service.config.AdminInitializer;
-import io.mockx.service.config.AdminProperties;
 
+/** R1' 合表改向：引导管理员在 users 表幂等 upsert（role=SUPER / status=ENABLED 收敛）。 */
 class AdminInitializerTest {
 
     private static final String HASH = "$2a$10$abcdefghijklmnopqrstuv";
 
-    @Test
-    void createsAdminAccountWhenMissing() {
-        AdminAccountRepository repository = mock(AdminAccountRepository.class);
-        when(repository.findByUsername("admin")).thenReturn(null);
-        PasswordEncoder encoder = mock(PasswordEncoder.class);
-
-        new AdminInitializer(repository, encoder, adminProperties()).run(null);
-
-        verify(repository).save(any());
+    /** AdminInitializer 从环境变量取凭据（缺省 admin），测试跟随同一取值口径。 */
+    private static String adminUsername() {
+        return System.getenv().getOrDefault("MOCKX_ADMIN_USERNAME", "admin");
     }
 
     @Test
-    void unchangedAdminAccountIsNotReseeded() {
-        AdminAccountRepository repository = mock(AdminAccountRepository.class);
-        when(repository.findByUsername("admin")).thenReturn(existingAdmin(HASH));
+    void createsAdminUserWhenMissing() {
+        UserRepository repository = mock(UserRepository.class);
+        when(repository.findByUsername(adminUsername())).thenReturn(null);
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn(HASH);
+
+        new AdminInitializer(repository, encoder).run(null);
+
+        ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getUsername()).isEqualTo(adminUsername());
+        assertThat(saved.getValue().getPassword()).isEqualTo(HASH);
+        assertThat(saved.getValue().getRole()).isEqualTo("SUPER");
+        assertThat(saved.getValue().getStatus()).isEqualTo(UserStatusEnum.ENABLED);
+    }
+
+    @Test
+    void existingNonSuperUserIsReconciledToSuper() {
+        UserRepository repository = mock(UserRepository.class);
+        when(repository.findByUsername(adminUsername())).thenReturn(existing("USER", UserStatusEnum.ENABLED));
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn(HASH);
+
+        new AdminInitializer(repository, encoder).run(null);
+
+        ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo("SUPER");
+        assertThat(saved.getValue().getStatus()).isEqualTo(UserStatusEnum.ENABLED);
+    }
+
+    @Test
+    void alreadySuperEnabledUserIsNotReseeded() {
+        UserRepository repository = mock(UserRepository.class);
+        when(repository.findByUsername(adminUsername())).thenReturn(existing("SUPER", UserStatusEnum.ENABLED));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
 
-        new AdminInitializer(repository, encoder, adminProperties()).run(null);
+        new AdminInitializer(repository, encoder).run(null);
 
         verify(repository, never()).save(any());
     }
 
     @Test
-    void changedHashReseedsAdministratorAccount() {
-        AdminAccountRepository repository = mock(AdminAccountRepository.class);
-        when(repository.findByUsername("admin")).thenReturn(existingAdmin("$2a$10$oldepochash"));
+    void disabledSuperUserIsRestoredToEnabled() {
+        UserRepository repository = mock(UserRepository.class);
+        when(repository.findByUsername(adminUsername())).thenReturn(existing("SUPER", UserStatusEnum.DISABLED));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn(HASH);
 
-        new AdminInitializer(repository, encoder, adminProperties()).run(null);
+        new AdminInitializer(repository, encoder).run(null);
 
-        verify(repository).save(any());
+        ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo("SUPER");
+        assertThat(saved.getValue().getStatus()).isEqualTo(UserStatusEnum.ENABLED);
     }
 
-    @Test
-    void missingUsernameRefusesToStart() {
-        AdminAccountRepository repository = mock(AdminAccountRepository.class);
-        PasswordEncoder encoder = mock(PasswordEncoder.class);
-        AdminProperties properties = new AdminProperties();
-        properties.setUsername(null);
-        properties.setPasswordHash(HASH);
-
-        org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> new AdminInitializer(repository, encoder, properties).run(null))
-                .isInstanceOf(IllegalStateException.class);
-    }
-
-    private AdminAccountEntity existingAdmin(String passwordHash) {
-        AdminAccountEntity admin = new AdminAccountEntity();
-        admin.setId(1L);
-        admin.setUsername("admin");
-        admin.setPassword(passwordHash);
-        admin.setName("Administrator");
-        admin.setRole(AdminRoleEnum.SUPER);
-        admin.setStatus(UserStatusEnum.ENABLED);
-        return admin;
-    }
-
-    private AdminProperties adminProperties() {
-        AdminProperties properties = new AdminProperties();
-        properties.setUsername("admin");
-        properties.setPasswordHash(HASH);
-        return properties;
+    private UserEntity existing(String role, UserStatusEnum status) {
+        UserEntity user = new UserEntity();
+        user.setId(1L);
+        user.setUsername(adminUsername());
+        user.setPassword(HASH);
+        user.setName("Platform Admin");
+        user.setRole(role);
+        user.setStatus(status);
+        return user;
     }
 }
