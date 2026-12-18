@@ -64,7 +64,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
                 if ("ADMIN".equals(claims.get("principalType", String.class))) {
-                    SecurityContextHolder.clearContext();
+                    // 拒收但不 clearContext：扁平注册实例晚于管理链运行，清掉会破坏管理端
+                    // 已设置的上下文（AdminUserController 401 事故 2026-12-18）。跳过即拒收。
                     chain.doFilter(request, response);
                     return;
                 }
