@@ -41,8 +41,8 @@ export function AuthPage() {
     setBusy(true);
     notify(
       auth.login(form.username, form.password).finally(() => setBusy(false)),
-      // R1' 合表分流：管理员（SUPER/OPS/AUDITOR）落管理台 /admin，业务用户落业务首页；深链回跳（state.from）优先
-      (profile) => nav(!stateFrom && ADMIN_ROLES.includes((profile?.role ?? "") as UserRole) ? "/admin" : afterLoginPath),
+        // R1' 合表（同页形态）：全员落业务首页，管理员经侧栏「管理」组直达治理视图；深链回跳（state.from）优先
+        (profile) => nav(afterLoginPath),
       notifyError,
     );
   };

@@ -23,7 +23,8 @@ import io.mockx.service.entity.BaseEntity;
 })
 public class AuditLogEntity extends BaseEntity {
 
-    @Column(name = "workspace_id", nullable = false)
+    /** V27 起可空：公告等平台级审计事件无工作区上下文。 */
+    @Column(name = "workspace_id")
     private Long workspaceId;
 
     @Column(name = "actor_id", nullable = false)
@@ -32,8 +33,9 @@ public class AuditLogEntity extends BaseEntity {
     @Column(name = "actor_name", nullable = false, length = 64)
     private String actorName;
 
+    /** V27 起列宽 varchar(32)：容纳管理域动作字面量（如 ADMIN_DELETE_ANNOUNCEMENT）。 */
     @Enumerated(EnumType.STRING)
-    @Column(name = "action", nullable = false, length = 16)
+    @Column(name = "action", nullable = false, length = 32)
     private AuditActionEnum action;
 
     @Enumerated(EnumType.STRING)

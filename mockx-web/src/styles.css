@@ -345,3 +345,16 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
 .skip-link:focus-visible {
   left: 0;
 }
+
+/* ── M2 管理台侧栏分组标题：视觉复用用户面 .nav-section-label（管理台域自建 class，不引用用户面类）── */
+.admin-nav-section {
+  color: var(--grey-500);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+/* dark 下分组标题灰字用 600 档：同 .nav-section-label 的 C3-a 对比度裁决（500 档对暗底 <3.2 不达可读） */
+html[data-color-scheme="dark"] .admin-nav-section {
+  color: var(--grey-600);
+}

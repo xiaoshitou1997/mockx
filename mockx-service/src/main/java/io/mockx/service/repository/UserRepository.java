@@ -49,4 +49,9 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query("select u.id as id, u.name as name from UserEntity u where u.id in :ids")
     List<UserNameView> findNamesByIds(@Param("ids") Collection<Long> ids);
+
+    /** 平台配额汇总（M2 仪表盘）：单行三元组（server/endpoint/rps 各自 sum，未配置计入 0）。 */
+    @Query("select coalesce(sum(u.quotaServer), 0), coalesce(sum(u.quotaEndpoint), 0), coalesce(sum(u.quotaRps), 0) "
+            + "from UserEntity u")
+    List<Object[]> sumQuotas();
 }

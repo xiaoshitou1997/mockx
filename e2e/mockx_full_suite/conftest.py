@@ -464,10 +464,10 @@ def login_via_ui(page, username, password):
     page.get_by_role("button", name="登录").click()
     page.wait_for_url("**/servers**", timeout=20000)
 
-
+    """R1' 同页形态：管理员经 /login 登录落业务首页（/dashboard），侧栏出现「管理」组（管理视图融在主 Shell 内）。"""
 def admin_login_via_ui(page, username=None, password=None):
-    """R1' 合表：管理员与业务用户共用 /login 登录页（单登录单令牌），成功后按角色分流落 /admin，
-    侧栏 .admin-sidebar 可见。fill 后确认受控值真实进入 React state（同 login_via_ui 的防挂载未完重试）。"""
+    """R1' 同页形态：管理员与业务用户共用 /login 登录页，成功后全员落业务首页，
+    侧栏「管理」组可见（管理视图融于主 Shell）。fill 后确认受控值真实进入 React state（同 login_via_ui 防挂载未完重试）。"""
     username = username or ADMIN_USER
     password = password or ADMIN_PASS
     page.goto(f"{WEB}/login", wait_until="networkidle")
@@ -481,8 +481,8 @@ def admin_login_via_ui(page, username=None, password=None):
             break
         page.wait_for_timeout(400)
     page.get_by_role("button", name="登录").click()
-    page.wait_for_url("**/admin**", timeout=20000)
-    page.locator(".admin-sidebar").wait_for(state="visible", timeout=20000)
+    page.wait_for_url("**/servers**", timeout=20000)  # 业务首页（2026-09-17 裁决落点）
+    page.get_by_text("管理", exact=True).first.wait_for(state="visible", timeout=10000)
 
 
 def dump_state(page, name):

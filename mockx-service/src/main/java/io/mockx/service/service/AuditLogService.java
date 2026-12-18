@@ -17,6 +17,8 @@ import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
@@ -48,6 +50,15 @@ public class AuditLogService {
         auditLogRepository.save(audit);
     }
 
+    /**
+     * 管理域审计（M2）：公告等平台级事件无工作区上下文，workspace_id 落 NULL
+     * （V27 起 audit_logs.workspace_id 可空）。
+     */
+    public void recordAdmin(AuditActionEnum action, AuditResourceTypeEnum resourceType,
+                            Long resourceId, String resourceName) {
+        record(null, action, resourceType, resourceId, resourceName);
+    }
+
     @Transactional(readOnly = true)
     public PageResp<PageAuditLogItem> page(Long workspaceId, long page, long size, AuditActionEnum action,
                                          AuditResourceTypeEnum resourceType, String keyword) {
@@ -61,6 +72,24 @@ public class AuditLogService {
                 action == null ? null : action.name(),
                 resourceType == null ? null : resourceType.name(),
                 StringUtils.trimToNull(keyword), pageable);
+        return PageResp.of(result, this::toResponse);
+    }
+
+    /**
+     * 管理面跨工作区审计检索（M2 /admin-api/audit-logs/page）：不做归属校验，
+     * 按 created_at 倒序；动作/操作人为关键字模糊匹配，时间范围为 [from, to)。
+     */
+    @Transactional(readOnly = true)
+    public PageResp<PageAuditLogItem> pageAdmin(Long workspaceId, String actorUsername, String actionKeyword,
+                                               Instant from, Instant to, long page, long size) {
+        Pageable pageable = PageUtils.of(page, size,
+                JpaSort.unsafe(Sort.Direction.DESC, "a.\"created_at\"", "a.\"id\""));
+        var result = auditLogRepository.findAdminPage(workspaceId,
+                StringUtils.trimToNull(actorUsername),
+                StringUtils.trimToNull(actionKeyword),
+                from == null ? null : from.atOffset(ZoneOffset.UTC),
+                to == null ? null : to.atOffset(ZoneOffset.UTC),
+                pageable);
         return PageResp.of(result, this::toResponse);
     }
 

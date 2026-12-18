@@ -10,7 +10,7 @@ type DialogState =
   | null
 
 /** 账号治理视图：业务用户（users 表）只读总览 + 治理动作（建户/启停/重置密码/配额）。 */
-export default function AdminUsersView({ readOnly }: { readOnly: boolean }) {
+export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}) {
   const [page, setPage] = useState<Page<AdminUserItem>>({ total: 0, items: [] })
   const [pageNumber, setPageNumber] = useState(1)
   const [keyword, setKeyword] = useState('')
@@ -40,6 +40,12 @@ export default function AdminUsersView({ readOnly }: { readOnly: boolean }) {
 
   return (
     <Stack spacing={2}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Box>
+          <Typography variant="h6">账号治理</Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>平台业务用户（users 表）的建号、启停、重置密码与配额治理</Typography>
+        </Box>
+      </Stack>
       <Stack direction="row" spacing={1.5} alignItems="center">
         <TextField size="small" label="搜索用户名/姓名" aria-label="搜索用户名/姓名" value={keyword}
           onChange={(e) => setKeyword(e.target.value)}

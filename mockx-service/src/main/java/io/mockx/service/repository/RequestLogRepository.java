@@ -38,6 +38,10 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     @Query("select count(l) from RequestLogEntity l where l.createdAt >= :since and l.serverId = :serverId")
     long countSinceByServerId(@Param("serverId") Long serverId, @Param("since") Instant since);
 
+    /** 平台当日请求量（M2 仪表盘）：since=本地时区当日零点。 */
+    @Query("select count(l) from RequestLogEntity l where l.createdAt >= :since")
+    long countSince(@Param("since") Instant since);
+
     @Query("select count(l) from RequestLogEntity l where l.createdAt >= :since and l.serverId = :serverId and l.status = :status")
     long countSinceByServerIdAndStatus(@Param("serverId") Long serverId, @Param("since") Instant since, @Param("status") RequestLogStatusEnum status);
 

@@ -42,3 +42,93 @@ export async function workspacesPage(pageNumber: number, keyword: string): Promi
   const r = await client.get('/workspaces/page', { params: { pageNumber, pageSize: 20, keyword: keyword || undefined } })
   return r.data.data
 }
+
+// ── M2 平台治理面扩展：平台统计 / 平台审计 / 归属转移 / 公告 ──
+
+/** 平台聚合统计（GET /admin-api/stats）：字段名宽松对齐，后端未落字段按空态渲染 */
+export interface PlatformStats {
+  totalUsers: number
+  totalWorkspaces: number
+  totalServers: number
+  totalEndpoints: number
+  todayRequests: number
+  /** 后端 GetPlatformStatsResp 契约为平字段：状态计数 + 三项配额汇总 sum */
+  runningServers?: number
+  stoppedServers?: number
+  quotaServerSum?: number
+  quotaEndpointSum?: number
+  quotaRpsSum?: number
+  /** 宽松兼容位：后端未来若改聚合 map 载体则直接可用 */
+  serverStatusDist?: Record<string, number>
+  quotaSummary?: Record<string, number | null> | null
+}
+export async function getPlatformStats(): Promise<PlatformStats> {
+  const r = await client.get('/stats')
+  return r.data.data
+}
+
+/** 平台审计项：字段对齐用户面审计页（AuditLog 同源映射），ip/workspaceName 宽松可选——后端补齐则展示，缺失显示占位符 */
+export type AdminAuditItem = {
+  id: number
+  workspaceId?: number
+  workspaceName?: string
+  actorId: number
+  actorName: string
+  action: string
+  resourceType?: string
+  resourceId?: number
+  resourceName?: string
+  createdAt: string
+  ip?: string
+}
+export interface AuditLogsQuery {
+  pageNumber: number
+  pageSize: number
+  actorUsername?: string
+  workspaceId?: number
+  action?: string
+}
+export async function auditLogsPage(query: AuditLogsQuery): Promise<Page<AdminAuditItem>> {
+  const { pageNumber, pageSize, actorUsername, workspaceId, action } = query
+  const r = await client.get('/audit-logs/page', {
+    params: {
+      pageNumber,
+      pageSize,
+      actorUsername: actorUsername || undefined,
+      workspaceId: workspaceId === undefined ? undefined : workspaceId,
+      // 后端契约参数名是 actionKeyword（模糊过滤）
+      actionKeyword: action || undefined,
+    },
+  })
+  return r.data.data
+}
+
+/** 归属转移：把工作区转给目标业务用户（契约 body {targetUserId}） */
+export async function workspaceTransfer(id: number, targetUserId: number): Promise<void> {
+  await client.put(`/workspaces/${id}/transfer`, { targetUserId })
+}
+
+/** 平台公告（管理台 CRUD）：GET/POST /admin-api/announcements、PUT/DELETE /admin-api/announcements/{id} */
+export interface AdminAnnouncement {
+  id: number
+  title: string
+  content: string
+  enabled: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+export async function announcementsList(): Promise<AdminAnnouncement[]> {
+  const r = await client.get('/announcements')
+  const data = r.data.data
+  // 宽松对齐：后端可能回 Page 载体（items）或裸数组，前端单点归一
+  return Array.isArray(data) ? data : ((data && Array.isArray(data.items)) ? data.items : [])
+}
+export async function announcementCreate(title: string, content: string, enabled: boolean): Promise<void> {
+  await client.post('/announcements', { title, content, enabled })
+}
+export async function announcementUpdate(id: number, title: string, content: string, enabled: boolean): Promise<void> {
+  await client.put(`/announcements/${id}`, { title, content, enabled })
+}
+export async function announcementDelete(id: number): Promise<void> {
+  await client.delete(`/announcements/${id}`)
+}

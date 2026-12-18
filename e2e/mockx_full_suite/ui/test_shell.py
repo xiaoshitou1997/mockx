@@ -159,19 +159,36 @@ class TestMobileShell:
 
 
 class TestAdminConsole:
-    """R1' 合表：管理员=users 表特权账号（SUPER/OPS/AUDITOR）——与业务用户同一登录页（单登录单令牌），
-    登录成功后按角色分流落 /admin 管理台（前端路由守卫 + 两组侧栏：账号治理/工作区监管）。"""
+    """R1' 同页形态：管理视图融入主 Shell——侧栏「管理」组（管理员三角色可见，USER 无此组），
+    登录全员落业务首页；/admin 路由 RequireAdmin 守卫（USER 访问回 /dashboard）。"""
 
-    def test_admin_login_redirects_to_console_and_nav_groups(self, page):
-        # admin 经 /login 正常登录（R1'：双链隔离已废），按角色分流落 /admin；侧栏两组
+    def test_admin_login_lands_dashboard_and_nav_group(self, page):
+        # admin 经 /login 正常登录落业务首页（同页形态不再跳独立控制台）；侧栏出现「管理」组五条目
         admin_login_via_ui(page)
-        items = page.locator(".admin-sidebar .admin-nav-item")
-        assert items.count() == 2, f"管理台侧栏应 2 个分组项，实际 {items.count()}"
-        texts = [items.nth(i).inner_text() for i in range(items.count())]
-        for label in ("账号治理", "工作区监管"):
-            assert any(label in t for t in texts), f"管理台侧栏缺 {label}: {texts}"
+        page.wait_for_timeout(800)
+        body = page.inner_text("body")
+        for label in ("平台仪表盘", "平台审计", "公告管理", "账号治理", "工作区监管"):
+            assert label in body, f"侧栏管理组缺 {label}"
+        # 侧栏直接点击治理条目同页切换（零跳转：仍在主 Shell 布局内）
+        page.get_by_text("账号治理").first.click()
+        page.wait_for_timeout(600)
+        assert "账号治理" in page.inner_text("body")
 
-    def test_user_token_cannot_open_admin_console(self, ui):
+    def test_user_nav_has_no_admin_group(self, ui):
+        # USER 登录侧栏无「管理」组
+        page = ui
+        page.goto(f"{WEB}/dashboard", wait_until="networkidle")
+        page.wait_for_timeout(1500)
+        assert "工作区监管" not in page.inner_text("body"), "USER 侧栏不应出现管理组条目"
+
+    def test_user_route_guard_on_admin_path(self, ui):
+        # USER 访问 /admin 路由：RequireAdmin 回 /dashboard（不再有独立控制台）
+        page = ui
+        page.goto(f"{WEB}/admin", wait_until="networkidle")
+        page.wait_for_timeout(1200)
+        assert "工作区监管" not in page.inner_text("body") or page.url.endswith("/dashboard")
+
+def test_user_token_cannot_open_admin_console(self, ui):
         # R1'：管理台是前端路由守卫（role ∈ SUPER/OPS/AUDITOR）——USER 访问 /admin 回首页（品牌 404 占位）
         page = ui
         page.goto(f"{WEB}/admin", wait_until="networkidle")

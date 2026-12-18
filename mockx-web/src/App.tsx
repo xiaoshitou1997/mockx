@@ -1,6 +1,10 @@
 import { Route, Routes } from "react-router-dom";
-import { Protected } from "./app/Shell";
-import AdminApp from "./admin/AdminApp";
+import { Protected, RequireAdmin } from "./app/Shell";
+import AdminDashboardView from "./admin/AdminDashboardView";
+import AdminAuditView from "./admin/AdminAuditView";
+import AdminAnnouncementsView from "./admin/AdminAnnouncementsView";
+import AdminUsersView from "./admin/AdminUsersView";
+import AdminWorkspacesView from "./admin/AdminWorkspacesView";
 import ApiKeys from "./features/apiKeys/ApiKeys";
 import { AccountSettings } from "./features/account/AccountSettings";
 import { AuthPage } from "./features/auth/AuthPage";
@@ -23,8 +27,12 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<AuthPage />} />
 
-        {/* R1' 合表：管理台并入主 SPA——/admin 前端路由（组件内按 role ∈ SUPER/OPS/AUDITOR 守卫） */}
-        <Route path="/admin" element={<AdminApp />} />
+        {/* R1' 合表（同页形态）：管理视图融入主 Shell——侧栏「管理」组按 role 显隐，路由级 RequireAdmin 守卫 */}
+        <Route path="/admin" element={<RequireAdmin><Protected><AdminDashboardView /></Protected></RequireAdmin>} />
+        <Route path="/admin/audit" element={<RequireAdmin><Protected><AdminAuditView /></Protected></RequireAdmin>} />
+        <Route path="/admin/announcements" element={<RequireAdmin><Protected><AdminAnnouncementsView /></Protected></RequireAdmin>} />
+        <Route path="/admin/users" element={<RequireAdmin><Protected><AdminUsersView /></Protected></RequireAdmin>} />
+        <Route path="/admin/workspaces" element={<RequireAdmin><AdminWorkspacesView readOnly={false} /></RequireAdmin>} />
 
         <Route path="/account" element={<Protected><AccountSettings /></Protected>} />
         <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />

@@ -178,11 +178,11 @@ class TestUIConsistencyGate:
         try:
             admin_login_via_ui(admin_page)
             # 「账号治理」视图
-            admin_page.locator(".admin-sidebar .admin-nav-item", has_text="账号治理").first.click()
+            admin_page.get_by_text("账号治理").first.click()
             admin_page.wait_for_timeout(1200)
             errors = audit("账号治理", collect(admin_page))
             # 「工作区监管」视图可切换
-            admin_page.locator(".admin-sidebar .admin-nav-item", has_text="工作区监管").first.click()
+            admin_page.get_by_text("工作区监管").first.click()
             admin_page.wait_for_timeout(1200)
             errors += audit("工作区监管", collect(admin_page))
             assert not errors, "\n".join(errors)

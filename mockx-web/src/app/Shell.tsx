@@ -60,9 +60,22 @@ function Shell({ children }: { children: ReactNode }) {
         entry.route,
       ] as [string, string, string]);
     }
-    return order.map((g) => ({ key: g, label: g ? t(g) : "", items: byGroup.get(g)! }));
+    const groups = order.map((g) => ({ key: g, label: g ? t(g) : "", items: byGroup.get(g)! }));
+    // R1' 合表：管理视图融入同一侧栏（同一页面零跳转）——管理员三角色追加「管理」组
+    if (isAdmin) {
+      groups.push({
+        key: "NavAdmin", label: t("Admin console"), items: [
+          ["eva:home-outline", t("Platform dashboard"), "/admin"],
+          ["eva:shield-outline", t("Platform audit"), "/admin/audit"],
+          ["eva:bell-outline", t("Announcements"), "/admin/announcements"],
+          ["eva:people-outline", t("User governance"), "/admin/users"],
+          ["eva:folder-outline", t("Workspace oversight"), "/admin/workspaces"],
+        ] as [string, string, string][],
+      });
+    }
+    return groups;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.navigation, locale]);
+  }, [user?.navigation, locale, isAdmin]);
 
   // 路由变化关闭移动端抽屉（minimal NavMobile 行为）
   useEffect(() => { setOpen(false); }, [location.pathname]);
@@ -70,7 +83,8 @@ function Shell({ children }: { children: ReactNode }) {
   const isActive = (path: string) =>
     location.pathname === path
     || (path === "/servers" && (location.pathname.startsWith("/servers/") || location.pathname.startsWith("/endpoints/")))
-    || (path === "/conversations" && location.pathname.startsWith("/conversations/"));
+    || (path === "/conversations" && location.pathname.startsWith("/conversations/"))
+    || (path.startsWith("/admin") && location.pathname === path);
 
   /** minimal NavContent：Logo + 折叠按钮 → 导航列表 → 底部账户；工作区切换器已上移至头部 */
   const navContent = (footer?: ReactNode, isCollapsed = false) => (
@@ -293,6 +307,18 @@ function AccountAvatar() {
       {(user?.name || user?.username || "M").slice(0, 1).toUpperCase()}
     </Box>
   );
+}
+
+/** 管理面守卫：role ∈ SUPER/OPS/AUDITOR 才渲染；其余回用户面仪表盘（合表改向：管理视图在主 Shell 内）。 */
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  const { isAdmin, user } = useAuth();
+  if (!user) return <Navigate to="/login" replace state={{ from: locationPath() }} />;
+  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  return <>{children}</>;
+}
+
+function locationPath() {
+  return typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
 }
 
 export function Protected({

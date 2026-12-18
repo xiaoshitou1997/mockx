@@ -52,8 +52,18 @@ class DictServiceTest {
         LocaleContextHolder.setLocale(Locale.US);
         List<Option> items = service.render("audit_action").options();
 
-        assertThat(items).extracting(Option::value).containsExactly("CREATE", "UPDATE", "START", "STOP", "RESTART", "DELETE");
+        // V27（M2）：管理域动作随管理台端点入域，业务域六值在前、管理域 ADMIN_* 在后
+        assertThat(items).extracting(Option::value).containsExactly("CREATE", "UPDATE", "START", "STOP", "RESTART",
+                "DELETE", "ADMIN_TRANSFER_WORKSPACE", "ADMIN_UPSERT_ANNOUNCEMENT", "ADMIN_DELETE_ANNOUNCEMENT");
         assertThat(items.get(0).label()).isEqualTo("Create");
+        assertThat(items.get(6).label()).isEqualTo("Admin workspace transfer");
+    }
+
+    @Test
+    void adminResourceTypesJoinTheDictDomain() {
+        List<Option> items = service.render("audit_resource_type").options();
+
+        assertThat(items).extracting(Option::value).containsExactly("SERVER", "ENDPOINT", "SCENE", "WORKSPACE", "ANNOUNCEMENT");
     }
 
     @Test

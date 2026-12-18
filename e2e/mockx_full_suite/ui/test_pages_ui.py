@@ -220,7 +220,7 @@ class TestAdminPages:
     def test_admin_console_accounts_view_switchable(self, page):
         # 原 /users 页遍历 → 管理台「账号治理」视图可切换进入
         admin_login_via_ui(page)
-        page.locator(".admin-sidebar .admin-nav-item", has_text="账号治理").first.click()
+        page.get_by_text("账号治理").first.click()
         page.wait_for_timeout(1000)
         body = page.inner_text("body")
         assert any(k in body for k in ["账号治理", "用户名"]), "账号治理视图应可见"

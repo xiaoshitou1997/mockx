@@ -8,7 +8,10 @@ import io.mockx.common.i18n.LocaleKeys;
 public enum AuditResourceTypeEnum implements Localizable {
     SERVER,
     ENDPOINT,
-    SCENE;
+    SCENE,
+    /** M2 管理台：管理域资源（V27 起审计 CHECK 扩域）。 */
+    WORKSPACE,
+    ANNOUNCEMENT;
 
     @Override
     public String getLocaleKey() {
