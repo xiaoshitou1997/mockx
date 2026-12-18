@@ -252,15 +252,10 @@ class TestDashboard:
         d = e2e_api.ok(e2e_api.req("GET", "/api/dashboard/me"), "me dash")
         assert d is not None
 
-    def test_admin_dashboard_denied_for_user(self, e2e_api):
-        # R1'：/api/dashboard/admin 由 DashboardService.isAdmin（SUPER/OPS/AUDITOR）守卫 → USER 令牌 403
-        r = e2e_api.req("GET", "/api/dashboard/admin")
-        assert r.status_code == 403
-
-    def test_admin_dashboard_allowed_for_admin_token(self, admin_api):
-        # R1' 合表：管理令牌与业务令牌同一体系，SUPER 打 /api/dashboard/admin 应 200（Service 层 isAdmin 放行）
-        d = admin_api.ok(admin_api.req("GET", "/api/dashboard/admin", params={"rangeHours": 24}), "admin dash")
-        assert d is not None
+    def test_admin_dashboard_endpoint_retired(self, e2e_api, admin_api):
+        # 2026-12-19 退役：/dashboard/admin 与 M2 /admin-api/stats 双事实源收敛，任何角色一律 404
+        assert e2e_api.req("GET", "/api/dashboard/admin").status_code == 404
+        assert admin_api.req("GET", "/api/dashboard/admin", params={"rangeHours": 24}).status_code == 404
 
     def test_server_scoped_dashboard(self, e2e_api, free_port):
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={

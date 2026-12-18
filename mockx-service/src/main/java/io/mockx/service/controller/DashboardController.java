@@ -27,12 +27,6 @@ public class DashboardController {
         this.dashboardService = dashboardService;
     }
 
-    @Operation(summary = "查询管理端全局总览统计")
-    @GetMapping("/dashboard/admin")
-    public Result<GetDashboardResp> getAdminDashboard(@Valid @ModelAttribute GetDashboardReq request) {
-        return Result.success(dashboardService.getAdminDashboard(request.getRangeHours()));
-    }
-
     @Operation(summary = "查询指定工作区的总览统计")
     @GetMapping("/dashboard/me")
     public Result<GetDashboardResp> getMyDashboard(

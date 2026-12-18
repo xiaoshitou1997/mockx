@@ -20,8 +20,6 @@ import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.RequestLogRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
-import io.mockx.service.repository.UserRepository;
-import io.mockx.service.service.security.SecurityUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -42,7 +40,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.EndpointErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
 
@@ -61,7 +58,6 @@ public class DashboardService {
 
     private static final int MAX_AGGREGATE_ROWS = 20000;
 
-    private final UserRepository userRepository;
     private final ServerRepository serverRepository;
     private final EndpointRepository endpointRepository;
     private final SceneRepository sceneRepository;
@@ -70,11 +66,10 @@ public class DashboardService {
     private final ServerManager serverManager;
     private final WorkspaceService workspaceService;
 
-    public DashboardService(UserRepository userRepository, ServerRepository serverRepository,
+    public DashboardService(ServerRepository serverRepository,
                             EndpointRepository endpointRepository, SceneRepository sceneRepository,
                             RequestLogRepository requestLogRepository, ServerService serverService,
                             ServerManager serverManager, WorkspaceService workspaceService) {
-        this.userRepository = userRepository;
         this.serverRepository = serverRepository;
         this.endpointRepository = endpointRepository;
         this.sceneRepository = sceneRepository;
@@ -82,20 +77,6 @@ public class DashboardService {
         this.serverService = serverService;
         this.serverManager = serverManager;
         this.workspaceService = workspaceService;
-    }
-
-    @Transactional(readOnly = true)
-    public GetDashboardResp getAdminDashboard(int requestedRangeHours) {
-        Asserts.isTrue(SecurityUtils.isAdmin(), AdminErrorCodeEnum.DASHBOARD_FORBIDDEN);
-        int rangeHours = normalizeRange(requestedRangeHours);
-        Instant rangeStart = rangeStart(rangeHours);
-        List<DashboardLog> rangeLogs = requestLogRepository.findDashboardSince(rangeStart, aggregateLimit());
-        DashboardCounters counters = new DashboardCounters(userRepository.count(), serverRepository.count(),
-                serverRepository.countByStatus(ServerStatusEnum.RUNNING), endpointRepository.count(), sceneRepository.count(),
-                requestLogRepository.count(), requestLogRepository.countByStatus(RequestLogStatusEnum.MATCHED));
-        return view(counters, requestLogRepository.findLatest(), null, rangeHours, rangeStart, rangeLogs,
-                serverNameMap(serverRepository.findAllNames(PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS))),
-                trendComparison(rangeHours, null));
     }
 
     @Transactional(readOnly = true)
@@ -118,11 +99,6 @@ public class DashboardService {
         return serverRepository.findByUserAndStatus(workspaceId, null,
                         PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS)).stream()
                 .collect(Collectors.toMap(ServerEntity::getId, ServerEntity::getName, (left, right) -> left));
-    }
-
-    private Map<Long, String> serverNameMap(List<ServerRepository.ServerNameView> servers) {
-        return servers.stream().collect(Collectors.toMap(
-                ServerRepository.ServerNameView::getId, ServerRepository.ServerNameView::getName, (left, right) -> left));
     }
 
     @Transactional(readOnly = true)

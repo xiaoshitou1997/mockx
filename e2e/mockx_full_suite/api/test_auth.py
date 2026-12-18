@@ -127,11 +127,6 @@ class TestPermissionBoundary:
         assert r.status_code == 404
         assert r.json()["code"] != 100000
 
-    def test_user_cannot_access_platform_dashboard(self, e2e_api):
-        # R1'：/api/dashboard/admin 由 DashboardService.isAdmin（SUPER/OPS/AUDITOR）守卫 → USER 令牌 403
-        r = e2e_api.req("GET", "/api/dashboard/admin")
-        assert r.status_code == 403
-
     def test_user_cannot_create_user(self, e2e_api):
         # R1' 合表：/admin-api/** 由后端 hasAnyAuthority(ROLE_SUPER/OPS/AUDITOR) 守卫 → USER 令牌 403
         r = e2e_api.req("POST", "/admin-api/users", json={

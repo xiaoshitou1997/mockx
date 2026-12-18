@@ -167,7 +167,6 @@ export const requestLogApi = {
   record: (serverId: number, logId: number) => http.post(`/servers/${serverId}/requests/${logId}/record`) as Promise<RecordedStub>,
 }
 export const dashboardApi = {
-  admin: (rangeHours: number) => http.get('/dashboard/admin', { params: { rangeHours } }) as Promise<DashboardResponse>,
   mine: (rangeHours: number) => http.get('/dashboard/me', { params: { rangeHours } }) as Promise<DashboardResponse>,
 }
 export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, { page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get(`/servers/${serverId}/endpoints/page`, { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardResponse>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/endpoints/${id}`) }

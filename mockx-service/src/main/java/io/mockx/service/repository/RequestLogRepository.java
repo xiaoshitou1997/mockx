@@ -28,9 +28,6 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     Page<RequestLogEntity> findByServerIdAndEndpointIdOrderByCreatedAtDesc(
             Long serverId, Long endpointId, Pageable pageable);
 
-    @Query("select max(l.createdAt) from RequestLogEntity l")
-    Instant findLatest();
-
     @Query("delete from RequestLogEntity l where l.createdAt < :before")
     @Modifying
     int deleteOlderThan(@Param("before") Instant before);
@@ -52,8 +49,6 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
     List<RequestLogEntity> findRecentByServerIdSince(@Param("serverId") Long serverId,
                                                      @Param("since") Instant since,
                                                      Pageable pageable);
-
-    long countByStatus(RequestLogStatusEnum status);
 
     long countByServerId(Long serverId);
 
@@ -96,11 +91,6 @@ public interface RequestLogRepository extends JpaRepository<RequestLogEntity, Lo
 
     @Query("select max(l.createdAt) from RequestLogEntity l where l.workspaceId = :workspaceId")
     Instant findLatestByWorkspaceId(@Param("workspaceId") Long workspaceId);
-
-    @Query("select new io.mockx.service.response.dashboard.DashboardLog("
-            + "l.id, l.serverId, l.serverName, l.protocol, l.status, l.durationMs, l.createdAt) "
-            + "from RequestLogEntity l where l.createdAt >= :since order by l.createdAt desc")
-    List<DashboardLog> findDashboardSince(@Param("since") Instant since, Pageable pageable);
 
     @Query("select new io.mockx.service.response.dashboard.DashboardLog("
             + "l.id, l.serverId, l.serverName, l.protocol, l.status, l.durationMs, l.createdAt) "

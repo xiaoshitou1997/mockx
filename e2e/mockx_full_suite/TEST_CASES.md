@@ -197,7 +197,7 @@
 
 | ID | 场景 | 来源 | 优先级 | 状态 |
 |----|------|------|--------|------|
-| DASH-01 | /dashboard/me 与 /dashboard/admin + USER 403 | GET | P1 | ✅ |
+| DASH-01 | /dashboard/me；/dashboard/admin 已退役（2026-12-19，与 /admin-api/stats 双事实源收敛，任意角色 404） | GET | P1 | ✅ |
 | DASH-02 | server/endpoint dashboard；统计数值与真实流量对账 | GET | P1 | ✅ wire 流量对账收口：命中3+未命中2 → server/endpoint/admin 三级数值、状态分布、协议分布、趋势桶、问题服务器、最近请求逐项核对（failed= requests−matched 口径确认），`api/test_closure_partial.py` |
 | DASH-03 | UI 卡片/趋势图/跳转/时间范围 | mockx-web Dashboard | P2 | ✅ |
 

@@ -114,7 +114,6 @@ const zhCN: Record<string, string> = {
   "Sign in": "登录",
 
 
-  "All workspaces": "所有工作区",
   "View servers": "查看服务器",
   "Browse templates": "浏览模板",
   "Refresh": "刷新",

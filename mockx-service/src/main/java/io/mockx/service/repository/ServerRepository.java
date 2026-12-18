@@ -24,12 +24,6 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
         String getName();
     }
 
-    @Query("select s.id as id, s.name as name from ServerEntity s")
-    List<ServerNameView> findAllNames();
-
-    @Query("select s.id as id, s.name as name from ServerEntity s")
-    List<ServerNameView> findAllNames(Pageable pageable);
-
     @Query("select s.id as id, s.name as name from ServerEntity s where s.id in :ids")
     List<ServerNameView> findNamesByIds(@Param("ids") Collection<Long> ids);
 

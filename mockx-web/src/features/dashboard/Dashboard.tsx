@@ -28,7 +28,7 @@ const STATUS_COLORS: Record<RequestLogStatus, "primary" | "warning" | "info" | "
 export function Dashboard() {
   const { locale, t } = useI18n();
   usePageTitle(t("Dashboard"));
-  const { isAdmin, user, workspace } = useAuth();
+  const { user, workspace } = useAuth();
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardResponse>();
   const [rangeHours, setRangeHours] = useState(168);
@@ -48,11 +48,11 @@ export function Dashboard() {
   }, []);
   const { begin, isCurrent } = useRequestSequence();
   const load = () => {
-    if (!isAdmin && !workspace) return;
+    if (!workspace) return;
     const sequence = begin();
     setLoadFailed(false);
     notify(
-      (isAdmin ? dashboardApi.admin(rangeHours) : dashboardApi.mine(rangeHours)).then((next) => {
+      dashboardApi.mine(rangeHours).then((next) => {
         if (isCurrent(sequence)) setData(next);
       }),
       () => {},
@@ -63,9 +63,9 @@ export function Dashboard() {
   useEffect(() => {
     setData(undefined);
     load();
-  }, [isAdmin, workspace?.id, rangeHours]);
+  }, [workspace?.id, rangeHours]);
 
-  if (!isAdmin && !workspace) {
+  if (!workspace) {
     return <Paper className="dashboard-empty"><Typography variant="h6">{t("No workspace")}</Typography></Paper>;
   }
   if (!data) {
@@ -113,7 +113,7 @@ export function Dashboard() {
               <Box sx={{ position: "relative", zIndex: 1 }}>
                 <Typography variant="h4" gutterBottom sx={{ color: "common.white" }}>{t("Hi, Welcome back")} 👋</Typography>
                 <Typography variant="h6" sx={{ color: "common.white", mb: 1 }}>
-                  {user?.name || user?.username} · {isAdmin ? t("All workspaces") : workspace?.name}
+                  {user?.name || user?.username} · {workspace?.name}
                 </Typography>
                 {/* 介绍性文案不进工作界面；CTA = 高频下一步：造桩动线（M1 收口：账号/权限治理归管理台） */}
                 <Stack direction="row" spacing={1} mt={3} flexWrap="wrap" useFlexGap>
@@ -170,9 +170,9 @@ export function Dashboard() {
           <Grid container spacing={3}>
 {([
               // M1 收口：Users 账号统计卡摘除（治理统计唯一入口 = 管理台平台总览）
-              // 非 admin 第四卡=请求总量（2026-12-15 裁决）：值=全量计数、徽标=窗口环比、迷你图=趋势桶，直达请求日志
-              ...(isAdmin ? [] : [{ label: t("Total requests"), value: data.requests, note: t("{count} requests in this range", { count: data.trendComparison?.requests ?? 0 }), color: "primary" as const, to: "/requests",
-                spark: sparkFrom(data.requestTrend, "requests", locale), trend: metricTrend(data.trendComparison?.requestsChangeRate) }]),
+              // 第四卡=请求总量（2026-12-15 裁决；2026-12-19 起全员统一工作区视图）：值=全量计数、徽标=窗口环比、迷你图=趋势桶，直达请求日志
+              { label: t("Total requests"), value: data.requests, note: t("{count} requests in this range", { count: data.trendComparison?.requests ?? 0 }), color: "primary" as const, to: "/requests",
+                spark: sparkFrom(data.requestTrend, "requests", locale), trend: metricTrend(data.trendComparison?.requestsChangeRate) },
               { label: t("Servers"), value: data.servers, note: t("{count} running", { count: data.runningServers }), color: "primary" as const, to: "/servers" },
               { label: t("Missed or failed requests"), value: data.failedRequests, note: t("Open request logs to investigate"), color: "warning" as const, to: "/requests",
                 spark: sparkFrom(data.requestTrend, "failed", locale), trend: metricTrend(data.trendComparison?.failedChangeRate, true) },

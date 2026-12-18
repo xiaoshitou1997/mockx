@@ -78,7 +78,7 @@ class DashboardServiceTest {
     void setUp() {
         ServerService serverService = new ServerService(serverRepository, endpointRepository,
                 sceneRepository, userRepository, serverManager, null, null, null, null);
-        service = new DashboardService(userRepository, serverRepository, endpointRepository,
+        service = new DashboardService(serverRepository, endpointRepository,
                 sceneRepository, requestLogRepository, serverService, serverManager, workspaceService);
 
         ServerEntity server = new ServerEntity();
@@ -232,41 +232,6 @@ class DashboardServiceTest {
 
         assertThat(exception.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_REQUIRED);
         verifyNoInteractions(workspaceService, requestLogRepository);
-    }
-
-    @Test
-    void adminKeepsGlobalTotalsWithoutWorkspaceScope() {
-        authenticate(99L, "SUPER");
-        when(userRepository.count()).thenReturn(12L);
-        when(serverRepository.count()).thenReturn(9L);
-        when(serverRepository.countByStatus(ServerStatusEnum.RUNNING)).thenReturn(6L);
-        when(endpointRepository.count()).thenReturn(18L);
-        when(sceneRepository.count()).thenReturn(27L);
-        when(requestLogRepository.count()).thenReturn(100L);
-        when(requestLogRepository.countByStatus(RequestLogStatusEnum.MATCHED)).thenReturn(80L);
-        when(requestLogRepository.findDashboardSince(any(Instant.class), any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
-        when(requestLogRepository.countByCreatedAtRange(any(Instant.class), any(Instant.class)))
-                .thenReturn(40L, 20L);
-        when(requestLogRepository.countByCreatedAtRangeAndStatus(any(Instant.class), any(Instant.class),
-                eq(RequestLogStatusEnum.MATCHED)))
-                .thenReturn(30L, 16L);
-        when(serverRepository.findAllNames(any(org.springframework.data.domain.Pageable.class))).thenReturn(Collections.emptyList());
-
-        GetDashboardResp view = service.getAdminDashboard(168);
-
-        assertThat(view.getUsers()).isEqualTo(12L);
-        assertThat(view.getServers()).isEqualTo(9L);
-        assertThat(view.getRequests()).isEqualTo(100L);
-        assertThat(view.getMatchedRequests()).isEqualTo(80L);
-        assertThat(view.getTrendComparison().getRequests()).isEqualTo(40L);
-        assertThat(view.getTrendComparison().getRequestsPrev()).isEqualTo(20L);
-        assertThat(view.getTrendComparison().getMatchedRequests()).isEqualTo(30L);
-        assertThat(view.getTrendComparison().getMatchedRequestsPrev()).isEqualTo(16L);
-        assertThat(view.getTrendComparison().getRequestsChangeRate()).isEqualTo(100.0);
-        assertThat(view.getTrendComparison().getFailedChangeRate()).isEqualTo(150.0);
-        assertThat(view.getTrendComparison().getHitRateChangeRate()).isEqualTo(-6.3);
-        verifyNoInteractions(workspaceService);
     }
 
     private DashboardLog requestLog(Long id, Long serverId, RequestLogStatusEnum status, Long durationMs) {
