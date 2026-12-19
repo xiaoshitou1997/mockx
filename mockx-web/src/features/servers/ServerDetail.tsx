@@ -123,7 +123,7 @@ export function ServerDetail() {
   return (
     <Page
       title={server.name}
-      breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: server.name }] }
+      breadcrumbs={[{ name: t("Servers"), href: "/servers" }, { name: server.name }] }
       action={
         <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
           <Button onClick={() => nav(`/requests?serverId=${id}`)}>{t("Request logs")}</Button>
@@ -435,7 +435,7 @@ export function EndpointDetail() {
       .catch((error) => notifyError(error instanceof Error ? error.message : String(error)))
       .finally(() => setDryRunning(false));
   };
-  return <Page title={endpoint.name} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: server.name, href: `/servers/${server.id}` }, { name: endpoint.name }]} action={<Button onClick={() => nav(`/servers/${server.id}`)}>{t("Back to server")}</Button>}>
+  return <Page title={endpoint.name} breadcrumbs={[{ name: t("Servers"), href: "/servers" }, { name: server.name, href: `/servers/${server.id}` }, { name: endpoint.name }]} action={<Button onClick={() => nav(`/servers/${server.id}`)}>{t("Back to server")}</Button>}>
     <Stack direction="row" spacing={1} mb={2} flexWrap="wrap">
       <Chip label={t("Server: {name}", { name: server.name })} />
       <Chip color="secondary" label={<code>{routeSummary(server.protocol, endpoint.route)}</code>} />

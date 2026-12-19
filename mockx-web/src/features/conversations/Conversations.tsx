@@ -300,7 +300,7 @@ export function Conversations() {
       </Paper>
     );
   }
-  return <Page title={t("Conversations")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Conversations"), href: "/conversations" }, { name: t("List") }]} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
+  return <Page title={t("Conversations")} action={<Stack direction="row" spacing={1}><Button onClick={load}>{t("Refresh")}</Button>{canConverse && <Button variant="contained" startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={openCreate}>{t("New conversation")}</Button>}</Stack>}>
     <Box className="conversations-split" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "340px minmax(0, 1fr)" }, gap: 2, height: { xs: "auto", md: "calc(100vh - 217px)" /* 217=头部73+main pt8+面包屑64+mb24+main pb48；200 旧值少 17px 致整页滚动 */ }, minHeight: { md: 620 } }}>
       {/* 左栏：搜索 + 状态 + 会话列表 + 分页（md 以下选中线程时让位给右栏） */}
       <Paper variant="outlined" className="list-card conversations-pane" sx={{ p: 1.5, display: { xs: selectedId ? "none" : "flex", md: "flex" }, flexDirection: "column", height: { xs: "auto", md: "100%" }, overflow: "hidden" }}>

@@ -193,7 +193,7 @@ export function Templates() {
   }
 
   return (
-    <Page title={t("Templates")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Templates"), href: "/templates" }, { name: t("List") }]} action={canWrite && <>
+    <Page title={t("Templates")} action={canWrite && <>
       <input ref={importInput} hidden type="file" accept="application/json,.json" onChange={doImport} />
       <Button variant="outlined" startIcon={<Iconify icon="eva:upload-outline" size={20} />} disabled={importing}
         onClick={() => importInput.current?.click()}>{importing ? t("Importing...") : t("Import template")}</Button>

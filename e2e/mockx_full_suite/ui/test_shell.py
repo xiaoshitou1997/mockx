@@ -159,16 +159,19 @@ class TestMobileShell:
 
 
 class TestAdminConsole:
-    """R1' 同页形态：管理视图融入主 Shell——侧栏「管理」组（管理员三角色可见，USER 无此组），
-    登录全员落业务首页；/admin 路由 RequireAdmin 守卫（USER 访问回 /dashboard）。"""
+    """方案 A+（菜单按角色互斥）：admin 登录落平台仪表盘，侧栏唯一分组「平台运营」五条目、
+    不含业务菜单；USER 无管理台条目；/admin 路由 RequireAdmin 守卫（USER 访问回 /dashboard）。"""
 
     def test_admin_login_lands_dashboard_and_nav_group(self, page):
-        # admin 经 /login 正常登录落业务首页（同页形态不再跳独立控制台）；侧栏出现「管理」组五条目
+        # admin 经 /login 落平台仪表盘；侧栏仅「平台运营」五条目，业务菜单不出现
         admin_login_via_ui(page)
         page.wait_for_timeout(800)
+        assert page.url.endswith("/admin/dashboard"), f"admin 应回 /admin/dashboard，实际 {page.url}"
         body = page.inner_text("body")
         for label in ("平台仪表盘", "平台审计", "公告管理", "账号治理", "工作区监管"):
             assert label in body, f"侧栏管理组缺 {label}"
+        for biz in ("模板", "对话", "请求日志"):
+            assert biz not in body, f"admin 侧栏不应出现业务菜单 {biz}"
         # 侧栏直接点击治理条目同页切换（零跳转：仍在主 Shell 布局内）
         page.get_by_text("账号治理").first.click()
         page.wait_for_timeout(600)

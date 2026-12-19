@@ -86,8 +86,9 @@ public class AuthService {
 
     public GetCurrentUserResp getCurrentUser() {
         UserEntity user = userService.getByIdOrThrow(SecurityUtils.currentUserId());
+        // 方案 A+：菜单按角色互斥——管理台角色不下发业务导航（前端为其追加「平台运营」组）
         return new GetCurrentUserResp(user.getId(), user.getUsername(), user.getName(), user.getRole(),
-                user.getStatus(), user.getCreatedAt(), FIXED_NAVIGATION);
+                user.getStatus(), user.getCreatedAt(), SecurityUtils.isAdmin() ? List.of() : FIXED_NAVIGATION);
     }
 
     public void updateProfile(UpdateProfileReq request) {
@@ -127,15 +128,15 @@ public class AuthService {
         failWindows.merge(key, 1, Integer::sum);
     }
 
-    /** R1' RBAC 退役：菜单固定下发（业务用户登录即全功能，不再按角色过滤）。 */
+    /** 方案 A（2026-12-19 用户裁决）：业务页扁平下发（一级=页面），唯一分组=管理台（前端追加）。 */
     private static final List<NavigationEntry> FIXED_NAVIGATION = List.of(
-            new NavigationEntry("platform:dashboard", "/dashboard", "Dashboard", "dashboard", "NavOverview"),
-            new NavigationEntry("server:list", "/servers", "Servers", "servers", "NavBusiness"),
-            new NavigationEntry("template:list", "/templates", "Templates", "templates", "NavBusiness"),
-            new NavigationEntry("conversation:list", "/conversations", "Conversations", "conversations", "NavBusiness"),
-            new NavigationEntry("request_log:list", "/requests", "Request logs", "request-logs", "NavObserve"),
-            new NavigationEntry("audit:list", "/audit", "Audit logs", "audit-logs", "NavObserve"),
-            new NavigationEntry("api_key:list", "/keys", "API keys", "api-keys", "NavCollab"));
+            new NavigationEntry("platform:dashboard", "/dashboard", "Dashboard", "dashboard", null),
+            new NavigationEntry("server:list", "/servers", "Servers", "servers", null),
+            new NavigationEntry("template:list", "/templates", "Templates", "templates", null),
+            new NavigationEntry("conversation:list", "/conversations", "Conversations", "conversations", null),
+            new NavigationEntry("request_log:list", "/requests", "Request logs", "request-logs", null),
+            new NavigationEntry("audit:list", "/audit", "Audit logs", "audit-logs", null),
+            new NavigationEntry("api_key:list", "/keys", "API keys", "api-keys", null));
 
     private LoginResp toLoginResponse(UserEntity user) {
         String token = jwtService.generate(user.getId(), user.getUsername(), user.getRole());

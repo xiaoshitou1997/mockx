@@ -75,7 +75,7 @@ export function AccountSettings() {
     <Page
       title={t("Account settings")}
       breadcrumbs={[
-        { name: t("Dashboard"), href: "/dashboard" },
+
         { name: t("Account settings") },
       ]}
     >

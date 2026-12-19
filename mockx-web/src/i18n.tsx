@@ -62,13 +62,8 @@ const zhCN: Record<string, string> = {
   "Observability": "观测",
   "Collaboration": "协作",
   // M1/V23 菜单分组目录（后端 labelKey 下发，键名对齐 permissions 种子）
-  "NavOverview": "概览",
-  "NavBusiness": "业务",
-  "NavObserve": "观测",
-  "NavCollab": "协作",
   // R1' 同页形态：侧栏「管理」组（管理员三角色可见）
-  "AdminPlatform": "平台",
-  "AdminGovernance": "治理",
+  "AdminOps": "平台运营",
   "Platform dashboard": "平台仪表盘",
   "Platform audit": "平台审计",
   "Announcements": "公告管理",

@@ -85,7 +85,7 @@ const [dense, applyDense] = useGlobalDense();
   return (
     <Page
       title={t("API keys")}
-      breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("API keys"), href: "/keys" }, { name: t("List") }]}
+
       action={
         <Button variant="contained" startIcon={<Iconify icon="eva:keypad-outline" size={20} />} onClick={() => { setCreateOpen(true); setCreated(null); setCopied(null); }}>
           {t("New API key")}

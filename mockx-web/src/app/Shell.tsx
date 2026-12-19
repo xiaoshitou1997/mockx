@@ -61,6 +61,7 @@ function Shell({ children }: { children: ReactNode }) {
     const order: string[] = [];
     const byGroup = new Map<string, [string, string, string][]>();
     for (const entry of user?.navigation ?? []) {
+      if (isAdmin) continue; // 方案 A+：管理台角色不见业务菜单（角色互斥）
       const g = entry.groupLabelKey ?? "";
       if (!byGroup.has(g)) { byGroup.set(g, []); order.push(g); }
       byGroup.get(g)!.push([
@@ -70,15 +71,13 @@ function Shell({ children }: { children: ReactNode }) {
       ] as [string, string, string]);
     }
     const groups = order.map((g) => ({ key: g, label: g ? t(g) : "", items: byGroup.get(g)! }));
-    // R1' 合表：管理视图融入同一侧栏（同一页面零跳转）；动线分离（设计稿 §1）——管理台按 平台/治理 两组呈现
+    // R1' 合表：管理视图融入同一侧栏（同一页面零跳转）；动线分离（设计稿 §1）——菜单按角色互斥：管理员唯一分组「平台运营」（方案 A+）
     if (isAdmin) {
       groups.push(
-        { key: "NavAdminPlatform", label: t("AdminPlatform"), items: [
-          ["eva:home-outline", t("Platform dashboard"), "/admin"],
+        { key: "NavAdminOps", label: t("AdminOps"), items: [
+          ["eva:home-outline", t("Platform dashboard"), "/admin/dashboard"],
           ["eva:shield-outline", t("Platform audit"), "/admin/audit"],
           ["eva:bell-outline", t("Announcements"), "/admin/announcements"],
-        ] as [string, string, string][] },
-        { key: "NavAdminGovernance", label: t("AdminGovernance"), items: [
           ["eva:people-outline", t("User governance"), "/admin/users"],
           ["eva:folder-outline", t("Workspace oversight"), "/admin/workspaces"],
         ] as [string, string, string][] },
@@ -124,10 +123,10 @@ function Shell({ children }: { children: ReactNode }) {
                 onClick={() => toggleGroup(group.key || "ungrouped")}
                 aria-expanded={!collapsedGroups[group.key || "ungrouped"]}
                 aria-label={group.label}
-                sx={{ pt: 1, pl: 2, pr: 1.5, width: 1, justifyContent: "space-between", alignItems: "center", typography: "caption", fontWeight: 600, color: "text.disabled", textTransform: "none" }}
+                sx={{ height: 34, pl: 2, pr: 1.5, width: 1, justifyContent: "space-between", alignItems: "center", typography: "body2", fontWeight: 600, color: "text.secondary", textTransform: "none" }}
               >
                 {group.label}
-                <Iconify icon={collapsedGroups[group.key || "ungrouped"] ? "eva:arrow-ios-downward-outline" : "eva:arrow-ios-upward-outline"} size={16} />
+                <Iconify icon={collapsedGroups[group.key || "ungrouped"] ? "eva:arrow-ios-downward-outline" : "eva:arrow-ios-upward-outline"} size={18} />
               </ButtonBase>
               )}
               <Collapse in={isCollapsed || !collapsedGroups[group.key || "ungrouped"]} sx={{ display: "flex", flexDirection: "column" }}>
@@ -140,10 +139,10 @@ function Shell({ children }: { children: ReactNode }) {
                       disableGutters
                       onClick={() => nav(path)}
                       sx={{
-                        pl: isCollapsed ? 0 : 2, py: 1, gap: 2, pr: isCollapsed ? 0 : 1.5, borderRadius: 1,
+                        pl: isCollapsed ? 0 : 4, py: 0.5, gap: 2, pr: isCollapsed ? 0 : 1.5, borderRadius: 1,
                         justifyContent: isCollapsed ? "center" : "flex-start",
                         typography: "body2", fontWeight: "fontWeightMedium",
-                        color: "text.secondary", minHeight: 40,
+                        color: "text.secondary", minHeight: 36,
                         ...(active && {
                           fontWeight: 600,
                           color: mode === "dark" ? "primary.light" : "primary.main",
@@ -168,7 +167,7 @@ function Shell({ children }: { children: ReactNode }) {
       </Box>
 
       <Stack spacing={0.5} sx={{ pb: 1 }}>
-          <ButtonBase
+          {!isAdmin && <ButtonBase
             onClick={() => setWorkspaceDialogOpen(true)}
             aria-label={t("+ Workspace")}
             title={t("+ Workspace")}
@@ -176,8 +175,8 @@ function Shell({ children }: { children: ReactNode }) {
           >
             <Iconify icon="eva:grid-outline" size={24} />
             {!isCollapsed && <Box component="span" sx={{ ml: 2 }}>{t("+ Workspace")}</Box>}
-          </ButtonBase>
-        {workspace?.role === "OWNER" && (
+          </ButtonBase>}
+        {!isAdmin && workspace?.role === "OWNER" && (
           <ButtonBase
             onClick={() => setSettingsDialogOpen(true)}
             aria-label={t("Settings")}
@@ -259,9 +258,9 @@ function Shell({ children }: { children: ReactNode }) {
             <IconButton onClick={() => setOpen(true)} aria-label={t("Open navigation")} sx={{ mr: 1, display: { xs: "inline-flex", [LAYOUT_QUERY]: "none" } }}>
               <Iconify icon="eva:menu-2-outline" size={24} />
             </IconButton>
-            {/* admin 为纯管理角色（无工作区业务）：头部不出现工作区选择器 */}
-<WorkspacesPopover />
-            <Searchbar />
+            {/* admin 为纯管理角色：头部不出现工作区选择器与业务搜索 */}
+            {!isAdmin && <WorkspacesPopover />}
+            {!isAdmin && <Searchbar />}
             <Box sx={{ flexGrow: 1 }} />
             <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0, sm: 0.75 } }}>
               <NotificationsPopover />

@@ -31,7 +31,7 @@ export function AuthPage() {
   const { notifyError } = useNotification();
   // 登录成功回跳：优先回到登录前想访问的页面（Protected 写入的 state.from），只接受站内路径
   const stateFrom = (location.state as { from?: unknown } | null)?.from;
-  const afterLoginPath = typeof stateFrom === "string" && stateFrom.startsWith("/") && !stateFrom.startsWith("//") ? stateFrom : "/servers";
+  const afterLoginPath = typeof stateFrom === "string" && stateFrom.startsWith("/") && !stateFrom.startsWith("//") ? stateFrom : null;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -41,8 +41,8 @@ export function AuthPage() {
     setBusy(true);
     notify(
       auth.login(form.username, form.password).finally(() => setBusy(false)),
-        // R1' 合表（同页形态）：全员落业务首页，管理员经侧栏「管理」组直达治理视图；深链回跳（state.from）优先
-        (profile) => nav(afterLoginPath),
+        // 方案 A+：深链回跳优先；默认落点按角色互斥——管理台角色落平台仪表盘，业务角色落服务器
+        (profile) => nav(afterLoginPath ?? (profile.role && ADMIN_ROLES.includes(profile.role) ? "/admin/dashboard" : "/servers")),
       notifyError,
     );
   };

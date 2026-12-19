@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Protected, RequireAdmin } from "./app/Shell";
 import AdminDashboardView from "./admin/AdminDashboardView";
 import AdminAuditView from "./admin/AdminAuditView";
@@ -28,7 +28,8 @@ export default function App() {
         <Route path="/login" element={<AuthPage />} />
 
         {/* R1' 合表（同页形态）：管理视图融入主 Shell——侧栏「管理」组按 role 显隐，路由级 RequireAdmin 守卫 */}
-        <Route path="/admin" element={<RequireAdmin><Protected><AdminDashboardView /></Protected></RequireAdmin>} />
+        <Route path="/admin" element={<RequireAdmin><Navigate to="/admin/dashboard" replace /></RequireAdmin>} />
+        <Route path="/admin/dashboard" element={<RequireAdmin><Protected><AdminDashboardView /></Protected></RequireAdmin>} />
         <Route path="/admin/audit" element={<RequireAdmin><Protected><AdminAuditView /></Protected></RequireAdmin>} />
         <Route path="/admin/announcements" element={<RequireAdmin><Protected><AdminAnnouncementsView /></Protected></RequireAdmin>} />
         <Route path="/admin/users" element={<RequireAdmin><Protected><AdminUsersView /></Protected></RequireAdmin>} />

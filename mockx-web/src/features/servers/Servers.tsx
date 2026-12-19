@@ -348,7 +348,7 @@ const [dense, applyDense] = useGlobalDense();
       </Paper>
   );
 
-  return <Page title={t("Servers")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Servers"), href: "/servers" }, { name: t("List") }]} action={<Stack direction="row" spacing={1}>
+  return <Page title={t("Servers")} action={<Stack direction="row" spacing={1}>
     {canWrite && <Button component="label" variant="outlined" startIcon={<Iconify icon="eva:upload-outline" size={20} />}>
       {t("Import")}<input hidden type="file" accept="application/json,.json" onChange={importServer} />
     </Button>}

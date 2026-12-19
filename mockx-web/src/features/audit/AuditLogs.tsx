@@ -110,7 +110,7 @@ const [dense, applyDense] = useGlobalDense();
     }
   };
 
-  return <Page title={t("Audit logs")} breadcrumbs={[{ name: t("Dashboard"), href: "/dashboard" }, { name: t("Audit logs"), href: "/audit" }, { name: t("List") }]}>
+  return <Page title={t("Audit logs")}>
     <Paper variant="outlined" className="list-card">
       <Box className="list-card-toolbar">
         <Box className="server-toolbar">
