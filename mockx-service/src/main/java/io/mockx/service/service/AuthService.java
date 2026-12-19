@@ -86,7 +86,7 @@ public class AuthService {
 
     public GetCurrentUserResp getCurrentUser() {
         UserEntity user = userService.getByIdOrThrow(SecurityUtils.currentUserId());
-        // 方案 A+：菜单按角色互斥——管理台角色不下发业务导航（前端为其追加「平台运营」组）
+        // 方案 A+：菜单按角色互斥——管理台角色不下发业务导航（前端为其追加拍扁管理台菜单与「管理台」徽标）
         return new GetCurrentUserResp(user.getId(), user.getUsername(), user.getName(), user.getRole(),
                 user.getStatus(), user.getCreatedAt(), SecurityUtils.isAdmin() ? List.of() : FIXED_NAVIGATION);
     }
@@ -128,7 +128,7 @@ public class AuthService {
         failWindows.merge(key, 1, Integer::sum);
     }
 
-    /** 方案 A（2026-12-19 用户裁决）：业务页扁平下发（一级=页面），唯一分组=管理台（前端追加）。 */
+    /** 方案 A（2026-12-19 用户裁决）：业务页扁平下发（一级=页面）；管理面菜单由前端拍扁追加（同日二次裁决：无分组、「管理台」徽标、纯名词）。 */
     private static final List<NavigationEntry> FIXED_NAVIGATION = List.of(
             new NavigationEntry("platform:dashboard", "/dashboard", "Dashboard", "dashboard", null),
             new NavigationEntry("server:list", "/servers", "Servers", "servers", null),

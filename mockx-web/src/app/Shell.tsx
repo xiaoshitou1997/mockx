@@ -1,6 +1,6 @@
 import { Iconify } from "../components/iconify";
 import {
-  Alert, AppBar, Box, Button, ButtonBase, Collapse, Divider, Drawer, GlobalStyles, IconButton, List,
+  Alert, AppBar, Box, Button, ButtonBase, Chip, Collapse, Divider, Drawer, GlobalStyles, IconButton, List,
   ListItem, ListItemButton, Paper, Stack, Toolbar, Typography,
 } from "@mui/material";
 import { ReactNode, useEffect, useMemo, useState } from "react";
@@ -71,15 +71,16 @@ function Shell({ children }: { children: ReactNode }) {
       ] as [string, string, string]);
     }
     const groups = order.map((g) => ({ key: g, label: g ? t(g) : "", items: byGroup.get(g)! }));
-    // R1' 合表：管理视图融入同一侧栏（同一页面零跳转）；动线分离（设计稿 §1）——菜单按角色互斥：管理员唯一分组「平台运营」（方案 A+）
+    // R1' 合表：管理视图融入同一侧栏（同一页面零跳转）；动线分离（设计稿 §1）——菜单按角色互斥。
+    // 管理面拍扁（2026-12-19 二次裁决）：无分组纯名词，与用户面同一设计语言；管理台身份由头部「管理台」徽标表达
     if (isAdmin) {
       groups.push(
-        { key: "NavAdminOps", label: t("AdminOps"), items: [
-          ["eva:home-outline", t("Platform dashboard"), "/admin/dashboard"],
-          ["eva:shield-outline", t("Platform audit"), "/admin/audit"],
+        { key: "", label: "", items: [
+          ["eva:home-outline", t("Dashboard"), "/admin/dashboard"],
+          ["eva:people-outline", t("Users"), "/admin/users"],
+          ["eva:folder-outline", t("Workspaces"), "/admin/workspaces"],
+          ["eva:clock-outline", t("Audit logs"), "/admin/audit"],
           ["eva:bell-outline", t("Announcements"), "/admin/announcements"],
-          ["eva:people-outline", t("User governance"), "/admin/users"],
-          ["eva:folder-outline", t("Workspace oversight"), "/admin/workspaces"],
         ] as [string, string, string][] },
       );
     }
@@ -100,7 +101,12 @@ function Shell({ children }: { children: ReactNode }) {
   const navContent = (footer?: ReactNode, isCollapsed = false) => (
     <>
       <Box sx={{ px: 1.5, pt: 0.5, pb: 1, display: "flex", alignItems: "center", justifyContent: isCollapsed ? "center" : "space-between" }}>
-        <Logo />
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+          <Logo />
+          {isAdmin && !isCollapsed && (
+            <Chip className="admin-console-badge" label={t("Admin badge")} size="small" sx={{ height: 20, fontSize: 11, fontWeight: 700, borderRadius: 0.75, color: "primary.main", bgcolor: (th) => varAlpha(th.palette.primary.main, 0.08), "&& .MuiChip-label": { px: 0.75 } }} />
+          )}
+        </Box>
         {!isCollapsed ? (
           <IconButton size="small" aria-label={t("Collapse sidebar")} onClick={() => setCollapsed(true)} sx={{ width: 26, height: 26 }}>
             <Iconify icon="eva:arrow-ios-back-outline" size={18} />

@@ -218,12 +218,12 @@ class TestAdminPages:
     建户/禁用 UI 流退役（API 层 test_platform 已覆盖建号与启停治理动作）。"""
 
     def test_admin_console_accounts_view_switchable(self, page):
-        # 原 /users 页遍历 → 管理台「账号治理」视图可切换进入
+        # 原 /users 页遍历 → 管理台「用户」视图可切换进入
         admin_login_via_ui(page)
-        page.get_by_text("账号治理").first.click()
+        page.get_by_text("用户", exact=True).first.click()
         page.wait_for_timeout(1000)
         body = page.inner_text("body")
-        assert any(k in body for k in ["账号治理", "用户名"]), "账号治理视图应可见"
+        assert any(k in body for k in ["用户", "用户名"]), "账号治理视图应可见"
 
     # R1' RBAC 退役：原 test_admin_console_roles_table_visible（.admin-roles-table 视图断言）随角色权限视图删除。
     # M1：原 test_admin_users_status_filter（/users 页状态 Tabs 筛选 UI 流）随页面摘除退役；

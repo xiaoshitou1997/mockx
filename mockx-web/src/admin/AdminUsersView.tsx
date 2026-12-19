@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Box, Button, IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material'
 import { Iconify } from '../components/iconify'
 import { AdminUserItem, userCreate, userDisable, userEnable, userResetPassword, userSetQuota, usersPage, Page } from './adminApi'
+import { useI18n } from '../i18n'
 
 type DialogState =
   | { kind: 'create' }
@@ -9,8 +10,9 @@ type DialogState =
   | { kind: 'quota'; user: AdminUserItem }
   | null
 
-/** 账号治理视图：业务用户（users 表）只读总览 + 治理动作（建户/启停/重置密码/配额）。 */
+/** 用户视图：业务用户（users 表）总览 + 治理动作（建户/启停/重置密码/配额）。 */
 export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}) {
+  const { t } = useI18n()
   const [page, setPage] = useState<Page<AdminUserItem>>({ total: 0, items: [] })
   const [pageNumber, setPageNumber] = useState(1)
   const [keyword, setKeyword] = useState('')
@@ -42,7 +44,7 @@ export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}
     <Stack spacing={2}>
       <Stack direction="row" alignItems="center" justifyContent="space-between">
         <Box>
-          <Typography variant="h6">账号治理</Typography>
+          <Typography variant="h6">{t('Users')}</Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>平台业务用户（users 表）的建号、启停、重置密码与配额治理</Typography>
         </Box>
       </Stack>

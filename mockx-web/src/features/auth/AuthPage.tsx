@@ -41,7 +41,7 @@ export function AuthPage() {
     setBusy(true);
     notify(
       auth.login(form.username, form.password).finally(() => setBusy(false)),
-        // 方案 A+：深链回跳优先；默认落点按角色互斥——管理台角色落平台仪表盘，业务角色落服务器
+        // 方案 A+：深链回跳优先；默认落点按角色互斥——管理台角色落管理台仪表盘（/admin/dashboard），业务角色落服务器
         (profile) => nav(afterLoginPath ?? (profile.role && ADMIN_ROLES.includes(profile.role) ? "/admin/dashboard" : "/servers")),
       notifyError,
     );

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Box, Card, Chip, Paper, Stack, Typography } from '@mui/material'
 import { FONT_DISPLAY } from '../theme'
 import { getPlatformStats, PlatformStats } from './adminApi'
+import { useI18n } from '../i18n'
 
 /**
- * 平台仪表盘（/admin 默认视图）：平台级聚合——计数卡行 + 服务状态分布 + 配额汇总行。
+ * 仪表盘（/admin 默认视图）：平台级聚合——计数卡行 + 服务状态分布 + 配额汇总行。
  * 指标卡形态对齐用户面 Metric 视觉（label subtitle2 + Barlow 700 响应式数值 + 说明行灰字），
  * 管理台独立组件域自建（不 import 用户面组件）。字段宽松对齐 GET /admin-api/stats 契约。
  */
@@ -50,6 +51,7 @@ function MetricCard({ label, value, note }: { label: string; value: string | num
 }
 
 export default function AdminDashboardView() {
+  const { t } = useI18n()
   const [stats, setStats] = useState<PlatformStats | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -77,7 +79,7 @@ export default function AdminDashboardView() {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h4" sx={{ fontSize: 24, lineHeight: 36 / 24, fontWeight: 700 }}>平台仪表盘</Typography>
+      <Typography variant="h4" sx={{ fontSize: 24, lineHeight: 36 / 24, fontWeight: 700 }}>{t('Dashboard')}</Typography>
       <Box
         className="admin-dashboard-cards"
         sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' } }}
