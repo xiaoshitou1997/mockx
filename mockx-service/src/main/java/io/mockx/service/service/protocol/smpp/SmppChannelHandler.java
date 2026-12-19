@@ -195,8 +195,8 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
     private void sendAndUpdateSession(ChannelHandlerContext context, SmppPdu requestPdu,
                                       Map<String, Object> response, Map<String, Object> request) {
         int status = SmppProtocol.status(response.get("command_status"), SmppProtocol.ESME_ROK);
-        ChannelFuture responseFuture = respond(context, requestPdu, SmppProtocol.responseId(requestPdu.getCommandId()),
-                status, response, request);
+        // 状态迁移先于响应可见：writeAndFlush 一旦落 socket，客户端立即可观察——
+        // 若先回包后置 bound，快照会竞态读到 open（2026-12-19 SmppMockLoopTest 实证）。
         if (SmppProtocol.isBind(requestPdu.getCommandId()) && status == SmppProtocol.ESME_ROK) {
             bound = true;
             bindCommandId = requestPdu.getCommandId();
@@ -205,6 +205,8 @@ public class SmppChannelHandler extends SimpleChannelInboundHandler<SmppPdu> {
                     String.valueOf(request.get("system_id") == null ? "-" : request.get("system_id")),
                     SmppProtocol.commandName(bindCommandId));
         }
+        ChannelFuture responseFuture = respond(context, requestPdu, SmppProtocol.responseId(requestPdu.getCommandId()),
+                status, response, request);
         if (requestPdu.getCommandId() == SmppProtocol.UNBIND) {
             bound = false;
             responseFuture.addListener(future -> context.close());
