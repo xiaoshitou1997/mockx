@@ -178,7 +178,7 @@ export const apiKeyApi = {
 }
 
 /** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse/GetCurrentUserResp 契约字段一一对应；R1' 无 permissionCodes） */
-export interface SessionProfile { userId: number; id?: number; username: string; name?: string; role: string; navigation?: NavigationEntry[] }
+export interface SessionProfile { userId: number; id?: number; username: string; name?: string; role: UserRole; navigation?: NavigationEntry[] }
 /** 菜单条目 = 权限树的页面节点（后端下发，前端不再另立菜单树） */
 export interface NavigationEntry { code: string; route: string; labelKey: string; iconKey: string; groupLabelKey?: string }
 
