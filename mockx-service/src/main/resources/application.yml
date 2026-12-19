@@ -31,15 +31,21 @@ spring:
     locations: classpath:db/migration
   ai:
     openai:
-      # Spring AI OpenAI 兼容接入（LiteLLM 网关或任意兼容端点）；Spring AI 在 base-url 后拼 /v1/chat/completions，
-      # 网关地址需为根地址（不含 /v1，例：http://127.0.0.1:4000）。凭据缺省为空：AI 功能降级，其余不受影响
+      # Spring AI 2.x（com.openai SDK）：base-url 需含 /v1（客户端只拼 /chat/completions）；
+      # 模型属性为 spring.ai.openai.chat.model（2.1 已拍平，options.model 不再生效）。凭据缺省为空：AI 功能降级
       api-key:
-      base-url: http://127.0.0.1:4000
+      base-url: http://127.0.0.1:4000/v1
       chat:
-        options:
-          model: agnes-3.0-flash
+        model: agnes-3.0-flash
         # 瞬时故障（408/409/429/5xx）重试由 OpenAI SDK 客户端内置执行（指数退避）；参数错误与鉴权失败不重试
         max-retries: 3
+    mcp:
+      server:
+        # MCP server（Streamable HTTP）：工具面见 io.mockx.service.mcp.MockxMcpTools；
+        # /mcp 已入业务安全链 authenticated（X-API-Key 或会话令牌均可）
+        name: mockx
+        version: "1.0.0"
+        protocol: STREAMABLE
   cloud:
     aws:
       # 对象存储统一 S3 协议（spring-cloud-aws starter 官方装配 S3Client）；S3 兼容端点（MinIO/RustFS/公有云）只换 endpoint

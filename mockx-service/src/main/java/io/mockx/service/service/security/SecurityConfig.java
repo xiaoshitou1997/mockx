@@ -110,7 +110,8 @@ public class SecurityConfig {
     @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
-                .securityMatcher("/api/**", "/", "/index.html", "/assets/**", "/favicon.ico", "/error")
+                // /mcp/** 收编进业务链：独立路径不落任何 securityMatcher 时=完全裸奔在 Spring Security 之外
+                .securityMatcher("/api/**", "/mcp/**", "/", "/index.html", "/assets/**", "/favicon.ico", "/error")
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
@@ -118,7 +119,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/health").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         .requestMatchers("/", "/index.html", "/assets/**", "/favicon.ico", "/error").permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        .requestMatchers("/api/**", "/mcp/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(eh -> eh
                         .authenticationEntryPoint((request, response, ex) ->

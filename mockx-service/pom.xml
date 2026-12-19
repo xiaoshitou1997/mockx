@@ -169,6 +169,11 @@
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-openai</artifactId>
         </dependency>
+        <!-- MCP server（2026-12-19 立项，用户裁决：官方 starter / Streamable HTTP）：工具面见 MockxMcpTools -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
 
         <!-- 对象存储：统一 S3 协议（spring-cloud-aws 官方装配 S3Client）；MinIO/RustFS/公有云 S3 兼容端点只换 endpoint 配置 -->
         <dependency>

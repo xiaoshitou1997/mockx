@@ -176,7 +176,10 @@ public class LlmClient {
                 default -> throw Asserts.fail(LlmErrorCodeEnum.LLM_NO_CHAT_CONTENT);
             }
         }
-        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder();
+        // Spring AI 2.1：Prompt 携带 options 时整体替换模型默认 options 且不回填（OpenAiChatModel.buildRequestPrompt），
+        // 空 builder 还会在构造期落缺省模型 gpt-5-mini（OpenAiChatOptions.DEFAULT_CHAT_MODEL）。必须以 chatModel
+        // 默认 options（含 yml/env 的 chat.model）为底座 mutate 拷贝、仅叠加本次调用的工具回调，配置的模型才能生效
+        OpenAiChatOptions.Builder options = chatModel.getOptions().mutate();
         if (tools != null && !tools.isEmpty()) {
             options.toolCallbacks(toSchemaOnlyCallbacks(tools));
         }

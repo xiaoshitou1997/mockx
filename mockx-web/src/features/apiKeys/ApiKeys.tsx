@@ -94,7 +94,8 @@ const [dense, applyDense] = useGlobalDense();
     >
       <Stack spacing={2}>
         <Alert severity="info">
-          {t("Keys authenticate scripts calling the platform API via the X-API-Key header. The full key is shown only once, right after creation.")}
+          {t("MCP: point your AI client (Claude Code, Cursor, ...) at <base>/mcp with header X-API-Key to use MockX tools")}
+        {t("Keys authenticate scripts calling the platform API via the X-API-Key header. The full key is shown only once, right after creation.")}
         </Alert>
         {rows === undefined ? (
           <ListSkeleton rows={3} />

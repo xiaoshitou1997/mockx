@@ -82,8 +82,9 @@ class TestAgentMockPlanFlow:
             mv_data = mv.json().get("data") or {}
             assert mv_data.get("validation") is not None, f"validation missing: {mv_data}"
 
-            # 5. 端点真实生成（apply 创建资源的强验证；MockPlanView 无 applyResult 字段）
-            eps = data_of(s.get(f"{API_BASE}/api/servers/{sv['id']}/endpoints", headers=h,
+            # 5. 端点真实生成（apply 创建资源的强验证；MockPlanView 无 applyResult 字段）。
+            #    REST 列表契约是 /page 分页（无裸列表端点）；data_of 对非 2xx 显式失败
+            eps = data_of(s.get(f"{API_BASE}/api/servers/{sv['id']}/endpoints/page", headers=h,
                         timeout=60))
             recs = eps.get("items", eps) if isinstance(eps, dict) else eps
             assert any(e["route"].get("path") == "/health" for e in (recs or [])), \

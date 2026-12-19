@@ -105,7 +105,13 @@ def unwrap_carrier(response, data):
 
 
 def data_of(response):
-    """裸 requests 调用的包络取值：resp.json()["data"] + 载体解包。"""
+    """裸 requests 调用的包络取值：resp.json()["data"] + 载体解包。
+    非 2xx 一律显式失败：全局异常处理器会把 404 包成 data=null 的 Result 信封，
+    不看状态码会把「调了不存在的端点」静默吞成 None/空列表（2026-12-19 plan_flow 教训）。"""
+    assert 200 <= response.status_code < 300, (
+        f"{response.request.method} {response.url} -> HTTP {response.status_code}: "
+        f"{response.text[:200]}"
+    )
     return unwrap_carrier(response, response.json()["data"])
 
 
