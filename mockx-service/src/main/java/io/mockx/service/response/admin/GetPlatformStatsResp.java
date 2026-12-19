@@ -14,8 +14,5 @@ public record GetPlatformStatsResp(
         @Schema(description = "端点总数（不含软删）") long totalEndpoints,
         @Schema(description = "今日请求量（request_logs 本地时区当日零点起 count）") long todayRequests,
         @Schema(description = "RUNNING 状态服务数") long runningServers,
-        @Schema(description = "STOPPED 状态服务数") long stoppedServers,
-        @Schema(description = "用户服务器配额汇总（sum quota_server，未配置计 0）") long quotaServerSum,
-        @Schema(description = "用户端点配额汇总（sum quota_endpoint，未配置计 0）") long quotaEndpointSum,
-        @Schema(description = "用户每秒请求配额汇总（sum quota_rps，未配置计 0）") long quotaRpsSum) {
+        @Schema(description = "STOPPED 状态服务数") long stoppedServers) {
 }

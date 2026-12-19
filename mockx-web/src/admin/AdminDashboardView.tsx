@@ -5,9 +5,9 @@ import { getPlatformStats, PlatformStats } from './adminApi'
 import { useI18n } from '../i18n'
 
 /**
- * 仪表盘（/admin 默认视图）：平台级聚合——计数卡行 + 服务状态分布 + 配额汇总行。
+ * 仪表盘（/admin 默认视图）：平台级聚合——计数卡行 + 服务状态分布。
  * 指标卡形态对齐用户面 Metric 视觉（label subtitle2 + Barlow 700 响应式数值 + 说明行灰字），
- * 管理台独立组件域自建（不 import 用户面组件）。字段宽松对齐 GET /admin-api/stats 契约。
+ * 管理台独立组件域自建（不 import 用户面组件）。字段=GET /admin-api/stats 契约（已固化）。
  */
 
 /** 指标数值字档（Barlow 700，响应式 24/26/30/32）：与用户面 metricValueSx 同档，管理台域自建副本 */
@@ -24,17 +24,6 @@ const STATUS_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'd
   STARTING: 'info',
   ERROR: 'error',
   STOPPED: 'default',
-}
-
-/** 配额汇总已知键的中文名（宽松对齐：未知键原样展示键名，等待后端契约固化后再补映射） */
-const QUOTA_LABELS: Record<string, string> = {
-  serversUsed: '已用服务器数',
-  serversQuota: '服务器配额合计',
-  endpointsUsed: '已用端点数',
-  endpointsQuota: '端点配额合计',
-  rpsUsed: '当前 RPS 用量',
-  rpsQuota: 'RPS 配额合计',
-  usersWithQuota: '配额受限用户数',
 }
 
 /** 指标卡：形态对齐用户面 Metric（p3、标签上/数值中/说明行下，右侧无迷你图——平台级无趋势源） */
@@ -66,15 +55,10 @@ export default function AdminDashboardView() {
   if (error) return <Typography variant="body2" color="error">{error}</Typography>
   if (!stats) return <Typography variant="body2" color="text.secondary">加载中…</Typography>
 
-  // 后端契约（GetPlatformStatsResp）为平字段：无聚合 map 时本地拼装状态分布与配额汇总行
-  const statusDist = Object.entries(stats.serverStatusDist ?? {
-    RUNNING: stats.runningServers ?? 0,
-    STOPPED: stats.stoppedServers ?? 0,
-  })
-  const quotaEntries = Object.entries(stats.quotaSummary ?? {
-    serversQuota: stats.quotaServerSum ?? 0,
-    endpointsQuota: stats.quotaEndpointSum ?? 0,
-    rpsQuota: stats.quotaRpsSum ?? 0,
+  // 后端契约（GetPlatformStatsResp）平字段，本地拼装状态分布（配额汇总随配额退役删除）
+  const statusDist = Object.entries({
+    RUNNING: stats.runningServers,
+    STOPPED: stats.stoppedServers,
   })
 
   return (
@@ -104,21 +88,6 @@ export default function AdminDashboardView() {
         )}
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2 }}>
-        <Typography variant="subtitle2" sx={{ mb: 1.5 }}>配额汇总</Typography>
-        {quotaEntries.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">暂无数据</Typography>
-        ) : (
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
-            {quotaEntries.map(([key, value]) => (
-              <Box key={key}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{QUOTA_LABELS[key] ?? key}</Typography>
-                <Typography sx={{ ...metricValueSx, fontSize: { xs: 20, sm: 24 } }}>{value ?? '—'}</Typography>
-              </Box>
-            ))}
-          </Box>
-        )}
-      </Paper>
     </Stack>
   )
 }

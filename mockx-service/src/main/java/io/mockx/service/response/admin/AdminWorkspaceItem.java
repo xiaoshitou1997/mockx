@@ -28,4 +28,10 @@ public class AdminWorkspaceItem {
 
     @Schema(description = "创建时间")
     private Instant createdAt;
+
+    @Schema(description = "成员数（含 OWNER）")
+    private long memberCount;
+
+    @Schema(description = "服务数（含任意状态）")
+    private long serverCount;
 }

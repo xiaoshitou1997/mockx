@@ -15,7 +15,8 @@ public enum AuditActionEnum implements Localizable {
     /** M2 管理台：管理域动作（V27 起列宽 varchar(32)，区分于业务域动作）。 */
     ADMIN_TRANSFER_WORKSPACE,
     ADMIN_UPSERT_ANNOUNCEMENT,
-    ADMIN_DELETE_ANNOUNCEMENT;
+    ADMIN_DELETE_ANNOUNCEMENT,
+    ADMIN_DELETE_WORKSPACE;
 
     @Override
     public String getLocaleKey() {

@@ -127,6 +127,12 @@ public class WorkspaceService {
     @Transactional(readOnly = true)
     public PageResp<PageWorkspaceMemberItem> pageMembers(Long workspaceId) {
         requireOwner(workspaceId);
+        return adminPageMembers(workspaceId);
+    }
+
+    /** 管理端成员列表（2026-12-19 深度缺口批，监管只读）：与 pageMembers 同装配，免 OWNER 校验（管理台守卫在 /admin-api 链上）。 */
+    @Transactional(readOnly = true)
+    public PageResp<PageWorkspaceMemberItem> adminPageMembers(Long workspaceId) {
         WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
                 WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
         List<WorkspaceMemberEntity> members = memberRepository.findTop200ByWorkspaceId(workspaceId);

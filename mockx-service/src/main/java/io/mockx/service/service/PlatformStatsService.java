@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.time.ZoneId;
 
 
@@ -43,8 +42,6 @@ public class PlatformStatsService {
 
     @Transactional(readOnly = true)
     public GetPlatformStatsResp stats() {
-        List<Object[]> quotaRows = userRepository.sumQuotas();
-        Object[] quotaSums = quotaRows.isEmpty() ? new Object[]{null, null, null} : quotaRows.get(0);
         Instant todayStart = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant();
         return new GetPlatformStatsResp(
                 userRepository.count(),
@@ -53,14 +50,6 @@ public class PlatformStatsService {
                 endpointRepository.count(),
                 requestLogRepository.countSince(todayStart),
                 serverRepository.countByStatus(ServerStatusEnum.RUNNING),
-                serverRepository.countByStatus(ServerStatusEnum.STOPPED),
-                asLong(quotaSums[0]),
-                asLong(quotaSums[1]),
-                asLong(quotaSums[2]));
-    }
-
-    /** SUM 对全 NULL 列返回 null（未配置=不限额），按 0 计入汇总。 */
-    private static long asLong(Object v) {
-        return v == null ? 0L : ((Number) v).longValue();
+                serverRepository.countByStatus(ServerStatusEnum.STOPPED));
     }
 }

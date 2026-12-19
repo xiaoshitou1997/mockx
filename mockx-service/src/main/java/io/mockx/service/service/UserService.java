@@ -22,10 +22,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.exception.UserErrorCodeEnum;
+import io.mockx.service.service.security.SecurityUtils;
 
 @Service
 public class UserService {
@@ -35,6 +37,9 @@ public class UserService {
     private final ServerManager serverManager;
 
     private static final String DEFAULT_ROLE = "USER";
+
+    /** 角色四值合法域（与 V26 users_role_check 约束同源）：管理台「用户」页角色变更的入参校验。 */
+    private static final Set<String> ALLOWED_ROLES = Set.of("USER", "SUPER", "OPS", "AUDITOR");
 
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
@@ -84,30 +89,34 @@ public class UserService {
     public void update(Long id, UpdateUserReq request) {
         UserEntity user = getByIdOrThrow(id);
         user.setName(request.getName());
-        // R1' 退役：角色由管理员体系管理，业务侧角色固定 USER（update 不再改 role）
+        applyRoleChange(user, request.getRole());
         userRepository.save(user);
+    }
+
+    /**
+     * 角色变更（2026-12-19 深度缺口批，恢复 R1' 时代被搁置的治理动作）：四值校验（与 DB
+     * users_role_check 同源）+ 两道守卫——禁改自己的角色（自锁/自拔风险）、保护最后一个
+     * 启用的 SUPER（平台管理入口不可消失）。
+     */
+    private void applyRoleChange(UserEntity user, String role) {
+        if (StringUtils.isBlank(role) || role.equals(user.getRole())) {
+            return;
+        }
+        Asserts.isTrue(ALLOWED_ROLES.contains(role), UserErrorCodeEnum.USER_INVALID_ROLE);
+        Asserts.isTrue(!SecurityUtils.currentUserId().equals(user.getId()),
+                UserErrorCodeEnum.USER_ROLE_SELF_CHANGE_FORBIDDEN);
+        if ("SUPER".equals(user.getRole())) {
+            long otherEnabledSupers = userRepository
+                    .countByRoleAndStatusAndIdNot("SUPER", UserStatusEnum.ENABLED, user.getId());
+            Asserts.isTrue(otherEnabledSupers >= 1, UserErrorCodeEnum.USER_LAST_SUPER_PROTECTED);
+        }
+        user.setRole(role);
     }
 
     @Transactional
     public void resetPassword(Long id, String newPassword) {
         UserEntity user = getByIdOrThrow(id);
         user.setPassword(passwordEncoder.encode(newPassword));
-        userRepository.save(user);
-    }
-
-    /** 管理端配额设置：null 字段保持不变（V22 两表分离，配额列随迁移落地）。 */
-    @Transactional
-    public void updateQuota(Long id, Long quotaServer, Long quotaEndpoint, Long quotaRps) {
-        UserEntity user = getByIdOrThrow(id);
-        if (quotaServer != null) {
-            user.setQuotaServer(quotaServer);
-        }
-        if (quotaEndpoint != null) {
-            user.setQuotaEndpoint(quotaEndpoint);
-        }
-        if (quotaRps != null) {
-            user.setQuotaRps(quotaRps);
-        }
         userRepository.save(user);
     }
 

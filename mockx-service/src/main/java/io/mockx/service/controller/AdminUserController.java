@@ -7,7 +7,6 @@ import io.mockx.common.web.Result;
 import io.mockx.service.entity.enums.AdminRoleEnum;
 import io.mockx.service.service.security.SecurityUtils;
 import io.mockx.service.service.security.UserPrincipal;
-import io.mockx.service.request.admin.AdminSetQuotaReq;
 import io.mockx.service.request.user.CreateUserReq;
 import io.mockx.service.request.user.PageUsersReq;
 import io.mockx.service.request.user.ResetPasswordReq;
@@ -96,14 +95,6 @@ public class AdminUserController {
     public Result<Void> disable(@PathVariable Long id) {
         requireWriteRole();
         userService.disable(id);
-        return Result.success(null);
-    }
-
-    @Operation(summary = "设置业务用户配额（null=保持不变）")
-    @PutMapping("/{id}/quota")
-    public Result<Void> setQuota(@PathVariable Long id, @Valid @RequestBody AdminSetQuotaReq request) {
-        requireWriteRole();
-        userService.updateQuota(id, request.getQuotaServer(), request.getQuotaEndpoint(), request.getQuotaRps());
         return Result.success(null);
     }
 

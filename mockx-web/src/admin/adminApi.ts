@@ -9,7 +9,9 @@ export interface AdminLoginResp { token: string; userId?: number; username: stri
 export interface AdminMeResp { id: number; username: string; name?: string; role: string; status: string; createdAt?: string }
 export interface Page<T> { pageNumber?: number; pageSize?: number; total: number; items: T[] }
 export interface AdminUserItem { id: number; username: string; name: string; role: string; status: string; createdAt?: string }
-export interface AdminWorkspaceItem { id: number; name: string; ownerUsername: string; ownerName: string; createdAt?: string }
+export interface AdminWorkspaceItem { id: number; name: string; ownerUsername: string; ownerName: string; createdAt?: string; memberCount: number; serverCount: number }
+/** 工作区成员条目（监管只读，含 OWNER 行）：PageWorkspaceMemberItem 同形 */
+export interface AdminWorkspaceMemberItem { id: number; username: string; name: string; role: string }
 
 export async function login(username: string, password: string): Promise<AdminLoginResp> {
   // R1'：唯一登录入口 /api/auth/login（/admin-api/auth/* 已删）；服务端同答下发会话 Cookie
@@ -35,8 +37,9 @@ export async function userEnable(id: number): Promise<void> { await client.put(`
 export async function userResetPassword(id: number, newPassword: string): Promise<void> {
   await client.put(`/users/${id}/reset-password`, { newPassword })
 }
-export async function userSetQuota(id: number, quotaServer: number | null, quotaEndpoint: number | null, quotaRps: number | null): Promise<void> {
-  await client.put(`/users/${id}/quota`, { quotaServer, quotaEndpoint, quotaRps })
+/** 角色变更（2026-12-19 深度缺口批）：name+role 四值；守卫在后端（禁自改/护最后一个启用 SUPER）。 */
+export async function userUpdate(id: number, name: string, role: string): Promise<void> {
+  await client.put(`/users/${id}`, { name, role })
 }
 export async function workspacesPage(pageNumber: number, keyword: string): Promise<Page<AdminWorkspaceItem>> {
   const r = await client.get('/workspaces/page', { params: { pageNumber, pageSize: 20, keyword: keyword || undefined } })
@@ -45,22 +48,16 @@ export async function workspacesPage(pageNumber: number, keyword: string): Promi
 
 // ── M2 平台治理面扩展：平台统计 / 平台审计 / 归属转移 / 公告 ──
 
-/** 平台聚合统计（GET /admin-api/stats）：字段名宽松对齐，后端未落字段按空态渲染 */
+/** 平台聚合统计（GET /admin-api/stats）：契约已固化（2026-12-19 深度缺口批），
+ * 字段=GetPlatformStatsResp 平字段七项；配额相关字段随配额退役删除。 */
 export interface PlatformStats {
   totalUsers: number
   totalWorkspaces: number
   totalServers: number
   totalEndpoints: number
   todayRequests: number
-  /** 后端 GetPlatformStatsResp 契约为平字段：状态计数 + 三项配额汇总 sum */
-  runningServers?: number
-  stoppedServers?: number
-  quotaServerSum?: number
-  quotaEndpointSum?: number
-  quotaRpsSum?: number
-  /** 宽松兼容位：后端未来若改聚合 map 载体则直接可用 */
-  serverStatusDist?: Record<string, number>
-  quotaSummary?: Record<string, number | null> | null
+  runningServers: number
+  stoppedServers: number
 }
 export async function getPlatformStats(): Promise<PlatformStats> {
   const r = await client.get('/stats')
@@ -103,6 +100,15 @@ export async function auditLogsPage(query: AuditLogsQuery): Promise<Page<AdminAu
   return r.data.data
 }
 
+/** 工作区成员列表（监管只读，含 OWNER）：GET /admin-api/workspaces/{id}/members */
+export async function workspaceMembers(id: number): Promise<AdminWorkspaceMemberItem[]> {
+  const r = await client.get(`/workspaces/${id}/members`)
+  return r.data.data?.items ?? []
+}
+/** 删除工作区（级联 servers→members→workspace；仅 SUPER/OPS） */
+export async function workspaceDelete(id: number): Promise<void> {
+  await client.delete(`/workspaces/${id}`)
+}
 /** 归属转移：把工作区转给目标业务用户（契约 body {targetUserId}） */
 export async function workspaceTransfer(id: number, targetUserId: number): Promise<void> {
   await client.put(`/workspaces/${id}/transfer`, { targetUserId })

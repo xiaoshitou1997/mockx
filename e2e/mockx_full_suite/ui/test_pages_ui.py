@@ -225,6 +225,27 @@ class TestAdminPages:
         body = page.inner_text("body")
         assert any(k in body for k in ["用户", "用户名"]), "账号治理视图应可见"
 
+    def test_admin_console_workspace_governance_ui(self, page):
+        # 工作区监管 UI（深度缺口批）：计数列在场、成员对话框开合、删除对话框级联警示与取消（不真删）
+        admin_login_via_ui(page)
+        page.get_by_text("工作区", exact=True).first.click()
+        page.wait_for_timeout(900)
+        body = page.inner_text("body")
+        assert "成员" in body and "服务" in body, "成员/服务计数列应在场"
+        page.locator(".admin-ws-members-btn").first.click()
+        page.wait_for_timeout(700)
+        assert page.locator(".admin-members-dialog").count() == 1, "成员对话框应打开"
+        assert "所有者" in page.inner_text("body"), "OWNER 行应可见"
+        page.get_by_role("button", name="关闭").click()
+        page.wait_for_timeout(400)
+        page.locator(".admin-ws-delete-btn").first.click()
+        page.wait_for_timeout(700)
+        assert page.locator(".admin-delete-dialog").count() == 1, "删除对话框应打开"
+        assert "级联删除" in page.inner_text("body"), "级联警示应可见"
+        page.get_by_role("button", name="取消").click()
+        page.wait_for_timeout(400)
+        assert page.locator(".admin-delete-dialog").count() == 0, "取消应关闭删除对话框"
+
     # R1' RBAC 退役：原 test_admin_console_roles_table_visible（.admin-roles-table 视图断言）随角色权限视图删除。
     # M1：原 test_admin_users_status_filter（/users 页状态 Tabs 筛选 UI 流）随页面摘除退役；
     # 建号与启停治理动作由 API 层 test_platform.test_admin_create_update_disable_enable_delete_cycle 覆盖。

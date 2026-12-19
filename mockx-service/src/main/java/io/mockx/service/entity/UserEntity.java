@@ -33,13 +33,4 @@ public class UserEntity extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     private UserStatusEnum status;
-
-    @Column(name = "quota_server")
-    private Long quotaServer;
-
-    @Column(name = "quota_endpoint")
-    private Long quotaEndpoint;
-
-    @Column(name = "quota_rps")
-    private Long quotaRps;
 }

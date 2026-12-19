@@ -13,6 +13,11 @@ import io.mockx.service.repository.UserRepository;
 import io.mockx.service.repository.WorkspaceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.entity.WorkspaceMemberEntity;
+import io.mockx.service.repository.ServerRepository;
+import io.mockx.service.repository.WorkspaceMemberRepository;
+import java.util.List;
 
 
 /**
@@ -27,13 +32,22 @@ public class AdminWorkspaceService {
     private final WorkspaceRepository workspaceRepository;
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final ServerRepository serverRepository;
+    private final WorkspaceMemberRepository memberRepository;
+    private final ServerService serverService;
 
     public AdminWorkspaceService(WorkspaceRepository workspaceRepository,
                                  UserRepository userRepository,
-                                 AuditLogService auditLogService) {
+                                 AuditLogService auditLogService,
+                                 ServerRepository serverRepository,
+                                 WorkspaceMemberRepository memberRepository,
+                                 ServerService serverService) {
         this.workspaceRepository = workspaceRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
+        this.serverRepository = serverRepository;
+        this.memberRepository = memberRepository;
+        this.serverService = serverService;
     }
 
     @Transactional
@@ -47,6 +61,27 @@ public class AdminWorkspaceService {
         workspace.setUserId(target.getId());
         workspaceRepository.save(workspace);
         auditLogService.record(workspaceId, AuditActionEnum.ADMIN_TRANSFER_WORKSPACE,
+                AuditResourceTypeEnum.WORKSPACE, workspaceId, workspace.getName());
+    }
+
+    /**
+     * 管理端删除工作区（2026-12-19 深度缺口批）：级联语义与用户侧 delete 一致
+     * （servers→members→workspace），服务级联走 ServerService.adminDelete（越过工作区写权限，
+     * 管理台守卫已在 /admin-api 链上）；管理动作落平台审计（ADMIN_DELETE_WORKSPACE）。
+     */
+    @Transactional
+    public void adminDelete(Long workspaceId) {
+        WorkspaceEntity workspace = Asserts.notNull(workspaceRepository.findById(workspaceId).orElse(null),
+                WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND);
+        List<ServerEntity> servers = serverRepository.findByUserAndStatus(workspaceId, null);
+        for (ServerEntity server : servers) {
+            serverService.adminDelete(server.getId());
+        }
+        for (WorkspaceMemberEntity m : memberRepository.findByWorkspaceId(workspaceId)) {
+            memberRepository.delete(m);
+        }
+        workspaceRepository.delete(workspace);
+        auditLogService.record(workspaceId, AuditActionEnum.ADMIN_DELETE_WORKSPACE,
                 AuditResourceTypeEnum.WORKSPACE, workspaceId, workspace.getName());
     }
 }

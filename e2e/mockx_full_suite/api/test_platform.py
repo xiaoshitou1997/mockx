@@ -6,7 +6,7 @@ import string
 
 import pytest
 
-from conftest import WIRE_HOST, API_BASE, data_of, e2e_token_for
+from conftest import WIRE_HOST, API_BASE, data_of, e2e_token_for, Api
 
 PREFIX = "E2E-"
 
@@ -94,7 +94,7 @@ class TestUserManagement:
         u = admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
             "username": uname, "password": "Passw0rd!", "name": "临时"}), "create user")
         uid = u["id"] if isinstance(u, dict) else u
-        # 更新（R1'：角色分配随 RBAC 退役删除，仅改资料）
+        # 更新（2026-12-19 深度缺口批：name+role 四值变更，守卫见 test_admin_role_change_guards）
         admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}", json={
             "name": "改名"}), "update user")
         # 禁用 → 本地口令登录被拒（非播种账号本就不允许口令登录，禁用后 e2e 通道同样拒绝）
@@ -109,6 +109,70 @@ class TestUserManagement:
         # 重置密码成功（口令登录面向管理员建号用户，重置结果以接口成功码为准）
         admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}/reset-password",
                                    json={"newPassword": "Reset!234"}), "reset pw")
+
+    def test_admin_role_change_guards(self, admin_api):
+        """角色变更（2026-12-19 深度缺口批）：四值校验/禁自改/护最后一个启用 SUPER。"""
+        uname = f"e2erole_{rand()}"
+        u = admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
+            "username": uname, "password": "Passw0rd!", "name": "角色测试"}))
+        uid = u["id"] if isinstance(u, dict) else u
+        # 合法提升 USER→OPS 并生效
+        admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}", json={
+            "name": "角色测试", "role": "OPS"}), "promote to OPS")
+        page = admin_api.ok(admin_api.req("GET", f"/admin-api/users/page?keyword={uname}"), "page users")
+        assert any(i["id"] == uid and i["role"] == "OPS" for i in page["items"]), "role should be OPS"
+        # 非法值拒绝（109003）
+        r = admin_api.req("PUT", f"/admin-api/users/{uid}", json={"name": "x", "role": "ADMIN"})
+        assert r.status_code in (400, 409) or r.json().get("code") == 109003, "invalid role must be rejected"
+        # 守卫①：admin 改自己角色 → 109004
+        me = admin_api.ok(admin_api.req("GET", "/api/auth/me"))
+        admin_id = me.get("userId") or me.get("id")
+        r = admin_api.req("PUT", f"/admin-api/users/{admin_id}", json={"name": "x", "role": "USER"})
+        assert r.json().get("code") == 109004, f"self role change must be 109004, got {r.text[:120]}"
+        # 守卫②：OPS 会话摘除唯一启用 SUPER → 109005
+        ops_tok = e2e_token_for(uname, "Passw0rd!")
+        ops = Api(token=ops_tok)
+        r = ops.req("PUT", f"/admin-api/users/{admin_id}", json={"name": "x", "role": "OPS"})
+        assert r.json().get("code") == 109005, f"last-super demote must be 109005, got {r.text[:120]}"
+
+    def test_admin_workspace_governance(self, admin_api, e2e_api, free_port):
+        """工作区治理（2026-12-19 深度缺口批）：成员列表/条目计数/AUDITOR 只读/级联删除/审计落账。"""
+        ws_name = f"e2egov_{rand()}"
+        ws = e2e_api.ok(e2e_api.req("POST", "/api/workspaces", json={"name": ws_name}))
+        wid = ws["id"] if isinstance(ws, dict) else ws
+        try:
+            sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", workspace=wid, json={
+                "name": f"e2egov-sv-{rand()}", "protocol": "HTTP",
+                "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}), "create server")
+            # 成员列表：OWNER 行在场
+            members = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/{wid}/members"), "members")
+            assert any(m["role"] == "OWNER" for m in records(members)), "owner row must be present"
+            # 监管条目计数：成员≥1、服务≥1
+            page = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/page?keyword={ws_name}"), "page ws")
+            hit = [i for i in records(page) if i["id"] == wid]
+            assert hit and hit[0]["memberCount"] >= 1 and hit[0]["serverCount"] >= 1, f"counts wrong: {hit}"
+            # AUDITOR 只读：DELETE 403
+            uname = f"e2eaud_{rand()}"
+            u = admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
+                "username": uname, "password": "Passw0rd!", "name": "审计员"}))
+            uid = u["id"] if isinstance(u, dict) else u
+            admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}", json={
+                "name": "审计员", "role": "AUDITOR"}), "promote to AUDITOR")
+            aud = Api(token=e2e_token_for(uname, "Passw0rd!"))
+            r = aud.req("DELETE", f"/admin-api/workspaces/{wid}")
+            assert r.status_code == 403, f"AUDITOR delete must be 403, got {r.status_code}"
+            # 级联删除：工作区与其中服务一起消失
+            admin_api.ok(admin_api.req("DELETE", f"/admin-api/workspaces/{wid}"), "admin delete ws")
+            page2 = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/page?keyword={ws_name}"), "page after")
+            assert not [i for i in records(page2) if i["id"] == wid], "workspace should be gone"
+            r = admin_api.req("GET", f"/api/servers/{sv['id']}", workspace=wid)
+            assert r.status_code in (400, 403, 404), "server must be cascaded away"
+        finally:
+            e2e_api.req("DELETE", f"/api/workspaces/{wid}", workspace=wid)
+        # 管理动作落平台审计
+        audit = admin_api.ok(admin_api.req(
+            "GET", "/admin-api/audit-logs/page?actionKeyword=ADMIN_DELETE_WORKSPACE"), "audit page")
+        assert any("ADMIN_DELETE_WORKSPACE" in (i.get("action") or "") for i in records(audit)), "admin delete must be audited"
 
     def test_admin_cannot_create_duplicate_username(self, admin_api):
         r = admin_api.req("POST", "/admin-api/users", json={

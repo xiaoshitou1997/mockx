@@ -107,6 +107,10 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
 
     long countByWorkspaceId(Long workspaceId);
 
+    /** 管理台工作区监管条目计数（2026-12-19 深度缺口批）：按工作区分组服务数（含任意状态）。 */
+    @Query("select s.workspaceId, count(s) from ServerEntity s where s.workspaceId in :ids group by s.workspaceId")
+    List<Object[]> countByWorkspaceIds(@Param("ids") Collection<Long> ids);
+
     long countByWorkspaceIdAndStatus(Long workspaceId, ServerStatusEnum status);
 
     long countByUserId(Long userId);

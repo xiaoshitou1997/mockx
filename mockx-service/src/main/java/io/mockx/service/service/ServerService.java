@@ -258,6 +258,22 @@ public class ServerService {
     @Transactional
     public void delete(Long id) {
         ServerEntity server = getWritableOrThrow(id);
+        deleteInternal(server);
+    }
+
+    /**
+     * 管理端级联删除（2026-12-19 深度缺口批，工作区监管专用）：管理台守卫已在 /admin-api 链上，
+     * 越过工作区写权限检查（动线分离：管理面治理写动作归管理面，不侵入用户面权限语义）。
+     */
+    @Transactional
+    public void adminDelete(Long id) {
+        ServerEntity server = getOrThrow(id);
+        deleteInternal(server);
+    }
+
+    /** 删除本体：审计 → 级联端点/场景/会话/附件 → 删服务 → 提交后停运行时。 */
+    private void deleteInternal(ServerEntity server) {
+        Long id = server.getId();
         boolean wasRunning = server.getStatus() == ServerStatusEnum.RUNNING;
         audit(server, AuditActionEnum.DELETE);
         List<Long> endpointIds = endpointRepository.findByServerIdOrderByIdDesc(id).stream()

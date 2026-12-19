@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Box, Button, IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material'
+import { Box, Button, IconButton, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material'
 import { Iconify } from '../components/iconify'
-import { AdminUserItem, userCreate, userDisable, userEnable, userResetPassword, userSetQuota, usersPage, Page } from './adminApi'
+import { AdminUserItem, userCreate, userDisable, userEnable, userResetPassword, userUpdate, usersPage, Page } from './adminApi'
 import { useI18n } from '../i18n'
 
 type DialogState =
   | { kind: 'create' }
   | { kind: 'reset'; user: AdminUserItem }
-  | { kind: 'quota'; user: AdminUserItem }
+  | { kind: 'role'; user: AdminUserItem }
   | null
 
-/** 用户视图：业务用户（users 表）总览 + 治理动作（建户/启停/重置密码/配额）。 */
+/** 角色中文名（表格列与角色对话框共用）：USER=业务用户，其余为平台管理面角色（R1' 四值模型）。 */
+const ROLE_LABELS: Record<string, string> = {
+  USER: '用户',
+  SUPER: '超级管理员',
+  OPS: '运维',
+  AUDITOR: '审计',
+}
+
+/** 用户视图：业务用户（users 表）总览 + 治理动作（建户/角色/启停/重置密码）。 */
 export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}) {
   const { t } = useI18n()
   const [page, setPage] = useState<Page<AdminUserItem>>({ total: 0, items: [] })
@@ -45,7 +53,7 @@ export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}
       <Stack direction="row" alignItems="center" justifyContent="space-between">
         <Box>
           <Typography variant="h6">{t('Users')}</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>平台业务用户（users 表）的建号、启停、重置密码与配额治理</Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>平台业务用户（users 表）的建号、角色、启停与密码治理</Typography>
         </Box>
       </Stack>
       <Stack direction="row" spacing={1.5} alignItems="center">
@@ -81,7 +89,7 @@ export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}
                 <TableCell>{u.id}</TableCell>
                 <TableCell>{u.username}</TableCell>
                 <TableCell>{u.name || '—'}</TableCell>
-                <TableCell>{u.role}</TableCell>
+                <TableCell>{ROLE_LABELS[u.role] ?? u.role}</TableCell>
                 <TableCell>{u.status === 'ENABLED' ? '启用' : '禁用'}</TableCell>
                 <TableCell>{(u.createdAt || '').slice(0, 10)}</TableCell>
                 <TableCell align="right">
@@ -92,10 +100,10 @@ export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}
                     <Tooltip title="启用"><IconButton size="small" disabled={busy}
                       onClick={() => act(() => userEnable(u.id))}><Iconify icon="eva:eye-outline" /></IconButton></Tooltip>
                   )}
+                  <Tooltip title="角色变更"><IconButton size="small" disabled={busy}
+                    onClick={() => setDialog({ kind: 'role', user: u })}><Iconify icon="eva:people-outline" /></IconButton></Tooltip>
                   <Tooltip title="重置密码"><IconButton size="small" disabled={busy}
                     onClick={() => setDialog({ kind: 'reset', user: u })}><Iconify icon="solar:pen-bold" /></IconButton></Tooltip>
-                  <Tooltip title="配额"><IconButton size="small" disabled={busy}
-                    onClick={() => setDialog({ kind: 'quota', user: u })}><Iconify icon="eva:settings-2-outline" /></IconButton></Tooltip>
                 </TableCell>
               </TableRow>
             ))}
@@ -114,7 +122,7 @@ export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}
         onSubmit={async (payload) => {
           if (payload.kind === 'create') await act(() => userCreate(payload.username, payload.password, payload.name))
           else if (payload.kind === 'reset') await act(() => userResetPassword(payload.userId, payload.password))
-          else if (payload.kind === 'quota') await act(() => userSetQuota(payload.userId, payload.server, payload.endpoint, payload.rps))
+          else if (payload.kind === 'role') await act(() => userUpdate(payload.userId, payload.name, payload.role))
         }} />
     </Stack>
   )
@@ -123,7 +131,7 @@ export default function AdminUsersView({ readOnly }: { readOnly?: boolean } = {}
 type DialogPayload =
   | { kind: 'create'; username: string; password: string; name: string }
   | { kind: 'reset'; userId: number; password: string }
-  | { kind: 'quota'; userId: number; server: number | null; endpoint: number | null; rps: number | null }
+  | { kind: 'role'; userId: number; name: string; role: string }
 
 function AdminUserDialog({ state, busy, onClose, onSubmit }: {
   state: DialogState
@@ -134,18 +142,16 @@ function AdminUserDialog({ state, busy, onClose, onSubmit }: {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
-  const [quotaServer, setQuotaServer] = useState('')
-  const [quotaEndpoint, setQuotaEndpoint] = useState('')
-  const [quotaRps, setQuotaRps] = useState('')
+  const [role, setRole] = useState('')
   useEffect(() => {
-    setUsername(''); setPassword(''); setName(''); setQuotaServer(''); setQuotaEndpoint(''); setQuotaRps('')
+    setUsername(''); setPassword(''); setName('')
+    setRole(state?.kind === 'role' ? state.user.role : '')
   }, [state])
   if (!state) return null
-  const num = (s: string) => (s.trim() === '' ? null : Number(s))
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>
-        {state.kind === 'create' ? '新建业务用户' : state.kind === 'reset' ? `重置密码：${state.user.username}` : `设置配额：${state.user.username}`}
+        {state.kind === 'create' ? '新建业务用户' : state.kind === 'reset' ? `重置密码：${state.user.username}` : `角色变更：${state.user.username}`}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -159,11 +165,16 @@ function AdminUserDialog({ state, busy, onClose, onSubmit }: {
           {state.kind === 'reset' && (
             <TextField label="新密码" value={password} onChange={(e) => setPassword(e.target.value)} fullWidth autoFocus />
           )}
-          {state.kind === 'quota' && (
+          {state.kind === 'role' && (
             <>
-              <TextField label="服务器数配额（留空保持不变）" value={quotaServer} onChange={(e) => setQuotaServer(e.target.value)} fullWidth />
-              <TextField label="端点数配额（留空保持不变）" value={quotaEndpoint} onChange={(e) => setQuotaEndpoint(e.target.value)} fullWidth />
-              <TextField label="每秒请求配额（留空保持不变）" value={quotaRps} onChange={(e) => setQuotaRps(e.target.value)} fullWidth />
+              <TextField select label="角色" value={role} onChange={(e) => setRole(e.target.value)} fullWidth autoFocus>
+                {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                  <MenuItem key={value} value={value}>{label}</MenuItem>
+                ))}
+              </TextField>
+              <Typography variant="body2" color="text.secondary">
+                改为管理面角色（SUPER/OPS/AUDITOR）后该账号登录进入管理台；不能修改自己的角色，平台至少保留一个启用的超级管理员。
+              </Typography>
             </>
           )}
         </Stack>
@@ -174,7 +185,7 @@ function AdminUserDialog({ state, busy, onClose, onSubmit }: {
           onClick={() => {
             if (state.kind === 'create') onSubmit({ kind: 'create', username: username.trim(), password, name: name.trim() })
             else if (state.kind === 'reset') onSubmit({ kind: 'reset', userId: state.user.id, password })
-            else onSubmit({ kind: 'quota', userId: state.user.id, server: num(quotaServer), endpoint: num(quotaEndpoint), rps: num(quotaRps) })
+            else onSubmit({ kind: 'role', userId: state.user.id, name: state.user.name ?? '', role })
           }}>
           确定
         </Button>

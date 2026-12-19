@@ -27,6 +27,9 @@ import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import io.mockx.service.service.security.UserPrincipal;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.service.ServerManager;
@@ -98,7 +101,7 @@ class UserServiceTest {
         when(userRepository.findById(7L)).thenReturn(Optional.of(user(7L, "USER", UserStatusEnum.ENABLED)));
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service().update(7L, new UpdateUserReq("New Name", "SUPER"));
+        service().update(7L, new UpdateUserReq("New Name", null));
 
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository).save(captor.capture());
@@ -148,5 +151,56 @@ class UserServiceTest {
         service().page(1, 10, UserStatusEnum.DISABLED, null);
 
         verify(userRepository).findByStatus(eq(UserStatusEnum.DISABLED), any(Pageable.class));
+    }
+
+    @Test
+    void updateAppliesRoleChange() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new UserPrincipal(1L, "admin", "SUPER"), null));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user(2L, "USER", UserStatusEnum.ENABLED)));
+
+        service().update(2L, new UpdateUserReq("名", "OPS"));
+
+        ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo("OPS");
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void updateRejectsInvalidRole() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new UserPrincipal(1L, "admin", "SUPER"), null));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user(2L, "USER", UserStatusEnum.ENABLED)));
+
+        ServiceException ex = catchThrowableOfType(() -> service().update(2L, new UpdateUserReq("名", "ADMIN")), ServiceException.class);
+        assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USER_INVALID_ROLE);
+        verify(userRepository, never()).save(any());
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void updateRejectsSelfRoleChange() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new UserPrincipal(1L, "admin", "SUPER"), null));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "SUPER", UserStatusEnum.ENABLED)));
+
+        ServiceException ex = catchThrowableOfType(() -> service().update(1L, new UpdateUserReq("名", "USER")), ServiceException.class);
+        assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USER_ROLE_SELF_CHANGE_FORBIDDEN);
+        verify(userRepository, never()).save(any());
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void updateProtectsLastEnabledSuper() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new UserPrincipal(1L, "ops", "OPS"), null));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user(2L, "SUPER", UserStatusEnum.ENABLED)));
+        when(userRepository.countByRoleAndStatusAndIdNot("SUPER", UserStatusEnum.ENABLED, 2L)).thenReturn(0L);
+
+        ServiceException ex = catchThrowableOfType(() -> service().update(2L, new UpdateUserReq("名", "USER")), ServiceException.class);
+        assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USER_LAST_SUPER_PROTECTED);
+        verify(userRepository, never()).save(any());
+        SecurityContextHolder.clearContext();
     }
 }

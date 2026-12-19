@@ -10,8 +10,12 @@ import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
+import io.mockx.service.entity.ServerEntity;
+import io.mockx.service.entity.WorkspaceMemberEntity;
 import io.mockx.service.repository.AuditLogRepository;
+import io.mockx.service.repository.ServerRepository;
 import io.mockx.service.repository.UserRepository;
+import io.mockx.service.repository.WorkspaceMemberRepository;
 import io.mockx.service.repository.WorkspaceRepository;
 import io.mockx.service.service.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
@@ -45,13 +49,17 @@ class AdminWorkspaceServiceTest {
     @Mock UserRepository userRepository;
     @Mock AuditLogRepository auditLogRepository;
     @Mock WorkspaceService workspaceService;
+    @Mock ServerRepository serverRepository;
+    @Mock WorkspaceMemberRepository memberRepository;
+    @Mock ServerService serverService;
 
     private AdminWorkspaceService service;
 
     @BeforeEach
     void setUp() {
         AuditLogService auditLogService = new AuditLogService(auditLogRepository, workspaceService);
-        service = new AdminWorkspaceService(workspaceRepository, userRepository, auditLogService);
+        service = new AdminWorkspaceService(workspaceRepository, userRepository, auditLogService,
+                serverRepository, memberRepository, serverService);
         authenticate();
     }
 
@@ -117,6 +125,35 @@ class AdminWorkspaceServiceTest {
         assertThat(auditCaptor.getValue().getResourceId()).isEqualTo(7L);
         assertThat(auditCaptor.getValue().getResourceName()).isEqualTo("orders-ws");
         assertThat(auditCaptor.getValue().getActorId()).isEqualTo(1L);
+    }
+
+    @Test
+    void adminDeleteCascadesAndAudits() {
+        WorkspaceEntity workspace = workspace(7L, 1L);
+        when(workspaceRepository.findById(7L)).thenReturn(Optional.of(workspace));
+        ServerEntity server = new ServerEntity();
+        server.setId(11L);
+        when(serverRepository.findByUserAndStatus(7L, null)).thenReturn(Collections.singletonList(server));
+        when(memberRepository.findByWorkspaceId(7L)).thenReturn(Collections.emptyList());
+
+        service.adminDelete(7L);
+
+        verify(serverService).adminDelete(11L);
+        verify(workspaceRepository).delete(workspace);
+        ArgumentCaptor<AuditLogEntity> audit = ArgumentCaptor.forClass(AuditLogEntity.class);
+        verify(auditLogRepository).save(audit.capture());
+        assertThat(audit.getValue().getAction()).isEqualTo(AuditActionEnum.ADMIN_DELETE_WORKSPACE);
+    }
+
+    @Test
+    void adminDeleteRejectsMissingWorkspace() {
+        when(workspaceRepository.findById(404L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.adminDelete(404L))
+                .isInstanceOfSatisfying(ServiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(WorkspaceErrorCodeEnum.WORKSPACE_NOT_FOUND));
+        verify(serverService, never()).adminDelete(any());
+        verify(auditLogRepository, never()).save(any());
     }
 
     private WorkspaceEntity workspace(long id, long ownerId) {

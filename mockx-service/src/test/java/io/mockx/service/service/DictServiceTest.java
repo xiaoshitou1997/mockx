@@ -54,7 +54,8 @@ class DictServiceTest {
 
         // V27（M2）：管理域动作随管理台端点入域，业务域六值在前、管理域 ADMIN_* 在后
         assertThat(items).extracting(Option::value).containsExactly("CREATE", "UPDATE", "START", "STOP", "RESTART",
-                "DELETE", "ADMIN_TRANSFER_WORKSPACE", "ADMIN_UPSERT_ANNOUNCEMENT", "ADMIN_DELETE_ANNOUNCEMENT");
+                "DELETE", "ADMIN_TRANSFER_WORKSPACE", "ADMIN_UPSERT_ANNOUNCEMENT", "ADMIN_DELETE_ANNOUNCEMENT",
+                "ADMIN_DELETE_WORKSPACE");
         assertThat(items.get(0).label()).isEqualTo("Create");
         assertThat(items.get(6).label()).isEqualTo("Admin workspace transfer");
     }
