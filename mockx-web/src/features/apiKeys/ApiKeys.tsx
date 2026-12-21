@@ -1,7 +1,7 @@
 import { Iconify } from "../../components/iconify";
 import {
-  Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Stack,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiKeyApi } from "../../api";
@@ -69,8 +69,13 @@ const [dense, applyDense] = useGlobalDense();
       setTimeout(() => setCopied(null), 2000);
     }).catch(() => {
       // 剪贴板不可用（权限/焦点）：全选密钥让用户手动复制，绝不让「仅此一次」的密钥复制静默失败
-      keyInputRef.current?.focus();
-      keyInputRef.current?.select();
+      const range = document.createRange();
+      if (keyInputRef.current) {
+        range.selectNodeContents(keyInputRef.current);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
       setCopied("manual");
     });
   };
@@ -161,13 +166,27 @@ const [dense, applyDense] = useGlobalDense();
           {created ? (
             <Stack spacing={2} sx={{ mt: 1 }}>
               <Alert severity="warning">{t("Copy it now. This key will not be shown again.")}</Alert>
-              <TextField
-                fullWidth multiline rows={2}
-                inputRef={keyInputRef}
-                value={created.key}
-                slotProps={{ htmlInput: { "aria-label": t("API key") } }}
-                InputProps={{ readOnly: true, sx: { fontFamily: "monospace", wordBreak: "break-all" } }}
-              />
+              {/* 密钥展示=代码块形态（非输入框）：monospace 等宽、可换行、浅底、右上角行内复制（HLD §6 代码块语义） */}
+              <Box
+                sx={{
+                  position: "relative", px: 1.75, py: 1.25, pr: 5.5, borderRadius: 1.5,
+                  bgcolor: (theme) => (theme.palette.mode === "light" ? "grey.100" : "grey.800"),
+                  fontFamily: "monospace", fontSize: 13, lineHeight: 1.8, wordBreak: "break-all",
+                  userSelect: "all",
+                }}
+              >
+                <span ref={keyInputRef as React.RefObject<HTMLSpanElement>}>{created.key}</span>
+                <Tooltip title={copied === "ok" ? t("Copied!") : t("Copy key")}>
+                  <IconButton
+                    size="small"
+                    onClick={copy}
+                    aria-label={t("Copy key")}
+                    sx={{ position: "absolute", top: 6, right: 6 }}
+                  >
+                    <Iconify icon={copied === "ok" ? "eva:checkmark-outline" : "eva:copy-outline"} size={18} />
+                  </IconButton>
+                </Tooltip>
+              </Box>
               {copied === "manual" && <Alert severity="info">{t("Auto-copy failed. The key is selected — press Ctrl+C to copy.")}</Alert>}
               <Button variant="contained" startIcon={<Iconify icon="eva:copy-outline" size={20} />} onClick={copy}>
                 {copied === "ok" ? t("Copied!") : t("Copy key")}
