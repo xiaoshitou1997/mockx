@@ -133,7 +133,7 @@ class AuthServiceTest {
         assertThat(response.getUsername()).isEqualTo("newbie");
         ArgumentCaptor<WorkspaceEntity> captor = ArgumentCaptor.forClass(WorkspaceEntity.class);
         verify(workspaceRepository).save(captor.capture());
-        assertThat(captor.getValue().getName()).isEqualTo("newbie");
+        assertThat(captor.getValue().getName()).isEqualTo("default");
         assertThat(captor.getValue().getUserId()).isEqualTo(1L);
         // mock 环境无 JPA 回填，save 后 id 仍为 null——语义由 captor 断言承载；匿名链走 recordRegister 专用通道
         verify(auditLogService).recordRegister(isNull(), eq(1L), eq("newbie"));

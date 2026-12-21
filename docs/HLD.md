@@ -303,7 +303,7 @@ OSS 兼容端点注意：RustFS/MinIO 为桶寻址目标时必须启用 path-sty
 - 首键 registration.enabled：关闭后 POST /api/auth/register 返回 403/109006，已有账号不受影响。
 
 ### 6A.2 自助注册
-/register 页复用 AuthPage 布局（mode 双形态，零新样式），注册即登录（token+导航+cookie 同 login），个人工作区同事务自动建（name=username）；错误 409/109002 重名、403/109006 关闭态、400 参数。
+/register 页复用 AuthPage 布局（mode 双形态，零新样式），注册即登录（token+导航+cookie 同 login），个人工作区同事务自动建（初始名 default，中性缺省值不绑身份，可在工作区设置改名）；错误 409/109002 重名、403/109006 关闭态、400 参数。
 
 ### 6A.3 MCP Server
 

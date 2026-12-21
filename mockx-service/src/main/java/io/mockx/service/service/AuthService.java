@@ -73,7 +73,8 @@ public class AuthService {
         UserEntity user = userService.register(request.getUsername(), request.getPassword(),
                 StringUtils.defaultIfBlank(request.getName(), request.getUsername()));
         WorkspaceEntity workspace = new WorkspaceEntity();
-        workspace.setName(user.getUsername());
+        // 注册即登录：初始名用中性缺省值 default（2026-12-21 用户裁决），不绑用户身份，可在工作区设置改名
+        workspace.setName("default");
         workspace.setUserId(user.getId());
         workspaceRepository.save(workspace);
         // 注册请求匿名（无 principal），审计操作者=新注册用户本人，走显式通道
