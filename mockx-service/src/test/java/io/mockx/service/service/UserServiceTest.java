@@ -69,7 +69,7 @@ class UserServiceTest {
     void registerRejectsDuplicateUsername() {
         when(userRepository.countByUsername("dup")).thenReturn(1L);
 
-        ServiceException ex = catchThrowableOfType(() -> service().register("dup", "secret123", "n"), ServiceException.class);
+        ServiceException ex = catchThrowableOfType(() -> service().register("dup", "Str0ngPass!2026", "n"), ServiceException.class);
         assertThat(ex).isNotNull();
 
         assertThat(ex.getErrorCode()).isEqualTo(UserErrorCodeEnum.USERNAME_EXISTS);
@@ -86,7 +86,7 @@ class UserServiceTest {
             return u;
         });
 
-        CreateUserResp view = service().create(new CreateUserReq("bob", "secret123", "Bob", "SUPER"));
+        CreateUserResp view = service().create(new CreateUserReq("bob", "Str0ngPass!2026", "Bob", "SUPER"));
 
         org.mockito.ArgumentCaptor<UserEntity> saved = org.mockito.ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository, org.mockito.Mockito.times(2)).save(saved.capture());

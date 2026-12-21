@@ -118,13 +118,13 @@ class AuthServiceTest {
     // ==== 自助注册（平台设计 D2 批）====
 
     private RegisterReq registerReq() {
-        return new RegisterReq("newbie", "secret123", "新手");
+        return new RegisterReq("newbie", "Str0ngPass!2026", "新手");
     }
 
     @Test
     void registerCreatesUserWorkspaceAndAudit() {
         when(settingsService.registrationEnabled()).thenReturn(true);
-        when(userService.register("newbie", "secret123", "新手")).thenReturn(user("newbie", "$2a$hash", UserStatusEnum.ENABLED));
+        when(userService.register("newbie", "Str0ngPass!2026", "新手")).thenReturn(user("newbie", "$2a$hash", UserStatusEnum.ENABLED));
         when(jwtService.generate(1L, "newbie", "USER")).thenReturn("jwt-token");
 
         var response = service().register(registerReq());

@@ -61,3 +61,6 @@ mockx-web-dist.tar.gz
 *.bundle
 .tmp-*/
 mockx-web/tsconfig.tsbuildinfo
+
+# 临时工作区（密钥探针/部署脚本/任务产物，永不入库）
+mockx-tmp/
