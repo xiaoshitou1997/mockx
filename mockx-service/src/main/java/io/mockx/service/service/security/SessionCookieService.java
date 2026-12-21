@@ -49,8 +49,11 @@ public class SessionCookieService {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
+    /**
+     * Secure 标志走独立配置（2026-12-21 推广裁决）：不再从 base-url 推断——base-url 缺省占位值曾致 HTTP 部署
+     * 误发 Secure Cookie，Chromium 拒收使非 localhost 访问登录态失效。缺省 false（HTTP 直连可用）；HTTPS 部署显式置 true。
+     */
     private boolean isSecureContext() {
-        String baseUrl = appProperties.getBaseUrl();
-        return baseUrl != null && baseUrl.toLowerCase().startsWith("https");
+        return appProperties.isSessionCookieSecure();
     }
 }

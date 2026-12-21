@@ -67,7 +67,9 @@ spring:
 
 mockx:
   app:
-    base-url: https://mockx.cn
+    # 会话 Cookie Secure 标志（2026-12-21 推广裁决）：缺省 false 支持 HTTP 直连部署；HTTPS/TLS 部署必须显式置 true
+    # （Chromium 对非安全上下文拒收 Secure Cookie；env MOCKX_APP_SESSION_COOKIE_SECURE 可覆盖）
+    session-cookie-secure: false
     # 开放自助注册的初始缺省：运行时以管理台「设置」页为准（system_settings.registration.enabled 行），
     # 无 DB 行时回落本值；env MOCKX_APP_REGISTRATION_ENABLED 可覆盖初始缺省
     registration-enabled: true
