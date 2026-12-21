@@ -59,14 +59,14 @@ export default function AdminWorkspacesView() {
       ) : (
         <>
           <TableContainer component={Paper} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '16px' }}>
-            <Table size="small">
+            <Table sx={{ tableLayout: "fixed" }} size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>{t('ID')}</TableCell>
-                  <TableCell>{t('Name')}</TableCell>
-                  <TableCell>{t('Owner')}</TableCell>
-                  <TableCell>{t('Display name')}</TableCell>
-                  <TableCell>{t('Created at')}</TableCell>
+                  <TableCell width={70}>{t('ID')}</TableCell>
+                  <TableCell width={160}>{t('Name')}</TableCell>
+                  <TableCell width={130}>{t('Owner')}</TableCell>
+                  <TableCell width={140}>{t('Display name')}</TableCell>
+                  <TableCell width={120}>{t('Created at')}</TableCell>
                   <TableCell align="right">{t('Members')}</TableCell>
                   <TableCell align="right">{t('Servers')}</TableCell>
                   <TableCell align="right">{t('Actions')}</TableCell>

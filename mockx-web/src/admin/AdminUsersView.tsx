@@ -86,15 +86,15 @@ export default function AdminUsersView() {
       ) : (
         <>
           <TableContainer component={Paper} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '16px' }}>
-            <Table size="small">
+            <Table sx={{ tableLayout: "fixed" }} size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>{t('ID')}</TableCell>
-                  <TableCell>{t('Username')}</TableCell>
-                  <TableCell>{t('Display name')}</TableCell>
-                  <TableCell>{t('Role')}</TableCell>
-                  <TableCell>{t('Status')}</TableCell>
-                  <TableCell>{t('Created at')}</TableCell>
+                  <TableCell width={70}>{t('ID')}</TableCell>
+                  <TableCell width={150}>{t('Username')}</TableCell>
+                  <TableCell width={140}>{t('Display name')}</TableCell>
+                  <TableCell width={110}>{t('Role')}</TableCell>
+                  <TableCell width={90}>{t('Status')}</TableCell>
+                  <TableCell width={120}>{t('Created at')}</TableCell>
                   <TableCell align="right">{t('Governance actions')}</TableCell>
                 </TableRow>
               </TableHead>

@@ -102,20 +102,27 @@ function Shell({ children }: { children: ReactNode }) {
   const navContent = (footer?: ReactNode, isCollapsed = false) => (
     <>
       <Box sx={{ px: 1.5, pt: 0.5, pb: 1, display: "flex", alignItems: "center", justifyContent: isCollapsed ? "center" : "space-between" }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-          <Logo compact={isCollapsed} />
-          {isAdmin && !isCollapsed && (
-            <Chip className="admin-console-badge" label={t("Admin badge")} size="small" sx={{ height: 20, fontSize: 11, fontWeight: 700, borderRadius: 0.75, color: "primary.main", bgcolor: (th) => varAlpha(th.palette.primary.main, 0.08), "&& .MuiChip-label": { px: 0.75 } }} />
-          )}
-        </Box>
-        {!isCollapsed ? (
-          <IconButton size="small" aria-label={t("Collapse sidebar")} onClick={() => setCollapsed(true)} sx={{ width: 26, height: 26 }}>
-            <Iconify icon="eva:arrow-ios-back-outline" size={18} />
+        {isCollapsed ? (
+          <IconButton
+            size="small"
+            aria-label={t("Expand sidebar")}
+            onClick={() => setCollapsed(false)}
+            sx={{ width: 36, height: 36, borderRadius: 1 }}
+          >
+            <Logo compact />
           </IconButton>
         ) : (
-          <IconButton size="small" aria-label={t("Expand sidebar")} onClick={() => setCollapsed(false)} sx={{ width: 26, height: 26 }}>
-            <Iconify icon="eva:arrow-ios-forward-outline" size={18} />
-          </IconButton>
+          <>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+              <Logo />
+              {isAdmin && (
+                <Chip className="admin-console-badge" label={t("Admin badge")} size="small" sx={{ height: 20, fontSize: 11, fontWeight: 700, borderRadius: 0.75, color: "primary.main", bgcolor: (th) => varAlpha(th.palette.primary.main, 0.08), "&& .MuiChip-label": { px: 0.75 } }} />
+              )}
+            </Box>
+            <IconButton size="small" aria-label={t("Collapse sidebar")} onClick={() => setCollapsed(true)} sx={{ width: 26, height: 26 }}>
+              <Iconify icon="eva:arrow-ios-back-outline" size={18} />
+            </IconButton>
+          </>
         )}
       </Box>
 

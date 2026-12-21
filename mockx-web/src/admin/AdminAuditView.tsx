@@ -58,13 +58,13 @@ export default function AdminAuditView() {
       ) : (
         <>
           <TableContainer component={Paper} className="admin-audit-table" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '16px' }}>
-            <Table size="small">
+            <Table sx={{ tableLayout: "fixed" }} size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>{t('Created at')}</TableCell>
-                  <TableCell>{t('Actor')}</TableCell>
-                  <TableCell>{t('Action')}</TableCell>
-                  <TableCell>{t('Workspaces')}</TableCell>
+                  <TableCell width={170}>{t('Created at')}</TableCell>
+                  <TableCell width={140}>{t('Actor')}</TableCell>
+                  <TableCell width={140}>{t('Action')}</TableCell>
+                  <TableCell width={160}>{t('Workspaces')}</TableCell>
                   <TableCell>{t('IP')}</TableCell>
                 </TableRow>
               </TableHead>

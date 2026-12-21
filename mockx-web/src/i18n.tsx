@@ -372,6 +372,7 @@ const zhCN: Record<string, string> = {
   "Export": "导出",
   "Import": "导入",
   "Start": "启动",
+  "Open self-service registration": "开放自助注册",
   "Stop": "停止",
   "Restart": "重启",
   "Server cloned.": "服务器已克隆。",

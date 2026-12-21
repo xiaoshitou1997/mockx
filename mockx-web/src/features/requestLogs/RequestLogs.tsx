@@ -203,17 +203,17 @@ const [dense, applyDense] = useGlobalDense();
         {/* 空态行动出口（规范 2.4）：筛选空态一键复原 */}
         <Button color="inherit" onClick={() => { setFilters({ keyword: "", traceId: "", protocol: "", status: "", serverId: "", from: "", to: "" }); setPage(1); }} sx={{ mt: 1.5 }}>{t("Clear filters")}</Button>
       </Box> : <TableContainer className="embedded-table-wrap">
-        <Table size={dense ? "small" : "medium"}>
+        <Table sx={{ tableLayout: "fixed" }} size={dense ? "small" : "medium"}>
           <TableHeadSortable
             order={sort.order}
             orderBy={sort.orderBy}
             onSort={handleSort}
             headCells={[
-              { id: "createdAt", label: t("Time") },
-              { id: "protocol", label: t("Protocol") },
-              { id: "serverName", label: t("Server") },
-              { id: "status", label: t("Status") },
-              { id: "durationMs", label: t("Duration"), align: "right" },
+              { id: "createdAt", label: t("Time"), width: 160 },
+              { id: "protocol", label: t("Protocol"), width: 90 },
+              { id: "serverName", label: t("Server"), width: 160 },
+              { id: "status", label: t("Status"), width: 90 },
+              { id: "durationMs", label: t("Duration"), align: "right", width: 90 },
               { id: "traceId", label: t("Trace ID") },
             ]}
           />

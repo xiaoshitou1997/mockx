@@ -134,7 +134,7 @@ const [dense, applyDense] = useGlobalDense();
         ]}
         onClear={() => setQuery({ ...query, action: "", resourceType: "", keyword: "", page: 1 })}
       />
-      <TableContainer className="embedded-table-wrap"><Table size={dense ? "small" : "medium"}><TableHeadSortable
+      <TableContainer className="embedded-table-wrap"><Table size={dense ? "small" : "medium"} sx={{ tableLayout: "fixed" }}><TableHeadSortable
         order={sort.order}
         orderBy={sort.orderBy}
         onSort={handleSort}
