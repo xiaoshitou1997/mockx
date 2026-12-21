@@ -55,6 +55,8 @@ public class AgentToolHandler {
     private static final String TOOL_CREATE_SCENE = "create_scene";
     private static final String TOOL_UPDATE_SCENE = "update_scene";
     private static final String TOOL_DELETE_SCENE = "delete_scene";
+    private static final String TOOL_START_SERVER = "start_server";
+    private static final String TOOL_STOP_SERVER = "stop_server";
 
     private static final String ROUTE_METHOD = "method";
     private static final String ROUTE_PATH = "path";
@@ -80,7 +82,7 @@ public class AgentToolHandler {
     public List<ToolSpec> toolDefinitions(AgentModeEnum mode, boolean endpointScoped) {
         List<ToolSpec> tools = new ArrayList<>();
         tools.add(ToolSpec.function(TOOL_GET_SERVER_INFO,
-                "Get current server info including all endpoints and scenes",
+                "Get the server's protocol, run state, host/port, and all endpoints with their scenes; call this before proposing or making changes",
                 params(req("server_id", "integer", "Server ID"))));
         if (mode == AgentModeEnum.PLAN) {
             tools.add(ToolSpec.function(SUBMIT_MOCK_PLAN,
@@ -91,23 +93,33 @@ public class AgentToolHandler {
         if (!endpointScoped) {
             tools.add(ToolSpec.function(TOOL_CREATE_ENDPOINT, "Create endpoint",
                     params(req("server_id", "integer", "Server ID"), req("name", "string", "Endpoint name"),
-                            req("route", "object", "ProtocolEnum-native route fields"))));
+                            req("route", "object", "Route fields native to the server's protocol"))));
             tools.add(ToolSpec.function(TOOL_UPDATE_ENDPOINT, "Update endpoint",
                     params(req("endpoint_id", "integer", "Endpoint ID"), opt("name", "string", "Endpoint name"),
-                            opt("route", "object", "ProtocolEnum-native route fields"))));
+                            opt("route", "object", "Route fields native to the server's protocol"))));
             tools.add(ToolSpec.function(TOOL_DELETE_ENDPOINT, "Delete endpoint",
                     params(req("endpoint_id", "integer", "Endpoint ID"))));
+            tools.add(ToolSpec.function(TOOL_START_SERVER, "Start the server so it begins serving traffic (servers are created STOPPED)",
+                    params(req("server_id", "integer", "Server ID"))));
+            tools.add(ToolSpec.function(TOOL_STOP_SERVER, "Stop the server (also applies pending config for snapshot protocols COAP/SNMP)",
+                    params(req("server_id", "integer", "Server ID"))));
             return tools;
         }
         tools.addAll(sceneToolDefinitions());
+        tools.add(ToolSpec.function(TOOL_START_SERVER, "Start (or restart to apply pending config on snapshot protocols) the server",
+                params(req("server_id", "integer", "Server ID"))));
+        tools.add(ToolSpec.function(TOOL_STOP_SERVER, "Stop the server",
+                params(req("server_id", "integer", "Server ID"))));
         return tools;
     }
 
     private String mockPlanDescription() {
         return "Full mock plan. Structure: {endpoints:[{name, route:{...protocol route fields}, scenes:[{name, "
-                + "priority, condition (must be a JSON object, not an array), response:{...}, "
+                + "priority, condition (must be a JSON object, not an array; an empty condition marks the "
+                + "default fallback scene), response:{...protocol-native payload fields}, "
                 + "requestExample (object), expectedStatus (integer), expectedBodyFields (must be "
-                + "a JSON object keyed by response field name with example values, not an array)}]}]}."
+                + "a JSON object keyed by response field name with example values, not an array)}]}]}. "
+                + "requestExample/expectedStatus/expectedBodyFields are required for HTTP scenes only. "
                 + "All Map-typed fields must be object literals, not arrays.";
     }
 
@@ -115,11 +127,13 @@ public class AgentToolHandler {
         List<ToolSpec> tools = new ArrayList<>();
         tools.add(ToolSpec.function(TOOL_CREATE_SCENE, "Create scene",
                 params(req("endpoint_id", "integer", "Endpoint ID"), req("name", "string", "Scene name"),
-                        req("response", "object", "Response payload"), opt("condition", "object", "Match condition"),
+                        req("response", "object", "Protocol-native scene response payload"),
+                        opt("condition", "object", "Protocol-native match condition; an empty object marks the default fallback scene"),
                         opt("priority", "integer", "Priority"))));
         tools.add(ToolSpec.function(TOOL_UPDATE_SCENE, "Update scene",
                 params(req("scene_id", "integer", "Scene ID"), opt("name", "string", "Scene name"),
-                        opt("response", "object", "Response payload"), opt("condition", "object", "Match condition"),
+                        opt("response", "object", "Protocol-native scene response payload"),
+                        opt("condition", "object", "Protocol-native match condition; an empty object marks the default fallback scene"),
                         opt("priority", "integer", "Priority"))));
         tools.add(ToolSpec.function(TOOL_DELETE_SCENE, "Delete scene",
                 params(req("scene_id", "integer", "Scene ID"))));
@@ -155,6 +169,12 @@ public class AgentToolHandler {
                 return sceneResult(updateScene(args));
             case TOOL_DELETE_SCENE:
                 return deleteScene(asLong(args.get("scene_id")));
+            case TOOL_START_SERVER:
+                serverService.start(asLong(args.get("server_id")));
+                return Map.of("started", true, "serverId", asLong(args.get("server_id")));
+            case TOOL_STOP_SERVER:
+                serverService.stop(asLong(args.get("server_id")));
+                return Map.of("stopped", true, "serverId", asLong(args.get("server_id")));
             default:
                 Asserts.isTrue(false, AgentErrorCodeEnum.TOOL_NAME_UNKNOWN);
                 return null;
@@ -166,7 +186,8 @@ public class AgentToolHandler {
         Map<String, Object> args = execution.arguments();
         Long serverId = execution.serverId();
         Long scopedEndpointId = execution.scopedEndpointId();
-        if (TOOL_GET_SERVER_INFO.equals(functionName) || TOOL_CREATE_ENDPOINT.equals(functionName)) {
+        if (TOOL_GET_SERVER_INFO.equals(functionName) || TOOL_CREATE_ENDPOINT.equals(functionName)
+                || TOOL_START_SERVER.equals(functionName) || TOOL_STOP_SERVER.equals(functionName)) {
             Asserts.isTrue(asLong(args.get("server_id")) == serverId, ServerErrorCodeEnum.SERVER_FORBIDDEN);
             return;
         }

@@ -1,1 +1,1 @@
-You are configuring endpoints for Server {SERVER_ID}. Use the current Server configuration as the source of truth.
+You are configuring endpoints for Server {SERVER_ID}. The current Server configuration (protocol, endpoints, scenes) is the source of truth — inspect it before changing anything, and keep changes within this server.

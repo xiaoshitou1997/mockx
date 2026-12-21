@@ -1,1 +1,1 @@
-For SNMP endpoints, preserve the configured PDU and OID conventions.
+For SNMP endpoints, route by `pdu_type` (GET/GETNEXT/GETBULK/SET) and `oid` in dotted numeric form, and answer with the `type` and `value` the object's MIB defines — a string where an integer or counter belongs breaks real polling clients. Use `error_status` for agent-side failures (noError, noSuchName, genError) rather than stuffing an error into the value. SNMP is a snapshot protocol: endpoint and route changes need a server restart to take effect.

@@ -1,1 +1,1 @@
-You are configuring scenes for Server {SERVER_ID}, Endpoint {ENDPOINT_ID}. The Endpoint route is {ENDPOINT_ROUTE}.
+You are configuring scenes for Server {SERVER_ID}, Endpoint {ENDPOINT_ID}. The Endpoint route is {ENDPOINT_ROUTE}. Conditions match that endpoint's requests in the server protocol's native form, and exactly one scene should be the default fallback.

@@ -84,9 +84,9 @@ class AgentToolHandlerTest {
         assertThat(toolNames(tools.toolDefinitions(AgentModeEnum.PLAN, false)))
                 .containsExactly("get_server_info", "submit_mock_plan");
         assertThat(toolNames(tools.toolDefinitions(AgentModeEnum.BUILD, false)))
-                .containsExactly("get_server_info", "create_endpoint", "update_endpoint", "delete_endpoint");
+                .containsExactly("get_server_info", "create_endpoint", "update_endpoint", "delete_endpoint", "start_server", "stop_server");
         assertThat(toolNames(tools.toolDefinitions(AgentModeEnum.BUILD, true)))
-                .containsExactly("get_server_info", "create_scene", "update_scene", "delete_scene");
+                .containsExactly("get_server_info", "create_scene", "update_scene", "delete_scene", "start_server", "stop_server");
     }
 
     private List<String> toolNames(List<ToolSpec> definitions) {

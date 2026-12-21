@@ -1,1 +1,1 @@
-For HTTP endpoints, use an HTTP method and an absolute path.
+For HTTP endpoints, route with an uppercase method and an absolute path starting with / — one endpoint per method+path pair. Give scenes conditions on query parameters, headers, or body fields, and answer with the status code, headers, and body the real API would return, including its error style: if the real API returns 200 with an in-body error code, reproduce that; if it uses 4xx/5xx, use those. For a route with path variables, every scene's requestExample.path must contain a concrete path.

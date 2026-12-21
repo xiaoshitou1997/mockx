@@ -1,1 +1,1 @@
-For WebSocket endpoints, use the configured route and create scenes for message behavior.
+For WebSocket endpoints, route by `path` and answer each matched inbound message with the `payload` the server sends back; set `broadcast` only when one inbound message should fan out to every connected client. Model message sequences — subscribe, periodic event push, error frame — as separate scenes with conditions on message fields, keeping the message envelope consistent across scenes.

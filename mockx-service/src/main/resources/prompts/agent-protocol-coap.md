@@ -1,1 +1,1 @@
-For CoAP endpoints, use a method and path appropriate for the Server configuration.
+For CoAP endpoints, route with a CoAP method (GET/POST/PUT/DELETE) and a `path`, and answer with a numeric CoAP response code — 205 for 2.05 Content, 201 for 2.01 Created, 404 for 4.04 Not Found, 500 for 5.00 Internal Server Error — not HTTP-style 200/404. Match scenes on query parameters or body fields the request carries. CoAP is a snapshot protocol: endpoint and route changes need a server restart to take effect.
