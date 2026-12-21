@@ -11,6 +11,10 @@
 - V2.10（2026-12-09）：明确个人模板的读取权限和同名导入范围。
 - V2.11（2026-12-11）：字段长度三口径全实体审计收口——全部建改入口补齐长度校验（含密码 72 字节档补记），超长入参统一 400 校验错；模板导入载体与实体列宽对齐，导出→导入回环不因长度失真。
 - V2.12（2026-12-12）：挂账批次 D 功能形态——①新增场景试匹配能力：用户在端点详情用样例负载（method/path/headers/query_params/body，与运行态同形状）即时评估场景命中结果，按优先级降序、创建顺序（与运行态一致），只读不产生流量、不落请求日志（`POST /api/endpoints/{endpointId}/scenes/dry-run`，读权限 scene:page）；②列表筛选形态升级：请求日志/用户/服务器三列表状态维度改「Tabs+计数徽标」，计数来自与列表同筛选条件的分组计数端点（`/api/request-logs/stats`、`/api/users/stats`、`/api/servers/stats`，读权限沿用列表权限），审计页无状态维度不适用；③请求日志起止时间换日历选择器（本地时区，URL 与查询语义不变）；④端点 curl 样例复制、服务器拨测地址复制（协议感知）；⑤新建用户动线改页面（`/users/new`，账号凭证与资料/角色双卡），编辑保留对话框；⑥场景对话框草稿自动暂存与恢复提示（仅新建）。
+- V2.18（2026-12-21）：开放推广批次——会话 Cookie Secure 独立配置（HTTP 直连缺省可登录，修复非 localhost 登录态失效）；推广材料入册（TEAM-ONBOARDING 成员指南 + DEPLOY-MOP 部署手册）。
+- V2.17（2026-12-21）：F17 delegate 形态三修：generate_mock 无 serverId 自动建服务（一句话委托从零起步）；plan 落地对账补齐（BUILD 漏场景确定性补建）；HTTP 场景条件键归一（query→query_params）与空条件场景优先级钳制（默认兜底恒最后匹配）。
+- V2.16（2026-12-21）：F17 MCP 双形态立法（用户裁决：设计主体唯一、两形态并存全局二选一）：工具面 9→13（+场景四工具；add_endpoint 响应参数自动落默认场景，加完即可响应）；system_settings.mcp.tool_surface 切换 fine_grained（细粒度 CRUD+生命周期）与 delegate（一句话委托 generate_mock），只读工具两形态共用，管理台设置页 Radio 卡片承载，切换实时生效无需重启；缺省 fine_grained 向后兼容。
+- V2.15（2026-12-21）：F17 MCP Server 工具面 7→9（+start_server/stop_server：创建后 STOPPED 需显式启动，快照协议 COAP/SNMP 配置变更靠重启生效）；add_endpoint 双形态（HTTP path/method/statusCode 快捷形态；非 HTTP 协议 route/payload 原生直传，二选一互斥）；agent 提示词面全量打磨（协议提示词 8 协议闭环——补 SMPP/LDAP/RADIUS 删 SSE 死文件，agent-system V5 协议原生模型表+Diameter DRA worked example+生命周期+边界诚实化）。
 - V2.14（2026-12-20）：**平台设计 D2 批——自助注册、系统设置、MCP Server、管理台运营能力入册（文档↔实现双向同步欠账清偿）**。①F15 自助注册：开放注册+可配置开关（system_settings 运行时值，管理台设置页治理，SUPER/OPS 可写、AUDITOR 只读、SETTINGS_UPDATE 审计），注册即登录（USER+ENABLED），个人工作区同事务自动建；不做审批态与邮箱验证（企业 SaaS 概念不再引入）。②F16 系统设置：管理台第六条目「设置」，键值表承载运行时可变配置，DB 行为准、无行回落 mockx.app.* 初始缺省。③F17 MCP Server：mockx 作为 MCP server 供开发者 AI 客户端接入（STREAMABLE /mcp，X-API-Key 鉴权等同本人，7 工具：create_server/list_servers/delete_server/add_endpoint/list_endpoints/query_request_logs/generate_mock；generate_mock 走 PLAN 对话链路真实 LLM 生成并落地）。④F18 管理台运营治理入册：公告管理、全平台工作区监管（成员只读/级联删除/按目标用户转移）、跨工作区审计检索、平台统计聚合——M2 起已实现能力补录。⑤LLM 调用链修复：Spring AI 2.1 下 Prompt 携带运行时 options 会整体替换模型默认且不回填（构造期落缺省模型），LlmClient 改以模型默认 options 为底座 mutate 拷贝，配置模型得以生效。——服务器/端点详情页内嵌的端点、场景列表对 ADMIN 角色可读（V21 迁移补 `endpoint:page`/`scene:page`，写权限仍不授予，与 2026-09-20「运营管理 + 业务配置只读浏览」裁决一致）；详情页分区降级：单块列表加载失败只影响对应分区，不再拖垮整页。
 
 ## 1 背景与目标
@@ -615,8 +619,8 @@ Schema 约束规则：
 
 - 形态：mockx 作为 MCP server（Streamable HTTP，路径 /mcp，Spring AI MCP server webmvc starter），供开发者 AI 客户端（Claude Code、Cursor 等）接入。
 - 鉴权：复用 X-API-Key 认证链，工具调用以属主用户身份执行，Service 层权限守卫原样生效；匿名请求 401；/mcp 在业务安全链内 authenticated。
-- 工具面（7）：create_server / list_servers / delete_server / add_endpoint（HTTP 协议）/ list_endpoints / query_request_logs / generate_mock（服务内建会话走 PLAN 模式真实 LLM 生成方案→校验→落地，返回端点清单）；工作区上下文可显式传参，缺省解析本人缺省工作区。
-- 验收：initialize/tools/list 七工具、全链路 CRUD、generate_mock 真实 LLM 往返、匿名 401（e2e api/test_mcp.py 三用例）。
+- 工具面（13，V2.39）：create_server / list_servers / delete_server / add_endpoint（HTTP 快捷形态与非 HTTP 协议原生直传二选一互斥，响应参数自动落默认场景）/ list_endpoints / create_scene / list_scenes / update_scene / delete_scene / query_request_logs / start_server / stop_server / generate_mock（服务内建会话走 PLAN 模式真实 LLM 生成方案→校验→落地）；工作区上下文可显式传参，缺省解析本人缺省工作区。工具形态按 system_settings.mcp.tool_surface 全局切换：fine_grained=CRUD+生命周期+只读，delegate=generate_mock+只读；只读四件（list_servers/list_endpoints/list_scenes/query_request_logs）两形态共用。
+- 验收：initialize/tools/list 九工具、全链路 CRUD、generate_mock 真实 LLM 往返、匿名 401（e2e api/test_mcp.py 三用例）。
 
 ### F18 管理台运营治理（M2 起已实现，本版补录入册）
 
