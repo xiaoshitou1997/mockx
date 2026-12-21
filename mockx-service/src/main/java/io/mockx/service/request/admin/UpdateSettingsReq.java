@@ -17,4 +17,7 @@ public class UpdateSettingsReq {
     @Schema(description = "开放自助注册")
     @NotNull(message = "{validation.settings.registrationEnabled.notNull}")
     private Boolean registrationEnabled;
+
+    @Schema(description = "MCP 工具形态：fine_grained / delegate；null=保持不变")
+    private String mcpToolSurface;
 }

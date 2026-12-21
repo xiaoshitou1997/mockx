@@ -663,7 +663,8 @@ public class ServerService {
         }
     }
 
-    private int findFreePort(Integer preferred) {
+    /** MCP delegate 形态自动建服务取空闲端口（与 create 的端口扫描同一实现）。 */
+    public int findFreePort(Integer preferred) {
         int start = preferred != null ? preferred : DEFAULT_PORT;
         java.util.Set<Integer> occupied = serverRepository.findOccupiedPortsInRange(start, start + PREFERRED_PORT_SCAN_RANGE);
         for (int p = start; p < start + PREFERRED_PORT_SCAN_RANGE; p++) {

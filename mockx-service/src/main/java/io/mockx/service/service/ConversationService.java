@@ -94,6 +94,7 @@ public class ConversationService {
     private final ServerService serverService;
     private final LlmClient client;
     private final EndpointService endpointService;
+    private final SceneService sceneService;
     private final AttachmentService attachmentService;
     private final LlmProperties llmProperties;
     private final AgentToolHandler agentTools;
@@ -110,6 +111,7 @@ public class ConversationService {
                                ServerService serverService,
                                LlmClient client,
                                EndpointService endpointService,
+                               SceneService sceneService,
                                AttachmentService attachmentService,
                                LlmProperties llmProperties,
                                AgentToolHandler agentTools,
@@ -125,6 +127,7 @@ public class ConversationService {
         this.serverService = serverService;
         this.client = client;
         this.endpointService = endpointService;
+        this.sceneService = sceneService;
         this.attachmentService = attachmentService;
         this.llmProperties = llmProperties;
         this.agentTools = agentTools;
@@ -330,7 +333,43 @@ public class ConversationService {
         String instruction = promptTemplateRegistry.render(PromptTemplateRegistry.AGENT_APPROVED_PLAN,
                 new PromptVariable("PLAN", JsonUtils.write(plan.getPlan())));
         ConversationMessageEntity assistant = completeChat(conversation, AgentModeEnum.BUILD, instruction, plan.getId());
+        // plan 契约对账：BUILD run 可能只落端点漏场景（2026-12-21 delegate 实测）——确定性补齐，不依赖 agent 自觉
+        reconcilePlanScenes(conversation.getServerId(), plan.getPlan());
         return new ExecuteMockPlanResp(assistant.getId(), assistant.getAgentRunId(), assistant.getRole().wireValue(), assistant.getContent(), attachmentsOf(assistant));
+    }
+
+    /** 对照 plan 的 scenes 定义补齐落地缺口：同名场景存在即跳过（保守，不覆盖人工改动）；响应缺失的场景不建。 */
+    private void reconcilePlanScenes(Long serverId, io.mockx.service.response.llm.MockPlan plan) {
+        if (plan == null || plan.getEndpoints() == null) {
+            return;
+        }
+        Map<String, io.mockx.service.response.endpoint.PageEndpointItem> actualByName = new LinkedHashMap<>();
+        for (io.mockx.service.response.endpoint.PageEndpointItem item : endpointService.pageByServer(serverId, 1, 200).getItems()) {
+            actualByName.putIfAbsent(item.getName(), item);
+        }
+        for (io.mockx.service.response.llm.MockPlanEndpoint pe : plan.getEndpoints()) {
+            if (pe.getScenes() == null || pe.getScenes().isEmpty() || pe.getName() == null) {
+                continue;
+            }
+            var actual = actualByName.get(pe.getName());
+            if (actual == null) {
+                continue;
+            }
+            Set<String> existing = sceneService.listByEndpoint(actual.getId()).stream()
+                    .map(io.mockx.service.response.scene.PageSceneItem::getName)
+                    .collect(Collectors.toSet());
+            for (io.mockx.service.response.llm.MockPlanScene ps : pe.getScenes()) {
+                if (ps.getName() == null || ps.getResponse() == null || existing.contains(ps.getName())) {
+                    continue;
+                }
+                io.mockx.service.request.scene.CreateSceneReq req = new io.mockx.service.request.scene.CreateSceneReq();
+                req.setName(ps.getName());
+                req.setCondition(ps.getCondition() == null ? new LinkedHashMap<>() : ps.getCondition());
+                req.setPriority(ps.getPriority() == null ? 0 : ps.getPriority());
+                req.setResponsePayload(ps.getResponse());
+                sceneService.create(actual.getId(), req);
+            }
+        }
     }
 
     @Transactional

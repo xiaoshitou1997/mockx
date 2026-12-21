@@ -7,5 +7,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record GetSettingsResp(
 
         @Schema(description = "开放自助注册")
-        boolean registrationEnabled) {
+        boolean registrationEnabled,
+
+        @Schema(description = "MCP 工具形态：fine_grained=通用 agent 自设计直调 CRUD；delegate=一句话委托 generate_mock")
+        String mcpToolSurface) {
 }

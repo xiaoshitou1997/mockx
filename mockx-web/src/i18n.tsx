@@ -798,6 +798,11 @@ const zhCN: Record<string, string> = {
   "Allow visitors to create accounts from the sign-in page; existing accounts are unaffected.": "允许访客在登录页自助创建账号；已有账号不受影响。",
   "Registration switch": "开放自助注册开关",
   "View only. SUPER or OPS can modify settings.": "只读角色：SUPER 或 OPS 可修改设置。",
+  "MCP tool surface": "MCP 工具形态",
+  "Choose how AI clients use MockX via MCP: fine-grained CRUD tools for self-design, or delegate to the MockX agent.": "AI 客户端经 MCP 使用 MockX 的方式：通用 agent 用细粒度 CRUD 工具自行设计，或一句话委托 MockX 内置 agent。",
+  "Fine-grained tools (design yourself)": "细粒度工具（agent 自行设计）",
+  "Delegate to MockX agent": "委托 MockX agent",
+  "MCP tool surface radios": "MCP 工具形态选择",
   "Settings saved.": "设置已保存。",
 };
 interface I18nValue {

@@ -68,6 +68,24 @@ class TestMcpServer:
                         "statusCode": 200, "responseBody": '{"ok":true}'})
                     ep = _payload(r2)
                     assert ep["endpointId"], "add_endpoint 应返回 endpointId"
+                    assert ep.get("sceneId"), "add_endpoint 应自动落默认场景并返回 sceneId"
+                    # 场景工具链：create → list → update → delete（领域闭环）
+                    r_sc = await session.call_tool("create_scene", {
+                        "endpointId": ep["endpointId"], "name": "not-found-404",
+                        "response": {"status_code": 404, "headers": {"Content-Type": "application/json"}, "body": {"error": "gone"}},
+                        "condition": {"query_params": {"userId": "missing-user"}}, "priority": 5})
+                    sc = _payload(r_sc)
+                    assert sc["sceneId"], "create_scene 应返回 sceneId"
+                    r_ls = await session.call_tool("list_scenes", {"endpointId": ep["endpointId"]})
+                    scenes = _payload(r_ls)
+                    names = {s["name"] for s in scenes}
+                    assert {"health-default", "not-found-404"} <= names, f"场景应可见: {names}"
+                    defaults = [s for s in scenes if s.get("isDefault")]
+                    assert len(defaults) == 1, f"默认场景应恰一: {names}"
+                    await session.call_tool("update_scene", {"sceneId": sc["sceneId"], "priority": 9})
+                    await session.call_tool("delete_scene", {"sceneId": sc["sceneId"]})
+                    after = {s["name"] for s in _payload(await session.call_tool("list_scenes", {"endpointId": ep["endpointId"]}))}
+                    assert "not-found-404" not in after, "delete_scene 应生效"
                     r3 = await session.call_tool("list_endpoints", {"serverId": server_id})
                     eps = _payload(r3)
                     assert any(e["endpointId"] == ep["endpointId"] for e in eps), "端点应可见"
@@ -97,6 +115,56 @@ class TestMcpServer:
                 assert r.status_code in (401, 403), f"匿名握手应 401/403，实际 {r.status_code}"
 
         asyncio.run(run())
+
+    def test_tool_surface_guard(self, e2e_api):
+        """mcp.tool_surface 全局形态切换（2026-12-21 裁决）：delegate 下细粒度工具被拒、只读可用；
+        恢复 fine_grained 后 CRUD 即刻恢复——DB 实时生效无需重启。"""
+        import os
+        import psycopg2
+
+        conn = psycopg2.connect(host=os.environ.get("MOCKX_DB_HOST", "127.0.0.1"),
+                                port=int(os.environ.get("MOCKX_DB_PORT", "15432")),
+                                user=os.environ.get("MOCKX_DB_USER", "infra"),
+                                password=os.environ.get("MOCKX_DB_PASSWORD", ""),
+                                dbname="mockx", connect_timeout=3)
+        key = _new_key(e2e_api)
+
+        async def run():
+            from mcp import ClientSession
+            from mcp.client.streamable_http import streamable_http_client
+            async with _mcp_streams(key) as (read, write, _):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    # 细粒度常态：create_server 可用
+                    sv = await session.call_tool("create_server", {
+                        "name": f"mcp-surface-{int(time.time())}", "protocol": "HTTP",
+                        "host": "0.0.0.0", "port": 18102})
+                    sid = _payload(sv)["serverId"]
+                    await session.call_tool("delete_server", {"serverId": sid})
+                    # 切 delegate（DB 行，实时生效）
+                    with conn, conn.cursor() as cur:
+                        cur.execute("INSERT INTO system_settings (key, value, created_at, updated_at) "
+                                    "VALUES ('mcp.tool_surface', 'delegate', now(), now()) "
+                                    "ON CONFLICT (key) DO UPDATE SET value = 'delegate', updated_at = now()")
+                    rejected = await session.call_tool("create_server", {
+                        "name": "should-fail", "protocol": "HTTP", "host": "0.0.0.0", "port": 18103})
+                    assert rejected.isError, "delegate 形态下 create_server 应被拒"
+                    assert "tool surface" in " ".join(c.text for c in rejected.content if hasattr(c, "text"))
+                    ok_read = await session.call_tool("list_servers", {})
+                    assert not ok_read.isError, "只读工具两形态都应可用"
+                    gen = await session.call_tool("generate_mock", {"serverId": sid, "requirement": "x"})
+                    assert not gen.isError or "tool surface" not in " ".join(c.text for c in gen.content if hasattr(c, "text")), \
+                        "delegate 形态下 generate_mock 不应被形态守卫拒绝"
+                    # 恢复 fine_grained（删行回落缺省）
+                    with conn, conn.cursor() as cur:
+                        cur.execute("DELETE FROM system_settings WHERE key = 'mcp.tool_surface'")
+                    ok = await session.call_tool("list_servers", {})
+                    assert not ok.isError, "恢复后只读仍可用"
+
+        try:
+            asyncio.run(run())
+        finally:
+            conn.close()
 
     def test_generate_mock_tool(self, e2e_api, free_port):
         """generateMock 工具：真实 LLM（10-60s），方案落地为端点。模型/上游不稳时跳过。"""

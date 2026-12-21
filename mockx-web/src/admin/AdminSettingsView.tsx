@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Box, Button, Paper, Skeleton, Stack, Switch, Typography } from '@mui/material'
+import { Box, Button, Paper, Radio, RadioGroup, FormControlLabel, Skeleton, Stack, Switch, Typography } from '@mui/material'
 import { settingsGet, settingsUpdate } from './adminApi'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
@@ -17,24 +17,26 @@ export default function AdminSettingsView() {
   const canWrite = user?.role === 'SUPER' || user?.role === 'OPS'
   const { notifyError } = useNotification()
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null)
+  const [mcpToolSurface, setMcpToolSurface] = useState<string | null>(null)
+  const [savedSurface, setSavedSurface] = useState<string | null>(null)
   const [savedValue, setSavedValue] = useState<boolean | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
     settingsGet()
-      .then((data) => { setRegistrationEnabled(data.registrationEnabled); setSavedValue(data.registrationEnabled); setLoadFailed(false) })
+      .then((data) => { setRegistrationEnabled(data.registrationEnabled); setSavedValue(data.registrationEnabled); setMcpToolSurface(data.mcpToolSurface); setSavedSurface(data.mcpToolSurface); setLoadFailed(false) })
       .catch(() => setLoadFailed(true))
   }, [])
   useEffect(() => { load() }, [load])
 
-  const dirty = savedValue !== null && registrationEnabled !== savedValue
+  const dirty = (savedValue !== null && registrationEnabled !== savedValue) || (savedSurface !== null && mcpToolSurface !== savedSurface)
 
   const save = () => {
     if (busy || !dirty || !canWrite) return
     setBusy(true)
     notify(
-      settingsUpdate({ registrationEnabled: !!registrationEnabled }).then(() => setSavedValue(registrationEnabled)),
+      settingsUpdate({ registrationEnabled: !!registrationEnabled, mcpToolSurface: mcpToolSurface || 'fine_grained' }).then(() => { setSavedValue(registrationEnabled); setSavedSurface(mcpToolSurface || 'fine_grained') }),
       () => notifyError(t('Settings saved.')),
       notifyError,
     ).finally(() => setBusy(false))
@@ -59,6 +61,7 @@ export default function AdminSettingsView() {
           <Skeleton width={220} height={40} sx={{ mt: 2 }} />
         </Paper>
       ) : (
+        <>
         <Paper className="settings-card" sx={{ p: 3 }}>
           <Stack spacing={1} mb={2}>
             <Typography variant="h6">{t('Registration')}</Typography>
@@ -82,6 +85,19 @@ export default function AdminSettingsView() {
             </Typography>
           )}
         </Paper>
+        <Paper className="settings-card" sx={{ p: 3 }}>
+          <Stack spacing={1} mb={2}>
+            <Typography variant="h6">{t('MCP tool surface')}</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {t('Choose how AI clients use MockX via MCP: fine-grained CRUD tools for self-design, or delegate to the MockX agent.')}
+            </Typography>
+          </Stack>
+          <RadioGroup value={mcpToolSurface || 'fine_grained'} onChange={(e) => setMcpToolSurface(e.target.value)} aria-label={t('MCP tool surface radios')}>
+            <FormControlLabel value="fine_grained" control={<Radio disabled={!canWrite || busy} />} label={t('Fine-grained tools (design yourself)')} />
+            <FormControlLabel value="delegate" control={<Radio disabled={!canWrite || busy} />} label={t('Delegate to MockX agent')} />
+          </RadioGroup>
+        </Paper>
+        </>
       )}
     </Stack>
   )

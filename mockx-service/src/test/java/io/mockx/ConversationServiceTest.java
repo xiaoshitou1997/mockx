@@ -40,6 +40,7 @@ import io.mockx.service.service.ConversationService;
 import io.mockx.service.service.AttachmentService;
 import io.mockx.service.service.AgentRunService;
 import io.mockx.service.service.EndpointService;
+import io.mockx.service.service.SceneService;
 import io.mockx.service.service.AgentToolHandler;
 import io.mockx.service.integration.llm.LlmClient;
 import io.mockx.service.service.PromptTemplateRegistry;
@@ -214,7 +215,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 attachmentRepository, mock(EndpointRepository.class), serverService, client,
-                mock(EndpointService.class), mock(AttachmentService.class), llmProperties(), agentTools,
+                mock(EndpointService.class), mock(SceneService.class), mock(AttachmentService.class), llmProperties(), agentTools,
                 agentRunRepository, agentRunService(agentRunRepository), mock(AgentRunOperationRepository.class), new PromptTemplateRegistry(), mock(MockPlanService.class));
 
         service.chat(6L, chatRequest("Create an endpoint", AgentModeEnum.BUILD));
@@ -246,7 +247,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 attachmentRepository, mock(EndpointRepository.class), serverService, client,
-                mock(EndpointService.class), mock(AttachmentService.class), llmProperties(), mock(AgentToolHandler.class),
+                mock(EndpointService.class), mock(SceneService.class), mock(AttachmentService.class), llmProperties(), mock(AgentToolHandler.class),
                 agentRunRepository, agentRunService(agentRunRepository), mock(AgentRunOperationRepository.class), new PromptTemplateRegistry(), mockPlanService);
 
         service.executeMockPlan(6L, 8L);
@@ -270,7 +271,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, mock(ConversationMessageRepository.class),
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
-                mock(LlmClient.class), mock(EndpointService.class), mock(AttachmentService.class),
+                mock(LlmClient.class), mock(EndpointService.class), mock(SceneService.class), mock(AttachmentService.class),
                 llmProperties(), mock(AgentToolHandler.class), agentRunRepository, mock(AgentRunService.class),
                 mock(AgentRunOperationRepository.class), new PromptTemplateRegistry(), mock(MockPlanService.class));
 
@@ -412,7 +413,7 @@ class ConversationServiceTest {
         authenticate();
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), serverService,
-                mock(LlmClient.class), mock(EndpointService.class), attachmentService,
+                mock(LlmClient.class), mock(EndpointService.class), mock(SceneService.class), attachmentService,
                 llmProperties(), mock(AgentToolHandler.class), agentRunRepository, mock(AgentRunService.class), operationRepository,
                 new PromptTemplateRegistry(), mockPlanService);
 
@@ -445,7 +446,7 @@ class ConversationServiceTest {
         when(agentRunRepository.findByConversationId(11L)).thenReturn(Collections.emptyList());
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), mock(ServerService.class),
-                mock(LlmClient.class), mock(EndpointService.class), attachmentService,
+                mock(LlmClient.class), mock(EndpointService.class), mock(SceneService.class), attachmentService,
                 llmProperties(), mock(AgentToolHandler.class), agentRunRepository, mock(AgentRunService.class), operationRepository,
                 new PromptTemplateRegistry(), mockPlanService);
 
@@ -472,7 +473,7 @@ class ConversationServiceTest {
         when(conversationRepository.findByServerId(5L)).thenReturn(Collections.emptyList());
         ConversationService service = new ConversationService(conversationRepository, messageRepository,
                 mock(AttachmentRepository.class), mock(EndpointRepository.class), mock(ServerService.class),
-                mock(LlmClient.class), mock(EndpointService.class), attachmentService,
+                mock(LlmClient.class), mock(EndpointService.class), mock(SceneService.class), attachmentService,
                 llmProperties(), mock(AgentToolHandler.class), mock(AgentRunRepository.class), mock(AgentRunService.class),
                 mock(AgentRunOperationRepository.class), new PromptTemplateRegistry(), mock(MockPlanService.class));
 
@@ -490,7 +491,7 @@ class ConversationServiceTest {
                                                 ServerService serverService,
                                                 LlmClient client) {
         return new ConversationService(conversationRepository, messageRepository, attachmentRepository,
-                endpointRepository, serverService, client, mock(EndpointService.class), mock(AttachmentService.class),
+                endpointRepository, serverService, client, mock(EndpointService.class), mock(SceneService.class), mock(AttachmentService.class),
                 llmProperties(), mock(AgentToolHandler.class), mock(AgentRunRepository.class), agentRunService(), mock(AgentRunOperationRepository.class), new PromptTemplateRegistry(), mock(MockPlanService.class));
     }
 
@@ -503,7 +504,7 @@ class ConversationServiceTest {
                                                 LlmProperties properties,
                                                 AgentToolHandler agentTools) {
         return new ConversationService(conversationRepository, messageRepository, attachmentRepository,
-                endpointRepository, serverService, client, mock(EndpointService.class), mock(AttachmentService.class),
+                endpointRepository, serverService, client, mock(EndpointService.class), mock(SceneService.class), mock(AttachmentService.class),
                 properties, agentTools, mock(AgentRunRepository.class), agentRunService(), mock(AgentRunOperationRepository.class), new PromptTemplateRegistry(), mock(MockPlanService.class));
     }
 

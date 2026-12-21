@@ -82,6 +82,10 @@ public class SceneService {
     public CreateSceneResp create(Long endpointId, CreateSceneReq request) {
         EndpointEntity endpoint = endpointService.getWritableOrThrow(endpointId);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
+        request.setCondition(normalizeHttpCondition(server.getProtocol(), request.getCondition()));
+        if (request.getCondition() == null || request.getCondition().isEmpty()) {
+            request.setPriority(0); // 默认兜底场景恒最后匹配（SceneResolver 优先级降序，2026-12-21 delegate 实测默认 100 抢答）
+        }
         validateSchemaFields(endpoint, request.getCondition(), request.getResponsePayload());
         ensureNoDuplicateCondition(endpointId, request.getCondition(), null);
 
@@ -102,6 +106,10 @@ public class SceneService {
         SceneEntity scene = getWritableOrThrow(id);
         EndpointEntity endpoint = endpointService.getWritableOrThrow(scene.getEndpointId());
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
+        request.setCondition(normalizeHttpCondition(server.getProtocol(), request.getCondition()));
+        if (request.getCondition() == null || request.getCondition().isEmpty()) {
+            request.setPriority(0); // 默认兜底场景恒最后匹配（SceneResolver 优先级降序，2026-12-21 delegate 实测默认 100 抢答）
+        }
         validateSchemaFields(endpoint, request.getCondition(), request.getResponsePayload());
         ensureNoDuplicateCondition(scene.getEndpointId(), request.getCondition(), id);
 
@@ -169,6 +177,19 @@ public class SceneService {
             return SceneDryRunResp.miss();
         }
         return new SceneDryRunResp(true, selection.getScene().getId(), selection.getScene().getName());
+    }
+
+    /** HTTP 场景条件键归一（2026-12-21 delegate 实测：内置 agent 写 query，引擎与校验认 query_params）——单点容错，REST/agent/plan 对账共用。 */
+    private Map<String, Object> normalizeHttpCondition(io.mockx.service.entity.enums.ProtocolEnum protocol, Map<String, Object> condition) {
+        if (condition == null || protocol != io.mockx.service.entity.enums.ProtocolEnum.HTTP) {
+            return condition;
+        }
+        if (condition.containsKey("query") && !condition.containsKey("query_params")) {
+            Map<String, Object> normalized = new java.util.LinkedHashMap<>(condition);
+            normalized.put("query_params", normalized.remove("query"));
+            return normalized;
+        }
+        return condition;
     }
 
     private void ensureNoDuplicateCondition(Long endpointId, Map<String, Object> condition, Long excludeId) {
