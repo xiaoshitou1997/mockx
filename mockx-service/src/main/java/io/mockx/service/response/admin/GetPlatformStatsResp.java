@@ -14,5 +14,7 @@ public record GetPlatformStatsResp(
         @Schema(description = "端点总数（不含软删）") long totalEndpoints,
         @Schema(description = "今日请求量（request_logs 本地时区当日零点起 count）") long todayRequests,
         @Schema(description = "RUNNING 状态服务数") long runningServers,
-        @Schema(description = "STOPPED 状态服务数") long stoppedServers) {
+        @Schema(description = "STOPPED 状态服务数") long stoppedServers,
+        @Schema(description = "今日命中请求数（MATCHED）") long todayHits,
+        @Schema(description = "今日未命中与失败数（ENDPOINT_MISS/SCENE_MISS/ERROR）") long todayMissesAndErrors) {
 }

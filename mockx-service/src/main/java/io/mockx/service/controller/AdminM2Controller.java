@@ -10,6 +10,7 @@ import io.mockx.service.request.admin.AdminTransferWorkspaceReq;
 import io.mockx.service.request.announcement.PageAnnouncementsReq;
 import io.mockx.service.request.audit.PageAdminAuditLogsReq;
 import io.mockx.service.response.admin.GetPlatformStatsResp;
+import io.mockx.service.response.admin.GetPlatformTrendResp;
 import io.mockx.service.response.announcement.AdminAnnouncementItem;
 import io.mockx.service.response.announcement.CreateAnnouncementResp;
 import io.mockx.service.response.audit.PageAuditLogItem;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 
@@ -60,6 +62,12 @@ public class AdminM2Controller {
     public Result<GetPlatformStatsResp> stats() {
         requireAnyAdminRole();
         return Result.success(platformStatsService.stats());
+    }
+
+    @Operation(summary = "平台趋势（近 N 天逐日注册/请求/命中）")
+    @GetMapping("/stats/trend")
+    public Result<GetPlatformTrendResp> trend(@RequestParam(defaultValue = "30") int days) {
+        return Result.success(platformStatsService.trend(days));
     }
 
     @Operation(summary = "跨工作区审计检索（按操作人/工作区/动作关键字/时间范围过滤）")

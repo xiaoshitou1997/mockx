@@ -10,9 +10,16 @@ import io.mockx.service.response.admin.GetPlatformStatsResp;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.mockx.service.service.protocol.log.RequestLogStatusEnum;
+import io.mockx.service.response.admin.GetPlatformTrendResp;
+import io.mockx.service.response.admin.PlatformTrendPoint;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -43,6 +50,8 @@ public class PlatformStatsService {
     @Transactional(readOnly = true)
     public GetPlatformStatsResp stats() {
         Instant todayStart = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant();
+        long hits = requestLogRepository.countSinceAndStatus(todayStart, RequestLogStatusEnum.MATCHED);
+        long todayTotal = requestLogRepository.countSince(todayStart);
         return new GetPlatformStatsResp(
                 userRepository.count(),
                 workspaceRepository.count(),
@@ -50,6 +59,37 @@ public class PlatformStatsService {
                 endpointRepository.count(),
                 requestLogRepository.countSince(todayStart),
                 serverRepository.countByStatus(ServerStatusEnum.RUNNING),
-                serverRepository.countByStatus(ServerStatusEnum.STOPPED));
+                serverRepository.countByStatus(ServerStatusEnum.STOPPED),
+                hits,
+                todayTotal - hits);
+    }
+
+    /** 近 N 天逐日平台趋势（M3 仪表盘丰富化 2026-12-21）：注册/请求/命中按日聚合，空缺日补零，日期连续升序。 */
+    @Transactional(readOnly = true)
+    public GetPlatformTrendResp trend(int days) {
+        int n = Math.min(Math.max(days, 1), 90);
+        LocalDate today = LocalDate.now();
+        LocalDate start = today.minusDays(n - 1L);
+        Instant since = start.atStartOfDay(ZoneId.systemDefault()).toInstant();
+        Map<String, long[]> reqByDate = new HashMap<>();
+        for (Object[] row : requestLogRepository.countDailyByStatusSince(since)) {
+            String d = String.valueOf(row[0]);
+            String status = String.valueOf(row[1]);
+            long c = ((Number) row[2]).longValue();
+            long[] arr = reqByDate.computeIfAbsent(d, k -> new long[3]);
+            arr[0] += c;
+            if ("MATCHED".equals(status)) { arr[1] += c; } else { arr[2] += c; }
+        }
+        Map<String, Long> regByDate = new HashMap<>();
+        for (Object[] row : userRepository.countDailySince(since)) {
+            regByDate.put(String.valueOf(row[0]), ((Number) row[1]).longValue());
+        }
+        List<PlatformTrendPoint> points = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            String key = start.plusDays(i).toString();
+            long[] arr = reqByDate.getOrDefault(key, new long[3]);
+            points.add(new PlatformTrendPoint(key, regByDate.getOrDefault(key, 0L), arr[0], arr[1], arr[2]));
+        }
+        return new GetPlatformTrendResp(points);
     }
 }

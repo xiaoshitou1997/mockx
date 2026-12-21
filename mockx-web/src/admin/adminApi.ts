@@ -58,10 +58,19 @@ export interface PlatformStats {
   todayRequests: number
   runningServers: number
   stoppedServers: number
+  todayHits: number
+  todayMissesAndErrors: number
 }
 export async function getPlatformStats(): Promise<PlatformStats> {
   const r = await client.get('/stats')
   return r.data.data
+}
+
+/** 平台趋势点（M3 仪表盘丰富化 2026-12-21）：与后端 PlatformTrendPoint 平字段对齐。 */
+export interface PlatformTrendPoint { date: string; registrations: number; requests: number; hits: number; missesAndErrors: number }
+export async function getPlatformTrend(days = 30): Promise<PlatformTrendPoint[]> {
+  const r = await client.get('/stats/trend', { params: { days } })
+  return r.data.data.points
 }
 
 /** 平台审计项：字段对齐用户面审计页（AuditLog 同源映射），ip/workspaceName 宽松可选——后端补齐则展示，缺失显示占位符 */

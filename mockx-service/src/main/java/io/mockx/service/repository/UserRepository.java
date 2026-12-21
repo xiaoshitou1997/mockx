@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -52,4 +53,6 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     /** 启用中的指定角色账号数（排除某人）——最后一个启用 SUPER 守卫用。 */
     long countByRoleAndStatusAndIdNot(String role, UserStatusEnum status, Long id);
+    @Query(value = "select to_char(date_trunc('day', created_at), 'YYYY-MM-DD') as d, count(*) from users where created_at >= :since group by 1", nativeQuery = true)
+    List<Object[]> countDailySince(@Param("since") Instant since);
 }
