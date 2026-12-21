@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { Iconify } from '../components/iconify'
 import { useNotification } from '../shared/components/Notification'
+import { ToolbarSearch } from '../shared/components/Toolbar'
 import { EmptyRow, LoadError, notify, Page } from '../shared/components/Page'
 import { ConfirmDialog } from '../shared/components/ConfirmDialog'
 import { ListSkeleton } from '../shared/components/ListSkeleton'
@@ -16,12 +17,17 @@ export default function AdminWorkspacesView() {
   const { t } = useI18n()
   const { user } = useAuth()
   const canWrite = user?.role === 'SUPER' || user?.role === 'OPS'
-  const { notifyError, notifySuccess } = useNotification()
+  const { notifyError, notifySuccess, notifyDone } = useNotification()
   const [page, setPage] = useState<ApiPage<AdminWorkspaceItem> | undefined>(undefined)
   const [pageNumber, setPageNumber] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [keyword, setKeyword] = useState('')
   const [applied, setApplied] = useState('')
+  // 搜索即滤（ToolbarSearch 规范）：300ms 防抖
+  useEffect(() => {
+    const timer = setTimeout(() => { setPageNumber(1); setApplied(keyword.trim()) }, 300)
+    return () => clearTimeout(timer)
+  }, [keyword])
   const [loadFailed, setLoadFailed] = useState(false)
   const [transferTarget, setTransferTarget] = useState<AdminWorkspaceItem | null>(null)
   const [membersTarget, setMembersTarget] = useState<AdminWorkspaceItem | null>(null)
@@ -46,11 +52,7 @@ export default function AdminWorkspacesView() {
         title={t('Workspaces')}
         action={
           <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
-            <TextField size="small" label={t('Search workspace name')} aria-label={t('Search workspace name')} value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { setPageNumber(1); setApplied(keyword.trim()) } }}
-              sx={{ width: 260 }} />
-            <Button variant="text" onClick={() => { setPageNumber(1); setApplied(keyword.trim()) }}>{t('Search')}</Button>
+            <ToolbarSearch placeholder={t('Search workspace name')} ariaLabel={t('Search workspace name')} value={keyword} onChange={setKeyword} />
           </Stack>
         }
       >
@@ -115,9 +117,9 @@ export default function AdminWorkspacesView() {
       </Page>
       {membersTarget && <MembersDialog workspace={membersTarget} onClose={() => setMembersTarget(null)} />}
       {transferTarget && <TransferDialog workspace={transferTarget} onClose={() => setTransferTarget(null)}
-        onSuccess={(name) => { setTransferTarget(null); notifySuccess(t('Workspace transferred to {name}.', { name })) }} />}
+        onSuccess={(name) => { setTransferTarget(null); notifyDone(t('Workspace transferred to {name}.', { name })) }} />}
       {deleteTarget && <DeleteConfirm workspace={deleteTarget} onClose={() => setDeleteTarget(null)}
-        onSuccess={() => { setDeleteTarget(null); notifySuccess(t('Workspace deleted.')); load(pageNumber, pageSize, applied) }} />}
+        onSuccess={() => { setDeleteTarget(null); notifyDone(t('Workspace deleted.')); load(pageNumber, pageSize, applied) }} />}
     </Stack>
   )
 }

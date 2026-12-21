@@ -36,7 +36,7 @@ const NAV_ICONS: Record<string, string> = {
 function Shell({ children }: { children: ReactNode }) {
   const { locale, t } = useI18n();
   const { mode, toggleColorMode, stretch } = useSettings();
-  const { user, isAdmin, logout, workspace, setWorkspace, backendDown } = useAuth();
+  const { user, isAdmin, logout, workspace, setWorkspace, backendDown, sessionRestoring } = useAuth();
   const nav = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -304,9 +304,9 @@ function Shell({ children }: { children: ReactNode }) {
           {t("Skip to main content")}
         </Box>
 
-        <Box component="main" id="main-content" className="main" sx={{ px: { xs: 2, sm: 3, md: 4 }, pt: 1, pb: 6, maxWidth: stretch ? "none" : 1440, mx: "auto", width: "100%" }}>
+        <Box component="main" id="main-content" key={location.pathname} className="main page-enter" sx={{ px: { xs: 2, sm: 3, md: 4 }, pt: 1, pb: 6, maxWidth: stretch ? "none" : 1440, mx: "auto", width: "100%" }}>
 {/* R1' 合表改向（方案2原话）：管理员=特权用户，建工作区引导/入口对全员常显 */}
-{!workspace ? (
+{sessionRestoring ? null /* 会话恢复中不渲染空态，防刷新闪「创建工作区」（HLD §6.12 族 2） */ : !workspace ? (
             <Stack alignItems="center" justifyContent="center" sx={{ minHeight: "70vh", p: 3 }}>
               <Paper variant="outlined" sx={{ p: 5, maxWidth: 460, textAlign: "center" }}>
                 <Iconify icon="eva:grid-outline" size={56} sx={{ color: "text.secondary", mb: 1 }} />

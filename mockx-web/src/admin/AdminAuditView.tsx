@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Button } from '@mui/material'
+import { ToolbarSearch } from '../shared/components/Toolbar'
 import { EmptyRow, LoadError, notify, Page } from '../shared/components/Page'
 import { ListSkeleton } from '../shared/components/ListSkeleton'
 import { PaginationFooter } from '../shared/components/PaginationFooter'
@@ -19,6 +20,11 @@ export default function AdminAuditView() {
   const [actorKeyword, setActorKeyword] = useState('')
   const [actionKeyword, setActionKeyword] = useState('')
   const [applied, setApplied] = useState<{ actor: string; action: string }>({ actor: '', action: '' })
+  // 搜索即滤（ToolbarSearch 规范）：300ms 防抖
+  useEffect(() => {
+    const timer = setTimeout(() => { setPageNumber(1); setApplied({ actor: actorKeyword.trim(), action: actionKeyword.trim() }) }, 300)
+    return () => clearTimeout(timer)
+  }, [actorKeyword, actionKeyword])
   const [loadFailed, setLoadFailed] = useState(false)
 
   const load = useCallback((pn: number, ps: number, f: { actor: string; action: string }) => {
@@ -41,15 +47,8 @@ export default function AdminAuditView() {
         title={t('Audit logs')}
         action={
           <Stack direction="row" spacing={1.5} alignItems="center" useFlexGap flexWrap="wrap">
-            <TextField size="small" label={t('Actor keyword')} aria-label={t('Actor keyword')} value={actorKeyword}
-              onChange={(e) => setActorKeyword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { setPageNumber(1); setApplied({ actor: actorKeyword.trim(), action: actionKeyword.trim() }) } }}
-              sx={{ width: 220 }} />
-            <TextField size="small" label={t('Action keyword')} aria-label={t('Action keyword')} value={actionKeyword}
-              onChange={(e) => setActionKeyword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { setPageNumber(1); setApplied({ actor: actorKeyword.trim(), action: actionKeyword.trim() }) } }}
-              sx={{ width: 220 }} />
-            <Button variant="text" onClick={() => { setPageNumber(1); setApplied({ actor: actorKeyword.trim(), action: actionKeyword.trim() }) }}>{t('Search')}</Button>
+            <ToolbarSearch placeholder={t('Actor keyword')} ariaLabel={t('Actor keyword')} value={actorKeyword} onChange={setActorKeyword} />
+            <ToolbarSearch placeholder={t('Action keyword')} ariaLabel={t('Action keyword')} value={actionKeyword} onChange={setActionKeyword} />
           </Stack>
         }
       >

@@ -10,6 +10,8 @@ export interface Workspace { id: number; name: string; role: WorkspaceAccessRole
 interface AuthState {
   user: AuthUser | null; isAdmin: boolean; canWrite: boolean;
   workspaces: Workspace[]; workspace: Workspace | null; setWorkspace: (workspace: Workspace) => void;
+  /** 会话恢复中（刷新后 me()+loadWorkspaces 未落定）：期间不渲染空态/引导，防闪「创建工作区」 */
+  sessionRestoring: boolean;
   login: (username: string, password: string) => Promise<SessionProfile>;
   register: (username: string, password: string, name: string) => Promise<SessionProfile>;
 
@@ -23,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [workspace, setWorkspaceState] = useState<Workspace | null>(null)
   const [backendDown, setBackendDown] = useState(false)
+const [sessionRestoring, setSessionRestoring] = useState(true)
   const setWorkspace = (next: Workspace) => { localStorage.setItem('mockx_workspace_id', String(next.id)); setWorkspaceState(next) }
   const loadWorkspaces = async () => { const items = (await workspaceApi.list()).items; setWorkspaces(items); const saved = Number(localStorage.getItem('mockx_workspace_id')); setWorkspaceState(items.find((item) => item.id === saved) || items[0] || null); if (items.length && !items.some((item) => item.id === saved)) localStorage.setItem('mockx_workspace_id', String(items[0].id)); }
   const apply = (data: SessionProfile) => { const next: AuthUser = { userId: data.userId ?? data.id, username: data.username, name: data.name, role: (data.role as UserRole) ?? 'USER', navigation: data.navigation || [] }; localStorage.setItem('mockx_user', JSON.stringify(next)); setUser(next) }
@@ -34,7 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     setBackendDown(true)
-  }) }, [])
+  }).finally(() => setSessionRestoring(false))
+  }, [])
   // 后端不可用期间每 8s 轮询恢复：连通后刷新用户/导航/工作区并自动撤掉提示条（2026-09-17 裁决）
   useEffect(() => {
     if (!backendDown) return
@@ -49,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearLocalSession = () => { localStorage.removeItem('mockx_user'); localStorage.removeItem('mockx_workspace_id'); setUser(null); setWorkspaceState(null); setWorkspaces([]) }
   return <AuthContext.Provider value={{
     user, isAdmin: user ? ADMIN_ROLES.includes(user.role) : false, canWrite: Boolean(workspace && (workspace.role === 'OWNER' || workspace.role === WorkspaceMemberRole.EDITOR)),
-    workspaces, workspace, setWorkspace,
+    workspaces, workspace, setWorkspace, sessionRestoring,
     login: async (u, p) => { const data = await authApi.login(u, p); apply(data); await loadWorkspaces(); return data },
     register: async (u, p, n) => { const data = await authApi.register(u, p, n); apply(data); await loadWorkspaces(); return data },
 

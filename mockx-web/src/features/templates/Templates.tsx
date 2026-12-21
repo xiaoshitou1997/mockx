@@ -60,7 +60,7 @@ export function Templates() {
   usePageTitle(t("Templates"));
   const { workspace, canWrite } = useAuth();
   const nav = useNavigate();
-  const { notifyError, notifySuccess, notifyWarning } = useNotification();
+  const { notifyError, notifySuccess, notifyWarning, notifyDone } = useNotification();
   const [rows, setRows] = useState<TemplateSummary[]>();
   // 排序（product-sort 交互）：默认=服务端顺序；名称排序作用于当前页
   const [sortBy, setSortBy] = useState("featured");
@@ -152,7 +152,7 @@ export function Templates() {
     if (!removeTarget || removing) return;
     setRemoving(true);
     notify(
-      templateApi.remove(removeTarget.id).then(() => { notifySuccess(t("Template deleted.")); setRemoveTarget(null); load(); }),
+      templateApi.remove(removeTarget.id).then(() => { notifyDone(t("Template deleted.")); setRemoveTarget(null); load(); }),
       () => {}, notifyError,
     ).finally(() => setRemoving(false));
   };

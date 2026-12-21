@@ -277,6 +277,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; padding: 1
 code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular", Consolas, monospace; }
 /* Chip 内代码沿用 Chip 自身的对比色，避免深绿文字落在紫底上（对比度 < 2） */
 .MuiChip-root code { color: inherit; }
+/* 页面进场动画（2026-12-21 用户报「组件渲染/加载没有任何效果」）：路由切换内容区 fade+8px 上移，minimals 页面过渡形态 */
+
+@keyframes page-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.page-enter { animation: page-fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+@media (prefers-reduced-motion: reduce) { .page-enter { animation: none !important; } }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; } }
 @media (max-width: 1200px) { .metrics-strip { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 900px) { .server-toolbar .toolbar-search { flex-basis: 100%; max-width: none; } .server-toolbar .toolbar-view { margin-left: 0; } }

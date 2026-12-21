@@ -192,7 +192,7 @@ export function Conversations() {
   // 列表项行内操作菜单（规范 D2：与线程头菜单同构）
   const [itemMenu, setItemMenu] = useState<{ anchor: HTMLElement; conversation: UserConversation }>();
   const [mutating, setMutating] = useState(false);
-  const { notifyError, notifySuccess } = useNotification();
+  const { notifyError, notifySuccess, notifyDone } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
   // 请求序号：连续筛选/翻页时丢弃过期响应，避免旧结果覆盖新结果（同 Servers 列表约定）
   const { begin, isCurrent } = useRequestSequence();
@@ -262,10 +262,10 @@ export function Conversations() {
     const timer = window.setTimeout(() => setQuery({ keyword: search.trim() }), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
-  const mutate = (work: Promise<unknown>, message: string, done?: () => void) => {
+  const mutate = (work: Promise<unknown>, message: string, done?: () => void, tone: 'success' | 'done' = 'success') => {
     setMutating(true);
     notify(work.then(() => {
-      notifySuccess(message);
+      tone === 'done' ? notifyDone(message) : notifySuccess(message);
       done?.();
       load();
     }).finally(() => setMutating(false)), () => {}, notifyError);
@@ -289,7 +289,7 @@ export function Conversations() {
     mutate(conversationApi.remove(conversation.id), t("Conversation deleted."), () => {
       setDeleting(undefined);
       if (selectedId === conversation.id) nav("/conversations");
-    });
+    }, 'done');
   };
   if (!rows) {
     return loadFailed ? (

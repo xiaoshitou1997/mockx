@@ -8,20 +8,23 @@ type NotificationValue = {
   notifyError: (message: string, action?: NotificationAction) => void;
   notifySuccess: (message: string, action?: NotificationAction) => void;
   notifyWarning: (message: string, action?: NotificationAction) => void;
+  /** 危险/治理动作（删除、吊销、禁用）的完成确认：中性 ink 底——success 绿仅正向成就（保存/创建/复制） */
+  notifyDone: (message: string, action?: NotificationAction) => void;
 };
 
 const NotificationContext = createContext<NotificationValue | undefined>(undefined);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const [notification, setNotification] = useState<{ message: string; severity: "error" | "success" | "warning"; action?: NotificationAction }>();
+  const [notification, setNotification] = useState<{ message: string; severity?: "error" | "success" | "warning"; action?: NotificationAction }>();
   const close = () => setNotification(undefined);
   // 稳定的回调与 context 值：弹提示不应触发全部消费方重渲染，
   // 也不应让依赖 notifyError 的 useEffect 重新执行（例如打开中的编辑弹窗被重置）。
   const notifyError = useCallback((message: string, action?: NotificationAction) => setNotification({ message, severity: "error", action }), []);
   const notifySuccess = useCallback((message: string, action?: NotificationAction) => setNotification({ message, severity: "success", action }), []);
   const notifyWarning = useCallback((message: string, action?: NotificationAction) => setNotification({ message, severity: "warning", action }), []);
-  const value = useMemo(() => ({ notifyError, notifySuccess, notifyWarning }), [notifyError, notifySuccess, notifyWarning]);
+  const notifyDone = useCallback((message: string, action?: NotificationAction) => setNotification({ message, severity: undefined, action }), []);
+  const value = useMemo(() => ({ notifyError, notifySuccess, notifyWarning, notifyDone }), [notifyError, notifySuccess, notifyWarning, notifyDone]);
 
   return (
     <NotificationContext.Provider value={value}>

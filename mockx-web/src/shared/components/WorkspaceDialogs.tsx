@@ -11,7 +11,7 @@ import { useDictValues } from "../useDictValues";
 export function WorkspaceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const { setWorkspace } = useAuth();
-  const { notifyError, notifySuccess } = useNotification();
+  const { notifyError, notifySuccess, notifyDone } = useNotification();
   const [name, setName] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -60,7 +60,7 @@ export function WorkspaceDialog({ open, onClose }: { open: boolean; onClose: () 
 export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const { workspace } = useAuth();
-  const { notifyError, notifySuccess } = useNotification();
+  const { notifyError, notifySuccess, notifyDone } = useNotification();
   const [username, setUsername] = useState("");
   const [role, setRole] = useState<WorkspaceMemberRole>(WorkspaceMemberRole.EDITOR);
   const [submitted, setSubmitted] = useState(false);
@@ -132,7 +132,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
   // 成员角色下拉的取值全集来自后端枚举字典（唯一来源）
   const memberRoles = useDictValues("workspace_member_role");
   const { workspace, setWorkspace } = useAuth();
-  const { notifyError, notifySuccess } = useNotification();
+  const { notifyError, notifySuccess, notifyDone } = useNotification();
   const [name, setName] = useState("");
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -169,7 +169,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
   };
   const removeMember = (userId: number) => {
     notify(workspaceApi.removeMember(workspace.id, userId).then(() => {
-      notifySuccess(t("Member removed."));
+      notifyDone(t("Member removed."));
       return reloadMembers();
     }), () => {}, notifyError);
   };
@@ -177,7 +177,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
     if (!transferUser.trim()) return;
     setSaving(true);
     notify(workspaceApi.transfer(workspace.id, transferUser.trim()).then(() => {
-      notifySuccess(t("Ownership transferred."));
+      notifyDone(t("Ownership transferred."));
       close();
       window.location.reload();
     }).finally(() => setSaving(false)), () => {}, notifyError);
@@ -186,7 +186,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
     if (deleteConfirm !== workspace.name) return;
     setSaving(true);
     notify(workspaceApi.remove(workspace.id).then(() => {
-      notifySuccess(t("Workspace deleted."));
+      notifyDone(t("Workspace deleted."));
       localStorage.removeItem("mockx_workspace_id");
       window.location.reload();
     }).finally(() => setSaving(false)), () => {}, notifyError);

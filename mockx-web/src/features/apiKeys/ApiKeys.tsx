@@ -23,7 +23,7 @@ type CreatedKey = { id: number; name: string; key: string; message: string };
 export default function ApiKeys() {
   const { locale, t } = useI18n();
   usePageTitle(t("API keys"));
-  const { notifySuccess, notifyError } = useNotification();
+  const { notifySuccess, notifyDone, notifyError } = useNotification();
   // undefined=首帧加载中（骨架屏）；[] 仅表示加载完成后的真空态
   const [rows, setRows] = useState<KeyRow[] | undefined>(undefined);
   const [total, setTotal] = useState(0);
@@ -79,7 +79,7 @@ const [dense, applyDense] = useGlobalDense();
     if (!revokeTarget || revoking) return;
     setRevoking(true);
     apiKeyApi.revoke(revokeTarget.id)
-      .then(() => { notifySuccess(t("API key revoked.")); setRevokeTarget(null); load(); })
+      .then(() => { notifyDone(t("API key revoked.")); setRevokeTarget(null); load(); })
       .catch((e) => notifyError(String(e?.message ?? e)))
       .finally(() => setRevoking(false));
   };

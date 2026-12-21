@@ -20,7 +20,7 @@ export default function AdminAnnouncementsView() {
   const { t } = useI18n()
   const { user } = useAuth()
   const canWrite = user?.role === 'SUPER' || user?.role === 'OPS'
-  const { notifyError, notifySuccess } = useNotification()
+  const { notifyError, notifySuccess, notifyDone } = useNotification()
   const [rows, setRows] = useState<AdminAnnouncement[] | undefined>(undefined)
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,11 +38,11 @@ export default function AdminAnnouncementsView() {
   }, [])
   useEffect(() => { load() }, [load])
 
-  const act = async (fn: () => Promise<void>, successKey: string) => {
+  const act = async (fn: () => Promise<void>, successKey: string, tone: 'success' | 'done' = 'success') => {
     setBusy(true)
     try {
       await fn()
-      notifySuccess(t(successKey))
+      tone === 'done' ? notifyDone(t(successKey)) : notifySuccess(t(successKey))
       setDialog(null)
       setPendingDelete(null)
       load()
@@ -122,7 +122,7 @@ export default function AdminAnnouncementsView() {
         pending={busy}
         confirmLabel={t('Delete')}
         onClose={() => setPendingDelete(null)}
-        onConfirm={() => { if (pendingDelete) act(() => announcementDelete(pendingDelete.id), 'Announcement deleted.') }}
+        onConfirm={() => { if (pendingDelete) act(() => announcementDelete(pendingDelete.id), 'Announcement deleted.', 'done') }}
       >
         {t('Delete announcement "{name}"? It will no longer show on the user side.', { name: pendingDelete?.title || '' })}
       </ConfirmDialog>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Box, Button, IconButton, MenuItem, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material'
 import { Iconify } from '../components/iconify'
 import { useNotification } from '../shared/components/Notification'
+import { ToolbarSearch } from '../shared/components/Toolbar'
 import { EmptyRow, LoadError, notify, Page, status } from '../shared/components/Page'
 import { ListSkeleton } from '../shared/components/ListSkeleton'
 import { PaginationFooter } from '../shared/components/PaginationFooter'
@@ -34,6 +35,11 @@ export default function AdminUsersView() {
   const [pageSize, setPageSize] = useState(20)
   const [keyword, setKeyword] = useState('')
   const [applied, setApplied] = useState('')
+  // 搜索即滤（ToolbarSearch 规范 §表单）：300ms 防抖回写 applied 触发取数
+  useEffect(() => {
+    const timer = setTimeout(() => { setPageNumber(1); setApplied(keyword.trim()) }, 300)
+    return () => clearTimeout(timer)
+  }, [keyword])
   const [loadFailed, setLoadFailed] = useState(false)
   const [dialog, setDialog] = useState<DialogState>(null)
   const [busy, setBusy] = useState(false)
@@ -68,11 +74,7 @@ export default function AdminUsersView() {
         title={t('Users')}
         action={
           <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
-            <TextField size="small" label={t('Search username or name')} aria-label={t('Search username or name')} value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { setPageNumber(1); setApplied(keyword.trim()) } }}
-              sx={{ width: 260 }} />
-            <Button variant="text" onClick={() => { setPageNumber(1); setApplied(keyword.trim()) }}>{t('Search')}</Button>
+            <ToolbarSearch placeholder={t('Search username or name')} value={keyword} onChange={setKeyword} ariaLabel={t('Search username or name')} />
             {canWrite && (
               <Button variant="contained" startIcon={<Iconify icon="eva:plus-outline" />} onClick={() => setDialog({ kind: 'create' })}>
                 {t('New user')}
