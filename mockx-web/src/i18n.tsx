@@ -724,6 +724,18 @@ const zhCN: Record<string, string> = {
   "Path must start with /.": "路径必须以 / 开头。",
   "Each tag must be at most 64 characters.": "单个标签最长 64 字符。",
   "At most 32 tags are allowed.": "最多 32 个标签。",
+  "Sign up": "注册",
+  "Create your account": "创建账号",
+  "Confirm password": "确认密码",
+  "Display name (optional)": "昵称（选填）",
+  "No account?": "没有账号？",
+  "Already have an account?": "已有账号？",
+  "Passwords do not match.": "两次输入的密码不一致。",
+  "Registration": "注册",
+  "Allow visitors to create accounts from the sign-in page; existing accounts are unaffected.": "允许访客在登录页自助创建账号；已有账号不受影响。",
+  "Registration switch": "开放自助注册开关",
+  "View only. SUPER or OPS can modify settings.": "只读角色：SUPER 或 OPS 可修改设置。",
+  "Settings saved.": "设置已保存。",
 };
 
 interface I18nValue {

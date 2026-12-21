@@ -302,6 +302,9 @@
                     <includes>
                         <include>**/*Test.java</include>
                     </includes>
+                    <!-- Testcontainers 清理（Ryuk/SSH 隧道形态）fork JVM 退出可超 30s 默认值，
+                         2026-12-20 实证测试全绿仍被误杀判败——放宽到 180s -->
+                    <forkedProcessExitTimeoutInSeconds>180</forkedProcessExitTimeoutInSeconds>
                 </configuration>
             </plugin>
             <plugin>

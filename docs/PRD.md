@@ -2,16 +2,16 @@
 
 | 项目 | MockX |
 |---------|-------|
-| 版本 | V2.13 |
+| 版本 | V2.14 |
 | 状态 | 现行有效 |
-| 更新日期 | 2026-12-12 |
+| 更新日期 | 2026-12-20 |
 
 ## 修订记录
 
 - V2.10（2026-12-09）：明确个人模板的读取权限和同名导入范围。
 - V2.11（2026-12-11）：字段长度三口径全实体审计收口——全部建改入口补齐长度校验（含密码 72 字节档补记），超长入参统一 400 校验错；模板导入载体与实体列宽对齐，导出→导入回环不因长度失真。
 - V2.12（2026-12-12）：挂账批次 D 功能形态——①新增场景试匹配能力：用户在端点详情用样例负载（method/path/headers/query_params/body，与运行态同形状）即时评估场景命中结果，按优先级降序、创建顺序（与运行态一致），只读不产生流量、不落请求日志（`POST /api/endpoints/{endpointId}/scenes/dry-run`，读权限 scene:page）；②列表筛选形态升级：请求日志/用户/服务器三列表状态维度改「Tabs+计数徽标」，计数来自与列表同筛选条件的分组计数端点（`/api/request-logs/stats`、`/api/users/stats`、`/api/servers/stats`，读权限沿用列表权限），审计页无状态维度不适用；③请求日志起止时间换日历选择器（本地时区，URL 与查询语义不变）；④端点 curl 样例复制、服务器拨测地址复制（协议感知）；⑤新建用户动线改页面（`/users/new`，账号凭证与资料/角色双卡），编辑保留对话框；⑥场景对话框草稿自动暂存与恢复提示（仅新建）。
-- V2.13（2026-12-12）：admin 只读面补齐——服务器/端点详情页内嵌的端点、场景列表对 ADMIN 角色可读（V21 迁移补 `endpoint:page`/`scene:page`，写权限仍不授予，与 2026-09-20「运营管理 + 业务配置只读浏览」裁决一致）；详情页分区降级：单块列表加载失败只影响对应分区，不再拖垮整页。
+- V2.14（2026-12-20）：**平台设计 D2 批——自助注册、系统设置、MCP Server、管理台运营能力入册（文档↔实现双向同步欠账清偿）**。①F15 自助注册：开放注册+可配置开关（system_settings 运行时值，管理台设置页治理，SUPER/OPS 可写、AUDITOR 只读、SETTINGS_UPDATE 审计），注册即登录（USER+ENABLED），个人工作区同事务自动建；不做审批态与邮箱验证（企业 SaaS 概念不再引入）。②F16 系统设置：管理台第六条目「设置」，键值表承载运行时可变配置，DB 行为准、无行回落 mockx.app.* 初始缺省。③F17 MCP Server：mockx 作为 MCP server 供开发者 AI 客户端接入（STREAMABLE /mcp，X-API-Key 鉴权等同本人，7 工具：create_server/list_servers/delete_server/add_endpoint/list_endpoints/query_request_logs/generate_mock；generate_mock 走 PLAN 对话链路真实 LLM 生成并落地）。④F18 管理台运营治理入册：公告管理、全平台工作区监管（成员只读/级联删除/按目标用户转移）、跨工作区审计检索、平台统计聚合——M2 起已实现能力补录。⑤LLM 调用链修复：Spring AI 2.1 下 Prompt 携带运行时 options 会整体替换模型默认且不回填（构造期落缺省模型），LlmClient 改以模型默认 options 为底座 mutate 拷贝，配置模型得以生效。——服务器/端点详情页内嵌的端点、场景列表对 ADMIN 角色可读（V21 迁移补 `endpoint:page`/`scene:page`，写权限仍不授予，与 2026-09-20「运营管理 + 业务配置只读浏览」裁决一致）；详情页分区降级：单块列表加载失败只影响对应分区，不再拖垮整页。
 
 ## 1 背景与目标
 
@@ -596,6 +596,36 @@ Schema 约束规则：
 - 删除角色：被用户引用时拒绝删除；系统内置角色不可删除。
 - 分配：创建/编辑用户时挂接角色；角色权限变更对该角色全部用户即时生效（下次请求按新权限拦截，无需重新登录）。
 - 验收：不写代码完成"建角色→授权→建用户→分配→用户生效登录"全程；权限收窄后用户越权请求 403；ADMIN 系统角色锁定不可改/不可删。
+
+### F15 自助注册（平台设计 D2）
+
+- 准入：开放注册+可配置开关。开关运行时值以 system_settings（registration.enabled）为准，无行回落初始缺省（mockx.app.registration-enabled，env 可覆盖初始缺省）；管理台「设置」页治理，SUPER/OPS 可写、AUDITOR 只读，写动作审计 SETTINGS_UPDATE。
+- 流程：注册即登录——提交用户名（3-64，全局唯一）+密码（6-64，≤72 UTF-8 字节）+昵称（选填，缺省用户名）→ 创建 USER/ENABLED 账号 → 同事务创建个人工作区（名称=用户名，天然成为该用户缺省工作区）→ 审计 REGISTER → 下发会话令牌与导航，直达业务面。
+- 边界：不做注册审批态、不做邮箱验证；关闭开关后注册端点返回 403/109006，已有账号不受影响。
+- 验收：注册→me→个人工作区在场→建服务器开箱可用；重名 409/109002；密码过短 400；关闭开关 403/109006。
+
+### F16 系统设置（平台设计 D2）
+
+- 形态：管理台第六条目「设置」；键值表 system_settings（key varchar(64) 唯一/value varchar(32)/updated_by/updated_at）承载运行时可变配置；首个键 registration.enabled。
+- 语义：单一事实源=DB 行；无行回落 mockx.app.* 初始缺省（yml/env）；管理台 PUT 写行并审计。
+- 权限：GET 任一管理角色；PUT 仅 SUPER/OPS（后端守卫+前端只读态双层）。
+- 验收：AUDITOR PUT 403；USER 令牌 401/403；写入后 GET 反映新值。
+
+### F17 MCP Server（平台设计 D2 入册；2026-12-19 实现）
+
+- 形态：mockx 作为 MCP server（Streamable HTTP，路径 /mcp，Spring AI MCP server webmvc starter），供开发者 AI 客户端（Claude Code、Cursor 等）接入。
+- 鉴权：复用 X-API-Key 认证链，工具调用以属主用户身份执行，Service 层权限守卫原样生效；匿名请求 401；/mcp 在业务安全链内 authenticated。
+- 工具面（7）：create_server / list_servers / delete_server / add_endpoint（HTTP 协议）/ list_endpoints / query_request_logs / generate_mock（服务内建会话走 PLAN 模式真实 LLM 生成方案→校验→落地，返回端点清单）；工作区上下文可显式传参，缺省解析本人缺省工作区。
+- 验收：initialize/tools/list 七工具、全链路 CRUD、generate_mock 真实 LLM 往返、匿名 401（e2e api/test_mcp.py 三用例）。
+
+### F18 管理台运营治理（M2 起已实现，本版补录入册）
+
+- 平台统计：/admin-api/stats 聚合（用户/工作区/服务器/端点/今日请求/运行中/已停止），管理台仪表盘展示；扩充指标（趋势/协议分布/端口池容量）见 HLD 待办。
+- 用户治理：分页检索（关键词）、创建（默认 USER）、资料与角色变更（四值合法域、禁自改、末位 SUPER 保护）、启用/禁用（禁用联动停其全部运行中服务）、重置密码。
+- 工作区监管：全平台分页（归属人/成员数/服务数）、成员只读列表（含 OWNER）、级联删除（审计 ADMIN_DELETE_WORKSPACE）、按目标用户转移（目标须 ENABLED，审计 ADMIN_TRANSFER_WORKSPACE）。
+- 公告管理：CRUD+启用开关，业务面拉取生效列表（enabled=true 最新 10 条）。
+- 跨工作区审计检索：操作人/工作区/动作/时间范围分页检索（管理域动作 ADMIN_* 与业务域动作同表分类）。
+- 边界：管理台为治理聚合视角，不提供业务内容（服务器/端点/对话/场景）镜像视图。
 
 ## 7 数据需求
 

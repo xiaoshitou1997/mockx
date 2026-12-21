@@ -2,6 +2,7 @@ package io.mockx.service.controller;
 
 import io.mockx.common.web.Result;
 import io.mockx.service.request.auth.ChangePasswordReq;
+import io.mockx.service.request.auth.RegisterReq;
 import io.mockx.service.request.auth.UpdateProfileReq;
 import org.springframework.web.bind.annotation.PutMapping;
 import io.mockx.service.request.auth.LoginReq;
@@ -39,6 +40,14 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResp> login(@Valid @RequestBody LoginReq request, HttpServletResponse response) {
         LoginResp data = authService.login(request);
+        sessionCookieService.set(response, data.getToken());
+        return Result.success(data);
+    }
+
+    @Operation(summary = "自助注册并登录（注册即登录；开关关闭时 109006）")
+    @PostMapping("/register")
+    public Result<LoginResp> register(@Valid @RequestBody RegisterReq request, HttpServletResponse response) {
+        LoginResp data = authService.register(request);
         sessionCookieService.set(response, data.getToken());
         return Result.success(data);
     }

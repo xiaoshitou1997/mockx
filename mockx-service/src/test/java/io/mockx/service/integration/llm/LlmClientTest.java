@@ -36,6 +36,9 @@ class LlmClientTest {
     @BeforeEach
     void setUp() {
         chatModel = mock(OpenAiChatModel.class);
+        // D2 批 LlmClient 以模型默认 options 为底座（mutate 拷贝）——mock 须给出合法默认 options
+        when(chatModel.getOptions()).thenReturn(
+                org.springframework.ai.openai.OpenAiChatOptions.builder().model("agnes-3.0-flash").build());
         environment = new MockEnvironment();
         environment.setProperty("spring.ai.openai.api-key", "test-key");
     }

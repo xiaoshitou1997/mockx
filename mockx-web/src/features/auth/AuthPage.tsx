@@ -1,7 +1,7 @@
 import { Iconify } from "../../components/iconify";
 import { Box, Button, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
 import { FormEvent, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ADMIN_ROLES, useAuth } from "../../auth";
 import type { UserRole } from "../../api";
 import { Logo } from "../../components/Minimal";
@@ -19,19 +19,33 @@ const authLabelSx = {
 
 /** 登录页：右侧表单卡（交互热区）+ 左侧动态品牌插画栏（流动渐变/浮动图标/特性清单）。
  * 本地口令登录面向全部账号（初始管理员与管理员建号用户）。 */
-export function AuthPage() {
+export function AuthPage({ mode = "login" }: { mode?: "login" | "register" }) {
   const { t } = useI18n();
-  usePageTitle(t("Sign in"));
+  usePageTitle(t(mode === "register" ? "Create your account" : "Sign in"));
   const auth = useAuth();
   const nav = useNavigate();
   const location = useLocation();
-  const [form, setForm] = useState({ username: "", password: "" });
+  const [form, setForm] = useState({ username: "", password: "", confirm: "", name: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const { notifyError } = useNotification();
   // 登录成功回跳：优先回到登录前想访问的页面（Protected 写入的 state.from），只接受站内路径
   const stateFrom = (location.state as { from?: unknown } | null)?.from;
   const afterLoginPath = typeof stateFrom === "string" && stateFrom.startsWith("/") && !stateFrom.startsWith("//") ? stateFrom : null;
+
+  const registerSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!form.username || !form.password || !form.confirm)
+      return notifyError(t("Enter username and password."));
+    if (form.password !== form.confirm) return notifyError(t("Passwords do not match."));
+    setBusy(true);
+    notify(
+      auth.register(form.username, form.password, form.name).finally(() => setBusy(false)),
+      () => nav("/servers"),
+      notifyError,
+    );
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -105,10 +119,10 @@ export function AuthPage() {
           <Logo />
         </Box>
         <Box component="main" sx={{ display: "flex", flex: "1 1 auto", flexDirection: "column", justifyContent: "center" }}>
-          <Box component="form" onSubmit={submit} className="auth-content" sx={{ "&&": { maxWidth: 420, width: 1, mx: "auto", p: 0, bgcolor: "transparent", boxShadow: "none" } }}>
+          <Box component="form" onSubmit={mode === "register" ? registerSubmit : submit} className="auth-content" sx={{ "&&": { maxWidth: 420, width: 1, mx: "auto", p: 0, bgcolor: "transparent", boxShadow: "none" } }}>
             <Stack spacing={1} mb={4}>
               <Typography variant="h3">
-                {t("Hi, Welcome back")} 👋
+                {mode === "register" ? t("Create your account") : t("Hi, Welcome back")} 👋
               </Typography>
 
             </Stack>
@@ -123,6 +137,17 @@ export function AuthPage() {
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 slotProps={{ inputLabel: { shrink: true, sx: authLabelSx } }}
               />
+              {mode === "register" && (
+                <TextField
+                  size="medium"
+                  fullWidth
+                  name="name"
+                  label={t("Display name (optional)")}
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  slotProps={{ inputLabel: { shrink: true, sx: authLabelSx } }}
+                />
+              )}
               <TextField
                 size="medium"
                 fullWidth
@@ -144,9 +169,44 @@ export function AuthPage() {
                   },
                 }}
               />
-              <Button fullWidth size="large" type="submit" color="inherit" variant="contained" disabled={busy || !form.username || !form.password}>
-                {t("Sign in")}
+              {mode === "register" && (
+                <TextField
+                  size="medium"
+                  fullWidth
+                  name="confirm"
+                  label={t("Confirm password")}
+                  type={showPassword ? "text" : "password"}
+                  value={form.confirm}
+                  onChange={(e) => setForm({ ...form, confirm: e.target.value })}
+                  error={form.confirm.length > 0 && form.confirm !== form.password}
+                  helperText={form.confirm.length > 0 && form.confirm !== form.password ? t("Passwords do not match.") : undefined}
+                  slotProps={{ inputLabel: { shrink: true, sx: authLabelSx } }}
+                />
+              )}
+              <Button
+                fullWidth
+                size="large"
+                type="submit"
+                color="inherit"
+                variant="contained"
+                disabled={busy || !form.username || !form.password || (mode === "register" && (!form.confirm || form.confirm !== form.password))}
+              >
+                {mode === "register" ? t("Sign up") : t("Sign in")}
               </Button>
+
+              <Stack direction="row" justifyContent="center" spacing={0.5}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {mode === "register" ? t("Already have an account?") : t("No account?")}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  component={Link}
+                  to={mode === "register" ? "/login" : "/register"}
+                  sx={{ color: "primary.main", fontWeight: 600, textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
+                >
+                  {mode === "register" ? t("Sign in") : t("Sign up")}
+                </Typography>
+              </Stack>
 
             </Stack>
           </Box>

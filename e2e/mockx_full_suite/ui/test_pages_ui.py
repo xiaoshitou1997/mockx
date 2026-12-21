@@ -249,3 +249,33 @@ class TestAdminPages:
     # R1' RBAC 退役：原 test_admin_console_roles_table_visible（.admin-roles-table 视图断言）随角色权限视图删除。
     # M1：原 test_admin_users_status_filter（/users 页状态 Tabs 筛选 UI 流）随页面摘除退役；
     # 建号与启停治理动作由 API 层 test_platform.test_admin_create_update_disable_enable_delete_cycle 覆盖。
+
+
+class TestSettingsPage:
+    """系统设置（平台设计 D2 批）：设置条目可达、注册开关 Switch 形态在场。"""
+
+    def test_admin_settings_registration_switch(self, page):
+        admin_login_via_ui(page)
+        page.get_by_text("设置", exact=True).first.click()
+        # settingsGet 返回前是 Skeleton 分支（无 Switch），等待数据态而非固定时长
+        page.wait_for_selector(".settings-card .MuiSwitch-root", timeout=8000)
+        assert page.locator(".settings-card").count() == 1, "设置卡片应在场"
+        # MUI Switch input 默认无 role（D2 批已补 slotProps input role=switch），双通道断言
+        assert page.locator(".settings-card [role='switch']").count() == 1 or \
+            page.locator(".settings-card .MuiSwitch-root").count() == 1, "注册开关应在场"
+
+
+class TestRegisterPage:
+    """注册页（平台设计 D2 批）：登录页辅助链接互跳、表单字段与主按钮禁用态。"""
+
+    def test_register_page_renders_with_link_from_login(self, page):
+        page.goto(f"{WEB}/login", wait_until="networkidle")
+        # 点链接本体（a），不是含提示文本的段落 P——get_by_text 会命中段落中心（非链接区）
+        page.locator('a[href="/register"]').click()
+        page.wait_for_url("**/register", timeout=5000)
+        assert "/register" in page.url, "辅助链接应跳注册页"
+        assert page.get_by_text("创建账号").first.is_visible(), "注册页标题应在场"
+        assert page.get_by_label("确认密码").count() == 1, "确认密码字段应在场"
+        submit = page.get_by_role("button", name="注册")
+        assert submit.count() == 1, "主按钮应在场"
+        assert submit.is_disabled(), "必填未满足时主按钮应禁用"

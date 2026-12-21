@@ -138,3 +138,13 @@ export async function announcementUpdate(id: number, title: string, content: str
 export async function announcementDelete(id: number): Promise<void> {
   await client.delete(`/announcements/${id}`)
 }
+
+export interface AdminSettingsResp { registrationEnabled: boolean }
+
+export async function settingsGet(): Promise<AdminSettingsResp> {
+  const r = await client.get('/settings')
+  return r.data.data
+}
+export async function settingsUpdate(body: { registrationEnabled: boolean }): Promise<void> {
+  await client.put('/settings', body)
+}

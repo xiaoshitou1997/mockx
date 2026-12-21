@@ -1,10 +1,14 @@
 package io.mockx.service.service;
 
 import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.service.entity.enums.UserStatusEnum;
-import io.mockx.service.request.auth.ChangePasswordReq;
-import io.mockx.service.request.auth.UpdateProfileReq;
 import io.mockx.common.error.Asserts;
+import io.mockx.service.entity.WorkspaceEntity;
+import io.mockx.service.entity.enums.UserStatusEnum;
+import io.mockx.service.exception.UserErrorCodeEnum;
+import io.mockx.service.repository.WorkspaceRepository;
+import io.mockx.service.request.auth.ChangePasswordReq;
+import io.mockx.service.request.auth.RegisterReq;
+import io.mockx.service.request.auth.UpdateProfileReq;
 import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.response.permission.NavigationEntry;
 import io.mockx.service.response.auth.LoginResp;
@@ -18,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.util.List;
@@ -35,6 +40,9 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklistService;
+    private final SettingsService settingsService;
+    private final WorkspaceRepository workspaceRepository;
+    private final AuditLogService auditLogService;
 
     private final Map<String, Integer> failWindows = new ConcurrentHashMap<>();
     private final Map<String, Long> failWindowStart = new ConcurrentHashMap<>();
@@ -42,11 +50,35 @@ public class AuthService {
     private static final int FAIL_LIMIT = 10;
 
     public AuthService(UserService userService, PasswordEncoder passwordEncoder,
-                       JwtService jwtService, TokenBlacklistService tokenBlacklistService) {
+                       JwtService jwtService, TokenBlacklistService tokenBlacklistService,
+                       SettingsService settingsService, WorkspaceRepository workspaceRepository,
+                       AuditLogService auditLogService) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.tokenBlacklistService = tokenBlacklistService;
+        this.settingsService = settingsService;
+        this.workspaceRepository = workspaceRepository;
+        this.auditLogService = auditLogService;
+    }
+
+    /**
+     * 自助注册（平台设计 D2，注册即登录）：开关检查（关闭 109006）→建用户（USER/ENABLED，
+     * 查重 109002 复用管理员建用户链）→同事务创建个人工作区（name=username，与缺省工作区
+     * 解析语义天然一致）→审计 REGISTER→下发会话令牌与导航。
+     */
+    @Transactional
+    public LoginResp register(RegisterReq request) {
+        Asserts.isTrue(settingsService.registrationEnabled(), UserErrorCodeEnum.USER_REGISTRATION_DISABLED);
+        UserEntity user = userService.register(request.getUsername(), request.getPassword(),
+                StringUtils.defaultIfBlank(request.getName(), request.getUsername()));
+        WorkspaceEntity workspace = new WorkspaceEntity();
+        workspace.setName(user.getUsername());
+        workspace.setUserId(user.getId());
+        workspaceRepository.save(workspace);
+        // 注册请求匿名（无 principal），审计操作者=新注册用户本人，走显式通道
+        auditLogService.recordRegister(workspace.getId(), user.getId(), user.getUsername());
+        return toLoginResponse(user);
     }
 
     public LoginResp login(LoginReq request) {

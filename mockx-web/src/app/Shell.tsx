@@ -81,6 +81,7 @@ function Shell({ children }: { children: ReactNode }) {
           ["eva:folder-outline", t("Workspaces"), "/admin/workspaces"],
           ["eva:clock-outline", t("Audit logs"), "/admin/audit"],
           ["eva:bell-outline", t("Announcements"), "/admin/announcements"],
+          ["eva:settings-outline", t("Settings"), "/admin/settings"],
         ] as [string, string, string][] },
       );
     }

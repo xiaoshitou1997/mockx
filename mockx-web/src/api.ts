@@ -184,6 +184,7 @@ export interface NavigationEntry { code: string; route: string; labelKey: string
 
 export const authApi = {
   login: (username: string, password: string) => http.post('/auth/login', { username, password }) as Promise<SessionProfile>,
+  register: (username: string, password: string, name: string) => http.post('/auth/register', { username, password, name }) as Promise<SessionProfile>,
 
   logout: () => http.post('/auth/logout') as Promise<void>,
   me: () => http.get('/auth/me') as Promise<SessionProfile>,

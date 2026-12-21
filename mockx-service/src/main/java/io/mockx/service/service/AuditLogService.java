@@ -59,6 +59,22 @@ public class AuditLogService {
         record(null, action, resourceType, resourceId, resourceName);
     }
 
+    /**
+     * 自助注册审计（D2 批）：注册请求是匿名的（无 SecurityContext principal，record() 会
+     * 抛 COMMON_UNAUTHORIZED），操作者语义上=新注册用户本人，显式传入。
+     */
+    public void recordRegister(Long workspaceId, Long userId, String username) {
+        AuditLogEntity audit = new AuditLogEntity();
+        audit.setWorkspaceId(workspaceId);
+        audit.setActorId(userId);
+        audit.setActorName(username);
+        audit.setAction(AuditActionEnum.REGISTER);
+        audit.setResourceType(AuditResourceTypeEnum.USER);
+        audit.setResourceId(userId);
+        audit.setResourceName(username);
+        auditLogRepository.save(audit);
+    }
+
     @Transactional(readOnly = true)
     public PageResp<PageAuditLogItem> page(Long workspaceId, long page, long size, AuditActionEnum action,
                                          AuditResourceTypeEnum resourceType, String keyword) {

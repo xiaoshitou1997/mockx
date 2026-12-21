@@ -5,6 +5,7 @@ import AdminAuditView from "./admin/AdminAuditView";
 import AdminAnnouncementsView from "./admin/AdminAnnouncementsView";
 import AdminUsersView from "./admin/AdminUsersView";
 import AdminWorkspacesView from "./admin/AdminWorkspacesView";
+import AdminSettingsView from "./admin/AdminSettingsView";
 import ApiKeys from "./features/apiKeys/ApiKeys";
 import { AccountSettings } from "./features/account/AccountSettings";
 import { AuthPage } from "./features/auth/AuthPage";
@@ -26,12 +27,14 @@ export default function App() {
     <ErrorBoundary>
       <Routes>
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/register" element={<AuthPage mode="register" />} />
 
         {/* R1' 合表（同页形态）：管理视图融入主 Shell——侧栏「管理」组按 role 显隐，路由级 RequireAdmin 守卫 */}
         <Route path="/admin" element={<RequireAdmin><Navigate to="/admin/dashboard" replace /></RequireAdmin>} />
         <Route path="/admin/dashboard" element={<RequireAdmin><Protected><AdminDashboardView /></Protected></RequireAdmin>} />
         <Route path="/admin/audit" element={<RequireAdmin><Protected><AdminAuditView /></Protected></RequireAdmin>} />
         <Route path="/admin/announcements" element={<RequireAdmin><Protected><AdminAnnouncementsView /></Protected></RequireAdmin>} />
+        <Route path="/admin/settings" element={<RequireAdmin><Protected><AdminSettingsView /></Protected></RequireAdmin>} />
         <Route path="/admin/users" element={<RequireAdmin><Protected><AdminUsersView /></Protected></RequireAdmin>} />
         <Route path="/admin/workspaces" element={<RequireAdmin><Protected><AdminWorkspacesView /></Protected></RequireAdmin>} />
 

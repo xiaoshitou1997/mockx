@@ -68,6 +68,9 @@ spring:
 mockx:
   app:
     base-url: https://mockx.cn
+    # 开放自助注册的初始缺省：运行时以管理台「设置」页为准（system_settings.registration.enabled 行），
+    # 无 DB 行时回落本值；env MOCKX_APP_REGISTRATION_ENABLED 可覆盖初始缺省
+    registration-enabled: true
   request-log:
     # 日志保留时长（小时）
     retention-hours: 168

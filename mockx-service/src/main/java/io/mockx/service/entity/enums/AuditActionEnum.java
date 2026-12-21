@@ -16,7 +16,10 @@ public enum AuditActionEnum implements Localizable {
     ADMIN_TRANSFER_WORKSPACE,
     ADMIN_UPSERT_ANNOUNCEMENT,
     ADMIN_DELETE_ANNOUNCEMENT,
-    ADMIN_DELETE_WORKSPACE;
+    ADMIN_DELETE_WORKSPACE,
+    /** 平台设计 D2：账户域动作（V30 审计扩域）。 */
+    REGISTER,
+    SETTINGS_UPDATE;
 
     @Override
     public String getLocaleKey() {

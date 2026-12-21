@@ -11,6 +11,7 @@ interface AuthState {
   user: AuthUser | null; isAdmin: boolean; canWrite: boolean;
   workspaces: Workspace[]; workspace: Workspace | null; setWorkspace: (workspace: Workspace) => void;
   login: (username: string, password: string) => Promise<SessionProfile>;
+  register: (username: string, password: string, name: string) => Promise<SessionProfile>;
 
   logout: () => Promise<void>;
   backendDown: boolean
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user, isAdmin: user ? ADMIN_ROLES.includes(user.role) : false, canWrite: Boolean(workspace && (workspace.role === 'OWNER' || workspace.role === WorkspaceMemberRole.EDITOR)),
     workspaces, workspace, setWorkspace,
     login: async (u, p) => { const data = await authApi.login(u, p); apply(data); await loadWorkspaces(); return data },
+    register: async (u, p, n) => { const data = await authApi.register(u, p, n); apply(data); await loadWorkspaces(); return data },
 
     logout: async () => {
       // 服务端拉黑凭据并清 HttpOnly Cookie；后端不可达也必须清本地会话态

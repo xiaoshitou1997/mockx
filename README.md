@@ -132,6 +132,15 @@ Mock Server 监听端口需与宿主机映射一致：Compose 默认映射 `8081
 - **DIAMETER 字典外 AVP**：响应 AVP 可显式声明 `{"code":9999,"type":"OCTETSTRING","value":"x","vendor_id":0}`，不再被静默丢弃。
 - **前端协议编辑器**：按 8 协议提供独立路由编辑器；DIAMETER AVP 字典经 `GET /api/diameter/dictionary` 提供。
 
+## MCP Server（AI 客户端接入）
+
+MockX 作为 MCP server 供开发者的 AI 客户端（Claude Code、Cursor 等）直接操作 Mock 平台。
+
+- 端点：`http://<mockx-host>:9878/mcp`（Streamable HTTP，MCP 2025-06-18 规范）
+- 鉴权：请求头 `X-API-Key: <你的 API Key>`（在「API 密钥」页创建；工具调用以属主身份执行，权限守卫与页面一致）
+- 工具（7）：create_server / list_servers / delete_server / add_endpoint / list_endpoints / query_request_logs / generate_mock（AI 生成 Mock 并直接落地）
+- 示例（Claude Code）：`claude mcp add --transport http mockx http://localhost:9878/mcp --header "X-API-Key: <你的 Key>"`
+
 ## 验证与测试
 
 ```bash

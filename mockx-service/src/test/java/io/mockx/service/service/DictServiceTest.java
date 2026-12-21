@@ -52,10 +52,10 @@ class DictServiceTest {
         LocaleContextHolder.setLocale(Locale.US);
         List<Option> items = service.render("audit_action").options();
 
-        // V27（M2）：管理域动作随管理台端点入域，业务域六值在前、管理域 ADMIN_* 在后
+        // V30（D2 批）：账户域动作 REGISTER/SETTINGS_UPDATE 追加在管理域 ADMIN_* 之后（枚举声明顺序）
         assertThat(items).extracting(Option::value).containsExactly("CREATE", "UPDATE", "START", "STOP", "RESTART",
                 "DELETE", "ADMIN_TRANSFER_WORKSPACE", "ADMIN_UPSERT_ANNOUNCEMENT", "ADMIN_DELETE_ANNOUNCEMENT",
-                "ADMIN_DELETE_WORKSPACE");
+                "ADMIN_DELETE_WORKSPACE", "REGISTER", "SETTINGS_UPDATE");
         assertThat(items.get(0).label()).isEqualTo("Create");
         assertThat(items.get(6).label()).isEqualTo("Admin workspace transfer");
     }
@@ -64,7 +64,9 @@ class DictServiceTest {
     void adminResourceTypesJoinTheDictDomain() {
         List<Option> items = service.render("audit_resource_type").options();
 
-        assertThat(items).extracting(Option::value).containsExactly("SERVER", "ENDPOINT", "SCENE", "WORKSPACE", "ANNOUNCEMENT");
+        // V30（D2 批）：+USER/SETTING（注册与系统设置资源）
+        assertThat(items).extracting(Option::value).containsExactly("SERVER", "ENDPOINT", "SCENE", "WORKSPACE",
+                "ANNOUNCEMENT", "USER", "SETTING");
     }
 
     @Test

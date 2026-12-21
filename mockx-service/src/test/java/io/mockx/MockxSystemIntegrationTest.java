@@ -80,20 +80,17 @@ class MockxSystemIntegrationTest {
                 .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_UNAUTHORIZED.getCode()));
     }
 
+    // 平台设计 D2 批（2026-12-20）：/api/auth/register 通道随自助注册功能恢复（permitAll+注册即登录），
+    // 原「注册通道已移除→401」集成断言退役——匿名注册行为回归由 api 层 TestRegistration 承载。
     @Test
-    void rejectsRemovedLocalRegisterChannelAndFailsLoginWithUnifiedCode() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"ab\",\"password\":\"short\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_UNAUTHORIZED.getCode()));
-
+    void loginRejectsUnknownAccountWithUnifiedCode() throws Exception {
         mockMvc.perform(post(API_AUTH_LOGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"missing\",\"password\":\"wrong\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(CommonErrorCodeEnum.COMMON_LOGIN_FAILED.getCode()));
     }
+
 
     @Test
     void loginDeliversFixedNavigationAndUserGovernanceEndpointStaysRemoved() throws Exception {

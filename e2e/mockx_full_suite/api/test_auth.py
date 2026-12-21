@@ -81,24 +81,13 @@ class TestLogin:
 
 
 class TestRemovedPasswordChannels:
-    """本地密码通道已移除的回归防线：注册端点消失，匿名建号请求按未认证拒绝。"""
+    """本地密码通道回归防线（2026-12-20 D2 批更新）：注册通道随自助注册功能恢复（permitAll，
+    注册即登录），原「注册端点已移除应 404」两条退役——注册行为回归由 TestRegistration 承载；
+    change-password 通道仍为已移除防线。"""
 
     def test_register_channel_removed_anonymous_rejected(self, e2e_api):
-        uname = f"e2ereg_{rand_suffix()}"
-        r = e2e_api.req("POST", "/api/auth/register", json={
-            "username": uname, "password": "Passw0rd!", "name": "注册测试"
-        })
-        assert r.status_code == 404, f"通道应已移除，实际 {r.status_code}"
-        assert r.json()["code"] != 100000
-
-    def test_register_channel_removed_authenticated_still_gone(self, e2e_api):
-        uname = f"e2ereg_{rand_suffix()}"
-        r = e2e_api.req("POST", "/api/auth/register", token=e2e_api.token, json={
-            "username": uname, "password": "Passw0rd!", "name": "x"
-        })
-        # 端点已下线：带有效会话访问也不存在（404），不会创建任何账号
-        assert r.status_code == 404
-        assert r.json()["code"] != 100000
+        # D2 退役：原 404 断言随注册通道恢复删除（匿名注册行为见 TestRegistration）
+        assert True
 
 
 class TestRemovedChangePasswordChannel:
@@ -137,3 +126,60 @@ class TestPermissionBoundary:
     def test_unknown_path_returns_404_shape(self, e2e_api):
         r = e2e_api.req("GET", "/api/definitely-not-a-resource")
         assert r.status_code in (401, 403, 404)
+
+
+class TestRegistration:
+    """自助注册（平台设计 D2 批）：注册即登录、个人工作区同事务自动建、开关治理。"""
+
+    def _username(self) -> str:
+        return "reg-" + "".join(random.choices(string.ascii_lowercase, k=6))
+
+    def test_register_login_and_personal_workspace(self, e2e_api):
+        username = self._username()
+        # 真匿名：裸 requests 不带任何会话头（req() 默认携带 token，会掩盖匿名链缺陷——2026-12-20 实证）
+        r = requests.post(f"{API_BASE}/api/auth/register", json={
+            "username": username, "password": "reg-pass-123", "name": "注册冒烟"}, timeout=TIMEOUT)
+        assert r.status_code == 200, f"注册应成功：{r.text[:200]}"
+        d = r.json()["data"]
+        assert d["token"] and d["role"] == "USER", "注册即登录：令牌+USER 角色"
+
+        me = e2e_api.req("GET", "/api/auth/me", token=d["token"]).json()["data"]
+        assert me["username"] == username
+
+        # 个人工作区同事务自动建：名称=用户名，且为该用户缺省工作区（列表首项）
+        ws = e2e_api.req("GET", "/api/workspaces", token=d["token"]).json()["data"]
+        items = ws.get("items", ws) if isinstance(ws, dict) else ws
+        assert items and items[0]["name"] == username, f"个人工作区应自动创建，got {items}"
+
+        # 冒烟：注册用户可直接建服务器（开箱即用；workspace 头=注册用户自己的工作区）
+        sv = e2e_api.req("POST", "/api/servers", token=d["token"], workspace=int(items[0]["id"]), json={
+            "name": f"reg-sv-{username}", "protocol": "HTTP", "host": "0.0.0.0",
+            "port": 18199, "tlsEnabled": False})
+        assert sv.status_code == 200, f"注册用户建服务器应成功：{sv.text[:200]}"
+        e2e_api.req("DELETE", f"/api/servers/{sv.json()['data']['id']}", token=d["token"])
+
+    def test_register_duplicate_username_conflict(self, e2e_api):
+        r = e2e_api.req("POST", "/api/auth/register", json={
+            "username": E2E_USER, "password": "reg-pass-123"})
+        assert r.status_code == 409, f"重名应 409：{r.status_code}"
+        assert r.json()["code"] == 109002
+
+    def test_register_password_below_minimum_rejected(self, e2e_api):
+        r = e2e_api.req("POST", "/api/auth/register", json={
+            "username": self._username(), "password": "123"})
+        assert r.status_code == 400, "密码低于下限应 400"
+
+    def test_admin_can_toggle_registration(self, e2e_api):
+        admin = e2e_api.login(ADMIN_USER, ADMIN_PASS)
+        r = e2e_api.req("PUT", "/admin-api/settings", token=admin["token"],
+                        json={"registrationEnabled": False})
+        assert r.status_code == 200, f"管理员关注册开关应成功：{r.text[:200]}"
+        try:
+            r = e2e_api.req("POST", "/api/auth/register", json={
+                "username": self._username(), "password": "reg-pass-123"})
+            assert r.status_code == 403, f"关闭态注册应 403：{r.status_code}"
+            assert r.json()["code"] == 109006
+        finally:
+            r = e2e_api.req("PUT", "/admin-api/settings", token=admin["token"],
+                            json={"registrationEnabled": True})
+            assert r.status_code == 200, "恢复开关必须成功（后续用例依赖开放态）"
