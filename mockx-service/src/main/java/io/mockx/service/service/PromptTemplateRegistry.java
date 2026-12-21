@@ -17,7 +17,6 @@ import io.mockx.service.service.PromptVariable;
 public class PromptTemplateRegistry {
 
     public static final String AGENT_SYSTEM = "agent-system";
-    public static final String AGENT_CONTINUE_INSTRUCTION = "agent-continue-instruction";
     public static final String AGENT_CONTEXT_SUMMARY_SYSTEM = "agent-context-summary-system";
     public static final String AGENT_ENDPOINT_SCOPE = "agent-endpoint-scope";
     public static final String AGENT_SCENE_SCOPE = "agent-scene-scope";

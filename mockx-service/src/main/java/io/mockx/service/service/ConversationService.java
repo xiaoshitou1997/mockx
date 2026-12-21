@@ -4,7 +4,6 @@ import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.service.response.llm.GetUserConversationResp;
 import io.mockx.service.response.llm.ExecuteMockPlanResp;
 import io.mockx.service.response.llm.CreateConversationResp;
-import io.mockx.service.response.llm.ContinueChatResp;
 import io.mockx.service.response.llm.ChatResp;
 import org.springframework.util.CollectionUtils;
 import io.mockx.common.web.PageResp;
@@ -307,11 +306,6 @@ public class ConversationService {
         return new ChatResp(assistant.getId(), assistant.getAgentRunId(), assistant.getRole().wireValue(), assistant.getContent(), attachmentsOf(assistant));
     }
 
-    public ContinueChatResp continueChat(Long conversationId) {
-        ConversationMessageEntity message = completeChat(activeConversationForCurrentUser(conversationId),
-                promptTemplateRegistry.get(PromptTemplateRegistry.AGENT_CONTINUE_INSTRUCTION));
-        return new ContinueChatResp(message.getId(), message.getAgentRunId(), message.getRole().wireValue(), message.getContent(), attachmentsOf(message));
-    }
 
     @Transactional(readOnly = true)
     public GetAgentRunResp findLatestAgentRun(Long conversationId) {

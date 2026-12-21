@@ -230,7 +230,6 @@ export const conversationApi = {
     files.forEach((file) => body.append('files', file));
     return http.post(`/conversations/${id}/messages`, body, { timeout: 300000 }) as Promise<MessageRow>;
   },
-  continue: (id: number) => http.post(`/conversations/${id}/continue`, undefined, { timeout: 300000 }) as Promise<MessageRow>,
 }
 export interface ManagementOverview {
   server: { id: number; name: string; protocol: string; host: string; port: number; status: string; sourceTemplateId?: number };

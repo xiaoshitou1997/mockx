@@ -510,6 +510,17 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
     }).finally(() => setLoadingMore(false)), () => {}, notifyError);
   };
   useEffect(() => { load(); }, [id]);
+  // RUNNING 轮询（2026-12-21 方案 A 裁决）：执行态实时步进，完成即整窗终刷并停表
+  useEffect(() => {
+    if (agentRun?.status !== "RUNNING") return;
+    const timer = setInterval(() => {
+      conversationApi.latestAgentRun(id).then((run) => {
+        setAgentRun(run);
+        if (!run || run.status !== "RUNNING") load();
+      }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [agentRun?.status, id]);
   const send = (temporaryMessage?: PendingMessage) => {
     if (sending) return;
     if (agentRun?.status === "RUNNING") { notifyError(t("Agent is running. Sending is disabled until it finishes.")); return; }
@@ -547,11 +558,6 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
       notifyError,
     );
   };
-  const continueChat = () => {
-    if (sending) return;
-    setSending(true);
-    notify(conversationApi.continue(id).then(() => Promise.all([reloadMessages(), conversationApi.latestAgentRun(id), conversationApi.latestMockPlan(id)]).then(([, loadedRun, loadedPlan]) => { setAgentRun(loadedRun); setMockPlan(loadedPlan); })).finally(() => setSending(false)), () => {}, notifyError);
-  };
   const executeMockPlan = () => {
     if (!mockPlan || sending) return;
     setSending(true);
@@ -582,15 +588,6 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
         {archived && <Chip size="small" label={t("Archived")} />}
       </Stack>
       <Box className="messages" sx={{ flex: "1 1 auto", overflowY: "auto", minHeight: 0, p: 2, maxHeight: "none !important" }}>
-        {agentRun && <Stack direction="row" spacing={1} px={1} py={0.5} alignItems="center">
-          <Chip size="small" label={`${agentRun.mode} · ${agentStatusText(agentRun.status, t)}: ${agentRun.completedOperations}`} />
-          {agentRun.status === "RUNNING" && <Button size="small" disabled={sending || archived} onClick={cancelAgentRun}>{t("Cancel")}</Button>}
-        </Stack>}
-        {agentRun && agentRun.operations.length > 0 && <Stack spacing={0.5} px={1} pb={1}>
-          {agentRun.operations.map((operation) => <Typography key={`${agentRun.id}-${operation.sequence}`} variant="caption" color={operation.status === "FAILED" || operation.status === "BLOCKED" ? "error" : "text.secondary"}>
-            {operation.sequence}. {operation.tool} ({agentStatusText(operation.status, t)})
-          </Typography>)}
-        </Stack>}
         {messages.length < msgTotal && (
           <Box px={1} pt={1}>
             <Button size="small" variant="text" disabled={loadingMore} onClick={loadOlder}>
@@ -619,6 +616,29 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
             </Box>}
           </Box>
         ))}
+        {/* agent 执行态（2026-12-21 方案 A 裁决）：顶部状态条退役，执行指示随消息流尾部呈现，RUNNING 时 2s 轮询步进 */}
+        {agentRun && (agentRun.status === "RUNNING" || agentRun.operations.length > 0) && (
+          <Box className="agent-run-indicator" sx={{ px: 1, py: 0.5 }}>
+            {agentRun.status === "RUNNING" && (
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: agentRun.operations.length > 0 ? 0.5 : 0 }}>
+                <CircularProgress size={14} sx={{ color: "primary.main" }} />
+                <Typography variant="body2" color="text.secondary">
+                  {t("Agent is running · {count} steps", { count: agentRun.completedOperations })}
+                </Typography>
+              </Stack>
+            )}
+            {agentRun.operations.length > 0 && (
+              <Stack spacing={0.25} sx={{ pl: agentRun.status === "RUNNING" ? 3.25 : 0 }}>
+                {agentRun.operations.slice(-8).map((operation) => (
+                  <Typography key={`${agentRun.id}-${operation.sequence}`} variant="caption"
+                    color={operation.status === "FAILED" ? "error" : "text.secondary"}>
+                    {operation.sequence}. {operation.tool} ({agentStatusText(operation.status, t)})
+                  </Typography>
+                ))}
+              </Stack>
+            )}
+          </Box>
+        )}
         {sending && <Stack direction="row" spacing={1} alignItems="center" px={1} py={0.5}>
           <CircularProgress size={14} />
           <Typography variant="caption" color="text.secondary">{t("AI is replying...")}</Typography>
@@ -654,7 +674,11 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
           }}
           slotProps={{
             input: {
-              endAdornment: <InputAdornment position="end"><IconButton aria-label={t("Send")} disabled={sending || archived || runActive || !canConverse || (!prompt.trim() && !attachments.length)} onClick={() => send()}><Iconify icon="eva:paper-plane-outline" size={24} /></IconButton></InputAdornment>,
+              endAdornment: <InputAdornment position="end">{runActive ? (
+              <IconButton aria-label={t("Stop")} onClick={() => cancelAgentRun()} sx={{ color: "error.main" }}><Iconify icon="eva:stop-circle-fill" size={24} /></IconButton>
+            ) : (
+              <IconButton aria-label={t("Send")} disabled={sending || archived || !canConverse || (!prompt.trim() && !attachments.length)} onClick={() => send()}><Iconify icon="eva:paper-plane-outline" size={24} /></IconButton>
+            )}</InputAdornment>,
             },
           }}
         />
@@ -669,12 +693,11 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
             onChange={(_, next) => { if (next) setAgentMode(next as "PLAN" | "BUILD") }}
             disabled={sending || archived || !canConverse}
             aria-label={t("Agent mode")}
-            sx={{ flexShrink: 0, gap: 0.5, "& .MuiToggleButton-root": { border: 0, borderRadius: 999, px: 1.5, py: 0.25, fontSize: 13, fontWeight: 600, bgcolor: "transparent", color: "text.secondary", "&:hover": { bgcolor: "action.hover" }, "&.Mui-selected": { bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.08), color: "primary.main", "&:hover": { bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.14) } } } }}
+            sx={{ flexShrink: 0, bgcolor: "action.hover", borderRadius: 1, p: 0.25, "& .MuiToggleButton-root": { border: 0, borderRadius: 0.75, px: 1.5, py: 0.25, fontSize: 13, fontWeight: 600, bgcolor: "transparent", color: "text.secondary", "&.Mui-selected": { bgcolor: "background.paper", color: "text.primary", boxShadow: (theme) => `0 0 0 0.5px ${varAlpha(theme.palette.grey[500], 0.24)}` } } }}
           >
             <ToggleButton value="PLAN" title={t("Plan & confirm before changes")} aria-label={t("Plan")}>{t("Plan")}</ToggleButton>
             <ToggleButton value="BUILD" title={t("Apply changes directly")} aria-label={t("Build")}>{t("Build")}</ToggleButton>
           </ToggleButtonGroup>
-          <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
           <Button component="label" startIcon={<Iconify icon="eva:attach-outline" size={20} />} disabled={sending || archived || !canConverse}>
             {t("Attach files")}
             <input hidden type="file" multiple accept="text/*,image/*,.pdf,.doc,.docx,.xlsx,.pptx,.csv,.json,.yaml,.yml,.xml,.md,.log" onChange={(event) => {

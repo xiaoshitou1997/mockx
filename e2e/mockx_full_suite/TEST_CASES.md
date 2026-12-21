@@ -179,7 +179,7 @@
 | AI-01 | 对话 CRUD/重命名/归档/恢复/删除；分页 | ConversationController | P0 | ✅ |
 | AI-02 | 发消息（BUILD/PLAN）真实 LLM 回复；多轮上下文 | POST /messages | P0 | ✅ |
 | AI-03 | 空状态返回 null | GET latest | P2 | ✅ |
-| AI-04 | multipart 混合发送（消息+附件）；continue 续跑 | multipart /messages, /continue | P1 | ✅（continue 由存量套件覆盖） |
+| AI-04 | multipart 混合发送（消息+附件） | multipart /messages | P1 | ✅ |
 | AI-05 | 附件上传 MinIO/列表/下载/解析 READY/exe ATTACHMENT_TYPE_UNDETECTABLE/20MB/**PNG vision/PDF 上传解析** | AttachmentController | P1 | ✅ |
 | AI-06 | Agent 工具调用（get_server_info/submit_mock_plan）+ run 落库 | agent-runs | P1 | ✅ run cancel 收口：BUILD 运行中取消→run CANCELLED+计划 CANCELLED 级联、非 RUNNING 取消 404（`api/test_closure_partial.py`）；「上限暂停」（AgentResult.paused）无任何触发路径=未实现特性，非缺陷 |
 | AI-07 | Mock 计划全链路：提交→DRAFT→approve→APPLIED→端点生成→validate（后置校验） | mock-plans | P0 | ✅ |

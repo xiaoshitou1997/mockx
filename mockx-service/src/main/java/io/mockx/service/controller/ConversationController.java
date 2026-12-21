@@ -4,7 +4,6 @@ import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.llm.ChatReq;
-import io.mockx.service.response.llm.ContinueChatResp;
 import io.mockx.service.response.llm.CreateConversationResp;
 import io.mockx.service.response.llm.ExecuteMockPlanResp;
 import io.mockx.service.response.llm.GetUserConversationResp;
@@ -154,11 +153,6 @@ public class ConversationController {
         return Result.success(conversationService.chat(id, request));
     }
 
-    @Operation(summary = "继续上一轮中断的 Agent 运行")
-    @PostMapping("/api/conversations/{id}/continue")
-    public Result<ContinueChatResp> continueChat(@PathVariable Long id) {
-        return Result.success(conversationService.continueChat(id));
-    }
 
     @Operation(summary = "发送对话消息并携带附件")
     @PostMapping(value = "/api/conversations/{id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

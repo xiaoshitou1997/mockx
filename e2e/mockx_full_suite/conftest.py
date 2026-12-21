@@ -78,7 +78,6 @@ CARRIER_FIELDS = [
     (r"/api/conversations/\d+$", "PUT", "conversation"),
     (r"/api/conversations/\d+/(archive|restore)$", "POST", "conversation"),
     (r"/api/conversations/\d+/messages$", "POST", "message"),
-    (r"/api/conversations/\d+/continue$", "POST", "message"),
     (r"/api/conversations/\d+/mock-plans/\d+/execute$", "POST", "message"),
     (r"/api/servers/\d+/attachments$", "POST", "attachment"),
     (r"/api/servers/\d+/attachments/upload$", "POST", "attachment"),
