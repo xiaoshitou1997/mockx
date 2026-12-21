@@ -747,12 +747,21 @@ public class ConversationService {
 
     private TurnPart attachmentPart(AttachmentEntity attachment) {
         if (!isImage(attachment)) {
-            return TurnPart.text("[Attachment: " + attachment.getName() + "]\n"
-                    + StringUtils.defaultString(attachment.getParsedText())
+            String text = StringUtils.defaultString(attachment.getParsedText());
+            if (text.length() > ATTACHMENT_TEXT_LIMIT) {
+                log.warn("Attachment text truncated for LLM context: id={}, name={}, original={} chars, limit={} chars",
+                        attachment.getId(), attachment.getName(), text.length(), ATTACHMENT_TEXT_LIMIT);
+                text = text.substring(0, ATTACHMENT_TEXT_LIMIT)
+                        + "\n[Truncated: the document exceeds the context budget. Ask the user for the specific sections you still need.]";
+            }
+            return TurnPart.text("[Attachment: " + attachment.getName() + "]\n" + text
                     + "\n[End attachment: " + attachment.getName() + "]");
         }
         return imagePart(attachment);
     }
+
+    /** 单附件注入 LLM 的文本上限（2026-12-21）：大规范全文无截断会撑爆消息预算被 appendMessageHistory 静默丢弃，故截断并在文内明示。 */
+    private static final int ATTACHMENT_TEXT_LIMIT = 60_000;
 
     private TurnPart textPart(String text) {
         return TurnPart.text(text);
