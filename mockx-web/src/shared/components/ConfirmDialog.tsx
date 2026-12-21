@@ -13,6 +13,7 @@ export function ConfirmDialog({
   pending = false,
   onConfirm,
   onClose,
+  paperClassName,
 }: {
   open: boolean;
   title: string;
@@ -23,10 +24,12 @@ export function ConfirmDialog({
   pending?: boolean;
   onConfirm: () => void;
   onClose: () => void;
+  /** e2e 锚点透传（如 .admin-delete-dialog）；不破坏统一族默认观感 */
+  paperClassName?: string;
 }) {
   const { t } = useI18n();
   return (
-    <Dialog open={open} onClose={pending ? undefined : onClose} fullWidth maxWidth="xs">
+    <Dialog open={open} onClose={pending ? undefined : onClose} fullWidth maxWidth="xs" PaperProps={paperClassName ? { className: paperClassName } : undefined}>
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary">{children}</Typography>

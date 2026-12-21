@@ -342,7 +342,9 @@ const makeTheme = (mode: PaletteMode, preset: PresetColor = "default") => {
       },
       MuiOutlinedInput: {
         styleOverrides: {
-          notchedOutline: { borderColor: varAlpha(g[500], 0.2) },
+          // 凹槽缺口宽 = legend(0.75×fieldset 字号)，浮起 label = 0.75×16px——两者必须同基准，
+          // 否则缺口恒窄 6%：EN 长标签被边框穿字（2026-12-21 EN+DPR1.25 探针实锤，全站级）
+          notchedOutline: { borderColor: varAlpha(g[500], 0.2), fontSize: 16 },
           root: {
             borderRadius: 8,
             // pro 无聚焦光环，聚焦反馈 = 边框转深文本色（MUI 默认 2px）

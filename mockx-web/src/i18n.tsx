@@ -1,10 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
-
 export type Locale = "en" | "zh-CN";
 type Params = Record<string, string | number>;
-
 const STORAGE_KEY = "mockx_locale";
-
 const zhCN: Record<string, string> = {
   "List": "列表",
   "New": "新建",
@@ -91,11 +88,6 @@ const zhCN: Record<string, string> = {
   "Cannot reach the server. It may be temporarily unavailable — please retry.": "无法连接服务器，服务可能暂时不可用，请稍后重试",
   "Request timed out. The operation may still be processing — confirm the result later.": "请求超时，操作可能仍在处理中，请稍后确认结果",
   "LLM is not configured: set SPRING_AI_OPENAI_API_KEY (or a local LiteLLM gateway) on the server, then retry.": "LLM 未配置：请在服务端配置 SPRING_AI_OPENAI_API_KEY 环境变量（或接入本地 LiteLLM 网关）后重试",
-
-
-
-
-
   "Unable to load this page.": "无法加载此页面。",
   "Try again in a moment.": "请稍后重试。",
   "Saving...": "正在保存...",
@@ -104,8 +96,6 @@ const zhCN: Record<string, string> = {
   "Enter username and password.": "请输入用户名和密码。",
   "Username": "用户名",
   "Sign in": "登录",
-
-
   "View servers": "查看服务器",
   "Browse templates": "浏览模板",
   "Refresh": "刷新",
@@ -230,7 +220,6 @@ const zhCN: Record<string, string> = {
   "Record as mock": "录制为 Mock",
   "Mock created from request": "已从请求创建 Mock",
   "Copied": "已复制",
-
   "All": "全部",
   "Copy curl": "复制 curl 样例",
   "Try match": "试匹配",
@@ -465,8 +454,6 @@ const zhCN: Record<string, string> = {
   "Script": "脚本",
   "Script language": "脚本语言",
   "Response script": "响应脚本",
-  "Request schema (optional)": "请求结构（可选）",
-  "Response schema (optional)": "响应结构（可选）",
   "Edit endpoint": "编辑端点",
   "Edit scene": "编辑场景",
   "Default scene: {value}": "默认场景：{value}",
@@ -584,6 +571,75 @@ const zhCN: Record<string, string> = {
   "Search": "搜索",
   "Search conversations": "搜索对话",
   "Select a conversation": "选择一个对话",
+  "Select a server": "请选择服务器",
+  "Select an endpoint": "请选择端点",
+  "Select a language": "请选择语言",
+  "ID": "ID",
+  "Confirm delete": "确认删除",
+  "Delete announcement \"{name}\"? It will no longer show on the user side.": "确定删除公告「{name}」？删除后用户面不再展示。",
+  "IP": "IP",
+  "Super admin": "超级管理员",
+  "Ops": "运维",
+  "Auditor": "审计",
+  "Change role": "角色变更",
+  "Loading...": "加载中…",
+  "Content": "内容",
+  "Announcement created.": "公告已创建",
+  "Announcement saved.": "公告已保存",
+  "Announcement deleted.": "公告已删除",
+  "Workspace transferred to {name}.": "工作区已转移给 {name}。",
+  "No workspaces yet.": "暂无工作区",
+  "No users yet.": "暂无用户",
+  "No announcements yet.": "暂无公告",
+  "No audit events.": "暂无审计事件",
+  "Search workspace name": "搜索工作区名",
+  "Search username or name": "搜索用户名/姓名",
+  "Target username": "目标用户名",
+  "Governance actions": "治理动作",
+  "Create business user": "新建业务用户",
+  "Reset password: {name}": "重置密码：{name}",
+  "Change role: {name}": "角色变更：{name}",
+  "Initial password": "初始密码",
+  "After switching to an admin role (SUPER/OPS/AUDITOR) the account signs into the admin console; you cannot change your own role, and at least one enabled super admin must remain.": "改为管理面角色（SUPER/OPS/AUDITOR）后该账号登录进入管理台；不能修改自己的角色，平台至少保留一个启用的超级管理员。",
+  "Members: {name}": "成员：{name}",
+  "Delete workspace: {name}": "删除工作区：{name}",
+  "Transfer workspace: {name}": "转移工作区：{name}",
+  "Current owner: {username} ({name}).": "当前归属：{username}（{name}）。",
+  "Scale: {members} members, {servers} servers.": "规模：{members} 名成员、{servers} 个服务。",
+  "This cascade-deletes all servers with their endpoints, scenes and request logs. This cannot be undone.": "将级联删除全部服务及其端点、场景、请求记录，删除不可恢复。",
+  "After transfer the workspace belongs to the target user.": "转移后此工作区将归属目标用户。",
+  "No user matches this username. Please check and retry.": "未找到该用户名对应的用户，请确认后重试",
+  "Transfer failed. Please retry.": "转移失败，请重试",
+  "Delete failed. Please retry.": "删除失败，请重试",
+  "Load failed": "加载失败",
+  "New announcement": "新建公告",
+  "Edit announcement": "编辑公告",
+  "Once enabled it shows on the user-side settings page.": "启用后立即在用户面设置页展示",
+  "Enabled announcement": "启用公告",
+  "Actor keyword": "操作者关键词",
+  "Action keyword": "动作关键词",
+  "Registered users on the platform": "平台注册用户",
+  "All workspaces": "全平台工作区",
+  "Mock server instances": "mock 服务实例",
+  "Total mock endpoints": "mock 端点总数",
+  "Today's requests": "今日请求量",
+  "Since midnight today": "自今日 0 点累计",
+  "Server status breakdown": "服务状态分布",
+  "CREATE": "创建",
+  "UPDATE": "更新",
+  "START": "启动",
+  "STOP": "停止",
+  "RESTART": "重启",
+  "ADMIN_TRANSFER_WORKSPACE": "工作区转移（管理）",
+  "ADMIN_UPSERT_ANNOUNCEMENT": "公告保存（管理）",
+  "ADMIN_DELETE_ANNOUNCEMENT": "公告删除（管理）",
+  "ADMIN_DELETE_WORKSPACE": "工作区删除（管理）",
+  "REGISTER": "注册",
+  "SETTINGS_UPDATE": "设置更新",
+  "Display name": "显示名",
+  "Request schema": "请求结构",
+  "Response schema": "响应结构",
+  "Workspace roles: Owner / Editor / Viewer": "工作区角色：所有者 / 编辑者 / 观察者",
   "Conversation actions": "对话操作",
   "Active": "活跃",
   "Archived": "已归档",
@@ -671,11 +727,6 @@ const zhCN: Record<string, string> = {
   "Show password": "显示密码",
   "Multi-protocol mock platform": "多协议 Mock 平台",
   "No notifications": "暂无通知",
-  "CREATE": "创建",
-  "UPDATE": "更新",
-  "START": "启动",
-  "STOP": "停止",
-  "RESTART": "重启",
   "DELETE": "删除",
   "SERVER": "服务器",
   "ENDPOINT": "端点",
@@ -737,41 +788,32 @@ const zhCN: Record<string, string> = {
   "View only. SUPER or OPS can modify settings.": "只读角色：SUPER 或 OPS 可修改设置。",
   "Settings saved.": "设置已保存。",
 };
-
 interface I18nValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   t: (key: string, params?: Params) => string;
 }
-
 /** zh 映射表（en 即键本身）：导出供 i18n 完整性测试遍历断言。 */
 export const zhCNMessages: Record<string, string> = zhCN;
-
 const I18nContext = createContext<I18nValue | undefined>(undefined);
-
 const initialLocale = (): Locale => {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved === "en" || saved === "zh-CN") return saved;
   return navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
 };
-
 let activeLocale: Locale = initialLocale();
-
 /** 同步模块级语言（I18nProvider 切换时调用；供非 React 模块的 translate() 使用，也可在测试中直接设置）。 */
 export function setActiveLocale(next: Locale) {
   activeLocale = next;
 }
-
 const translateWith = (locale: Locale, key: string, params: Params = {}) => {
   const template = locale === "zh-CN" ? zhCN[key] || key : key;
   return template.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`));
 };
-
 /** 非 React 模块（如 api.ts 拦截器）使用的翻译入口，随 I18nProvider 的语言切换同步。 */
 export function translate(key: string, params?: Params) {
   return translateWith(activeLocale, key, params);
 }
-
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const setLocale = (next: Locale) => {
@@ -780,14 +822,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setLocaleState(next);
   };
   const t = (key: string, params: Params = {}) => translateWith(locale, key, params);
-
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
-
   return <I18nContext.Provider value={{ locale, setLocale, t }}>{children}</I18nContext.Provider>;
 }
-
 export function useI18n() {
   const value = useContext(I18nContext);
   if (!value) throw new Error("I18nProvider is required");

@@ -1,5 +1,5 @@
 import { Iconify } from "../../components/iconify";
-import {
+import { Skeleton,
   Alert, Avatar, Box, Button, Chip, Divider, Paper, Stack, Switch, Tab, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
@@ -12,6 +12,7 @@ import { useNotification } from "../../shared/components/Notification";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { varAlpha } from "../../theme";
+import { useUnsavedGuard } from "../../shared/useUnsavedGuard";
 
 /** UTF-8 字节数：密码字节档校验（@Size 管字符档 6-64，bcrypt 输入上限 72 字节）。 */
 const passwordBytes = (value: string) => new TextEncoder().encode(value).length;
@@ -33,16 +34,28 @@ export function AccountSettings() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  // NN/g 表单报错时机（HLD §6.12 族 4）：确认密码不匹配在离开字段后才报，不边打边报
+  const [confirmTouched, setConfirmTouched] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
   const passwordTooLong = Boolean(newPassword) && passwordBytes(newPassword) > 72;
-  const passwordMismatch = Boolean(confirmPassword) && newPassword !== confirmPassword;
+  const passwordMismatch = confirmTouched && Boolean(confirmPassword) && newPassword !== confirmPassword;
   const canSavePassword =
     Boolean(oldPassword) &&
     Boolean(newPassword) &&
     newPassword.length >= 6 &&
     !passwordTooLong &&
     newPassword === confirmPassword;
+  // 未保存离开守卫（HLD §6.12 族 4）：昵称改动或任一密码框非空即视为脏
+  useUnsavedGuard(name.trim() !== (user?.name || "") || Boolean(oldPassword || newPassword || confirmPassword));
+  // 会话恢复期骨架（HLD §6.12 族 2）：auth 上下文未挂载时不渲染空壳
+  if (!user) {
+    return (
+      <Stack sx={{ p: 5, alignItems: "center" }}>
+        <Skeleton variant="rounded" width={420} height={220} />
+      </Stack>
+    );
+  }
 
   const saveProfile = () => {
     setSavingProfile(true);
@@ -243,11 +256,7 @@ export function AccountSettings() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       fullWidth
-                      helperText={
-                        passwordTooLong
-                          ? t("Password exceeds the 72-byte (UTF-8) limit — about 24 Chinese characters or 72 ASCII characters")
-                          : t("Password: 6-64 characters, up to 72 bytes (UTF-8)")
-                      }
+                      helperText={passwordTooLong ? t("Password exceeds the 72-byte (UTF-8) limit — about 24 Chinese characters or 72 ASCII characters") : undefined}
                       error={passwordTooLong}
                     />
                     <TextField
@@ -255,6 +264,7 @@ export function AccountSettings() {
                       label={t("Confirm new password")}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
+                      onBlur={() => setConfirmTouched(true)}
                       fullWidth
                       helperText={passwordMismatch ? t("Passwords do not match") : ""}
                       error={passwordMismatch}
@@ -327,7 +337,7 @@ export function AccountSettings() {
                         {t("Access control")}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {t("Role-based access control (RBAC)")}
+                        {t("Workspace roles: Owner / Editor / Viewer")}
                       </Typography>
                     </Box>
                   </Stack>

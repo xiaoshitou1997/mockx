@@ -103,7 +103,7 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <Box sx={{ px: 1.5, pt: 0.5, pb: 1, display: "flex", alignItems: "center", justifyContent: isCollapsed ? "center" : "space-between" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-          <Logo />
+          <Logo compact={isCollapsed} />
           {isAdmin && !isCollapsed && (
             <Chip className="admin-console-badge" label={t("Admin badge")} size="small" sx={{ height: 20, fontSize: 11, fontWeight: 700, borderRadius: 0.75, color: "primary.main", bgcolor: (th) => varAlpha(th.palette.primary.main, 0.08), "&& .MuiChip-label": { px: 0.75 } }} />
           )}

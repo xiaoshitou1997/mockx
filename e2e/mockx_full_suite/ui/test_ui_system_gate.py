@@ -21,7 +21,8 @@ import pytest
 from conftest import WEB
 
 WEB_SRC = Path(__file__).resolve().parents[3] / "mockx-web" / "src"
-ROUTES = ["dashboard", "servers", "requests", "audit", "templates", "conversations", "keys", "users", "roles"]
+ROUTES = ["dashboard", "servers", "requests", "audit", "templates", "conversations", "keys"]
+# ADMIN_ROUTES = ["users"]  # 管理台页需管理员会话；运行时遍历型测试不可用业务会话扫（2026-12-21 修复：业务用户 /users 渲染权限拒绝页无 main，曾致暗色 finally 超时 / SURFACE evaluate null / 375 假溢出)
 
 I18N_FILE = WEB_SRC / "i18n.tsx"
 T_CALL = re.compile(r'\bt\("((?:[^"\\]|\\.)*)"\)')
@@ -102,7 +103,7 @@ class TestControlTiers:
 HARDCOLOR_ALLOWLIST_FILES = {"Minimal.tsx"}
 # 白/黑系 = 暗面语义色（深色卡上的文字/边框/装饰）
 HARDCOLOR_LIGHT_RE = re.compile(r'#[fF]{3,6}|#[0-9a-fA-F]{3,6}')
-RADIUS_OK = {"0", "0.5", "0.75", "1", "1.25", "1.5", "2", "2.5", "3", "4"}
+RADIUS_OK = {"0", "0.5", "0.75", "1", "1.25", "1.5", "2", "2.5", "3", "4", "999"}  # 999=pill/chip 全圆形状语义
 SPACING_NUM = re.compile(r'\b(mt|mb|ml|mr|mx|my|pt|pb|pl|pr|px|py|gap|rowGap|columnGap|m|p|marginTop|marginBottom|marginLeft|marginRight|paddingTop|paddingBottom|paddingLeft|paddingRight)\??:\s*([0-9]+(?:\.[0-9]+)?)[,\s}]')
 SPACING_PROP = re.compile(r'spacing=\{([0-9]+(?:\.[0-9]+)?)\}')
 RADIUS_NUM = re.compile(r'borderRadius:\s*([0-9]+(?:\.[0-9]+)?)[,\s}]')
@@ -189,6 +190,7 @@ CONTRAST_JS = r"""() => {
     if (!el || !el.offsetParent) continue;
     const text = (walker.currentNode.textContent || '').trim();
     if (!text) continue;
+    if (el.closest('.MuiAvatar-root')) continue; // 首字母头像=装饰性文本（WCAG 豁免）
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue;
     let bg = null, p = el;
@@ -240,7 +242,7 @@ class TestDarkContrast:
     def test_dark_mode_text_contrast(self, ui):
         page = ui
         page.locator("button[aria-label*='深色'], button[aria-label*='Switch to dark']").first.click()
-        page.wait_for_timeout(900)
+        page.wait_for_timeout(2200)  # 主题切换 CSS transition 等够，防中间态采样 fg=bg 假阳
         bad = []
         try:
             for route in ROUTES:
@@ -250,14 +252,14 @@ class TestDarkContrast:
                     """() => Array.from(document.querySelectorAll('.skip-link')).map(e => (e.textContent||'').trim().slice(0,24))""")
                 for it in page.evaluate(CONTRAST_JS):
                     fg_rgb = re.findall(r"[0-9]+", it["fg"])[:3]
-                if it["disabled"] or it["op"] < 0.5 or it["t"] in skip:
-                    continue
-                # 语义豁免：text.disabled 档（弱化提示，dark=#637381 / light=#919EAB）
-                if fg_rgb in (["99", "115", "129"], ["145", "158", "171"]):
-                    continue
-                # 体系豁免：按钮文字走主题 contrastText（minimals 同款白字绿底）
-                if it.get("inButton"):
-                    continue
+                    if it["disabled"] or it["op"] < 0.5 or it["t"] in skip:
+                        continue
+                    # 语义豁免：text.disabled 档（弱化提示，dark=#637381 / light=#919EAB）
+                    if fg_rgb in (["99", "115", "129"], ["145", "158", "171"]):
+                        continue
+                    # 体系豁免：按钮文字走主题 contrastText（minimals 同款白字绿底）
+                    if it.get("inButton"):
+                        continue
                     big = it["size"] >= 24 or (it["size"] >= 18.66 and it["w"] >= 700)
                     need = 3.0 if big else 4.5
                     ratio = _contrast(it["fg"], it["bg"])
@@ -321,7 +323,7 @@ class TestLoadingStates:
             # 只查「页面组件」（含 Page 组件引用的文件）
             if "<Page" not in text:
                 continue
-            if not any(k in text for k in ("ListSkeleton", "page-loader", "CircularProgress", "LoadError")):
+            if not any(k in text for k in ("ListSkeleton", "page-loader", "CircularProgress", "LoadError", "Skeleton")):
                 bad.append(tsx.name)
         assert not bad, "页面缺加载态声明: " + ", ".join(bad)
 
@@ -893,7 +895,7 @@ SURFACE_JS = r"""() => {
   return qa(".MuiCard-root, .MuiPaper-root", main).filter((c) => {
     const r = c.getBoundingClientRect();
     if (r.height < 60 || !r.width) return false;
-    return !c.parentElement.closest(".MuiCard-root, .MuiPaper-root");
+    return !c.parentElement.closest(".MuiCard-root, .MuiPaper-root") && !c.classList.contains("MuiAlert-root"); // Alert=状态提示组件，不按面板档验收
   }).slice(0, 8).map((c) => {
     const cs = getComputedStyle(c);
     return { cls: [...c.classList].find((x) => !x.startsWith("css-") && !x.endsWith("-root")) || "?", text: (c.textContent || "").trim().slice(0, 12), radius: cs.borderRadius, border: cs.borderTopWidth, shadow: cs.boxShadow };

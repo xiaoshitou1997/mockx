@@ -302,14 +302,19 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
           {v.responseMode === "SCRIPT" && (
             <>
               <FormControl>
-                <InputLabel>{t("Script language")}</InputLabel>
+                <InputLabel shrink>{t("Script language")}</InputLabel>
                 <Select
                   label={t("Script language")}
                   value={v.scriptLanguage || ""}
+                  displayEmpty
+                  renderValue={(value) =>
+                    value ? value : <Typography variant="body2" color="text.disabled">{t("Select a language")}</Typography>
+                  }
                   onChange={(e) =>
                     setV({ ...v, scriptLanguage: e.target.value })
                   }
                 >
+                  <MenuItem value="" disabled sx={{ display: "none" }} />
                   {languages.map((x) => (
                     <MenuItem value={x} key={x}>
                       {x}
@@ -338,8 +343,8 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
               />
             </>
           )}
-            {protocol !== "HTTP" && <StructuredField label={t("Request schema (optional)")} value={v.requestSchema} onChange={(x) => setV({ ...v, requestSchema: x })} />}
-            {protocol !== "HTTP" && <StructuredField label={t("Response schema (optional)")} value={v.responseSchema} onChange={(x) => setV({ ...v, responseSchema: x })} />}
+            {protocol !== "HTTP" && <StructuredField label={t("Request schema")} value={v.requestSchema} onChange={(x) => setV({ ...v, requestSchema: x })} />}
+            {protocol !== "HTTP" && <StructuredField label={t("Response schema")} value={v.responseSchema} onChange={(x) => setV({ ...v, responseSchema: x })} />}
         </Stack>
       </DialogContent>
       <DialogActions className="dialog-actions">

@@ -1,6 +1,6 @@
 import { Iconify } from "../../components/iconify";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, Skeleton, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, Skeleton, DialogActions, DialogContent, DialogTitle, FormControl, ToggleButton, ToggleButtonGroup, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AgentRun, attachmentApi, conversationApi, Endpoint, endpointApi, MockPlan, serverApi, Server, UserConversation } from "../../api";
@@ -14,6 +14,7 @@ import { useNotification } from "../../shared/components/Notification";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { useDictValues } from "../../shared/useDictValues";
+import { useUnsavedGuard } from "../../shared/useUnsavedGuard";
 
 type StoredAttachment = { id: number; name: string; contentType?: string; sizeBytes?: number };
 type StoredMessage = {
@@ -378,7 +379,7 @@ export function Conversations() {
       {/* 右栏：线程或空态引导（动线：主操作区在右） */}
       <Box sx={{ display: { xs: selectedId ? "block" : "none", md: "block" }, minWidth: 0, height: { xs: "auto", md: "100%" } }}>
         {selectedId
-          ? <ConversationThread key={`${selectedId}-${threadReload}`} id={selectedId} canConverse={canConverse} onArchive={archive} onDelete={setDeleting} />
+          ? <ConversationThread key={`${selectedId}-${threadReload}`} id={selectedId} canConverse={canConverse} />
           : <Paper variant="outlined" className="section" sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", minHeight: 420, p: 4 }}>
             <EmptyContent
               title={t("Select a conversation")}
@@ -396,8 +397,16 @@ export function Conversations() {
           {/* 短字段配对双列（HLD §6.1 规则 5） */}
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
             <FormControl>
-              <InputLabel>{t("Server")}</InputLabel>
-              <Select label={t("Server")} value={form.serverId} onChange={(e) => setForm({ ...form, serverId: String(e.target.value), endpointId: "" })}>
+              <InputLabel shrink>{t("Server")}</InputLabel>
+              <Select label={t("Server")} value={form.serverId} displayEmpty disabled={!servers.length}
+                renderValue={(value) => {
+                  const picked = servers.find((server) => String(server.id) === value);
+                  return picked
+                    ? <Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>{picked.name}</Typography>
+                    : <Typography variant="body2" color="text.disabled">{t("Select a server")}</Typography>;
+                }}
+                onChange={(e) => setForm({ ...form, serverId: String(e.target.value), endpointId: "" })}>
+                <MenuItem value="" disabled sx={{ display: "none" }} />
                 {servers.map((server) => <MenuItem key={server.id} value={String(server.id)}><Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>{server.name}</Typography></MenuItem>)}
               </Select>
             </FormControl>
@@ -412,8 +421,16 @@ export function Conversations() {
           {/* 冷启动指引：工作区无服务器时创建恒禁用，必须给出路（表单规范：辅助链接） */}
           {!servers.length && <Alert severity="info">{t("No servers in this workspace yet.")}{" "}<Link href="/servers" onClick={(event) => { event.preventDefault(); setCreating(false); nav("/servers"); }}>{t("Create a server first")}</Link></Alert>}
           {form.target === "scene" && <FormControl disabled={!form.serverId}>
-            <InputLabel>{t("Endpoint")}</InputLabel>
-            <Select label={t("Endpoint")} value={form.endpointId} onChange={(e) => setForm({ ...form, endpointId: String(e.target.value) })}>
+            <InputLabel shrink>{t("Endpoint")}</InputLabel>
+            <Select label={t("Endpoint")} value={form.endpointId} displayEmpty
+              renderValue={(value) => {
+                const picked = endpoints.find((endpoint) => String(endpoint.id) === value);
+                return picked
+                  ? <Typography variant="body2" noWrap>{picked.name}</Typography>
+                  : <Typography variant="body2" color="text.disabled">{t("Select an endpoint")}</Typography>;
+              }}
+              onChange={(e) => setForm({ ...form, endpointId: String(e.target.value) })}>
+              <MenuItem value="" disabled sx={{ display: "none" }} />
               {endpoints.map((endpoint) => <MenuItem key={endpoint.id} value={String(endpoint.id)}>{endpoint.name}</MenuItem>)}
             </Select>
           </FormControl>}
@@ -433,12 +450,7 @@ const agentStatusText = (status: string, t: (key: string) => string) =>
   ({ RUNNING: t("Running"), BUILDING: t("Building"), COMPLETED: t("Completed"), FAILED: t("Failed"), CANCELLED: t("Cancelled"), BLOCKED: t("Blocked"), DRAFT: t("Draft"), APPLIED: t("Applied") } as Record<string, string>)[status] || status;
 
 /** 右栏线程：头部（标题/作用域/操作菜单）+ 消息流 + composer。 */
-function ConversationThread({ id, canConverse, onArchive, onDelete }: {
-  id: number;
-  canConverse: boolean;
-  onArchive: (conversation: UserConversation) => void;
-  onDelete: (conversation: UserConversation) => void;
-}) {
+function ConversationThread({ id, canConverse }: { id: number; canConverse: boolean }) {
   const { t } = useI18n();
   const nav = useNavigate();
   const [conversation, setConversation] = useState<UserConversation>();
@@ -447,6 +459,8 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
   const runActive = agentRun?.status === "RUNNING";
   const [mockPlan, setMockPlan] = useState<MockPlan | null>();
   const [prompt, setPrompt] = useState("");
+  // 未保存离开守卫（HLD §6.12 族 4）：草稿非空即脏
+  useUnsavedGuard(Boolean(prompt.trim()));
   // Agent 执行中禁止再发消息：后端 43006 互斥守卫 + 前端同款约束（2026-09-15 走查裁决）
   const [agentMode, setAgentMode] = useState<'PLAN' | 'BUILD'>('PLAN');
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -458,14 +472,6 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
   const [msgTotal, setMsgTotal] = useState(0);
   const [msgPage, setMsgPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [actionsAnchor, setActionsAnchor] = useState<HTMLElement>();
-  const [renaming, setRenaming] = useState<{ title: string; original: string }>();
-  const commitRename = () => {
-    if (!renaming) return;
-    const next = renaming.title.trim();
-    if (!next || next === renaming.original) { setRenaming(undefined); return; }
-    notify(conversationApi.rename(id, next).then(() => { setRenaming(undefined); load(); }), () => {}, notifyError);
-  };
   usePageTitle(conversation?.title);
   const load = () => {
     setLoadFailed(false);
@@ -570,26 +576,10 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
       {/* 线程头：移动端返回 + 标题 + 作用域 + 操作菜单 */}
       <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 1.5, py: 1, borderBottom: 1, borderColor: "divider", flexWrap: "wrap", rowGap: 0.75 }}>
         <IconButton size="small" sx={{ display: { md: "none" } }} aria-label={t("Back to conversations")} onClick={() => nav("/conversations")}><Iconify icon="eva:arrow-back-outline" size={20} /></IconButton>
-        {renaming ? (
-                      <TextField autoFocus fullWidth size="small" value={renaming.title}
-                        onChange={(event) => setRenaming({ title: event.target.value, original: renaming.original })}
-                        onKeyDown={(event) => { if (event.key === "Enter") commitRename(); if (event.key === "Escape") setRenaming(undefined); }}
-                        onBlur={commitRename}
-                        inputProps={{ maxLength: 128, "aria-label": t("Rename conversation") }}
-                        sx={{ mr: "auto", minWidth: 0, maxWidth: 420, "& .MuiInputBase-input": { py: 0.25, fontWeight: 600 } }}
-                      />
-                    ) : (
-                      <Typography variant="subtitle1" sx={{ mr: "auto", minWidth: 0 }} noWrap>{conversation.title}</Typography>
-                    )}
+        <Typography variant="subtitle1" sx={{ mr: "auto", minWidth: 0 }} noWrap>{conversation.title}</Typography>
         <Chip size="small" label={t("Server: {name}", { name: conversation.serverName })} />
         {conversation.endpointId && <Chip size="small" color="secondary" label={t("Endpoint: {name}", { name: conversation.endpointName || `#${conversation.endpointId}` })} />}
         {archived && <Chip size="small" label={t("Archived")} />}
-        {canConverse && <IconButton size="small" aria-label={t("Conversation actions")} onClick={(event) => setActionsAnchor(event.currentTarget)}><Iconify icon="eva:more-vertical-fill" size={20} /></IconButton>}
-        <Menu anchorEl={actionsAnchor} disableRestoreFocus open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(undefined)}>
-          <MenuItem onClick={() => { setActionsAnchor(undefined); setRenaming({ title: conversation.title, original: conversation.title }); }}>{t("Rename")}</MenuItem>
-          <MenuItem onClick={() => { setActionsAnchor(undefined); onArchive(conversation); }}>{archived ? t("Restore") : t("Archive")}</MenuItem>
-          <MenuItem onClick={() => { setActionsAnchor(undefined); onDelete(conversation); }} sx={{ color: "error.main" }}>{t("Delete")}</MenuItem>
-        </Menu>
       </Stack>
       <Box className="messages" sx={{ flex: "1 1 auto", overflowY: "auto", minHeight: 0, p: 2, maxHeight: "none !important" }}>
         {agentRun && <Stack direction="row" spacing={1} px={1} py={0.5} alignItems="center">
@@ -673,40 +663,17 @@ function ConversationThread({ id, canConverse, onArchive, onDelete }: {
         </Stack>}
         <Stack direction="row" spacing={1} mt={1} alignItems="center" flexWrap="wrap" useFlexGap
           sx={{ "& .MuiButton-root": { flexShrink: 0 } }}>
-          {/* 模式选择：互斥且可能增长的选项用 Select（规范 G4，2026-12-15 裁决） */}
-          <Select
-            size="small"
-            value={agentMode}
-            onChange={(event) => setAgentMode(event.target.value as "PLAN" | "BUILD")}
+          {/* 模式切换：两选项互斥用分段控件（2026-12-21 用户裁决：弹出菜单脱离工具行不协调，G4 修订） */}
+          <ToggleButtonGroup
+            exclusive size="small" value={agentMode}
+            onChange={(_, next) => { if (next) setAgentMode(next as "PLAN" | "BUILD") }}
             disabled={sending || archived || !canConverse}
-            renderValue={(v) => t(v === "PLAN" ? "Plan" : "Build")}
-            MenuProps={{ anchorOrigin: { vertical: "top", horizontal: "left" }, transformOrigin: { vertical: "bottom", horizontal: "left" }, slotProps: { paper: { sx: { borderRadius: "12px", boxShadow: (t2) => t2.customShadows.card } }, root: { sx: {} } }, MenuListProps: { sx: { py: 0.75, px: 0.75 } } }}
             aria-label={t("Agent mode")}
-            sx={{ flexShrink: 0, height: 36, borderRadius: 1, color: "text.secondary", fontWeight: 600, fontSize: 13,
-              "& .MuiOutlinedInput-notchedOutline": { border: "none" },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "none" },
-              "& .MuiSelect-select": { px: 1.25, py: 0.75, minWidth: 52 },
-              "&:hover:not(.Mui-disabled)": { bgcolor: "action.hover" } }}
+            sx={{ flexShrink: 0, gap: 0.5, "& .MuiToggleButton-root": { border: 0, borderRadius: 999, px: 1.5, py: 0.25, fontSize: 13, fontWeight: 600, bgcolor: "transparent", color: "text.secondary", "&:hover": { bgcolor: "action.hover" }, "&.Mui-selected": { bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.08), color: "primary.main", "&:hover": { bgcolor: (theme) => varAlpha(theme.palette.primary.main, 0.14) } } } }}
           >
-            <MenuItem value="PLAN" sx={{ py: 1, borderRadius: 1.5, "&.Mui-selected": { bgcolor: "transparent" }, "&.Mui-selected:hover": { bgcolor: "action.hover" } }}>
-              <Stack direction="row" spacing={1} alignItems="flex-start">
-                <Iconify icon="eva:checkmark-fill" size={18} sx={{ mt: 0.25, visibility: agentMode === "PLAN" ? "visible" : "hidden", color: "primary.main" }} />
-                <Box>
-                  <Typography variant="body2" fontWeight={600}>{t("Plan")}</Typography>
-                  <Typography variant="caption" color="text.secondary">{t("Plan & confirm before changes")}</Typography>
-                </Box>
-              </Stack>
-            </MenuItem>
-            <MenuItem value="BUILD" sx={{ py: 1, borderRadius: 1.5, "&.Mui-selected": { bgcolor: "transparent" }, "&.Mui-selected:hover": { bgcolor: "action.hover" } }}>
-              <Stack direction="row" spacing={1} alignItems="flex-start">
-                <Iconify icon="eva:checkmark-fill" size={18} sx={{ mt: 0.25, visibility: agentMode === "BUILD" ? "visible" : "hidden", color: "primary.main" }} />
-                <Box>
-                  <Typography variant="body2" fontWeight={600}>{t("Build")}</Typography>
-                  <Typography variant="caption" color="text.secondary">{t("Apply changes directly")}</Typography>
-                </Box>
-              </Stack>
-            </MenuItem>
-          </Select>
+            <ToggleButton value="PLAN" title={t("Plan & confirm before changes")} aria-label={t("Plan")}>{t("Plan")}</ToggleButton>
+            <ToggleButton value="BUILD" title={t("Apply changes directly")} aria-label={t("Build")}>{t("Build")}</ToggleButton>
+          </ToggleButtonGroup>
           <Button disabled={sending || archived || !canConverse} onClick={continueChat}>{t("Continue")}</Button>
           <Button component="label" startIcon={<Iconify icon="eva:attach-outline" size={20} />} disabled={sending || archived || !canConverse}>
             {t("Attach files")}

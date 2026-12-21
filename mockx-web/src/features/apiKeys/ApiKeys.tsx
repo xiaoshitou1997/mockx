@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiKeyApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { shortDateTime, Page } from "../../shared/components/Page";
+import { shortDateTime, LoadError, Page } from "../../shared/components/Page";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
@@ -45,9 +45,11 @@ const [dense, applyDense] = useGlobalDense();
   const keyInputRef = useRef<HTMLInputElement>(null);
   const [revokeTarget, setRevokeTarget] = useState<KeyRow | null>(null);
   const [revoking, setRevoking] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(() => {
-    apiKeyApi.page(paging).then((d) => { setRows(d.items); setTotal(d.total); }).catch((e) => notifyError(String(e?.message ?? e)));
+    setLoadFailed(false);
+    apiKeyApi.page(paging).then((d) => { setRows(d.items); setTotal(d.total); }).catch((e) => { setLoadFailed(true); notifyError(String(e?.message ?? e)); });
   }, [paging]);
   useEffect(() => { load(); }, [load]);
 
@@ -97,7 +99,9 @@ const [dense, applyDense] = useGlobalDense();
           {t("MCP: point your AI client (Claude Code, Cursor, ...) at <base>/mcp with header X-API-Key to use MockX tools")}
         {t("Keys authenticate scripts calling the platform API via the X-API-Key header. The full key is shown only once, right after creation.")}
         </Alert>
-        {rows === undefined ? (
+        {loadFailed ? (
+          <LoadError title={t("API keys")} onRetry={load} />
+        ) : rows === undefined ? (
           <ListSkeleton rows={3} />
         ) : rows.length === 0 ? (
           <Paper sx={{ p: 5, textAlign: "center", border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>

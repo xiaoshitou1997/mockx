@@ -11,7 +11,7 @@ import { useI18n } from "../i18n";
 
 /* ---------------- Logo（minimal logo.tsx 渐变标 + mockx 字标） ---------------- */
 
-export function Logo({ sx, href }: { sx?: object; href?: string }) {
+export function Logo({ sx, href, compact = false }: { sx?: object; href?: string; compact?: boolean }) {
   const id = useId().replace(/:/g, "");
   const mark = (
     <svg width="100%" height="100%" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -42,9 +42,11 @@ export function Logo({ sx, href }: { sx?: object; href?: string }) {
       sx={{ display: "inline-flex", alignItems: "center", gap: 1.25, flexShrink: 0, textDecoration: "none", ...sx }}
     >
       <Box sx={{ width: 36, height: 36 }}>{mark}</Box>
-      <Typography component="span" className="logo-wordmark" sx={{ fontFamily: "'Barlow', sans-serif", fontWeight: 800, fontSize: 22, letterSpacing: "-0.02em", color: "text.primary", lineHeight: 1 }}>
-        mock<span style={{ color: "#00A76F" }}>x</span>
-      </Typography>
+      {!compact && (
+        <Typography component="span" className="logo-wordmark" sx={{ fontFamily: "'Barlow', sans-serif", fontWeight: 800, fontSize: 22, letterSpacing: "-0.02em", color: "text.primary", lineHeight: 1 }}>
+          mock<span style={{ color: "#00A76F" }}>x</span>
+        </Typography>
+      )}
     </Box>
   );
 }

@@ -25,7 +25,7 @@ export function AuthPage({ mode = "login" }: { mode?: "login" | "register" }) {
   const auth = useAuth();
   const nav = useNavigate();
   const location = useLocation();
-  const [form, setForm] = useState({ username: "", password: "", confirm: "", name: "" });
+  const [form, setForm] = useState({ username: "", password: "", confirm: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const { notifyError } = useNotification();
@@ -41,7 +41,8 @@ export function AuthPage({ mode = "login" }: { mode?: "login" | "register" }) {
     if (form.password !== form.confirm) return notifyError(t("Passwords do not match."));
     setBusy(true);
     notify(
-      auth.register(form.username, form.password, form.name).finally(() => setBusy(false)),
+      // 注册 UI 砍掉昵称字段（2026-12-21 用户裁决）：后端缺省回落用户名，昵称归账号设置治理
+      auth.register(form.username, form.password, "").finally(() => setBusy(false)),
       () => nav("/servers"),
       notifyError,
     );
@@ -137,17 +138,6 @@ export function AuthPage({ mode = "login" }: { mode?: "login" | "register" }) {
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 slotProps={{ inputLabel: { shrink: true, sx: authLabelSx } }}
               />
-              {mode === "register" && (
-                <TextField
-                  size="medium"
-                  fullWidth
-                  name="name"
-                  label={t("Display name (optional)")}
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  slotProps={{ inputLabel: { shrink: true, sx: authLabelSx } }}
-                />
-              )}
               <TextField
                 size="medium"
                 fullWidth

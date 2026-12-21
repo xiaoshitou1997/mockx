@@ -25,8 +25,8 @@ export async function me(): Promise<AdminMeResp> {
 export async function logout(): Promise<void> {
   await axios.post('/api/auth/logout')
 }
-export async function usersPage(pageNumber: number, keyword: string): Promise<Page<AdminUserItem>> {
-  const r = await client.get('/users/page', { params: { pageNumber, pageSize: 20, keyword: keyword || undefined } })
+export async function usersPage(pageNumber: number, keyword: string, pageSize = 20): Promise<Page<AdminUserItem>> {
+  const r = await client.get('/users/page', { params: { pageNumber, pageSize, keyword: keyword || undefined } })
   return r.data.data
 }
 export async function userCreate(username: string, password: string, name: string): Promise<void> {
@@ -41,8 +41,8 @@ export async function userResetPassword(id: number, newPassword: string): Promis
 export async function userUpdate(id: number, name: string, role: string): Promise<void> {
   await client.put(`/users/${id}`, { name, role })
 }
-export async function workspacesPage(pageNumber: number, keyword: string): Promise<Page<AdminWorkspaceItem>> {
-  const r = await client.get('/workspaces/page', { params: { pageNumber, pageSize: 20, keyword: keyword || undefined } })
+export async function workspacesPage(pageNumber: number, keyword: string, pageSize = 20): Promise<Page<AdminWorkspaceItem>> {
+  const r = await client.get('/workspaces/page', { params: { pageNumber, pageSize, keyword: keyword || undefined } })
   return r.data.data
 }
 
