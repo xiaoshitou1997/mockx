@@ -173,47 +173,116 @@ class TestSnmpWire:
 
 
 # ---------------- CoAP ----------------
+# 2026-12-22 48（Windows+WSL relay）定性：relay 改写 UDP 回包源端口（18119→65281），
+# aiocoap 按对端地址匹配请求上下文而丢响应（同 ctx 三连发也超时）；原始 socket 不校验
+# 源端口（token/MID 在包内），与 libcoap CLI 等宽松客户端同口径，故 CoAP 断言走原始 socket。
+
+_COAP_METHOD_CODE = {"GET": 1, "POST": 2, "PUT": 3, "DELETE": 4}
+
+
+def _coap_encode(method_code, path_parts, payload=None, observe=False, token=b""):
+    import struct
+    mid = int(time.time() * 1000) & 0xFFFF
+    options = b""
+    delta_acc = 0
+    if observe:
+        options += bytes([0x61, 0x00])   # Observe(6)=0：delta=6 len=1
+        delta_acc = 6
+    for part in path_parts:              # Uri-Path(11)
+        pb = part.encode()
+        d = 11 - delta_acc
+        options += bytes([(d << 4) | len(pb)]) + pb
+        delta_acc = 11
+    body = bytes([0x40 | len(token), method_code]) + struct.pack(">H", mid) + token + options
+    if payload is not None:
+        body += b"\xff" + json.dumps(payload).encode()
+    return body
+
+
+def _coap_decode(data):
+    import struct
+    b0, code, mid = data[0], data[1], struct.unpack(">H", data[2:4])[0]
+    tkl = b0 & 0x0F
+    token = data[4:4 + tkl]
+    pos = 4 + tkl
+    observe_val = None
+    delta_acc = 0
+    while pos < len(data) and data[pos] != 0xFF:
+        byte = data[pos]
+        pos += 1
+        d, l = byte >> 4, byte & 0x0F
+        if d == 13:
+            d = data[pos] + 13
+            pos += 1
+        elif d == 14:
+            d = struct.unpack(">H", data[pos:pos + 2])[0] + 269
+            pos += 2
+        if l == 13:
+            l = data[pos] + 13
+            pos += 1
+        elif l == 14:
+            l = struct.unpack(">H", data[pos:pos + 2])[0] + 269
+            pos += 2
+        delta_acc += d
+        val = data[pos:pos + l]
+        pos += l
+        if delta_acc == 6:
+            observe_val = int.from_bytes(val, "big") if val else 0
+    payload = data[pos + 1:].decode("utf-8", "replace") if pos < len(data) and data[pos] == 0xFF else ""
+    return {"type": b0 >> 4, "code": code, "mid": mid, "token": token,
+            "observe": observe_val, "payload": payload}
+
 
 def _coap_request(port, method, path, payload=None, timeout=6):
-    async def _run():
-        import aiocoap
-        ctx = await aiocoap.Context.create_client_context()
-        try:
-            code = getattr(aiocoap, method)
-            msg = aiocoap.Message(code=code, uri=f"coap://{WIRE_HOST}:{port}{path}")
-            if payload is not None:
-                msg.payload = json.dumps(payload).encode()
-            resp = await asyncio.wait_for(ctx.request(msg).response, timeout)
-            return int(resp.code), resp.payload.decode("utf-8", "replace")
-        finally:
-            await ctx.shutdown()
-    return asyncio.run(_run())
+    import socket
+    parts = [p for p in path.split("/") if p]
+    req = _coap_encode(_COAP_METHOD_CODE[method], parts, payload=payload)
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(2)
+    try:
+        s.sendto(req, (WIRE_HOST, port))
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                data, _ = s.recvfrom(4096)
+            except socket.timeout:
+                continue
+            resp = _coap_decode(data)
+            if resp["code"] >= 0x40:   # 携带响应码的包（ACK/NON/CON 均可）
+                return resp["code"], resp["payload"]
+        raise TimeoutError(f"no coap response for {method} {path}")
+    finally:
+        s.close()
 
 
 def _coap_observe(port, path, seconds=4):
-    async def _run():
-        import aiocoap
-        ctx = await aiocoap.Context.create_client_context()
-        try:
-            msg = aiocoap.Message(code=aiocoap.GET, uri=f"coap://{WIRE_HOST}:{port}{path}")
-            msg.opt.observe = 0
-            pr = ctx.request(msg)
-            resp = await asyncio.wait_for(pr.response, timeout=6)
-            notes = []
-
-            async def _watch():
-                async for change in pr.observation:
-                    notes.append(change.payload.decode("utf-8", "replace"))
-                    if len(notes) >= 2:
-                        return
+    import socket
+    parts = [p for p in path.split("/") if p]
+    token = b"\x01"
+    req = _coap_encode(1, parts, observe=True, token=token)
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(2)
+    notes = []
+    code0 = None
+    try:
+        s.sendto(req, (WIRE_HOST, port))
+        deadline = time.time() + seconds
+        while time.time() < deadline:
             try:
-                await asyncio.wait_for(_watch(), timeout=seconds)
-            except asyncio.TimeoutError:
-                pass
-            return int(resp.code), notes
-        finally:
-            await ctx.shutdown()
-    return asyncio.run(_run())
+                data, _ = s.recvfrom(4096)
+            except socket.timeout:
+                continue
+            resp = _coap_decode(data)
+            if resp["token"] != token or resp["code"] < 0x40:
+                continue
+            if code0 is None:
+                code0 = resp["code"]
+            notes.append(resp["payload"])
+            if len(notes) >= 2:
+                break
+    finally:
+        s.close()
+    return (code0 if code0 is not None else 0), notes
 
 
 class TestCoapWire:
@@ -505,11 +574,20 @@ class TestSnmpTrapInform:
     def _notify(self, port, notify_type, trap_oid, timeout=3):
         CommunityData, ContextData, NotificationType, ObjectIdentity, SnmpEngine, UdpTransportTarget, send_notification = \
             _snmp_ntforg_deps()
+        from pysnmp.hlapi.v3arch.asyncio.cmdgen import get_cmd
+        from pysnmp.smi.rfc1902 import ObjectType
 
         async def _run():
             tgt = await UdpTransportTarget.create((WIRE_HOST, port), timeout=timeout, retries=1)
+            eng = SnmpEngine()
+            # 2026-12-22 48 实测：fresh SnmpEngine 首个请求若为 inform，引擎已按场景回
+            # RESPONSE（request_logs MATCHED）但 pysnmp 不认（3/3 超时）；同 engine 先做
+            # 一次 cmdgen GET 后必达（4/4 实证，间隔 3.5s 仍有效）。GET 探测同时打通
+            # Windows↔WSL relay 的 UDP 回程映射。
+            await get_cmd(eng, CommunityData("public"), tgt, ContextData(),
+                          ObjectType(ObjectIdentity("1.3.6.1.2.1.1.1.0")))
             err_i, *_ = await send_notification(
-                SnmpEngine(), CommunityData("public"), tgt, ContextData(),
+                eng, CommunityData("public"), tgt, ContextData(),
                 notify_type, NotificationType(ObjectIdentity(trap_oid)))
             return err_i
 

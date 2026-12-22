@@ -27,8 +27,10 @@ HEADLESS = os.environ.get("MOCKX_E2E_HEADLESS", "1") != "0"
 # 管理员建号的统一初始密码约定（多用户隔离用例均以此口令建号，便于按名登录）
 USER_PASS = "Passw0rd!"
 
-# 协议服务器端口池：测试内自行动态分配，避免互相冲突
-PORT_RANGE = (18100, 18599)
+# 协议服务器端口池：测试内自行动态分配，避免互相冲突；部署侧 compose 端口映射是预声明的
+# （Docker 不能动态追加映射），映射窗口小于默认池时以 MOCKX_PORT_RANGE=18100-18119 对齐
+# （48 测试机 20 端口位裁决，2026-12-22）
+PORT_RANGE = tuple(int(x) for x in os.environ.get("MOCKX_PORT_RANGE", "18100-18599").split("-"))
 
 
 def ensure_user(admin_api, username, password=USER_PASS, name=None):
