@@ -159,16 +159,16 @@ class TestMobileShell:
 
 
 class TestAdminConsole:
-    """方案 A+（菜单按角色互斥）：admin 登录落平台仪表盘，侧栏拍扁五条目（纯名词）+「管理台」徽标、
+    """方案 A+（菜单按角色互斥）：admin 登录落平台仪表盘，侧栏治理分组四条目（纯名词；管理台徽标已退役、公告已退役）、
     不含业务菜单；USER 无管理台条目；/admin 路由 RequireAdmin 守卫（USER 访问回 /dashboard）。"""
 
     def test_admin_login_lands_dashboard_and_nav_group(self, page):
-        # admin 经 /login 落平台仪表盘；侧栏拍扁五条目+「管理台」徽标，业务菜单不出现
+        # admin 经 /login 落平台仪表盘；侧栏治理菜单，业务菜单不出现
         admin_login_via_ui(page)
         page.wait_for_timeout(800)
         assert page.url.endswith("/admin/dashboard"), f"admin 应回 /admin/dashboard，实际 {page.url}"
         body = page.inner_text("body")
-        for label in ("仪表盘", "用户", "工作区", "审计日志", "公告"):
+        for label in ("仪表盘", "用户", "工作区", "审计日志"):
             assert label in body, f"侧栏管理组缺 {label}"
         for biz in ("模板", "对话", "请求日志"):
             assert biz not in body, f"admin 侧栏不应出现业务菜单 {biz}"

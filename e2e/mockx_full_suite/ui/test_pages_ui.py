@@ -24,10 +24,12 @@ class TestDashboardPage:
         for _ in range(20):
             page.wait_for_timeout(500)
             body = page.inner_text("body")
-            if all(t in body for t in ["你好，欢迎回来", "服务器", "请求总量", "未命中与失败请求", "请求趋势", "最近活动"]):
+            if all(t in body for t in ["你好，欢迎回来", "服务器", "请求总量", "未命中与失败请求", "请求趋势", "协议分布"]):
                 break
-        for text in ["你好，欢迎回来", "服务器", "请求总量", "未命中与失败请求", "请求趋势", "最近活动"]:
+        for text in ["你好，欢迎回来", "服务器", "请求总量", "未命中与失败请求", "请求趋势", "协议分布"]:
             assert text in body, f"dashboard missing {text}"
+        # 业务列表回归断言：仪表盘不得再出现「最近活动」业务列表（2026-12-22 裁决）
+        assert "最近活动" not in body, "dashboard should not carry business lists"
 
     def test_dashboard_links(self, ui, e2e_api, free_port):
         page = ui
@@ -259,7 +261,8 @@ class TestSettingsPage:
         page.get_by_text("设置", exact=True).first.click()
         # settingsGet 返回前是 Skeleton 分支（无 Switch），等待数据态而非固定时长
         page.wait_for_selector(".settings-card .MuiSwitch-root", timeout=8000)
-        assert page.locator(".settings-card").count() == 1, "设置卡片应在场"
+        # 注册 + MCP 工具面两张设置卡（2026-12-22 统一批：骨架同构两卡，断言对齐真实 DOM）
+        assert page.locator(".settings-card").count() == 2, "设置卡片应在场（注册+MCP）"
         # MUI Switch input 默认无 role（D2 批已补 slotProps input role=switch），双通道断言
         assert page.locator(".settings-card [role='switch']").count() == 1 or \
             page.locator(".settings-card .MuiSwitch-root").count() == 1, "注册开关应在场"
