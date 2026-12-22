@@ -251,13 +251,7 @@ export const attachmentApi = {
   content: (id: number) => http.get(`/attachments/${id}/content`, { responseType: 'blob' }) as Promise<Blob>,
 }
 
-/** 平台公告（用户面只读展示位）：设置页顶部展示启用中的公告，无启用公告则零渲染 */
-export interface Announcement { id: number; title: string; content: string; enabled?: boolean; createdAt?: string; updatedAt?: string }
-export const announcementApi = {
-  active: () => http.get('/announcements/active') as Promise<ListResponse<Announcement>>,
-}
-
-export interface TemplateSummary {
+ {
   id: number; name: string; description?: string; protocol: string;
   category?: string; version?: string; host?: string; port?: number;
   scope: 'SYSTEM' | 'WORKSPACE' | 'USER'; source: string;

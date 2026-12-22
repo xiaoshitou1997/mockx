@@ -115,7 +115,7 @@ class TestAuditFilters:
 
     def test_audit_filter_dropdowns(self, ui):
         page = ui
-        page.get_by_role("button", name="审计日志").first.click()
+        page.get_by_role("button", name="变更历史").first.click()
         page.wait_for_url("**/audit**", timeout=10000)
         page.wait_for_timeout(1200)
         selects = page.locator(".toolbar-select")

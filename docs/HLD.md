@@ -4,6 +4,7 @@
 
 ## 修订记录
 
+- V2.42（2026-12-22）：**审计改造与两端功能设计定稿（UI-DESIGN V1.0）**。①审计管道：AuditWriteFilter 全量兜底 /api/**+/admin-api/** 成功写操作（动作=HTTP 语义+路径动词映射；排除 auth 噪声/MCP 挂账/调试面/失败写），7 处手工埋点退役；resource_type 枚举扩 API_KEY/TEMPLATE/ATTACHMENT/CONVERSATION（列无 CHECK 免迁移）。②两端分工：用户面「工作区变更历史」+管理台「治理检索」；审计保留期 90 天（audit.retention_days 热改）+AuditCleanupJob 日清。③公告功能退役：AdminM2Controller 端点/AnnouncementService/Entity/Repository/V32 drop 全链路删；管理台菜单 6→5。④用户面导航分组折叠（groupLabelKey 补数据）+重排（API 密钥提前、audit 改「变更历史」）。⑤Shell 收起态展开按钮箭头化（Logo compact 无展开暗示，用户实测找不到恢复入口）。⑥全站复制 execCommand 兜底（HTTP 非安全上下文 navigator.clipboard 缺失，公测 Copy key 失效）。纪律新增 §6.10。
 - V2.41（2026-12-21）：**开放推广批次**。①会话 Cookie Secure 标志独立配置 mockx.app.session-cookie-secure（缺省 false 支持 HTTP 直连；HTTPS 部署显式 true；env MOCKX_APP_SESSION_COOKIE_SECURE）——原从 base-url 推断，缺省占位值 https://mockx.cn 致 HTTP 部署误发 Secure Cookie，Chromium 拒收使非 localhost 访问登录态失效（112 实证 cookies=[]）。②死配置清理：base-url 全代码无消费点，AppProperties/yml 同删（零包袱）。③多用户冒烟 8/8：注册即登录、个人工作区同事务、跨用户端口冲突拒绝、工作区隔离、邀请成员、被邀请者可见共享区、成员读属主服务（X-Workspace-Id 头语义）。④启动恢复实证：容器重启后 DB RUNNING 服务引擎监听自动拉起（8081 数据/8082、3868 端口监听实证）；直接 SQL 改场景数据绕开 afterCommit apply 致运行快照残留旧优先级——运维改库须重启对应服务（写入 MOP）。⑤推广材料：docs/TEAM-ONBOARDING.md（成员指南：账号/网页用法/AI 客户端 MCP 接入/两种形态/规范给法/边界）+ docs/DEPLOY-MOP.md（部署升级 HTTPS 切换/值班须知）。
 - V2.40（2026-12-21）：**delegate 形态三修（112 实测连环钉死）**。①generate_mock 支持无 serverId 自动建服务（name/protocol/port 可选，缺省 HTTP+自动分配空闲端口，ServerService.findFreePort 开放复用）——delegate 形态原不能 create_server 又要求 serverId 已存在，新用户无法起步。②plan 契约对账：executeMockPlan 后确定性补齐 plan 定义而 BUILD run 漏落的场景（agent 只建端点漏场景，dryRun 同链验证匹配器无恙）——plan 是契约，落地不依赖 agent 自觉。③SceneService 单点归一+钳制：HTTP 场景条件键 query→query_params（内置 agent 写 query，引擎/校验认 query_params）；空条件场景 priority 强制 0（agent 写默认场景 100 抢答条件分支，SceneResolver 优先级降序语义）。112 终测：generate_mock 169s APPLIED、两场景落地、?empty=1 命中条件分支（scene MATCHED）。另：Secure-cookie on HTTP（非 localhost）被 Chromium 拒收致登录态失效——部署形态裁决挂账（用户经 localhost 隧道访问不受影响）；delegate 形态下 start_server/stop_server 被拒，容器重启后服务恢复链断裂（只读可见但管不了）——形态边界裁决挂账。
 - V2.39（2026-12-21）：**MCP 工具面 13 工具 + 双形态全局切换（112 实测裁决）**。①实测钉死缺口：claude code 经 MCP 建 DRA/账管 mock 时，端点/服务/启动全走 MCP，但场景层被迫 Bash 直调 9878 REST 补建（MCP 无场景工具，add_endpoint 响应参数静默丢弃→流量全 SCENE_MISS；DRA 会话场景 0 行且报告虚报）。②工具面 9→13：+create_scene/update_scene/delete_scene/list_scenes（协议原生 condition/responsePayload，空条件=默认回退场景，与 REST 契约同源 SceneService 守卫）；add_endpoint 升级「加完即可响应」——响应参数自动落默认场景（HTTP {status_code,headers,body}；原生形态 payload 直传），返回 endpointId+sceneId。③双形态裁决（用户令：设计主体唯一，两形态并存由全局配置二选一）：system_settings 新键 mcp.tool_surface（fine_grained=通用 agent 自设计直调 CRUD+start/stop；delegate=一句话委托 generate_mock，mockx 内置 agent 设计；只读 list_servers/list_endpoints/list_scenes/query_request_logs 两形态共用），无行回落 mockx.app.mcp-tool-surface 缺省 fine_grained（向后兼容），非法行值按缺省处理；约束落在工具调用口实时读 DB——切换即刻生效无需重启（tools/list 由 Spring AI 启动期展开无法动态裁剪，挂账）；管理台设置页新增「MCP 工具形态」Radio 卡片。④e2e：场景工具链断言（sceneId/默认恰一/create→list→update→delete）+形态守卫正反例（delegate 拒细粒度、只读通行、恢复生效）。⑤挂账：generate_mock LLM 长请求 249s SocketException（wget 同路径 4m45s 全程通，定位为 Spring AI okhttp 与网关长请求交互，专项）；MCP 参数名 camelCase 与 agent 内部面 snake_case 差异（@ToolParam 无 name 属性限制，实测零故障，记录不改造）。
@@ -337,6 +338,16 @@ OSS 兼容端点注意：RustFS/MinIO 为桶寻址目标时必须启用 path-sty
 - 注册形态：@Tool + MethodToolCallbackProvider（@McpTool 注解扫描桥接 schema 不认 required=false，全参必填，实证唯一可用形态）；MODERN 协议要求 per-message Mcp-Method 头超发布规范，不采。
 - 工具面 13 工具（契约见 PRD F17；V2.39 起 +create_scene/update_scene/delete_scene/list_scenes，add_endpoint 自动落默认场景）+双形态全局切换：system_settings.mcp.tool_surface 二选一（fine_grained=细粒度 CRUD+start/stop；delegate=generate_mock 委托 mockx 内置 agent；只读四件两形态共用），调用口实时生效；generate_mock 内部串：建会话→PLAN chat→latest 方案→validate→execute→回读端点。
 - LLM 调用链：LlmClient 以模型默认 options（chat.model）为底座 mutate 拷贝叠加工具回调（Spring AI 2.1 Prompt options 整体替换语义的修正，见修订 V2.36 ④）。
+
+### 6.10 功能与一致性纪律（UI-DESIGN V1.0，2026-12-22 裁决）
+
+- **配置分层**：env 层（LLM/JWT/admin 初始密码等部署期配置）管理台**不读不写不展示**，归部署 MOP；settings 层（注册开关/MCP 形态/保留期）管理台热改实时生效。杜绝「改了不生效」类工单。
+- **确认范式四级矩阵**：不可逆+级联（删工作区）→输入名称确认；不可逆（删除类/启停用户/转让/重置密码）→ConfirmDialog+后果明示；可逆低险（Clone/Record）→轻确认或无；日常开关→无确认。
+- **列表基建标准**：筛选/分页 URL 同步、防抖、FilterFeedback chips、EmptyContent 引导、时间 `shortDateTime` 本地化、Dense 偏好生效——用户面与管理台同标（管理台补齐）。
+- **映射单一来源**：协议色/状态标签/scope/角色映射统一 shared 抽取，禁止各文件自抄（Templates 缺 WEBSOCKET 的病根）。
+- **字典驱动下拉全站统一**（useDictValues 推广到管理台）。
+- **toast 通道约定**：notify 四参各就各位，成功不得走 error 通道。
+- **功能去留审查**：每个功能过业务本质检验（见 docs/UI-DESIGN.md §1.1），不以「已实现」为由保留；退役=代码+表+菜单+e2e 全链路清干净（公告退役为先例）。
 
 ## 7. 测试体系
 

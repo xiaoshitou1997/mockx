@@ -1,6 +1,6 @@
 import { Iconify } from "../components/iconify";
 import {
-  Alert, AppBar, Box, Button, ButtonBase, Chip, Collapse, Divider, Drawer, GlobalStyles, IconButton, List,
+  Alert, AppBar, Box, Button, ButtonBase, Chip, Collapse, Divider, Drawer, GlobalStyles, IconButton, List, Tooltip,
   ListItem, ListItemButton, Paper, Stack, Toolbar, Typography,
 } from "@mui/material";
 import { ReactNode, useEffect, useMemo, useState } from "react";
@@ -103,14 +103,16 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <Box sx={{ px: 1.5, pt: 0.5, pb: 1, display: "flex", alignItems: "center", justifyContent: isCollapsed ? "center" : "space-between" }}>
         {isCollapsed ? (
-          <IconButton
-            size="small"
-            aria-label={t("Expand sidebar")}
-            onClick={() => setCollapsed(false)}
-            sx={{ width: 36, height: 36, borderRadius: 1 }}
-          >
-            <Logo compact />
-          </IconButton>
+          <Tooltip title={t("Expand sidebar")}>
+            <IconButton
+              size="small"
+              aria-label={t("Expand sidebar")}
+              onClick={() => setCollapsed(false)}
+              sx={{ width: 36, height: 36, borderRadius: 1 }}
+            >
+              <Iconify icon="eva:arrow-ios-forward-outline" size={18} />
+            </IconButton>
+          </Tooltip>
         ) : (
           <>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>

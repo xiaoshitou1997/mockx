@@ -4,8 +4,6 @@ import io.mockx.service.response.scene.GetSceneResp;
 import io.mockx.service.response.scene.CreateSceneResp;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.entity.enums.ProtocolEnum;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.scene.CreateSceneReq;
 import io.mockx.service.request.scene.SceneDryRunReq;
@@ -36,7 +34,6 @@ import java.util.Map;
 import java.util.Collections;
 import java.util.stream.Collectors;
 import io.mockx.service.exception.SceneErrorCodeEnum;
-import io.mockx.service.service.AuditLogService;
 import io.mockx.service.service.EndpointService;
 
 import io.mockx.service.service.ServerManager;
@@ -49,18 +46,16 @@ public class SceneService {
     private final EndpointService endpointService;
     private final ServerService serverService;
     private final ServerManager serverManager;
-    private final AuditLogService auditLogService;
 
     public SceneService(SceneRepository sceneRepository,
                         EndpointService endpointService,
                         ServerService serverService,
-                        ServerManager serverManager,
-                        AuditLogService auditLogService) {
+                        ServerManager serverManager
+                        ) {
         this.sceneRepository = sceneRepository;
         this.endpointService = endpointService;
         this.serverService = serverService;
         this.serverManager = serverManager;
-        this.auditLogService = auditLogService;
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +91,6 @@ public class SceneService {
         scene.setResponsePayload(request.getResponsePayload());
         scene.setPriority(request.getPriority() == null ? 0 : request.getPriority());
         sceneRepository.save(scene);
-        audit(server, scene, AuditActionEnum.CREATE);
         afterCommit(() -> serverManager.apply(server));
         return new CreateSceneResp(scene.getId());
     }
@@ -118,7 +112,6 @@ public class SceneService {
         scene.setResponsePayload(request.getResponsePayload());
         scene.setPriority(request.getPriority() == null ? 0 : request.getPriority());
         sceneRepository.save(scene);
-        audit(server, scene, AuditActionEnum.UPDATE);
         afterCommit(() -> serverManager.apply(server));
     }
 
@@ -127,7 +120,6 @@ public class SceneService {
         SceneEntity scene = getWritableOrThrow(id);
         EndpointEntity endpoint = endpointService.getWritableOrThrow(scene.getEndpointId());
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
-        audit(server, scene, AuditActionEnum.DELETE);
         sceneRepository.deleteById(id);
         afterCommit(() -> serverManager.apply(server));
     }
@@ -323,8 +315,4 @@ public class SceneService {
         });
     }
 
-    private void audit(ServerEntity server, SceneEntity scene, AuditActionEnum action) {
-        auditLogService.record(server.getWorkspaceId(), action, AuditResourceTypeEnum.SCENE,
-                scene.getId(), scene.getName());
-    }
 }

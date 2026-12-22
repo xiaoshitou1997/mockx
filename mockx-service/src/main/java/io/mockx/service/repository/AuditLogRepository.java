@@ -4,11 +4,17 @@ import io.mockx.service.entity.AuditLogEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 
 public interface AuditLogRepository extends JpaRepository<AuditLogEntity, Long> {
+
+    /** 审计保留期清理（UI-DESIGN V1.0 裁决 4：缺省 90 天）：按 created_at 硬删过期行。 */
+    @Modifying
+    @Query(value = "DELETE FROM \"audit_logs\" WHERE created_at < CAST(:cutoff AS timestamptz)", nativeQuery = true)
+    int deleteExpiredBefore(@Param("cutoff") java.time.OffsetDateTime cutoff);
 
     @Query(value = "SELECT a.* FROM \"audit_logs\" a WHERE "
             + "(CAST(:workspaceId AS bigint) IS NULL OR a.workspace_id = CAST(:workspaceId AS bigint)) "

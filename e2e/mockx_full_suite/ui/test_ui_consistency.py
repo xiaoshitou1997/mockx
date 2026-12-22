@@ -109,7 +109,7 @@ PAGES = [
     ("/requests", "请求日志"),
     ("/templates", "模板"),
     ("/conversations", "对话"),
-    ("/audit", "审计"),
+    ("/audit", "变更历史"),
     ("/dashboard", "仪表盘"),
 ]
 

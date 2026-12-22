@@ -57,7 +57,7 @@ export function AuditLogs() {
   const resourceTypes = useDictValues("audit_resource_type");
   const { locale, t } = useI18n();
   const nav = useNavigate();
-  usePageTitle(t("Audit logs"));
+  usePageTitle(t("Change history"));
   const { notifyError } = useNotification();
   const [rows, setRows] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
@@ -110,7 +110,7 @@ const [dense, applyDense] = useGlobalDense();
     }
   };
 
-  return <Page title={t("Audit logs")}>
+  return <Page title={t("Change history")}>
     <Paper variant="outlined" className="list-card">
       <Box className="list-card-toolbar">
         <Box className="server-toolbar">

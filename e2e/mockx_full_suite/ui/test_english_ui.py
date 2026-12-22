@@ -26,7 +26,7 @@ class TestEnglishLocale:
         switch_to_english(page)
         body = page.inner_text("body")
         # 实际英文文案（i18n 原文）：Request logs / Audit logs（2026-10-06 改名）
-        for label in ["Dashboard", "Servers", "Request logs", "Audit logs",
+        for label in ["Dashboard", "Servers", "Request logs", "Change history",
                       "Conversations", "Templates", "Settings"]:
             assert label in body, f"english nav missing {label}"
         switch_to_chinese(page)

@@ -5,16 +5,11 @@ import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.web.PageResp;
 import io.mockx.common.web.Result;
 import io.mockx.service.entity.enums.AdminRoleEnum;
-import io.mockx.service.request.admin.AdminSaveAnnouncementReq;
 import io.mockx.service.request.admin.AdminTransferWorkspaceReq;
-import io.mockx.service.request.announcement.PageAnnouncementsReq;
 import io.mockx.service.request.audit.PageAdminAuditLogsReq;
 import io.mockx.service.response.admin.GetPlatformStatsResp;
 import io.mockx.service.response.admin.GetPlatformTrendResp;
-import io.mockx.service.response.announcement.AdminAnnouncementItem;
-import io.mockx.service.response.announcement.CreateAnnouncementResp;
 import io.mockx.service.response.audit.PageAuditLogItem;
-import io.mockx.service.service.AnnouncementService;
 import io.mockx.service.service.AdminWorkspaceService;
 import io.mockx.service.service.AuditLogService;
 import io.mockx.service.service.PlatformStatsService;
@@ -44,16 +39,13 @@ public class AdminM2Controller {
 
     private final PlatformStatsService platformStatsService;
     private final AuditLogService auditLogService;
-    private final AnnouncementService announcementService;
     private final AdminWorkspaceService adminWorkspaceService;
 
     public AdminM2Controller(PlatformStatsService platformStatsService,
                              AuditLogService auditLogService,
-                             AnnouncementService announcementService,
                              AdminWorkspaceService adminWorkspaceService) {
         this.platformStatsService = platformStatsService;
         this.auditLogService = auditLogService;
-        this.announcementService = announcementService;
         this.adminWorkspaceService = adminWorkspaceService;
     }
 
@@ -77,37 +69,6 @@ public class AdminM2Controller {
         return Result.success(auditLogService.pageAdmin(request.getWorkspaceId(), request.getActorUsername(),
                 request.getActionKeyword(), request.getFrom(), request.getTo(),
                 request.safePageNumber(), request.safePageSize()));
-    }
-
-    @Operation(summary = "新建平台公告")
-    @PostMapping("/announcements")
-    public Result<CreateAnnouncementResp> createAnnouncement(@Valid @RequestBody AdminSaveAnnouncementReq request) {
-        requireWriteRole();
-        return Result.success(announcementService.create(request));
-    }
-
-    @Operation(summary = "更新平台公告（title/content/enabled 全量提交）")
-    @PutMapping("/announcements/{id}")
-    public Result<Void> updateAnnouncement(@PathVariable Long id,
-                                           @Valid @RequestBody AdminSaveAnnouncementReq request) {
-        requireWriteRole();
-        announcementService.update(id, request);
-        return Result.success(null);
-    }
-
-    @Operation(summary = "删除平台公告")
-    @DeleteMapping("/announcements/{id}")
-    public Result<Void> deleteAnnouncement(@PathVariable Long id) {
-        requireWriteRole();
-        announcementService.delete(id);
-        return Result.success(null);
-    }
-
-    @Operation(summary = "分页检索平台公告（管理面）")
-    @GetMapping("/announcements")
-    public Result<PageResp<AdminAnnouncementItem>> announcements(@Valid PageAnnouncementsReq request) {
-        requireAnyAdminRole();
-        return Result.success(announcementService.page(request));
     }
 
     @Operation(summary = "工作区归属转移（目标用户须存在且 ENABLED）")

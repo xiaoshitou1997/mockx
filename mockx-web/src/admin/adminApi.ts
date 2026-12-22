@@ -123,32 +123,7 @@ export async function workspaceTransfer(id: number, targetUserId: number): Promi
   await client.put(`/workspaces/${id}/transfer`, { targetUserId })
 }
 
-/** 平台公告（管理台 CRUD）：GET/POST /admin-api/announcements、PUT/DELETE /admin-api/announcements/{id} */
-export interface AdminAnnouncement {
-  id: number
-  title: string
-  content: string
-  enabled: boolean
-  createdAt?: string
-  updatedAt?: string
-}
-export async function announcementsList(): Promise<AdminAnnouncement[]> {
-  const r = await client.get('/announcements')
-  const data = r.data.data
-  // 宽松对齐：后端可能回 Page 载体（items）或裸数组，前端单点归一
-  return Array.isArray(data) ? data : ((data && Array.isArray(data.items)) ? data.items : [])
-}
-export async function announcementCreate(title: string, content: string, enabled: boolean): Promise<void> {
-  await client.post('/announcements', { title, content, enabled })
-}
-export async function announcementUpdate(id: number, title: string, content: string, enabled: boolean): Promise<void> {
-  await client.put(`/announcements/${id}`, { title, content, enabled })
-}
-export async function announcementDelete(id: number): Promise<void> {
-  await client.delete(`/announcements/${id}`)
-}
-
-export interface AdminSettingsResp { registrationEnabled: boolean; mcpToolSurface: string }
+ { registrationEnabled: boolean; mcpToolSurface: string }
 
 export async function settingsGet(): Promise<AdminSettingsResp> {
   const r = await client.get('/settings')

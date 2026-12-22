@@ -4,8 +4,6 @@ import io.mockx.common.error.Asserts;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.service.config.AppProperties;
 import io.mockx.service.entity.SystemSettingEntity;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.repository.SystemSettingRepository;
 import io.mockx.service.request.admin.UpdateSettingsReq;
 import io.mockx.service.response.admin.GetSettingsResp;
@@ -31,16 +29,17 @@ public class SettingsService {
     public static final String SURFACE_FINE_GRAINED = "fine_grained";
     public static final String SURFACE_DELEGATE = "delegate";
 
+    /** 审计保留期天数（UI-DESIGN V1.0 裁决 4：缺省 90 天，日清任务按此值清理）。 */
+    public static final String KEY_AUDIT_RETENTION_DAYS = "audit.retention_days";
+
     private final SystemSettingRepository systemSettingRepository;
     private final AppProperties appProperties;
-    private final AuditLogService auditLogService;
 
     public SettingsService(SystemSettingRepository systemSettingRepository,
-                           AppProperties appProperties,
-                           AuditLogService auditLogService) {
+                           AppProperties appProperties
+                           ) {
         this.systemSettingRepository = systemSettingRepository;
         this.appProperties = appProperties;
-        this.auditLogService = auditLogService;
     }
 
     @Transactional(readOnly = true)
@@ -52,12 +51,8 @@ public class SettingsService {
     public void update(UpdateSettingsReq request) {
         SystemSettingEntity setting = upsertBool(KEY_REGISTRATION_ENABLED, request.getRegistrationEnabled());
         // resourceId=设置行自身 id（audit_logs.resource_id 非空约束；公告审计同形态）
-        auditLogService.recordAdmin(AuditActionEnum.SETTINGS_UPDATE, AuditResourceTypeEnum.SETTING,
-                setting.getId(), KEY_REGISTRATION_ENABLED);
         SystemSettingEntity surface = upsertEnum(KEY_MCP_TOOL_SURFACE, request.getMcpToolSurface(),
                 List.of(SURFACE_FINE_GRAINED, SURFACE_DELEGATE));
-        auditLogService.recordAdmin(AuditActionEnum.SETTINGS_UPDATE, AuditResourceTypeEnum.SETTING,
-                surface.getId(), KEY_MCP_TOOL_SURFACE);
     }
 
     /** 注册开关判定：DB 行优先，无行回落初始缺省。 */
@@ -71,6 +66,18 @@ public class SettingsService {
     public String mcpToolSurface() {
         String value = getString(KEY_MCP_TOOL_SURFACE, appProperties.getMcpToolSurface());
         return SURFACE_DELEGATE.equals(value) ? SURFACE_DELEGATE : SURFACE_FINE_GRAINED;
+    }
+
+    /** 审计保留期判定：DB 行优先，非法/非正按缺省 90（清理任务不得因脏配置瘫痪）。 */
+    @Transactional(readOnly = true)
+    public int auditRetentionDays() {
+        String value = getString(KEY_AUDIT_RETENTION_DAYS, "90");
+        try {
+            int days = Integer.parseInt(value.trim());
+            return days >= 1 ? days : 90;
+        } catch (NumberFormatException e) {
+            return 90;
+        }
     }
 
     private boolean getBool(String key, boolean defaultValue) {

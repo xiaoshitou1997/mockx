@@ -4,7 +4,7 @@ import { Skeleton,
   TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
-import { announcementApi, type Announcement, authApi } from "../../api";
+import { authApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { dateTime, notify, Page } from "../../shared/components/Page";
@@ -93,7 +93,6 @@ export function AccountSettings() {
       ]}
     >
       {/* 平台公告展示位：有启用中的公告才渲染（无则零渲染，不占位） */}
-      <PlatformAnnouncements />
 
       <Paper variant="outlined" sx={{ borderRadius: 2, mb: 3 }}>
         <Tabs
@@ -444,34 +443,5 @@ export function AccountSettings() {
         )}
       </Paper>
     </Page>
-  );
-}
-/** 平台公告展示位：GET /api/announcements/active——有启用中的公告才渲染 Alert 栈（info），无则零渲染。 */
-function PlatformAnnouncements() {
-  const { t } = useI18n();
-  const [items, setItems] = useState<Announcement[] | null>(null);
-  useEffect(() => {
-    let current = true;
-    announcementApi
-      .active()
-      .then((data) => { if (current) setItems(data.items ?? []); })
-      .catch(() => { if (current) setItems([]); });
-    return () => { current = false; };
-  }, []);
-  if (!items || items.length === 0) return null;
-  return (
-    <Box className="platform-announcements" sx={{ mb: 3 }} aria-label={t("Platform announcements")}>
-      <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
-        {t("Platform announcements")}
-      </Typography>
-      <Stack spacing={1.5}>
-        {items.map((item) => (
-          <Alert key={item.id} severity="info">
-            <Typography variant="subtitle2" fontWeight={700}>{item.title}</Typography>
-            <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>{item.content}</Typography>
-          </Alert>
-        ))}
-      </Stack>
-    </Box>
   );
 }

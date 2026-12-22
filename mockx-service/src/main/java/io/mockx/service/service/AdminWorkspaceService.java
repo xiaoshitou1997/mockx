@@ -3,8 +3,6 @@ package io.mockx.service.service;
 import io.mockx.common.error.Asserts;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
@@ -31,20 +29,17 @@ public class AdminWorkspaceService {
 
     private final WorkspaceRepository workspaceRepository;
     private final UserRepository userRepository;
-    private final AuditLogService auditLogService;
     private final ServerRepository serverRepository;
     private final WorkspaceMemberRepository memberRepository;
     private final ServerService serverService;
 
     public AdminWorkspaceService(WorkspaceRepository workspaceRepository,
                                  UserRepository userRepository,
-                                 AuditLogService auditLogService,
                                  ServerRepository serverRepository,
                                  WorkspaceMemberRepository memberRepository,
                                  ServerService serverService) {
         this.workspaceRepository = workspaceRepository;
         this.userRepository = userRepository;
-        this.auditLogService = auditLogService;
         this.serverRepository = serverRepository;
         this.memberRepository = memberRepository;
         this.serverService = serverService;
@@ -60,8 +55,6 @@ public class AdminWorkspaceService {
                 AdminErrorCodeEnum.ADMIN_TRANSFER_TARGET_DISABLED);
         workspace.setUserId(target.getId());
         workspaceRepository.save(workspace);
-        auditLogService.record(workspaceId, AuditActionEnum.ADMIN_TRANSFER_WORKSPACE,
-                AuditResourceTypeEnum.WORKSPACE, workspaceId, workspace.getName());
     }
 
     /**
@@ -81,7 +74,5 @@ public class AdminWorkspaceService {
             memberRepository.delete(m);
         }
         workspaceRepository.delete(workspace);
-        auditLogService.record(workspaceId, AuditActionEnum.ADMIN_DELETE_WORKSPACE,
-                AuditResourceTypeEnum.WORKSPACE, workspaceId, workspace.getName());
     }
 }

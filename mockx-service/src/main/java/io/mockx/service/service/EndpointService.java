@@ -4,8 +4,6 @@ import io.mockx.service.response.endpoint.GetEndpointResp;
 import io.mockx.service.response.endpoint.CreateEndpointResp;
 import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.entity.enums.ResponseModeEnum;
 import io.mockx.common.web.PageResp;
 import io.mockx.common.error.Asserts;
@@ -29,7 +27,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import io.mockx.service.exception.EndpointErrorCodeEnum;
 import io.mockx.service.exception.ScriptErrorCodeEnum;
-import io.mockx.service.service.AuditLogService;
 
 import io.mockx.service.service.ScriptEngineService;
 import io.mockx.service.service.ServerManager;
@@ -43,20 +40,18 @@ public class EndpointService {
     private final ServerService serverService;
     private final ServerManager serverManager;
     private final ScriptEngineService scriptEngineService;
-    private final AuditLogService auditLogService;
 
     public EndpointService(EndpointRepository endpointRepository,
                            SceneRepository sceneRepository,
                            ServerService serverService,
                            ServerManager serverManager,
-                           ScriptEngineService scriptEngineService,
-                           AuditLogService auditLogService) {
+                           ScriptEngineService scriptEngineService
+                           ) {
         this.endpointRepository = endpointRepository;
         this.sceneRepository = sceneRepository;
         this.serverService = serverService;
         this.serverManager = serverManager;
         this.scriptEngineService = scriptEngineService;
-        this.auditLogService = auditLogService;
     }
 
     @Transactional(readOnly = true)
@@ -92,7 +87,6 @@ public class EndpointService {
         endpoint.setScriptLanguage(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptLanguage() : null);
         endpoint.setScriptContent(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptContent() : null);
         endpointRepository.save(endpoint);
-        audit(server, endpoint, AuditActionEnum.CREATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
         return new CreateEndpointResp(endpoint.getId());
@@ -114,7 +108,6 @@ public class EndpointService {
         endpoint.setScriptLanguage(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptLanguage() : null);
         endpoint.setScriptContent(responseMode == ResponseModeEnum.SCRIPT ? request.getScriptContent() : null);
         endpointRepository.save(endpoint);
-        audit(server, endpoint, AuditActionEnum.UPDATE);
         serverService.markRestartRequired(server);
         afterCommit(() -> serverManager.apply(server));
     }
@@ -123,7 +116,6 @@ public class EndpointService {
     public void delete(Long id) {
         EndpointEntity endpoint = getWritableOrThrow(id);
         ServerEntity server = serverService.getWritableOrThrow(endpoint.getServerId());
-        audit(server, endpoint, AuditActionEnum.DELETE);
         sceneRepository.deleteByEndpointIdIn(List.of(id));
         endpointRepository.deleteById(id);
         serverService.markRestartRequired(server);
@@ -190,8 +182,4 @@ public class EndpointService {
         });
     }
 
-    private void audit(ServerEntity server, EndpointEntity endpoint, AuditActionEnum action) {
-        auditLogService.record(server.getWorkspaceId(), action, AuditResourceTypeEnum.ENDPOINT,
-                endpoint.getId(), endpoint.getName());
-    }
 }

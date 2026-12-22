@@ -36,32 +36,9 @@ public class AuditLogService {
         this.workspaceService = workspaceService;
     }
 
-    public void record(Long workspaceId, AuditActionEnum action, AuditResourceTypeEnum resourceType,
-                       Long resourceId, String resourceName) {
-        UserPrincipal actor = SecurityUtils.current();
-        AuditLogEntity audit = new AuditLogEntity();
-        audit.setWorkspaceId(workspaceId);
-        audit.setActorId(actor.getUserId());
-        audit.setActorName(actor.getUsername());
-        audit.setAction(action);
-        audit.setResourceType(resourceType);
-        audit.setResourceId(resourceId);
-        audit.setResourceName(resourceName);
-        auditLogRepository.save(audit);
-    }
-
     /**
-     * 管理域审计（M2）：公告等平台级事件无工作区上下文，workspace_id 落 NULL
-     * （V27 起 audit_logs.workspace_id 可空）。
-     */
-    public void recordAdmin(AuditActionEnum action, AuditResourceTypeEnum resourceType,
-                            Long resourceId, String resourceName) {
-        record(null, action, resourceType, resourceId, resourceName);
-    }
-
-    /**
-     * 自助注册审计（D2 批）：注册请求是匿名的（无 SecurityContext principal，record() 会
-     * 抛 COMMON_UNAUTHORIZED），操作者语义上=新注册用户本人，显式传入。
+     * 自助注册审计（D2 批）：注册请求是匿名的（无 SecurityContext principal），操作者语义上=新注册用户本人，显式传入。
+     * 通用写操作审计已由 AuditWriteFilter 全量兜底（2026-12-22 审计改造），手工 record/recordAdmin 通道退役。
      */
     public void recordRegister(Long workspaceId, Long userId, String username) {
         AuditLogEntity audit = new AuditLogEntity();
@@ -107,6 +84,12 @@ public class AuditLogService {
                 to == null ? null : to.atOffset(ZoneOffset.UTC),
                 pageable);
         return PageResp.of(result, this::toResponse);
+    }
+
+    /** 审计保留期清理（UI-DESIGN V1.0 裁决 4）：日清任务调用，硬删 cutoff 前的过期行。 */
+    @Transactional
+    public int cleanupExpired(java.time.Instant cutoff) {
+        return auditLogRepository.deleteExpiredBefore(cutoff.atOffset(java.time.ZoneOffset.UTC));
     }
 
     private PageAuditLogItem toResponse(AuditLogEntity audit) {

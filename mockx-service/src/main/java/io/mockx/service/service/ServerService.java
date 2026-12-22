@@ -7,8 +7,6 @@ import io.mockx.service.response.server.GetServerResp;
 import io.mockx.service.response.server.CreateServerResp;
 import io.mockx.service.entity.enums.ProtocolEnum;
 import io.mockx.common.util.PageUtils;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.entity.enums.DiagnosticActionEnum;
 import io.mockx.service.entity.enums.DiagnosticSeverityEnum;
 import io.mockx.service.entity.enums.RuntimeServerStatusEnum;
@@ -64,7 +62,6 @@ import io.mockx.service.exception.EndpointErrorCodeEnum;
 import io.mockx.service.exception.ServerErrorCodeEnum;
 import io.mockx.service.exception.WorkspaceErrorCodeEnum;
 import io.mockx.service.service.ConversationService;
-import io.mockx.service.service.AuditLogService;
 import io.mockx.service.service.ServerManager;
 import io.mockx.service.service.ServerPageQuery;
 
@@ -88,7 +85,6 @@ public class ServerService {
     private final UserRepository userRepository;
     private final ServerManager serverManager;
     private final WorkspaceService workspaceService;
-    private final AuditLogService auditLogService;
     private final AttachmentService attachmentService;
     private final ConversationService conversationService;
 
@@ -98,7 +94,6 @@ public class ServerService {
                          UserRepository userRepository,
                          @Lazy ServerManager serverManager,
                          @Lazy WorkspaceService workspaceService,
-                         @Lazy AuditLogService auditLogService,
                          @Lazy AttachmentService attachmentService,
                          @Lazy ConversationService conversationService) {
         this.serverRepository = serverRepository;
@@ -107,7 +102,6 @@ public class ServerService {
         this.userRepository = userRepository;
         this.serverManager = serverManager;
         this.workspaceService = workspaceService;
-        this.auditLogService = auditLogService;
         this.attachmentService = attachmentService;
         this.conversationService = conversationService;
     }
@@ -171,7 +165,6 @@ public class ServerService {
         server.setUserId(userId);
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
-        audit(server, AuditActionEnum.CREATE);
         return new CreateServerResp(server.getId());
     }
 
@@ -205,7 +198,6 @@ public class ServerService {
                         || (StringUtils.isNotBlank(server.getCertPem()) && StringUtils.isNotBlank(server.getKeyPem())),
                 ServerErrorCodeEnum.TLS_REQUIRES_CERT);
         serverRepository.save(server);
-        audit(server, AuditActionEnum.UPDATE);
         if (restartRequired) {
             afterCommit(() -> serverManager.restart(server));
         }
@@ -235,7 +227,6 @@ public class ServerService {
             return;
         }
         serverRepository.updateRestartRequired(id, false);
-        audit(server, AuditActionEnum.START);
         afterCommit(() -> serverManager.start(server));
     }
 
@@ -243,7 +234,6 @@ public class ServerService {
     public void stop(Long id) {
         ServerEntity server = getWritableOrThrow(id);
         serverRepository.updateRestartRequired(id, false);
-        audit(server, AuditActionEnum.STOP);
         afterCommit(() -> serverManager.stop(server));
     }
 
@@ -251,7 +241,6 @@ public class ServerService {
     public void restart(Long id) {
         ServerEntity server = getWritableOrThrow(id);
         serverRepository.updateRestartRequired(id, false);
-        audit(server, AuditActionEnum.RESTART);
         afterCommit(() -> serverManager.restart(server));
     }
 
@@ -275,7 +264,6 @@ public class ServerService {
     private void deleteInternal(ServerEntity server) {
         Long id = server.getId();
         boolean wasRunning = server.getStatus() == ServerStatusEnum.RUNNING;
-        audit(server, AuditActionEnum.DELETE);
         List<Long> endpointIds = endpointRepository.findByServerIdOrderByIdDesc(id).stream()
                 .map(EndpointEntity::getId).toList();
         if (!endpointIds.isEmpty()) {
@@ -509,7 +497,6 @@ public class ServerService {
         clone.setWorkspaceId(workspaceId);
         clone.setPanelsJson(source.getPanelsJson());
         serverRepository.save(clone);
-        audit(clone, AuditActionEnum.CREATE);
         cloneEndpoints(clone, endpointRepository.findByServerIdOrderByIdDesc(sourceId));
         return new CloneServerResp(clone.getId());
     }
@@ -612,7 +599,6 @@ public class ServerService {
         server.setWorkspaceId(workspaceId);
         server.setPanelsJson(serverConfig.getPanelsJson());
         serverRepository.save(server);
-        audit(server, AuditActionEnum.CREATE);
 
         importEndpoints(server, config.getEndpoints());
         return new ImportServerResp(server.getId());
@@ -705,8 +691,4 @@ public class ServerService {
         return new ServerDiagnostic(code, severity, action);
     }
 
-    private void audit(ServerEntity server, AuditActionEnum action) {
-        auditLogService.record(server.getWorkspaceId(), action, AuditResourceTypeEnum.SERVER,
-                server.getId(), server.getName());
-    }
 }

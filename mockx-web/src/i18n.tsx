@@ -8,7 +8,7 @@ const zhCN: Record<string, string> = {
   "Details": "详情",
   "User": "用户",
   "Account settings": "账户设置",
-  "Platform announcements": "平台公告",
+  
   "General": "基本资料",
   "Security": "安全与密码",
   "Profile details": "个人资料",
@@ -61,7 +61,7 @@ const zhCN: Record<string, string> = {
   // M1/V23 菜单分组目录（后端 labelKey 下发，键名对齐 permissions 种子）
   // R1' 同页形态：侧栏「管理」组（管理员三角色可见）
   "Admin badge": "管理台",
-      "Announcements": "公告",
+      
       "Servers": "服务器",
   "Conversations": "对话",
   "Plan": "规划",
@@ -591,7 +591,6 @@ const zhCN: Record<string, string> = {
   "Select a language": "请选择语言",
   "ID": "ID",
   "Confirm delete": "确认删除",
-  "Delete announcement \"{name}\"? It will no longer show on the user side.": "确定删除公告「{name}」？删除后用户面不再展示。",
   "IP": "IP",
   "Super admin": "超级管理员",
   "Ops": "运维",
@@ -599,12 +598,12 @@ const zhCN: Record<string, string> = {
   "Change role": "角色变更",
   "Loading...": "加载中…",
   "Content": "内容",
-  "Announcement created.": "公告已创建",
-  "Announcement saved.": "公告已保存",
-  "Announcement deleted.": "公告已删除",
+  
+  
+  
   "Workspace transferred to {name}.": "工作区已转移给 {name}。",
   "No workspaces yet.": "暂无工作区",
-  "No announcements yet.": "暂无公告",
+  
   "Search workspace name": "搜索工作区名",
   "Search username or name": "搜索用户名/姓名",
   "Target username": "目标用户名",
@@ -625,10 +624,10 @@ const zhCN: Record<string, string> = {
   "Transfer failed. Please retry.": "转移失败，请重试",
   "Delete failed. Please retry.": "删除失败，请重试",
   "Load failed": "加载失败",
-  "New announcement": "新建公告",
-  "Edit announcement": "编辑公告",
+  
+  
   "Once enabled it shows on the user-side settings page.": "启用后立即在用户面设置页展示",
-  "Enabled announcement": "启用公告",
+  
   "Actor keyword": "操作者关键词",
   "Action keyword": "动作关键词",
   "Registered users on the platform": "平台注册用户",
@@ -679,6 +678,7 @@ const zhCN: Record<string, string> = {
   "Invite": "邀请",
   // ── 2026-10-06 产品评审补齐（docs/PRODUCT-REVIEW.md B1-B5）──
   "Audit logs": "审计日志",
+  "Change history": "变更历史",
   "API keys": "API 密钥",
   "API key": "API 密钥",
   "New API key": "新建 API 密钥",
