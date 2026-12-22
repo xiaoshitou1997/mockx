@@ -6,16 +6,20 @@ import io.mockx.service.entity.WorkspaceEntity;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.repository.UserRepository;
 import io.mockx.service.repository.WorkspaceRepository;
+import io.mockx.service.request.admin.AdminTransferWorkspaceReq;
 import io.mockx.service.response.admin.AdminWorkspaceItem;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -27,18 +31,12 @@ import io.mockx.service.service.AdminWorkspaceService;
 import io.mockx.service.service.WorkspaceService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import java.util.ArrayList;
-import java.util.HashMap;
-import io.mockx.common.error.Asserts;
-import io.mockx.common.error.CommonErrorCodeEnum;
-import io.mockx.service.entity.enums.AdminRoleEnum;
-import io.mockx.service.service.security.SecurityUtils;
-import io.mockx.service.service.security.UserPrincipal;
+import org.springframework.web.bind.annotation.RequestBody;
 
 
 /**
  * 管理端工作区监管（/admin-api/workspaces）：全平台工作区总览 + 治理动作
- * （成员列表只读 / 删除级联，2026-12-19 深度缺口批；归属转移在 AdminM2Controller）。
+ * （成员列表只读 / 归属转移 / 删除级联；2026-12-22 命名与职责归位——转移自 AdminM2Controller 归位同域）。
  */
 @RestController
 @RequestMapping("/admin-api/workspaces")
@@ -50,16 +48,19 @@ public class AdminWorkspaceController {
     private final ServerRepository serverRepository;
     private final WorkspaceService workspaceService;
     private final AdminWorkspaceService adminWorkspaceService;
+    private final AdminRoleGuards adminRoleGuards;
 
     public AdminWorkspaceController(WorkspaceRepository workspaceRepository, UserRepository userRepository,
                                     WorkspaceMemberRepository workspaceMemberRepository, ServerRepository serverRepository,
-                                    WorkspaceService workspaceService, AdminWorkspaceService adminWorkspaceService) {
+                                    WorkspaceService workspaceService, AdminWorkspaceService adminWorkspaceService,
+                                    AdminRoleGuards adminRoleGuards) {
         this.workspaceRepository = workspaceRepository;
         this.userRepository = userRepository;
         this.workspaceMemberRepository = workspaceMemberRepository;
         this.serverRepository = serverRepository;
         this.workspaceService = workspaceService;
         this.adminWorkspaceService = adminWorkspaceService;
+        this.adminRoleGuards = adminRoleGuards;
     }
 
     @Operation(summary = "分页检索全平台工作区（只读监管）")
@@ -98,42 +99,27 @@ public class AdminWorkspaceController {
     @Operation(summary = "工作区成员列表（含 OWNER，监管只读）")
     @GetMapping("/{id}/members")
     public Result<PageResp<PageWorkspaceMemberItem>> members(@PathVariable Long id) {
-        requireAnyAdminRole();
+        adminRoleGuards.requireAnyAdminRole();
         return Result.success(workspaceService.adminPageMembers(id));
+    }
+
+    @Operation(summary = "工作区归属转移（目标用户须存在且 ENABLED；仅 SUPER/OPS）")
+    @PutMapping("/{id}/transfer")
+    public Result<Void> transferWorkspace(@PathVariable Long id,
+                                          @Valid @RequestBody AdminTransferWorkspaceReq request) {
+        adminRoleGuards.requireWriteRole();
+        adminWorkspaceService.transfer(id, request.getTargetUserId());
+        return Result.success(null);
     }
 
     @Operation(summary = "删除工作区（级联 servers→members→workspace；仅 SUPER/OPS）")
     @DeleteMapping("/{id}")
     public Result<Void> deleteWorkspace(@PathVariable Long id) {
-        requireWriteRole();
+        adminRoleGuards.requireWriteRole();
         adminWorkspaceService.adminDelete(id);
         return Result.success(null);
     }
 
-    /** 管理端读面：SUPER/OPS/AUDITOR 皆可（链内已认证，角色断言双保险）。 */
-    private void requireAnyAdminRole() {
-        UserPrincipal principal = SecurityUtils.current();
-        Asserts.notNull(principal, CommonErrorCodeEnum.COMMON_UNAUTHORIZED);
-        try {
-            AdminRoleEnum.valueOf(principal.getRole());
-        } catch (IllegalArgumentException e) {
-            throw Asserts.fail(CommonErrorCodeEnum.COMMON_FORBIDDEN);
-        }
-    }
-
-    /** 管理端写面：仅 SUPER/OPS；AUDITOR 只读。 */
-    private void requireWriteRole() {
-        UserPrincipal principal = SecurityUtils.current();
-        Asserts.notNull(principal, CommonErrorCodeEnum.COMMON_UNAUTHORIZED);
-        AdminRoleEnum role;
-        try {
-            role = AdminRoleEnum.valueOf(principal.getRole());
-        } catch (IllegalArgumentException e) {
-            throw Asserts.fail(CommonErrorCodeEnum.COMMON_FORBIDDEN);
-        }
-        Asserts.isTrue(role == AdminRoleEnum.SUPER || role == AdminRoleEnum.OPS,
-                CommonErrorCodeEnum.COMMON_FORBIDDEN);
-    }
     /** 分组计数查询 → (workspaceId → count)。 */
     private static Map<Long, Long> toCountMap(List<Object[]> rows) {
         Map<Long, Long> map = new HashMap<>();
