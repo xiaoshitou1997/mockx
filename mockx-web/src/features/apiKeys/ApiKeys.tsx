@@ -1,3 +1,4 @@
+import { copyText } from "../../shared/utils/clipboard";
 import { Iconify } from "../../components/iconify";
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Stack,
@@ -64,10 +65,12 @@ const [dense, applyDense] = useGlobalDense();
 
   const copy = () => {
     if (!created) return;
-    navigator.clipboard.writeText(created.key).then(() => {
-      setCopied("ok");
-      setTimeout(() => setCopied(null), 2000);
-    }).catch(() => {
+    copyText(created.key).then((ok) => {
+      if (ok) {
+        setCopied("ok");
+        setTimeout(() => setCopied(null), 2000);
+        return;
+      }
       // 剪贴板不可用（权限/焦点）：全选密钥让用户手动复制，绝不让「仅此一次」的密钥复制静默失败
       const range = document.createRange();
       if (keyInputRef.current) {

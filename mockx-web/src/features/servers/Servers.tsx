@@ -1,3 +1,4 @@
+import { copyText } from "../../shared/utils/clipboard";
 import { Iconify } from "../../components/iconify";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import {
@@ -318,7 +319,7 @@ const [dense, applyDense] = useGlobalDense();
     ...serverStatuses.map((serverStatus) => ({ value: serverStatus, label: t(SERVER_STATUS_LABEL_KEYS[serverStatus] ?? serverStatus), count: statusCounts ? (statusCounts?.[serverStatus] ?? 0) : undefined, tone: STATUS_TONES[serverStatus] ?? "neutral" })),
   ];
   const statusTabsNode = <FilterTabs value={query.status} onChange={(next) => setQuery({ ...query, status: next, page: 1 })} items={statusTabs} sx={{ mb: 1.5 }} />;
-  const copyProbe = (server: Server) => navigator.clipboard.writeText(probeAddress(server)).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")));
+  const copyProbe = (server: Server) => copyText(probeAddress(server)).then((ok) => (ok ? notifySuccess(t("Copied")) : notifyError(t("Unable to copy."))));
 
   const toolbar = (
       <Paper variant="outlined" className="server-toolbar">

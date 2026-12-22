@@ -1,3 +1,4 @@
+import { copyText } from "../../shared/utils/clipboard";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { FiberManualRecordOutlined } from "@mui/icons-material";
@@ -196,12 +197,12 @@ export function ServerDetail() {
             <Stack direction="row" spacing={1} alignItems="center" className="connection-inline">
               <Typography variant="caption" color="text.secondary">{t("Listening address")}</Typography>
               <Typography component="code" className="connection-value">{server.host}:{server.port}</Typography>
-              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" sx={{ width: 26, height: 26 }} onClick={() => navigator.clipboard.writeText(`${connection?.host ?? server.host}:${server.port}`).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")))}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip>
+              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" sx={{ width: 26, height: 26 }} onClick={() => copyText(`${connection?.host ?? server.host}:${server.port}`).then((ok) => (ok ? notifySuccess(t("Copied")) : notifyError(t("Unable to copy."))))}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip>
             </Stack>
             {connection && <Stack direction="row" spacing={1} alignItems="center" className="connection-inline">
               <Typography variant="caption" color="text.secondary">{t("Connection example")}</Typography>
               <code>{connection.example}</code>
-              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" sx={{ width: 26, height: 26 }} onClick={() => navigator.clipboard.writeText(connection.example).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")))}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip>
+              <Tooltip title={t("Copy")}><IconButton aria-label={t("Copy")} size="small" sx={{ width: 26, height: 26 }} onClick={() => copyText(connection.example).then((ok) => (ok ? notifySuccess(t("Copied")) : notifyError(t("Unable to copy."))))}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip>
             </Stack>}
           </Box>
           <Box className="invoice-info-col">
@@ -418,7 +419,7 @@ export function EndpointDetail() {
   }
   const routeRecord = asRecord(endpoint.route);
   const curlSample = `curl -X ${String(routeRecord.method || "GET").toUpperCase()} "${server.tlsEnabled ? "https" : "http"}://${server.host}:${server.port}${String(routeRecord.path || "")}"`;
-  const copyCurl = () => navigator.clipboard.writeText(curlSample).then(() => notifySuccess(t("Copied"))).catch(() => notifyError(t("Unable to copy.")));
+  const copyCurl = () => copyText(curlSample).then((ok) => (ok ? notifySuccess(t("Copied")) : notifyError(t("Unable to copy."))));
   const drySample = server.protocol === "HTTP"
     ? { method: String(routeRecord.method || "GET").toUpperCase(), path: String(routeRecord.path || "/"), headers: {}, query_params: {}, body: {} }
     : server.protocol === "COAP"

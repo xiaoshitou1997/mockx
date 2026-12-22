@@ -1,3 +1,4 @@
+import { copyText } from "../utils/clipboard";
 import { Iconify } from "../../components/iconify";
 import { Box, Chip, IconButton, Paper, Stack, Tooltip, Typography, useTheme } from "@mui/material";
 import { useState } from "react";
@@ -29,7 +30,8 @@ export function JsonViewer({ data, title, maxHeight = 380, sx }: JsonViewerProps
 
   const onCopy = () => {
     if (!formatted) return;
-    navigator.clipboard.writeText(formatted).then(() => {
+    copyText(formatted).then((ok) => {
+      if (!ok) return;
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });

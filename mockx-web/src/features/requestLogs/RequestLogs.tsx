@@ -1,3 +1,4 @@
+import { copyText } from "../../shared/utils/clipboard";
 import {
   Alert, Box, Button, Chip, Divider, Drawer, FormControl, InputAdornment, InputLabel,
   MenuItem, Paper, Select, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableRow, Tabs, TextField, Tooltip, Typography,
@@ -132,7 +133,7 @@ const [dense, applyDense] = useGlobalDense();
   const openDetail = (log: RequestLog) => requestLogApi.get(log.id)
     .then((detail) => { setSelected(detail); setTab(0); })
     .catch((error) => notifyError(error.message));
-  const copy = (value: string) => navigator.clipboard.writeText(value).then(() => notifySuccess(t("Copied")));
+  const copy = (value: string) => copyText(value).then((ok) => (ok ? notifySuccess(t("Copied")) : notifyError(t("Unable to copy."))));
   const record = () => selected && requestLogApi.record(selected.serverId, selected.id)
     .then((result) => {
       // 落地后给出口：toast 带「查看端点」直达新端点详情（拦截器已解包 data，单一契约 RecordedStub.endpointId）
