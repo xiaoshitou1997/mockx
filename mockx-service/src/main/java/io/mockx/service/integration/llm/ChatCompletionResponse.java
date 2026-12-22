@@ -5,7 +5,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
-import io.mockx.service.integration.llm.ChatCompletionChoice;
 
 
 @Data

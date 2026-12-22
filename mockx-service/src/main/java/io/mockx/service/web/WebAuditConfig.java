@@ -1,6 +1,6 @@
 package io.mockx.service.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.mockx.service.repository.AuditLogRepository;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -16,9 +16,9 @@ public class WebAuditConfig {
 
     @Bean
     public FilterRegistrationBean<AuditWriteFilter> auditWriteFilterRegistration(
-            AuditLogRepository auditLogRepository, ObjectMapper objectMapper) {
+            AuditLogRepository auditLogRepository, JsonMapper jsonMapper) {
         FilterRegistrationBean<AuditWriteFilter> registration =
-                new FilterRegistrationBean<>(new AuditWriteFilter(auditLogRepository, objectMapper));
+                new FilterRegistrationBean<>(new AuditWriteFilter(auditLogRepository, jsonMapper));
         registration.setOrder(50);
         return registration;
     }

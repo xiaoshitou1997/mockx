@@ -22,7 +22,6 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.AgentErrorCodeEnum;
-import io.mockx.service.exception.AnnouncementErrorCodeEnum;
 import io.mockx.service.exception.ApiKeyErrorCodeEnum;
 import io.mockx.service.exception.AttachmentErrorCodeEnum;
 import io.mockx.service.exception.ConversationErrorCodeEnum;
@@ -63,8 +62,8 @@ class ErrorCodeContractTest {
             Map.entry(OssErrorCodeEnum.class, 117),
             Map.entry(ApiKeyErrorCodeEnum.class, 118),
             Map.entry(RequestLogErrorCodeEnum.class, 119),
-            Map.entry(DictErrorCodeEnum.class, 120),
-            Map.entry(AnnouncementErrorCodeEnum.class, 121));
+            Map.entry(DictErrorCodeEnum.class, 120));
+            
 
     private static final Properties ZH = loadBundle("messages_zh_CN.properties");
     private static final Properties EN = loadBundle("messages_en_US.properties");

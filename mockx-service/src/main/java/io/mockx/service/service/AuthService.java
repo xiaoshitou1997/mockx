@@ -161,17 +161,17 @@ public class AuthService {
         failWindows.merge(key, 1, Integer::sum);
     }
 
-    /** 方案 A（2026-12-19 用户裁决）：业务页扁平下发（一级=页面）；管理面菜单由前端拍扁追加（同日二次裁决：无分组、「管理台」徽标、纯名词）。
-     *  顺序按 UI-DESIGN V1.0 裁决 6 重排（API keys 提前至「调」步凭据位）；audit 项按裁决 1 改名「工作区变更历史」
-     *  （label 换新词条 key，管理台菜单由前端拍扁、label 独立不受影响）。 */
+    /** 方案 A（2026-12-19 用户裁决）后经 UI-DESIGN §3.0（2026-12-22 三次裁决）升级为分组折叠：
+     *  业务页二级=页面、一级=分组（groupLabelKey 经前端 i18n 渲染分组标题）；管理面菜单由前端分组追加。
+     *  顺序按 UI-DESIGN V1.0 裁决 6：仪表盘→服务器→模板→对话→请求日志→API 密钥→变更历史。 */
     private static final List<NavigationEntry> FIXED_NAVIGATION = List.of(
-            new NavigationEntry("platform:dashboard", "/dashboard", "Dashboard", "dashboard", null),
-            new NavigationEntry("server:list", "/servers", "Servers", "servers", null),
-            new NavigationEntry("template:list", "/templates", "Templates", "templates", null),
-            new NavigationEntry("conversation:list", "/conversations", "Conversations", "conversations", null),
-            new NavigationEntry("request_log:list", "/requests", "Request logs", "request-logs", null),
-            new NavigationEntry("api_key:list", "/keys", "API keys", "api-keys", null),
-            new NavigationEntry("audit:list", "/audit", "Change history", "audit-logs", null));
+            new NavigationEntry("platform:dashboard", "/dashboard", "Dashboard", "dashboard", "Overview"),
+            new NavigationEntry("server:list", "/servers", "Servers", "servers", "Mock assets"),
+            new NavigationEntry("template:list", "/templates", "Templates", "templates", "Mock assets"),
+            new NavigationEntry("conversation:list", "/conversations", "Conversations", "conversations", "AI assistant"),
+            new NavigationEntry("request_log:list", "/requests", "Request logs", "request-logs", "Observability"),
+            new NavigationEntry("api_key:list", "/keys", "API keys", "api-keys", "Access"),
+            new NavigationEntry("audit:list", "/audit", "Change history", "audit-logs", "Observability"));
 
     private LoginResp toLoginResponse(UserEntity user) {
         String token = jwtService.generate(user.getId(), user.getUsername(), user.getRole());

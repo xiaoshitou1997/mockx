@@ -26,11 +26,11 @@ public class AdminStatsController {
         this.adminRoleGuards = adminRoleGuards;
     }
 
-    @Operation(summary = "平台仪表盘聚合统计（用户/工作区/服务/端点/今日请求/状态分布/配额汇总）")
+    @Operation(summary = "平台仪表盘聚合统计（实体盘点+窗口口径请求指标+状态/协议分布，rangeHours 联动）")
     @GetMapping("/stats")
-    public Result<GetPlatformStatsResp> stats() {
+    public Result<GetPlatformStatsResp> stats(@RequestParam(defaultValue = "168") int rangeHours) {
         adminRoleGuards.requireAnyAdminRole();
-        return Result.success(platformStatsService.stats());
+        return Result.success(platformStatsService.stats(rangeHours));
     }
 
     @Operation(summary = "平台趋势（近 N 天逐日注册/请求/命中）")

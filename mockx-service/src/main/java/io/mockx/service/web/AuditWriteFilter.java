@@ -1,7 +1,7 @@
 package io.mockx.service.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import io.mockx.service.entity.AuditLogEntity;
 import io.mockx.service.entity.enums.AuditActionEnum;
 import io.mockx.service.entity.enums.AuditResourceTypeEnum;
@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.ContentCachingRequestWrapper;
 import org.springframework.web.util.ContentCachingResponseWrapper;
 
 import java.io.IOException;
@@ -52,11 +53,11 @@ public class AuditWriteFilter extends OncePerRequestFilter {
             Map.entry("import", AuditActionEnum.CREATE));
 
     private final AuditLogRepository auditLogRepository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public AuditWriteFilter(AuditLogRepository auditLogRepository, ObjectMapper objectMapper) {
+    public AuditWriteFilter(AuditLogRepository auditLogRepository, JsonMapper jsonMapper) {
         this.auditLogRepository = auditLogRepository;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
@@ -83,12 +84,13 @@ public class AuditWriteFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        ContentCachingRequestWrapper req = new ContentCachingRequestWrapper(request, 1024 * 1024);
         ContentCachingResponseWrapper wrap = new ContentCachingResponseWrapper(response);
         try {
-            filterChain.doFilter(request, wrap);
+            filterChain.doFilter(req, wrap);
             if (wrap.getStatus() < 400) {
                 try {
-                    audit(request, wrap);
+                    audit(req, wrap);
                 } catch (Exception e) {
                     // 审计失败绝不阻塞业务写操作
                     log.warn("audit write failed for {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
@@ -99,7 +101,7 @@ public class AuditWriteFilter extends OncePerRequestFilter {
         }
     }
 
-    private void audit(HttpServletRequest request, ContentCachingResponseWrapper wrap) throws IOException {
+    private void audit(ContentCachingRequestWrapper request, ContentCachingResponseWrapper wrap) throws IOException {
         UserPrincipal actor = null;
         try {
             actor = SecurityUtils.current();
@@ -115,9 +117,18 @@ public class AuditWriteFilter extends OncePerRequestFilter {
         byte[] content = wrap.getContentAsByteArray();
         if (content.length > 0) {
             try {
-                body = objectMapper.readTree(content);
-            } catch (IOException e) {
-                body = null;
+                body = jsonMapper.readTree(content);
+            } catch (Exception e) {
+                body = null; // 非法 JSON 响应不阻塞审计主流程
+            }
+        }
+        JsonNode reqBody = null;
+        byte[] reqContent = request.getContentAsByteArray();
+        if (reqContent.length > 0) {
+            try {
+                reqBody = jsonMapper.readTree(reqContent);
+            } catch (Exception e) {
+                reqBody = null; // 非 JSON 请求体（multipart 等）忽略
             }
         }
         AuditLogEntity audit = new AuditLogEntity();
@@ -127,7 +138,7 @@ public class AuditWriteFilter extends OncePerRequestFilter {
         audit.setAction(action);
         audit.setResourceType(resourceType);
         audit.setResourceId(extractId(request, body));
-        audit.setResourceName(extractName(request, body));
+        audit.setResourceName(extractName(body, reqBody, request));
         auditLogRepository.save(audit);
     }
 
@@ -197,10 +208,14 @@ public class AuditWriteFilter extends OncePerRequestFilter {
         return fromBody != null ? fromBody : 0L;
     }
 
-    private String extractName(HttpServletRequest request, JsonNode body) {
-        if (body != null) {
+    /** 资源名：优先响应回显，创建类响应只回 id 时从请求体取（POST 请求体必带业务 name），兜底路径。 */
+    private String extractName(JsonNode body, JsonNode reqBody, HttpServletRequest request) {
+        for (JsonNode node : new JsonNode[]{body, reqBody}) {
+            if (node == null) {
+                continue;
+            }
             for (String field : new String[]{"name", "username", "keyName"}) {
-                String name = findText(body, field);
+                String name = findText(node, field);
                 if (name != null && !name.isBlank()) {
                     return name.length() > 128 ? name.substring(0, 128) : name;
                 }
