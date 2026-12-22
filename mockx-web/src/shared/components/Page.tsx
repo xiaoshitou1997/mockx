@@ -225,20 +225,28 @@ export function Page({
   return (
     <>
       <CustomBreadcrumbs heading={title} links={breadcrumbs} action={action} />
-      {children}
+      <Box className="page-content-fade">{children}</Box>
     </>
   );
 }
 
-export function LoadError({ title, onRetry }: { title: string; onRetry: () => void }) {
+/** 加载失败面板核心（统一规范 §3.5，2026-12-22）：页面级用 LoadError（带头部与面包屑），内嵌面板用 LoadErrorPanel。 */
+export function LoadErrorPanel({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n();
-  return <Page title={title} action={<Button onClick={onRetry}>{t("Refresh")}</Button>}>
+  return (
     <Paper variant="outlined" className="state-panel">
       <Iconify icon="eva:alert-circle-outline" size={40} sx={{ color: "text.disabled", mb: 1 }} />
       <Typography variant="h6">{t("Unable to load this page.")}</Typography>
       <Typography variant="body2" color="text.secondary">{t("Try again in a moment.")}</Typography>
       <Button variant="outlined" sx={{ mt: 2 }} onClick={onRetry}>{t("Refresh")}</Button>
     </Paper>
+  );
+}
+
+export function LoadError({ title, onRetry }: { title: string; onRetry: () => void }) {
+  const { t } = useI18n();
+  return <Page title={title} action={<Button onClick={onRetry}>{t("Refresh")}</Button>}>
+    <LoadErrorPanel onRetry={onRetry} />
   </Page>;
 }
 

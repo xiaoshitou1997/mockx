@@ -1,220 +1,248 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Card, CardHeader, Chip, Link as MuiLink, Paper, Skeleton, Stack, Typography } from '@mui/material'
-import { Link as RouterLink } from 'react-router-dom'
-import { getPlatformStats, getPlatformTrend, usersPage, auditLogsPage, PlatformStats, PlatformTrendPoint, AdminUserItem, AdminAuditItem } from './adminApi'
+import { Box, Card, CardHeader, Paper, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { getPlatformStats, getPlatformTrend, PlatformStats, PlatformTrendPoint } from './adminApi'
 import { Chart, ChartLegends, useChart } from '../components/chart'
-import { LoadError, Metric, TableEmptyRow } from '../shared/components/Page'
+import { LoadError, Metric, Page } from '../shared/components/Page'
 import { useI18n } from '../i18n'
+import { PROTOCOL_CHART_COLORS, REQUEST_STATUS_KEYS, requestStatusMeta } from '../shared/mappings'
+
+const RANGE_OPTIONS: Array<{ hours: number; labelKey: string }> = [
+  { hours: 24, labelKey: 'Last 24 hours' },
+  { hours: 168, labelKey: 'Last 7 days' },
+  { hours: 720, labelKey: 'Last 30 days' },
+]
 
 /**
- * 平台仪表盘（M3 丰富化 2026-12-21）：六指标卡 + 请求/注册趋势（30 天双视角）+ 服务器状态环形
- * + 最近注册/最近平台审计两表。数据四路并行；骨架镜像布局（延迟门防快数据闪烁）。
+ * 平台仪表盘（2026-12-22 V2 运营驾驶舱）：按业务三问组织——
+ * 一问增长（用户/请求/命中率/未命中与失败，窗口口径+环比）、二问配置健康（工作区/服务器/端点/场景）、
+ * 三问流量结构（注册趋势+调用趋势双图、状态+协议双扇形）。范围选择器联动请求类卡；趋势图固定 30 天看长期走向。
+ * 业务列表不进仪表盘（2026-12-22 用户裁决）：用户/审计明细各有列表页承载。
  */
 export default function AdminDashboardView() {
   const { t } = useI18n()
+  const [rangeHours, setRangeHours] = useState(168)
   const [stats, setStats] = useState<PlatformStats | null>(null)
   const [trend, setTrend] = useState<PlatformTrendPoint[] | null>(null)
-  const [recentUsers, setRecentUsers] = useState<AdminUserItem[] | null>(null)
-  const [recentAudit, setRecentAudit] = useState<AdminAuditItem[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [reload, setReload] = useState(0)
-  const [trendView, setTrendView] = useState<'requests' | 'registrations'>('requests')
 
   useEffect(() => {
     let current = true
     setLoadFailed(false)
-    Promise.all([
-      getPlatformStats(),
-      getPlatformTrend(30),
-      usersPage(1, '', 8),
-      auditLogsPage({ pageNumber: 1, pageSize: 8 } as never),
-    ])
-      .then(([s, tr, up, ap]) => {
+    Promise.all([getPlatformStats(rangeHours), getPlatformTrend(30)])
+      .then(([s, tr]) => {
         if (!current) return
         setStats(s)
         setTrend(tr)
-        setRecentUsers(up.items)
-        setRecentAudit(ap.items)
       })
       .catch(() => { if (current) setLoadFailed(true) })
     return () => { current = false }
-  }, [reload])
+  }, [reload, rangeHours])
 
   const dates = useMemo(() => trend?.map((p) => p.date.slice(5)) ?? [], [trend])
+  const regs = useMemo(() => trend?.map((p) => p.registrations) ?? [], [trend])
   const hits = useMemo(() => trend?.map((p) => p.hits) ?? [], [trend])
   const misses = useMemo(() => trend?.map((p) => p.missesAndErrors) ?? [], [trend])
-  const regs = useMemo(() => trend?.map((p) => p.registrations) ?? [], [trend])
-  const trendOptions = useChart({
-    chart: { stacked: trendView === 'requests', toolbar: { show: false } },
+
+  const regOptions = useChart({
+    chart: { toolbar: { show: false }, zoom: { enabled: false } },
+    stroke: { width: 2, curve: 'smooth' },
+    xaxis: { categories: dates, tickAmount: 10, labels: { rotate: 0 } },
+    colors: ['#00A76F'],
+  })
+  const reqOptions = useChart({
+    chart: { stacked: true, toolbar: { show: false }, zoom: { enabled: false } },
     stroke: { width: 0 },
     plotOptions: { bar: { columnWidth: '38%' } },
     xaxis: { categories: dates, tickAmount: 10, labels: { rotate: 0 } },
+    colors: ['#00A76F', '#F0B429'],
   })
-  const donutOptions = useChart({
+  const statusLabels = REQUEST_STATUS_KEYS.map((k) => t(requestStatusMeta(k).labelKey))
+  const statusOptions = useChart({
     stroke: { width: 0 },
-    labels: [t('Running'), t('Stopped')],
+    labels: statusLabels,
     legend: { show: false },
     dataLabels: { enabled: false },
+    colors: REQUEST_STATUS_KEYS.map((k) => requestStatusMeta(k).hex),
   })
-  const hitRate = stats && stats.todayHits + stats.todayMissesAndErrors > 0
-    ? Math.round((stats.todayHits / (stats.todayHits + stats.todayMissesAndErrors)) * 100)
-    : null
+  const protocolLabels = useMemo(() => stats?.protocolBreakdown.map((p) => p.protocol) ?? [], [stats])
+  const protocolOptions = useChart({
+    stroke: { width: 0 },
+    labels: protocolLabels,
+    legend: { show: false },
+    dataLabels: { enabled: false },
+    colors: PROTOCOL_CHART_COLORS,
+  })
+
+  const cardSkeletons = (count: number) =>
+    Array.from({ length: count }, (_, idx) => (
+      <Paper key={idx} variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+        <Skeleton width="40%" height={22} />
+        <Skeleton width="55%" height={44} sx={{ mt: 1.5 }} />
+      <Skeleton width="70%" height={20} sx={{ mt: 1 }} />
+      </Paper>
+    ))
 
   if (loadFailed) return <LoadError title={t('Dashboard')} onRetry={() => setReload((n) => n + 1)} />
 
-  return (
-    <Stack spacing={3}>
-      <Typography variant="h4" sx={{ fontSize: 24, lineHeight: 36 / 24, fontWeight: 700 }}>{t('Dashboard')}</Typography>
+  const periodLabel = t('vs previous window')
+  const statusCounts = stats ? REQUEST_STATUS_KEYS.map((k) => stats.statusBreakdown.find((s) => s.status === k)?.count ?? 0) : []
+  // 空态语义修正（统一规范 §3.2 禁令）：Skeleton 只表示加载中；数据已加载且全零=真空态文案
+  const statusEmpty = stats !== null && statusCounts.every((c) => c === 0)
+  const protocolEmpty = stats !== null && stats.protocolBreakdown.length === 0
 
-      <Box className="admin-dashboard-cards" sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(6, 1fr)' } }}>
+  return (
+    <Page
+      title={t('Dashboard')}
+      action={
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={rangeHours}
+          onChange={(_, v) => { if (v !== null) setRangeHours(v) }}
+          aria-label={t('Stats range')}
+        >
+          {RANGE_OPTIONS.map((r) => (
+            <ToggleButton key={r.hours} value={r.hours} sx={{ px: 1.25, py: 0.5, fontSize: 13, fontWeight: 600 }}>
+              {t(r.labelKey)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      }
+    >
+      <Stack spacing={3}>
+
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
         {stats === null
-          ? [0, 1, 2, 3, 4, 5].map((idx) => (
-            <Paper key={idx} variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-              <Skeleton width="40%" height={22} />
-              <Skeleton width="55%" height={40} sx={{ mt: 1.5 }} />
-            </Paper>
-          ))
+          ? cardSkeletons(4)
           : (
             <>
               <Metric label={t('Users')} value={stats.totalUsers} note={t('Registered users on the platform')} />
-              <Metric label={t('Workspaces')} value={stats.totalWorkspaces} note={t('All workspaces')} />
-              <Metric label={t('Servers')} value={stats.totalServers} note={t('Mock server instances')} />
-              <Metric label={t('Endpoints')} value={stats.totalEndpoints} note={t('Total mock endpoints')} />
-              <Metric label={t("Today's requests")} value={stats.todayRequests} note={t('Since midnight today')} />
-              <Metric label={t('Today hit rate')} value={hitRate === null ? '—' : hitRate + '%'} note={t('Hits {hits} · misses and errors {misses}', { hits: stats.todayHits, misses: stats.todayMissesAndErrors })} />
+              <Metric
+                label={t('Requests')}
+                value={stats.rangeRequests}
+                trend={{ rate: stats.requestsChangeRate, periodLabel, ariaLabel: t('Requests') }}
+              />
+              <Metric
+                label={t('Hit rate')}
+                value={stats.hitRate === null ? '—' : stats.hitRate + '%'}
+                note={t('Hits {hits} · misses and errors {misses}', { hits: stats.rangeHits, misses: stats.rangeMissesAndErrors })}
+              />
+              <Metric
+                label={t('Misses and errors')}
+                value={stats.rangeMissesAndErrors}
+                trend={{ rate: stats.missesChangeRate, periodLabel, inverted: true, ariaLabel: t('Misses and errors') }}
+              />
             </>
           )}
       </Box>
 
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, alignItems: 'stretch' }}>
-        <Card className="admin-trend-card" sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <CardHeader
-            title={trendView === 'requests' ? t('Request trend (30 days)') : t('Registrations (30 days)')}
-            action={
-              <Stack direction="row" spacing={0.5} sx={{ bgcolor: 'action.hover', borderRadius: 1, p: 0.25 }}>
-                {(['requests', 'registrations'] as const).map((v) => (
-                  <Box
-                    key={v}
-                    component="button"
-                    type="button"
-                    onClick={() => setTrendView(v)}
-                    aria-pressed={trendView === v}
-                    sx={{
-                      border: 0, borderRadius: 0.75, px: 1.25, py: 0.25, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                      bgcolor: trendView === v ? 'background.paper' : 'transparent',
-                      color: trendView === v ? 'text.primary' : 'text.secondary',
-                    }}
-                  >
-                    {v === 'requests' ? t('Requests') : t('Registrations')}
-                  </Box>
-                ))}
-              </Stack>
-            }
-          />
-          {trend === null ? (
-            <Box sx={{ p: 3, flex: 1 }}><Skeleton variant="rounded" height={280} /></Box>
-          ) : (
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
+        {stats === null
+          ? cardSkeletons(4)
+          : (
             <>
-              <Chart
-                type="area"
-                description={trendView === 'requests' ? t('Request trend (30 days)') : t('Registrations (30 days)')}
-                series={trendView === 'requests'
-                  ? [{ name: t('Hits'), data: hits }, { name: t('Misses and errors'), data: misses }]
-                  : [{ name: t('Registrations'), data: regs }]}
-                options={trendOptions}
+              <Metric label={t('Workspaces')} value={stats.totalWorkspaces} note={t('All workspaces')} />
+              <Metric
+                label={t('Servers')}
+                value={stats.totalServers}
+                note={t('{running} running · {stopped} stopped', { running: stats.runningServers, stopped: stats.stoppedServers })}
               />
-              {trendView === 'requests' && (
-                <ChartLegends
-                  labels={[t('Hits'), t('Misses and errors')]}
-                  colors={trendOptions.colors as string[]}
-                  values={[String(hits.reduce((a, b) => a + b, 0)), String(misses.reduce((a, b) => a + b, 0))]}
-                  sx={{ px: 3, pb: 2.5 }}
-                />
-              )}
+              <Metric label={t('Endpoints')} value={stats.totalEndpoints} note={t('Total mock endpoints')} />
+              <Metric label={t('Scenes')} value={stats.totalScenes} note={t('Total mock scenes')} />
             </>
           )}
-        </Card>
-        <Card className="admin-status-card" sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <CardHeader title={t('Server status breakdown')} subheader={t('Running and stopped mock servers')} />
-          {stats === null ? (
-            <Box sx={{ p: 3, flex: 1 }}><Skeleton variant="rounded" height={240} /></Box>
+      </Box>
+
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, alignItems: 'stretch' }}>
+        <Card sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <CardHeader title={t('User registrations')} subheader={t('Last 30 days')} />
+          {trend === null ? (
+            <Box sx={{ p: 3 }}><Skeleton variant="rounded" height={240} /></Box>
           ) : (
-            <>
-              <Chart type="donut" description={t('Server status breakdown')} sx={{ minHeight: 240, py: 2 }} series={[stats.runningServers, stats.stoppedServers]} options={donutOptions} />
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ px: 3, pb: 2.5 }}>
-                <Chip size="small" color="success" variant="outlined" label={t('Running') + ' · ' + stats.runningServers} />
-                <Chip size="small" variant="outlined" label={t('Stopped') + ' · ' + stats.stoppedServers} />
-              </Stack>
-            </>
+            <Chart
+              type="area"
+              description={t('User registrations')}
+              series={[{ name: t('Registrations'), data: regs }]}
+              options={regOptions}
+              sx={{ minHeight: 260 }}
+            />
+          )}
+        </Card>
+        <Card sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <CardHeader title={t('API requests')} subheader={t('Last 30 days')} />
+          {trend === null ? (
+            <Box sx={{ p: 3 }}><Skeleton variant="rounded" height={240} /></Box>
+          ) : (
+            <Chart
+              type="bar"
+              description={t('API requests')}
+              series={[
+                { name: t('Matched'), data: hits },
+                { name: t('Misses and errors'), data: misses },
+              ]}
+              options={reqOptions}
+              sx={{ minHeight: 260 }}
+            />
           )}
         </Card>
       </Box>
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, alignItems: 'stretch' }}>
-        <RecentPanel
-          title={t('Recent registrations')}
-          moreTo="/admin/users"
-          loading={recentUsers === null}
-          empty={t('No users yet.')}
-          head={[t('Username'), t('Display name'), t('Created at')]}
-          rows={(recentUsers ?? []).map((u) => [u.username, u.name || '—', (u.createdAt || '').slice(0, 10)])}
-        />
-        <RecentPanel
-          title={t('Recent platform audit')}
-          moreTo="/admin/audit"
-          loading={recentAudit === null}
-          empty={t('No audit events.')}
-          head={[t('Created at'), t('Actor'), t('Action')]}
-          rows={(recentAudit ?? []).map((a) => [(a.createdAt || '').replace('T', ' ').slice(0, 19), a.actorName || '—', a.action])}
-        />
+        <Card sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <CardHeader title={t('Status breakdown')} />
+          {stats === null ? (
+            <Box sx={{ p: 3 }}><Skeleton variant="rounded" height={200} /></Box>
+          ) : statusEmpty ? (
+            <Box sx={{ p: 3, minHeight: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Typography variant="body2" color="text.secondary">{t('No requests in this range')}</Typography>
+            </Box>
+          ) : (
+            <>
+              <Chart
+                type="donut"
+                description={t('Status breakdown')}
+                series={statusCounts}
+                options={statusOptions}
+                sx={{ minHeight: 200 }}
+              />
+              <ChartLegends
+                labels={statusLabels}
+                colors={REQUEST_STATUS_KEYS.map((k) => requestStatusMeta(k).hex)}
+                values={statusCounts.map((c) => String(c))}
+                sx={{ px: 3, pb: 2.5 }}
+              />
+            </>
+          )}
+        </Card>
+        <Card sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <CardHeader title={t('Protocol distribution')} />
+          {stats === null ? (
+            <Box sx={{ p: 3 }}><Skeleton variant="rounded" height={200} /></Box>
+          ) : protocolEmpty ? (
+            <Box sx={{ p: 3, minHeight: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Typography variant="body2" color="text.secondary">{t('No requests in this range')}</Typography>
+            </Box>
+          ) : (
+            <>
+              <Chart
+                type="donut"
+                description={t('Protocol distribution')}
+                series={stats.protocolBreakdown.map((p) => p.count)}
+                options={protocolOptions}
+                sx={{ minHeight: 200 }}
+              />
+              <ChartLegends
+                labels={protocolLabels}
+                colors={PROTOCOL_CHART_COLORS.slice(0, stats.protocolBreakdown.length)}
+                values={stats.protocolBreakdown.map((p) => String(p.count))}
+                sx={{ px: 3, pb: 2.5 }}
+              />
+            </>
+          )}
+        </Card>
       </Box>
-    </Stack>
-  )
-}
-
-type RecentPanelProps = {
-  title: string
-  moreTo: string
-  loading: boolean
-  empty: string
-  head: string[]
-  rows: string[][]
-}
-
-function RecentPanel({ title, moreTo, loading, empty, head, rows }: RecentPanelProps) {
-  const { t } = useI18n()
-  return (
-    <Card className="admin-recent-card" sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-      <CardHeader
-        title={title}
-        action={<MuiLink component={RouterLink} to={moreTo} underline="none" variant="caption" sx={{ fontWeight: 700 }}>{t('View all')}</MuiLink>}
-      />
-      {loading ? (
-        <Box sx={{ p: 3 }}><Skeleton variant="rounded" height={180} /></Box>
-      ) : rows.length === 0 ? (
-        <TableEmptyRow columns={head.length} message={empty} />
-      ) : (
-        <Box sx={{ px: 2, pb: 2, overflowX: 'auto' }}>
-          <Box component="table" sx={{ width: 1, borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr>
-                {head.map((h) => (
-                  <Box component="th" key={h} sx={{ textAlign: 'left', py: 1, px: 1.5, color: 'text.secondary', fontWeight: 600, fontSize: 12, borderBottom: 1, borderColor: 'divider' }}>{h}</Box>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, idx) => (
-                <Box component="tr" key={idx} sx={{ '&:hover': { bgcolor: 'action.hover' } }}>
-                  {row.map((cell, ci) => (
-                    <Box component="td" key={ci} sx={{ py: 1, px: 1.5, borderBottom: 1, borderColor: 'divider', color: ci === 0 ? 'text.primary' : 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>{cell}</Box>
-                  ))}
-                </Box>
-              ))}
-            </tbody>
-          </Box>
-        </Box>
-      )}
-    </Card>
+      </Stack>
+    </Page>
   )
 }

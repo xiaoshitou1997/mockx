@@ -5,10 +5,15 @@ import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useUrlPaging } from "../../shared/hooks/useUrlPaging";
 import { apiKeyApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { shortDateTime, LoadError, Page } from "../../shared/components/Page";
+import { LoadError, Page } from "../../shared/components/Page";
+import { DateTimeCell } from "../../shared/components/DateTimeCell";
+import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
+import { COL } from "../../shared/table-columns";
+import { EmptyContent } from "../../shared/components/EmptyContent";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
@@ -22,7 +27,7 @@ type CreatedKey = { id: number; name: string; key: string; message: string };
 /** API 密钥页（US-13）：自助生成/查看/吊销调用平台开放 API 的凭证。
  *  安全语义：明文仅创建时展示一次；列表仅显示前缀掩码。 */
 export default function ApiKeys() {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   usePageTitle(t("API keys"));
   const { notifySuccess, notifyDone, notifyError } = useNotification();
   // undefined=首帧加载中（骨架屏）；[] 仅表示加载完成后的真空态
@@ -30,7 +35,8 @@ export default function ApiKeys() {
   const [total, setTotal] = useState(0);
 // Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
 const [dense, applyDense] = useGlobalDense();
-  const [paging, setPaging] = useState({ page: 1, size: 10 });
+  // 分页 ↔ URL 同步（统一规范 §3.9，2026-12-22）：刷新/分享不丢页
+  const [paging, setPaging] = useUrlPaging();
 
   // 排序状态（密钥表：名称/创建时间）
   const [sort, setSort] = useState<{ order: "asc" | "desc"; orderBy: string }>({ order: "asc", orderBy: "name" });
@@ -107,19 +113,20 @@ const [dense, applyDense] = useGlobalDense();
           {t("MCP: point your AI client (Claude Code, Cursor, ...) at <base>/mcp with header X-API-Key to use MockX tools")}
         {t("Keys authenticate scripts calling the platform API via the X-API-Key header. The full key is shown only once, right after creation.")}
         </Alert>
-        {loadFailed ? (
+        {loadFailed && !rows?.length ? (
           <LoadError title={t("API keys")} onRetry={load} />
         ) : rows === undefined ? (
           <ListSkeleton rows={3} />
         ) : rows.length === 0 ? (
-          <Paper sx={{ p: 5, textAlign: "center", border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
-            <Iconify icon="eva:keypad-outline" size={48} sx={{ color: "text.secondary", mb: 1 }} />
-            <Typography variant="h6">{t("No API keys yet")}</Typography>
-            <Typography variant="body2" color="text.secondary">{t("Create a key to call the platform API from scripts or CI.")}</Typography>
+          <Paper variant="outlined" className="list-card">
+            <EmptyContent
+              title={t("No API keys yet")}
+              description={t("Create a key to call the platform API from scripts or CI.")}
+            />
           </Paper>
         ) : (
-          <TableContainer component={Paper} sx={{ border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
-            <Table size={dense ? "small" : "medium"}>
+          <TableContainer component={Paper} variant="outlined" className="list-card">
+            <Table size={dense ? "small" : "medium"} sx={{ tableLayout: "fixed" }}>
               <TableHeadSortable
                 order={sort.order}
                 orderBy={sort.orderBy}
@@ -127,20 +134,20 @@ const [dense, applyDense] = useGlobalDense();
                 headCells={[
                   { id: "name", label: t("Key name") },
                   { id: "keyPrefix", label: t("Key"), sortable: false },
-                  { id: "active", label: t("Status") },
-                  { id: "createdAt", label: t("Created at") },
+                  { id: "active", label: t("Status"), width: COL.ENUM },
+                  { id: "createdAt", label: t("Created at"), width: COL.DATETIME },
                   { id: "actions", label: t("Actions"), align: "right", sortable: false },
                 ]}
               />
               <TableBody>
                 {sortedRows.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell sx={{ maxWidth: 220 }}><Typography noWrap sx={{ fontWeight: 600 }}>{row.name}</Typography></TableCell>
+                    <TableCell><Typography noWrap sx={{ fontWeight: 600 }}>{row.name}</Typography></TableCell>
                     <TableCell sx={{ fontFamily: "monospace" }}>{row.keyPrefix ? `${row.keyPrefix}***` : "mk_***"}</TableCell>
                     <TableCell>
                       <Chip size="small" label={row.active ? t("Active") : t("Revoked")} color={row.active ? "success" : "default"} />
                     </TableCell>
-                    <TableCell>{shortDateTime(row.createdAt, locale)}</TableCell>
+                    <TableCell><DateTimeCell value={row.createdAt} /></TableCell>
                     <TableCell align="right">
                       {row.active && (
                         <Button size="small" color="error" onClick={() => setRevokeTarget(row)}>{t("Revoke")}</Button>
@@ -155,7 +162,7 @@ const [dense, applyDense] = useGlobalDense();
         {rows !== undefined && rows.length > 0 && (
           <PaginationFooter total={total} page={paging.page} size={paging.size} onChange={(page, size) => setPaging({ page, size })} />
         )}
-        <Paper sx={{ p: 2, border: 0, borderRadius: "16px", boxShadow: (t) => t.customShadows.card }}>
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: "16px" }}>
           <Typography variant="subtitle2" gutterBottom>{t("Usage")}</Typography>
           <Typography component="pre" variant="body2" sx={{ fontFamily: "monospace", bgcolor: "action.hover", p: 1.5, borderRadius: 1, overflowX: "auto", m: 0 }}>
 {`curl http://<host>:9878/api/servers -H "X-API-Key: mk_***"`}
@@ -216,18 +223,17 @@ const [dense, applyDense] = useGlobalDense();
         </DialogActions>
       </Dialog>
 
-      <Dialog open={!!revokeTarget} onClose={revoking ? undefined : () => setRevokeTarget(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t("Revoke API key")}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {`${t("Revoke this key? Scripts using it will stop working immediately.")}（${revokeTarget?.name}）`}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={revoking} onClick={() => setRevokeTarget(null)}>{t("Cancel")}</Button>
-          <Button color="error" variant="contained" disabled={revoking} onClick={revoke}>{t("Revoke")}</Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={!!revokeTarget}
+        destructive
+        pending={revoking}
+        title={t("Revoke API key")}
+        confirmLabel={t("Revoke")}
+        onClose={() => setRevokeTarget(null)}
+        onConfirm={revoke}
+      >
+        {`${t("Revoke this key? Scripts using it will stop working immediately.")}（${revokeTarget?.name}）`}
+      </ConfirmDialog>
     </Page>
   );
 }

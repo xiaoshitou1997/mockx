@@ -1,10 +1,13 @@
 import { copyText } from "../../shared/utils/clipboard";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
+import { useUrlPaging } from "../../shared/hooks/useUrlPaging";
+import { paletteColorOf, protocolChipColor } from "../../shared/mappings";
+import { CellText } from "../../shared/components/CellText";
 import { FiberManualRecordOutlined } from "@mui/icons-material";
 import { Iconify } from "../../components/iconify";
 import { varAlpha } from "../../theme";
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Tooltip, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ConnectionInfo, DashboardResponse, Endpoint, Scene, Server, ServerHealth, endpointApi, sceneApi, serverApi, templateApi } from "../../api";
@@ -30,17 +33,6 @@ const PROTOCOL_ICONS: Record<string, string> = {
   WEBSOCKET: "eva:share-outline",
 };
 
-const PROTOCOL_COLORS: Record<string, "primary" | "info" | "warning" | "secondary" | "success" | "error"> = {
-  HTTP: "success",
-  COAP: "info",
-  SNMP: "warning",
-  DIAMETER: "secondary",
-  SMPP: "primary",
-  LDAP: "error",
-  RADIUS: "info",
-  WEBSOCKET: "primary",
-};
-
 export function ServerDetail() {
   const { locale, t } = useI18n();
   const id = Number(useParams().id);
@@ -52,7 +44,8 @@ export function ServerDetail() {
   const [connection, setConnection] = useState<ConnectionInfo>();
   const [health, setHealth] = useState<ServerHealth>();
   const [ends, setEnds] = useState<Endpoint[]>([]);
-  const [endpointQuery, setEndpointQuery] = useState({ page: 1, size: 10 });
+  // 分页 ↔ URL 同步（统一规范 §3.9）：ep=端点表、sp=场景表同页区分
+const [endpointQuery, setEndpointQuery] = useUrlPaging("ep");
   const [endpointTotal, setEndpointTotal] = useState(0);
   const [endpoint, setEndpoint] = useState<EndpointFormValue>();
   const [endpointDelete, setEndpointDelete] = useState<Endpoint>();
@@ -95,7 +88,14 @@ export function ServerDetail() {
     load();
   }, [id, endpointQuery]);
   // 仅在确实需要时重置查询；返回同一对象可避免首次挂载时触发第二次请求。
-  useEffect(() => { setEndpointQuery((q) => (q.page === 1 && q.size === 10 ? q : { page: 1, size: 10 })); }, [id]);
+  const prevIdRef = useRef(id);
+  useEffect(() => {
+    // 仅在切换服务器时重置分页（URL 深链 ?ep=2 首挂载保留——统一规范 §3.9）
+    if (prevIdRef.current === id) return;
+    prevIdRef.current = id;
+    if (endpointQuery.page !== 1 || endpointQuery.size !== 10) setEndpointQuery({ page: 1, size: 10 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   const newEndpoint = () => {
     if (!server) return;
     setEndpoint({
@@ -156,7 +156,8 @@ export function ServerDetail() {
       <Paper variant="outlined" className="invoice-card">
         {(() => {
           const ProtoIcon = PROTOCOL_ICONS[server.protocol] || "eva:share-outline";
-          const protoColor = PROTOCOL_COLORS[server.protocol] || "primary";
+          // 协议色唯一来源=mappings（统一规范 §3.3，2026-12-22）：撤页内私有副本
+const protoColor = protocolChipColor(server.protocol, "primary");
           return (
             <Box className="server-detail-hero">
               <Stack direction="row" spacing={2.5} alignItems="center">
@@ -169,8 +170,8 @@ export function ServerDetail() {
                     alignItems: "center",
                     justifyContent: "center",
                     flexShrink: 0,
-                    bgcolor: varAlpha(theme.palette[protoColor].main, 0.12),
-                    color: theme.palette[protoColor].main,
+                    bgcolor: varAlpha(theme.palette[paletteColorOf(protoColor)].main, 0.12),
+                    color: theme.palette[paletteColorOf(protoColor)].main,
                   })}
                 >
                   <Iconify icon={ProtoIcon} size={32} />
@@ -256,7 +257,7 @@ export function ServerDetail() {
                 tabIndex={0}
                 hover
               >
-                <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>{e.name}</Typography></TableCell>
+                <TableCell><CellText>{e.name}</CellText></TableCell>
                 <TableCell>
                   <code style={{ wordBreak: "break-all", whiteSpace: "normal" }}>{routeSummary(server.protocol, e.route)}</code>
                 </TableCell>
@@ -371,7 +372,7 @@ export function EndpointDetail() {
   const [server, setServer] = useState<any>();
   const [metrics, setMetrics] = useState<DashboardResponse>();
   const [scenes, setScenes] = useState<Scene[]>([]);
-  const [sceneQuery, setSceneQuery] = useState({ page: 1, size: 10 });
+  const [sceneQuery, setSceneQuery] = useUrlPaging("sp");
   const [sceneTotal, setSceneTotal] = useState(0);
   const [scene, setScene] = useState<SceneFormValue>();
   const [sceneDelete, setSceneDelete] = useState<Scene>();
@@ -411,7 +412,13 @@ export function EndpointDetail() {
     );
   };
   useEffect(() => { load(); }, [id, sceneQuery]);
-  useEffect(() => { setSceneQuery((q) => (q.page === 1 && q.size === 10 ? q : { page: 1, size: 10 })); }, [id]);
+  const prevEndpointRef = useRef(id);
+  useEffect(() => {
+    if (prevEndpointRef.current === id) return;
+    prevEndpointRef.current = id;
+    if (sceneQuery.page !== 1 || sceneQuery.size !== 10) setSceneQuery({ page: 1, size: 10 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   if (!endpoint || !server) {
     return loadFailed
       ? <LoadError title={t("Endpoint")} onRetry={load} />
@@ -466,7 +473,7 @@ export function EndpointDetail() {
           {!scenes.length && <EmptyRow columns={4} message={t("Create a scene to return a response for this endpoint.")} />}
           {scenes.map((item) => <TableRow key={item.id}>
             <TableCell><Chip size="small" variant="outlined" label={item.priority ?? 0} /></TableCell>
-            <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>{item.name}</Typography></TableCell>
+            <TableCell><CellText>{item.name}</CellText></TableCell>
             <TableCell sx={{ whiteSpace: "normal", maxWidth: 420 }}>
               <code style={{ wordBreak: "break-all", whiteSpace: "normal" }}>{Object.keys(item.condition || {}).length ? JSON.stringify(item.condition) : t("Default scene")}</code>
             </TableCell>

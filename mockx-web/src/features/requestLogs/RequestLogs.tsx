@@ -21,6 +21,9 @@ import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { useDictValues } from "../../shared/useDictValues";
+import { COL } from "../../shared/table-columns";
+import { requestStatusMeta } from "../../shared/mappings";
+import { CellText } from "../../shared/components/CellText";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -29,10 +32,11 @@ import "dayjs/locale/zh-cn";
 import { FilterTabs } from "../../shared/components/FilterTabs";
 import type { FilterTabItem, FilterTabTone } from "../../shared/components/FilterTabs";
 
-const statusColor = (status: RequestLogStatus) => status === "MATCHED" ? "success" : status === "ERROR" ? "error" : "warning";
+/** 状态色唯一来源=mappings（统一规范 §3.3，2026-12-22 D1 裁决）：日志页与仪表盘环形图同色。 */
+const statusColor = (status: RequestLogStatus) => requestStatusMeta(status).mui;
 
-/** 筛选 Tabs 徽标色调：与行内状态色语义一致（pro order-list 实测形态） */
-const STATUS_TONES: Record<string, FilterTabTone> = { MATCHED: "success", ENDPOINT_MISS: "warning", SCENE_MISS: "warning", ERROR: "error" };
+/** 筛选 Tabs 徽标色调：与 mappings 四态同语义（tone 词表无 primary，命中绿→success；场景未命中蓝→info，D1 裁决撤橙） */
+const STATUS_TONES: Record<string, FilterTabTone> = { MATCHED: "success", ENDPOINT_MISS: "warning", SCENE_MISS: "info", ERROR: "error" };
 
 /** 请求定位符：HTTP 方法+路径 / CoAP path / SNMP OID……让未匹配记录也能一眼看出打的是什么（topic 仅为历史日志兜底）。 */
 const requestLocator = (log: RequestLog): string => {
@@ -198,7 +202,7 @@ const [dense, applyDense] = useGlobalDense();
           ...requestLogStatuses.map((status) => ({ value: status, label: t(status), count: counts ? (counts?.[status] ?? 0) : undefined, tone: STATUS_TONES[status] ?? "neutral" })),
         ] satisfies FilterTabItem[]}
       />
-      {loading ? <ListSkeleton rows={8} /> : !logs.length ? <Box className="state-panel">
+      {loading && !logs.length ? <ListSkeleton rows={8} /> : !logs.length ? <Box className="state-panel">
         <Typography variant="h6">{t("No requests match these filters")}</Typography>
         <Typography color="text.secondary">{t("Send traffic to a running server or broaden the filters.")}</Typography>
         {/* 空态行动出口（规范 2.4）：筛选空态一键复原 */}
@@ -210,11 +214,11 @@ const [dense, applyDense] = useGlobalDense();
             orderBy={sort.orderBy}
             onSort={handleSort}
             headCells={[
-              { id: "createdAt", label: t("Time"), width: 160 },
-              { id: "protocol", label: t("Protocol"), width: 90 },
-              { id: "serverName", label: t("Server"), width: 160 },
-              { id: "status", label: t("Status"), width: 90 },
-              { id: "durationMs", label: t("Duration"), align: "right", width: 90 },
+              { id: "createdAt", label: t("Time"), width: COL.DATETIME },
+              { id: "protocol", label: t("Protocol"), width: COL.ENUM },
+              { id: "serverName", label: t("Server"), width: COL.NAME },
+              { id: "status", label: t("Status"), width: COL.ENUM },
+              { id: "durationMs", label: t("Duration"), align: "right", width: COL.METRIC },
               { id: "traceId", label: t("Trace ID") },
             ]}
           />
@@ -224,7 +228,7 @@ const [dense, applyDense] = useGlobalDense();
               <TableRow key={log.id} className="log-event" hover onClick={() => openDetail(log)} sx={{ cursor: "pointer" }}>
                 <TableCell>
                   <Stack direction="row" spacing={1} alignItems="center">
-                    <FiberManualRecord className={`log-dot log-dot-${log.status.toLowerCase()}`} />
+                    <FiberManualRecord className={`log-dot log-dot-${log.status.toLowerCase()}`} sx={{ color: requestStatusMeta(log.status).hex }} />
                     <Box minWidth={0}>
                       <Typography variant="body2">{new Date(log.createdAt).toLocaleTimeString(locale) /* time-gate: allow 请求日志秒级两行制既定特例 */}</Typography>
                       <Typography variant="caption" color="text.secondary">{new Date(log.createdAt).toLocaleDateString(locale) /* time-gate: allow */}</Typography>
@@ -234,7 +238,7 @@ const [dense, applyDense] = useGlobalDense();
                 <TableCell><Chip size="small" label={log.protocol} /></TableCell>
                 <TableCell>
                   <Box minWidth={0}>
-                    <Typography variant="body2" fontWeight={700} noWrap>{log.serverName || t("Deleted server")}</Typography>
+                    <CellText sx={{ fontWeight: 700 }}>{log.serverName || t("Deleted server")}</CellText>
                     <Typography variant="caption" color="text.secondary" noWrap>{requestLocator(log) && <Box component="span" className="log-locator">{requestLocator(log)} · </Box>}{log.endpointName || t("No endpoint matched")} {log.sceneName ? ` / ${log.sceneName}` : ""}</Typography>
                   </Box>
                 </TableCell>

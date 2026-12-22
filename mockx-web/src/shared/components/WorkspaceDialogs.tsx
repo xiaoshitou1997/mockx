@@ -5,6 +5,7 @@ import { WorkspaceMember, WorkspaceMemberRole, workspaceApi } from "../../api";
 import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { notify } from "./Page";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { useNotification } from "./Notification";
 import { useDictValues } from "../useDictValues";
 
@@ -137,13 +138,13 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [transferUser, setTransferUser] = useState("");
-  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open && workspace) {
       setName(workspace.name);
-      setDeleteConfirm("");
+      setDeleteOpen(false);
       setTransferUser("");
       workspaceApi.members(workspace.id).then((page) => setMembers(page.items)).catch(() => setMembers([]));
     }
@@ -157,7 +158,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
       return reloadMembers();
     }), () => {}, notifyError);
   };
-  const close = () => { setInviteOpen(false); setDeleteConfirm(""); setTransferUser(""); onClose(); };
+  const close = () => { setInviteOpen(false); setDeleteOpen(false); setTransferUser(""); onClose(); };
 
   const rename = () => {
     if (!name.trim() || name.trim() === workspace.name) return;
@@ -183,7 +184,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
     }).finally(() => setSaving(false)), () => {}, notifyError);
   };
   const del = () => {
-    if (deleteConfirm !== workspace.name) return;
+    // 短语一致性由 ConfirmDialog confirmPhrase 模式把关（统一规范 §3.6）
     setSaving(true);
     notify(workspaceApi.remove(workspace.id).then(() => {
       notifyDone(t("Workspace deleted."));
@@ -243,9 +244,8 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
           <Stack spacing={1}>
             <Typography variant="subtitle1" color="error">{t("Delete workspace")}</Typography>
             <Typography variant="body2" color="text.secondary">{t("This will stop all running servers and delete all endpoints, scenes, and members. This cannot be undone.")}</Typography>
-            <TextField fullWidth placeholder={t("Type workspace name to confirm")} value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} disabled={saving} error={deleteConfirm.length > 0 && deleteConfirm !== workspace.name} slotProps={{ htmlInput: { "aria-label": t("Type workspace name to confirm") } }} />
             <Box>
-              <Button color="error" variant="contained" disabled={saving || deleteConfirm !== workspace.name} onClick={del} startIcon={<Iconify icon="eva:trash-2-outline" size={20} />}>{t("Delete workspace")}</Button>
+              <Button color="error" variant="contained" disabled={saving} onClick={() => setDeleteOpen(true)} startIcon={<Iconify icon="eva:trash-2-outline" size={20} />}>{t("Delete workspace")}</Button>
             </Box>
           </Stack>
         </Stack>
@@ -254,6 +254,19 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
         <Button onClick={close}>{t("Close")}</Button>
       </DialogActions>
       <InviteDialog open={inviteOpen} onClose={() => { setInviteOpen(false); reloadMembers(); }} />
+      <ConfirmDialog
+        open={deleteOpen}
+        destructive
+        pending={saving}
+        title={t("Delete workspace")}
+        confirmLabel={t("Delete workspace")}
+        confirmPhrase={workspace.name}
+        confirmPhrasePlaceholder={t("Type workspace name to confirm")}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={del}
+      >
+        {t("This will stop all running servers and delete all endpoints, scenes, and members. This cannot be undone.")}
+      </ConfirmDialog>
     </Dialog>
   );
 }

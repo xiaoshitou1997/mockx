@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Box, Button, Paper, Radio, RadioGroup, FormControlLabel, Skeleton, Stack, Switch, Typography } from '@mui/material'
+import { Button, Paper, Radio, RadioGroup, FormControlLabel, Skeleton, Stack, Switch, Typography } from '@mui/material'
 import { settingsGet, settingsUpdate } from './adminApi'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
-import { LoadError, notify } from '../shared/components/Page'
+import { LoadError, notify, Page } from '../shared/components/Page'
 import { useNotification } from '../shared/components/Notification'
 
 /**
@@ -42,24 +42,31 @@ export default function AdminSettingsView() {
     ).finally(() => setBusy(false))
   }
 
+  if (loadFailed) return <LoadError title={t('Settings')} onRetry={load} />
+
   return (
-    <Stack spacing={2}>
-      <Stack direction="row" spacing={1.5} alignItems="center">
-        <Box sx={{ flex: 1 }} />
-        {dirty && canWrite && (
-          <Button variant="contained" disabled={busy} onClick={save}>
-            {t('Save')}
-          </Button>
-        )}
-      </Stack>
-      {loadFailed ? (
-        <LoadError title={t('Settings')} onRetry={load} />
-      ) : registrationEnabled === null ? (
-        <Paper className="settings-card" sx={{ p: 3 }}>
-          <Skeleton width={180} height={32} />
-          <Skeleton width={320} height={24} sx={{ mt: 1 }} />
-          <Skeleton width={220} height={40} sx={{ mt: 2 }} />
-        </Paper>
+    <Page
+      title={t('Settings')}
+      action={dirty && canWrite ? (
+        <Button variant="contained" disabled={busy} onClick={save}>
+          {t('Save')}
+        </Button>
+      ) : undefined}
+    >
+      {/* 同构骨架（统一规范 §3.2）：两张设置卡同构（标题/说明/控件三行） */}
+      {registrationEnabled === null ? (
+        <Stack spacing={2}>
+          <Paper className="settings-card" sx={{ p: 3 }}>
+            <Skeleton width={180} height={32} />
+            <Skeleton width={320} height={24} sx={{ mt: 1 }} />
+            <Skeleton width={220} height={40} sx={{ mt: 2 }} />
+          </Paper>
+          <Paper className="settings-card" sx={{ p: 3 }}>
+            <Skeleton width={200} height={32} />
+            <Skeleton width={360} height={24} sx={{ mt: 1 }} />
+            <Skeleton width={240} height={28} sx={{ mt: 2 }} />
+          </Paper>
+        </Stack>
       ) : (
         <>
         <Paper className="settings-card" sx={{ p: 3 }}>
@@ -99,6 +106,6 @@ export default function AdminSettingsView() {
         </Paper>
         </>
       )}
-    </Stack>
+    </Page>
   )
 }

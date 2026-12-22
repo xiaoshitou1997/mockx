@@ -209,6 +209,8 @@ const makeTheme = (mode: PaletteMode, preset: PresetColor = "default") => {
       button: { fontWeight: 700, lineHeight: 24 / 14, fontSize: "0.875rem", textTransform: "unset" },
     },
     components: {
+    // 骨架改 wave 波纹并放缓：pulse 的透明度脉冲是页面切换「一闪一闪」的元凶（2026-12-22）
+    MuiSkeleton: { defaultProps: { animation: "wave" }, styleOverrides: { root: { animationDuration: "1600ms" } } },
       /** minimal components.tsx 覆写集合（minimals 付费版实测：字段全线 56px 中档，密集编辑器行内仍显式 size="small"） */
       MuiButton: {
         defaultProps: { disableElevation: true },

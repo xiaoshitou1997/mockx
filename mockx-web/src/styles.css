@@ -23,9 +23,12 @@ input[type='number']::-webkit-outer-spin-button, input[type='number']::-webkit-i
 .log-stream { overflow: hidden; }
 // .log-event 已改标准表格行（H1，2026-12-12）：类名保留为 e2e 锚点，网格样式移除
 .log-dot { font-size: 10px !important; }
-.log-dot-matched { color: #20a36a; }
-.log-dot-error { color: #d94c4c; }
-.log-dot-endpoint_miss, .log-dot-scene_miss { color: #d79228; }
+.log-dot { font-size: 10px !important; }
+/* 状态点色=shared/mappings.ts REQUEST_STATUS_META hex（统一规范 §3.3，2026-12-22 D1 裁决：场景未命中改蓝撤橙，与仪表盘同色） */
+.log-dot-matched { color: #00a76f; }
+.log-dot-error { color: #e24b4a; }
+.log-dot-endpoint_miss { color: #f0b429; }
+.log-dot-scene_miss { color: #378add; }
 .log-duration { font-variant-numeric: tabular-nums; }
 .log-trace { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "SFMono-Regular", Consolas, monospace; }
 .log-locator { font-family: "SFMono-Regular", Consolas, monospace; }
@@ -365,4 +368,16 @@ code { color: var(--primary-dark); font: inherit; font-family: "SFMono-Regular",
 /* dark 下分组标题灰字用 600 档：同 .nav-section-label 的 C3-a 对比度裁决（500 档对暗底 <3.2 不达可读） */
 html[data-color-scheme="dark"] .admin-nav-section {
   color: var(--grey-600);
+}
+
+/* 内容挂载淡入（2026-12-22 骨架纪律）：骨架→内容硬切、路由切换的新挂载子树统一 180ms 淡入，消除「一闪」。 */
+@keyframes mx-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.page-content-fade > * {
+  animation: mx-fade-in 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-content-fade > * { animation: none; }
 }

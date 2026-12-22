@@ -469,6 +469,8 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
   const [loadFailed, setLoadFailed] = useState(false);
   // 消息分页：后端按 id 倒序（第 1 页 = 最新，size 上限 100），前端反转后按时间正序渲染
   const MSG_PAGE_SIZE = 50;
+  // 挂载加载态：切会话重挂载时显示消息形骨架，避免右栏「白板→消息墙」硬切（2026-12-22 体验治理）
+  const [threadLoading, setThreadLoading] = useState(true);
   const [msgTotal, setMsgTotal] = useState(0);
   const [msgPage, setMsgPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -483,6 +485,7 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
         setMsgPage(1);
         setAgentRun(loadedRun);
         setMockPlan(loadedPlan);
+        setThreadLoading(false);
       }),
       () => {},
       notifyError,
@@ -588,6 +591,15 @@ function ConversationThread({ id, canConverse }: { id: number; canConverse: bool
         {archived && <Chip size="small" label={t("Archived")} />}
       </Stack>
       <Box className="messages" sx={{ flex: "1 1 auto", overflowY: "auto", minHeight: 0, p: 2, maxHeight: "none !important" }}>
+          {threadLoading && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, pt: 1 }}>
+              {[76, 60, 84, 56, 72].map((w, i) => (
+                <Box key={i} sx={{ display: "flex", justifyContent: i % 2 ? "flex-end" : "flex-start" }}>
+                  <Skeleton variant="rounded" width={Math.min(w * 4, 420)} height={46} sx={{ borderRadius: 2 }} />
+                </Box>
+              ))}
+            </Box>
+          )}
         {messages.length < msgTotal && (
           <Box px={1} pt={1}>
             <Button size="small" variant="text" disabled={loadingMore} onClick={loadOlder}>

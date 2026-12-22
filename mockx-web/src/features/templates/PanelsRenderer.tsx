@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Box, Chip, Grid, InputAdornment, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, TextFieldProps, Typography } from "@mui/material";
 import { Iconify } from "../../components/iconify";
-import { useI18n } from "../../i18n";
+import { currentLocale, useI18n } from "../../i18n";
 
 type CacheEntry = { key: string; value: unknown; ttlSeconds: number };
 type Panel = {
@@ -45,8 +45,8 @@ function formatValue(value: unknown, type?: string, t: (key: string, params?: Re
   }
   if (type === "datetime") {
     const n = Number(value);
-    if (!isNaN(n) && n > 1e12) return new Date(n).toLocaleString(); // time-gate: allow 面板动态数据渲染
-    if (!isNaN(n) && n > 1e9) return new Date(n * 1000).toLocaleString(); // time-gate: allow
+    if (!isNaN(n) && n > 1e12) return new Date(n).toLocaleString(currentLocale()); // time-gate: allow 面板动态数据渲染
+    if (!isNaN(n) && n > 1e9) return new Date(n * 1000).toLocaleString(currentLocale()); // time-gate: allow
     return String(value);
   }
   if (Array.isArray(value)) return "[" + t("{count} items", { count: value.length }) + "]";
@@ -141,7 +141,7 @@ function StatPanel({ panel, cache, store, sessions }: { panel: Panel } & Omit<Pr
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Typography variant="caption" color="text.secondary">{panel.title}</Typography>
       <Typography variant="h4" fontWeight={800} sx={{ mt: 0.5 }}>
-        {typeof value === "number" ? value.toLocaleString() : value}
+        {typeof value === "number" ? value.toLocaleString(currentLocale()) : value}
         {panel.unit && <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1, fontWeight: 400 }}>{panel.unit}</Typography>}
       </Typography>
     </Paper>

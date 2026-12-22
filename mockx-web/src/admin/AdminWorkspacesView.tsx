@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { Iconify } from '../components/iconify'
 import { useNotification } from '../shared/components/Notification'
 import { ToolbarSearch } from '../shared/components/Toolbar'
 import { EmptyRow, LoadError, notify, Page } from '../shared/components/Page'
+import { DateTimeCell } from '../shared/components/DateTimeCell'
 import { ConfirmDialog } from '../shared/components/ConfirmDialog'
 import { ListSkeleton } from '../shared/components/ListSkeleton'
 import { PaginationFooter } from '../shared/components/PaginationFooter'
 import { AdminWorkspaceItem, AdminWorkspaceMemberItem, Page as ApiPage, usersPage, workspaceDelete, workspaceMembers, workspaceTransfer, workspacesPage } from './adminApi'
 import { useAuth } from '../auth'
+import { usePageParams } from '../shared/usePageParams'
+import { useGlobalDense } from '../shared/useGlobalDense'
+import { COL } from '../shared/table-columns';
 import { useI18n } from '../i18n'
 
 /** 工作区监管视图（HLD §6.12 状态族）：骨架/LoadError/toast/EmptyRow/PaginationFooter 统一族；AUDITOR 只读。
@@ -19,12 +23,16 @@ export default function AdminWorkspacesView() {
   const canWrite = user?.role === 'SUPER' || user?.role === 'OPS'
   const { notifyError, notifySuccess, notifyDone } = useNotification()
   const [page, setPage] = useState<ApiPage<AdminWorkspaceItem> | undefined>(undefined)
-  const [pageNumber, setPageNumber] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  // URL 同步（骨架纪律 §5-2）：分页/筛选参数落 URL（replace），浏览器前进后退跟随
+  const { searchParams, getNum, set } = usePageParams()
+  const [pageNumber, setPageNumber] = useState(() => getNum('page', 1))
+  const [pageSize, setPageSize] = useState(() => getNum('size', 20))
   const [keyword, setKeyword] = useState('')
   const [applied, setApplied] = useState('')
   // 搜索即滤（ToolbarSearch 规范）：300ms 防抖
+  const mountedRef = useRef(true)
   useEffect(() => {
+    if (mountedRef.current) { mountedRef.current = false; return }
     const timer = setTimeout(() => { setPageNumber(1); setApplied(keyword.trim()) }, 300)
     return () => clearTimeout(timer)
   }, [keyword])
@@ -42,7 +50,18 @@ export default function AdminWorkspacesView() {
       () => setLoadFailed(true),
     )
   }, [])
+  // 浏览器前进后退：URL → state 回读
+  useEffect(() => {
+    const p = getNum('page', 1)
+    const s = getNum('size', 20)
+    if (p !== pageNumber) setPageNumber(p)
+    if (s !== pageSize) setPageSize(s)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
   useEffect(() => { load(pageNumber, pageSize, applied) }, [pageNumber, pageSize, applied, load])
+
+  // Dense 紧凑行：全局偏好（useGlobalDense，跨页生效）
+  const [dense] = useGlobalDense()
 
   if (loadFailed) return <LoadError title={t('Workspaces')} onRetry={() => load(pageNumber, pageSize, applied)} />
 
@@ -61,14 +80,14 @@ export default function AdminWorkspacesView() {
       ) : (
         <>
           <TableContainer component={Paper} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '16px' }}>
-            <Table sx={{ tableLayout: "fixed" }} size="small">
+            <Table sx={{ tableLayout: "fixed" }} size={dense ? "small" : "medium"}>
               <TableHead>
                 <TableRow>
-                  <TableCell width={70}>{t('ID')}</TableCell>
-                  <TableCell width={160}>{t('Name')}</TableCell>
-                  <TableCell width={130}>{t('Owner')}</TableCell>
-                  <TableCell width={140}>{t('Display name')}</TableCell>
-                  <TableCell width={120}>{t('Created at')}</TableCell>
+                  <TableCell width={COL.ID}>{t('ID')}</TableCell>
+                  <TableCell width={COL.NAME}>{t('Name')}</TableCell>
+                  <TableCell width={COL.NAME_SUB}>{t('Owner')}</TableCell>
+                  <TableCell width={COL.NAME_SUB}>{t('Display name')}</TableCell>
+                  <TableCell width={COL.DATETIME}>{t('Created at')}</TableCell>
                   <TableCell align="right">{t('Members')}</TableCell>
                   <TableCell align="right">{t('Servers')}</TableCell>
                   <TableCell align="right">{t('Actions')}</TableCell>
@@ -78,13 +97,15 @@ export default function AdminWorkspacesView() {
                 {page.items.map((w) => (
                   <TableRow key={w.id}>
                     <TableCell>{w.id}</TableCell>
-                    <TableCell>{w.name}</TableCell>
-                    <TableCell>{w.ownerUsername}</TableCell>
-                    <TableCell>{w.ownerName || '—'}</TableCell>
-                    <TableCell>{(w.createdAt || '').slice(0, 10)}</TableCell>
+                    <TableCell><Typography variant="body2" noWrap>{w.name}</Typography></TableCell>
+                    <TableCell><Typography variant="body2" noWrap>{w.ownerUsername}</Typography></TableCell>
+                    <TableCell><Typography variant="body2" noWrap>{w.ownerName || '—'}</Typography></TableCell>
+                    <TableCell><DateTimeCell value={w.createdAt} /></TableCell>
                     <TableCell align="right">{w.memberCount}</TableCell>
                     <TableCell align="right">{w.serverCount}</TableCell>
                     <TableCell align="right">
+                      {/* nowrap 强制三按钮单行（空间不足折行=操作列回归 2026-12-22） */}
+                      <Stack direction="row" justifyContent="flex-end" alignItems="center" sx={{ whiteSpace: 'nowrap' }}>
                       <Button size="small" className="admin-ws-members-btn" startIcon={<Iconify icon="eva:people-outline" />}
                         onClick={() => { setMembersTarget(w) }}
                         sx={{ minWidth: 0, px: 1, fontWeight: 600, color: 'text.secondary', '&:hover': { color: 'primary.main', bgcolor: 'transparent' } }}>
@@ -104,6 +125,7 @@ export default function AdminWorkspacesView() {
                           </Button>
                         </>
                       )}
+                      </Stack>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -111,7 +133,7 @@ export default function AdminWorkspacesView() {
               </TableBody>
             </Table>
           </TableContainer>
-          <PaginationFooter total={page.total} page={pageNumber} size={pageSize} onChange={(p, s) => { setPageNumber(p); setPageSize(s) }} />
+          <PaginationFooter total={page.total} page={pageNumber} size={pageSize} onChange={(p, s) => { setPageNumber(p); setPageSize(s); set({ page: p, size: s }) }} />
         </>
       )}
       </Page>

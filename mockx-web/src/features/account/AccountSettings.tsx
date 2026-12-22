@@ -22,7 +22,8 @@ export function AccountSettings() {
   usePageTitle(t("Account settings"));
   const { user, isAdmin, workspaces, workspace, setWorkspace } = useAuth();
   const { notifyError, notifySuccess } = useNotification();
-  const [tab, setTab] = useState(0);
+  type AccountTab = "general" | "security" | "workspaces" | "preferences"
+  const [tab, setTab] = useState<AccountTab>("general");
   // 界面偏好：全局紧凑行开关（useGlobalDense 全站唯一入口）
   const [dense, applyDense] = useGlobalDense();
 
@@ -50,10 +51,15 @@ export function AccountSettings() {
   useUnsavedGuard(name.trim() !== (user?.name || "") || Boolean(oldPassword || newPassword || confirmPassword));
   // 会话恢复期骨架（HLD §6.12 族 2）：auth 上下文未挂载时不渲染空壳
   if (!user) {
+    // 会话恢复期骨架（HLD §6.12 族 2）：同构布局（Tabs 条 + 左身份卡/右表单 280px 网格），加载完成零版式跳动（统一规范 §3.2）
     return (
-      <Stack sx={{ p: 5, alignItems: "center" }}>
-        <Skeleton variant="rounded" width={420} height={220} />
-      </Stack>
+      <Box>
+        <Skeleton variant="rounded" height={48} sx={{ mb: 3 }} />
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "280px minmax(0, 1fr)" }, gap: 3 }}>
+          <Skeleton variant="rounded" sx={{ height: { xs: 260, md: 320 } }} />
+          <Skeleton variant="rounded" height={320} />
+        </Box>
+      </Box>
     );
   }
 
@@ -97,7 +103,7 @@ export function AccountSettings() {
       <Paper variant="outlined" sx={{ borderRadius: 2, mb: 3 }}>
         <Tabs
           value={tab}
-          onChange={(_, next) => setTab(next)}
+          onChange={(_, next) => setTab(next as AccountTab)}
           sx={{
             px: 2,
             borderBottom: 1,
@@ -105,14 +111,14 @@ export function AccountSettings() {
             "& .MuiTab-root": { minHeight: 42, height: 42, fontWeight: 600 },
           }}
         >
-          <Tab label={t("General")} />
-          <Tab label={t("Security")} />
-          <Tab label={t("Workspaces")} />
-          <Tab label={t("Preferences")} />
+          <Tab value="general" label={t("General")} />
+          <Tab value="security" label={t("Security")} />
+          {!isAdmin && <Tab value="workspaces" label={t("Workspaces")} />}
+          <Tab value="preferences" label={t("Preferences")} />
         </Tabs>
 
         {/* Tab 0: General 资料 */}
-        {tab === 0 && (
+        {tab === "general" && (
           <Box sx={{ p: 3 }}>
             <Box
               sx={{
@@ -171,10 +177,12 @@ export function AccountSettings() {
                     <Typography variant="caption" color="text.secondary">{t("User ID")}</Typography>
                     <Typography variant="caption" fontWeight={600}>#{user?.userId || "-"}</Typography>
                   </Stack>
+                  {!isAdmin && (
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="caption" color="text.secondary">{t("Workspaces")}</Typography>
                     <Typography variant="caption" fontWeight={600}>{isAdmin && workspaces.length === 0 ? t("Default workspace (built-in)") : workspaces.length}</Typography>
                   </Stack>
+                  )}
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="caption" color="text.secondary">{t("Role")}</Typography>
                     <Typography variant="caption" fontWeight={600}>{user?.role || "USER"}</Typography>
@@ -211,7 +219,7 @@ export function AccountSettings() {
         )}
 
         {/* Tab 1: Security 安全与改密（双栏充盈布局，杜绝留白） */}
-        {tab === 1 && (
+        {tab === "security" && (
           <Box sx={{ p: 3 }}>
             <Box
               sx={{
@@ -333,10 +341,10 @@ export function AccountSettings() {
                     </Box>
                     <Box>
                       <Typography variant="caption" fontWeight={600} display="block">
-                        {t("Access control")}
+                        {isAdmin ? t("Platform-level access control") : t("Access control")}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {t("Workspace roles: Owner / Editor / Viewer")}
+                        {isAdmin ? t("Platform roles: SUPER / OPS / AUDITOR / USER") : t("Workspace roles: Owner / Editor / Viewer")}
                       </Typography>
                     </Box>
                   </Stack>
@@ -347,7 +355,7 @@ export function AccountSettings() {
         )}
 
         {/* Tab 2: Workspaces 工作区概览 */}
-        {tab === 2 && (
+        {tab === "workspaces" && (
           <Box sx={{ p: 3 }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
               <Typography variant="subtitle1">
@@ -425,7 +433,7 @@ export function AccountSettings() {
         )}
 
         {/* Tab 3: Preferences 界面偏好 */}
-        {tab === 3 && (
+        {tab === "preferences" && (
           <Box sx={{ p: 3 }}>
             <Paper variant="outlined" sx={{ p: 3 }}>
               <Typography variant="subtitle1" mb={2.5}>

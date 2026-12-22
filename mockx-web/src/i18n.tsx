@@ -53,6 +53,27 @@ const zhCN: Record<string, string> = {
   "Dashboard": "仪表盘",
   // M1 菜单分组目录（V23 nav_* DIRECTORY labelKey）：分组标题为新增词条，既有菜单项文案不动
   "Overview": "概览",
+  "Enable user: {name}": "启用用户：{name}",
+  "Disable user: {name}": "禁用用户：{name}",
+  "The account can sign in again.": "该账号将恢复登录。",
+  "The account can no longer sign in; running mock servers keep serving.": "该账号将无法登录；运行中的 mock 服务不受影响。",
+  "Enter a new password.": "请输入新密码。",
+  "Discard unsaved changes?": "放弃未保存的修改？",
+  "User registrations": "用户注册趋势",
+  "Total mock scenes": "场景总数",
+  "{running} running · {stopped} stopped": "{running} 个运行中 · {stopped} 个已停止",
+  "API requests": "API 调用趋势",
+  "Protocol distribution": "协议分布",
+  "vs previous window": "较上一窗口",
+  "Stats range": "统计范围",
+  "Platform-level access control": "平台级访问控制",
+  "Platform roles: SUPER / OPS / AUDITOR / USER": "平台角色：SUPER / OPS / AUDITOR / USER",
+  "Mock assets": "Mock 资产",
+  "AI assistant": "AI 助手",
+  "Access": "接入",
+  "Identity & organization": "身份与组织",
+  "Governance": "责任",
+  "Operations": "运营",
   "Next": "下一页",
   "Previous": "上一页",
   "Business": "业务",
@@ -60,7 +81,6 @@ const zhCN: Record<string, string> = {
   "Collaboration": "协作",
   // M1/V23 菜单分组目录（后端 labelKey 下发，键名对齐 permissions 种子）
   // R1' 同页形态：侧栏「管理」组（管理员三角色可见）
-  "Admin badge": "管理台",
       
       "Servers": "服务器",
   "Conversations": "对话",
@@ -382,9 +402,6 @@ const zhCN: Record<string, string> = {
   "Registrations": "注册",
   "Server status breakdown": "服务器状态分布",
   "Running and stopped mock servers": "运行中与已停止的 mock 服务",
-  "Recent registrations": "最近注册用户",
-  "Recent platform audit": "最近平台审计",
-  "View all": "查看全部",
   "No users yet.": "还没有用户。",
   "No audit events.": "还没有审计事件。",
   "Stop": "停止",
@@ -834,6 +851,10 @@ const translateWith = (locale: Locale, key: string, params: Params = {}) => {
 /** 非 React 模块（如 api.ts 拦截器）使用的翻译入口，随 I18nProvider 的语言切换同步。 */
 export function translate(key: string, params?: Params) {
   return translateWith(activeLocale, key, params);
+}
+/** 非 hook 场景的当前 locale 字符串（面板数值/时间格式化用），与 useI18n 的 locale 同一事实源。 */
+export function currentLocale() {
+  return activeLocale;
 }
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);

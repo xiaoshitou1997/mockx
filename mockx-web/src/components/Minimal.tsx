@@ -66,7 +66,7 @@ export function Scrollbar({ children, sx }: { children?: React.ReactNode; sx?: o
 type AuditRow = { id: number; action: string; resourceType: string; resourceName: string | null; actorName: string; createdAt: string };
 
 export function NotificationsPopover() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const nav = useNavigate();
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [rows, setRows] = useState<AuditRow[]>([]);
@@ -120,7 +120,7 @@ export function NotificationsPopover() {
                   {t(row.action)} · {t(row.resourceType)} {row.resourceName ? `· ${row.resourceName}` : ""}
                 </Typography>
                 <Typography variant="caption" sx={{ color: "text.disabled" }}>
-                  {row.actorName} · {new Date(row.createdAt).toLocaleString()}
+                  {row.actorName} · {new Date(row.createdAt).toLocaleString(locale)}
                 </Typography>
               </Box>
             </MenuItem>

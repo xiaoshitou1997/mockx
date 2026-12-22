@@ -16,17 +16,9 @@ import { useNotification } from "../../shared/components/Notification";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { FilterFeedback } from "../../shared/components/table/FilterFeedback";
+import { protocolChipColor } from "../../shared/mappings";
 import { applySort } from "../../shared/components/table/table-utils";
 
-const protocolColor: Record<string, "default" | "primary" | "secondary" | "success" | "warning" | "info" | "error"> = {
-  HTTP: "success",
-  COAP: "info",
-  SNMP: "warning",
-  DIAMETER: "secondary",
-  SMPP: "primary",
-  LDAP: "error",
-  RADIUS: "info",
-};
 
 const DEFAULT_TEMPLATE_QUERY = { page: 1, size: 20, keyword: "", protocol: "", category: "", scope: "" };
 /** 模板作用域取值：后端枚举（status.template_scope.*）在前端 i18n 中的文案键 */
@@ -252,7 +244,7 @@ export function Templates() {
             <Box sx={{ p: 2.5, flex: 1, display: "flex", flexDirection: "column" }}>
               <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={1}>
                 <Typography variant="subtitle2" sx={{ pr: 1 }}>{r.name}</Typography>
-                <Chip size="small" color={protocolColor[r.protocol] || "default"} label={r.protocol} />
+                <Chip size="small" color={protocolChipColor(r.protocol)} label={r.protocol} />
               </Stack>
               <Typography variant="body2" color="text.secondary" sx={{
                 mb: 2, flex: 1, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden",

@@ -251,7 +251,7 @@ export const attachmentApi = {
   content: (id: number) => http.get(`/attachments/${id}/content`, { responseType: 'blob' }) as Promise<Blob>,
 }
 
- {
+export interface TemplateSummary {
   id: number; name: string; description?: string; protocol: string;
   category?: string; version?: string; host?: string; port?: number;
   scope: 'SYSTEM' | 'WORKSPACE' | 'USER'; source: string;

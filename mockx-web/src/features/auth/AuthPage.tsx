@@ -57,7 +57,8 @@ export function AuthPage({ mode = "login" }: { mode?: "login" | "register" }) {
     notify(
       auth.login(form.username, form.password).finally(() => setBusy(false)),
         // 方案 A+：深链回跳优先；默认落点按角色互斥——管理台角色落管理台仪表盘（/admin/dashboard），业务角色落服务器
-        (profile) => nav(afterLoginPath ?? (profile.role && ADMIN_ROLES.includes(profile.role) ? "/admin/dashboard" : "/servers")),
+        // 管理台角色落地始终优先于登录前路径（2026-12-22：afterLoginPath=/dashboard 曾把管理员带回业务动线）
+        (profile) => nav(profile.role && ADMIN_ROLES.includes(profile.role) ? "/admin/dashboard" : (afterLoginPath ?? "/servers")),
       notifyError,
     );
   };

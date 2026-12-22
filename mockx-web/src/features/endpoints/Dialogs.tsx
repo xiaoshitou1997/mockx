@@ -1,4 +1,5 @@
 import { Iconify } from "../../components/iconify";
+import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, Box } from "@mui/material";
 import { ReactNode, useEffect, useState } from "react";
 import { scriptApi } from "../../api";
@@ -74,9 +75,11 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
   const isNew = !value;
   const draft = useFormDraft<EndpointFormValue>({ key: draftKey, value: v ?? ({} as EndpointFormValue), enabled: isNew });
   const dirty = isNew && Boolean(v && (v.name?.trim() || String(asRecord(v.route).path ?? "").trim()));
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const confirmDiscardAndClose = () => { setConfirmDiscard(false); draft.discard(); };
   const requestClose = () => {
     if (saving) return;
-    if (dirty && !window.confirm(t("You have unsaved changes. Discard them?"))) return;
+    if (dirty) { setConfirmDiscard(true); return; }
     draft.clear();
     close();
   };
@@ -357,6 +360,15 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
           {saving ? t("Saving...") : t(saveTitle)}
         </Button>
       </DialogActions>
+    <ConfirmDialog
+      open={confirmDiscard}
+      title={t("Discard unsaved changes?")}
+      onClose={() => setConfirmDiscard(false)}
+      onConfirm={confirmDiscardAndClose}
+      destructive
+    >
+      {t("You have unsaved changes. Discard them?")}
+    </ConfirmDialog>
     </Dialog>
   );
 }
@@ -382,9 +394,11 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
   const isNew = Boolean(v && !v.id);
   const draft = useFormDraft<SceneFormValue>({ key: draftKey, value: v ?? ({} as SceneFormValue), enabled: isNew });
   const dirty = isNew && Boolean(v && (v.name?.trim() || Object.keys(asRecord(v.condition)).length));
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const confirmDiscardAndClose = () => { setConfirmDiscard(false); draft.discard(); };
   const requestClose = () => {
     if (saving) return;
-    if (dirty && !window.confirm(t("You have unsaved changes. Discard them?"))) return;
+    if (dirty) { setConfirmDiscard(true); return; }
     draft.clear();
     close();
   };
@@ -564,6 +578,15 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
           {saving ? t("Saving...") : t(saveTitle)}
         </Button>
       </DialogActions>
+    <ConfirmDialog
+      open={confirmDiscard}
+      title={t("Discard unsaved changes?")}
+      onClose={() => setConfirmDiscard(false)}
+      onConfirm={confirmDiscardAndClose}
+      destructive
+    >
+      {t("You have unsaved changes. Discard them?")}
+    </ConfirmDialog>
     </Dialog>
   );
 }

@@ -9,7 +9,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuditLog, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
-import { dateTime, notify, Page, EmptyRow, shortDateTime } from "../../shared/components/Page";
+import { dateTime, notify, Page, EmptyRow, LoadError } from "../../shared/components/Page";
+import { DateTimeCell } from "../../shared/components/DateTimeCell";
+import { CellText } from "../../shared/components/CellText";
+import { auditActionColor } from "../../shared/mappings";
+import { COL } from "../../shared/table-columns";
 import { ToolbarSearch, ToolbarSelect } from "../../shared/components/Toolbar";
 import { useGlobalDense } from "../../shared/useGlobalDense";
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
@@ -61,10 +65,17 @@ export function AuditLogs() {
   const { notifyError } = useNotification();
   const [rows, setRows] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [search, setSearch] = useState("");
 // Dense 紧凑行：全局配置（useGlobalDense，跨页生效）
 const [dense, applyDense] = useGlobalDense();
-  const [query, setQuery] = useState({ page: 1, size: 20, action: "", resourceType: "", keyword: "" });
+  const [searchParams, setSearchParams] = useSearchParams();
+  // 筛选/分页 ↔ URL 双向同步（统一规范 §3.9，2026-12-22 激活）：刷新/分享/回退不丢——此前助手已定义但从未接线
+  const [query, setQuery] = useState<AuditQuery>(() => auditQueryFromParams(searchParams));
+  useEffect(() => {
+    setSearchParams(auditQueryToParams(query), { replace: true });
+  }, [query, setSearchParams]);
 
   // 排序状态（上游 order-list 同款交互；审计默认按时间倒序）
   const [sort, setSort] = useState<{ order: "asc" | "desc"; orderBy: string }>({ order: "desc", orderBy: "createdAt" });
@@ -85,11 +96,12 @@ const [dense, applyDense] = useGlobalDense();
         if (!isCurrent(sequence)) return;
         setRows(data.items);
         setTotal(data.total);
+        setLoadFailed(false);
       }),
       () => {},
-      (message) => { if (isCurrent(sequence)) notifyError(message); },
+      (message) => { if (isCurrent(sequence)) { setLoadFailed(true); notifyError(message); } },
     ).finally(() => { if (isCurrent(sequence)) setLoading(false); });
-  }, [query]);
+  }, [query, reload]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const keyword = search.trim();
@@ -98,17 +110,10 @@ const [dense, applyDense] = useGlobalDense();
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const actionColor = (action: string) => {
-    switch (action) {
-      case "CREATE": return "success";
-      case "DELETE": return "error";
-      case "UPDATE": return "info";
-      case "START": return "success";
-      case "STOP": return "default";
-      case "RESTART": return "warning";
-      default: return "default";
-    }
-  };
+  if (loadFailed && !rows.length) {
+    // 失败=明确 LoadError（统一规范 §3.5）：此前只弹 toast，表格落「无匹配」假空态
+    return <LoadError title={t("Change history")} onRetry={() => setReload((n) => n + 1)} />;
+  }
 
   return <Page title={t("Change history")}>
     <Paper variant="outlined" className="list-card">
@@ -139,14 +144,14 @@ const [dense, applyDense] = useGlobalDense();
         orderBy={sort.orderBy}
         onSort={handleSort}
         headCells={[
-          { id: "createdAt", label: t("Time") },
-          { id: "actorName", label: t("Actor") },
-          { id: "action", label: t("Action") },
-          { id: "resourceType", label: t("Resource") },
+          { id: "createdAt", label: t("Time"), width: COL.DATETIME },
+          { id: "actorName", label: t("Actor"), width: COL.NAME },
+          { id: "action", label: t("Action"), width: COL.ENUM },
+          { id: "resourceType", label: t("Resource"), width: COL.ENUM },
           { id: "resourceName", label: t("Snapshot name") },
         ]}
       /><TableBody>
-        {loading ? <TableRow><TableCell colSpan={5}><ListSkeleton rows={6} /></TableCell></TableRow> :
+        {loading && !rows.length ? <TableRow><TableCell colSpan={5}><ListSkeleton rows={6} /></TableCell></TableRow> :
           !rows.length ? <EmptyRow columns={5} message={(query.keyword || query.action || query.resourceType) ? t("Try clearing search or filters.") : t("No audit events match these filters.")} /> :
           sortedRows.map((row) => (
         <TableRow
@@ -156,18 +161,18 @@ const [dense, applyDense] = useGlobalDense();
           sx={{ cursor: "pointer" }}
           onClick={() => setSelectedLog(row)}
         >
-          <TableCell><span title={new Date(row.createdAt).toLocaleString(locale)}>{shortDateTime(row.createdAt, locale)}</span></TableCell>
+          <TableCell><DateTimeCell value={row.createdAt} /></TableCell>
           <TableCell>
             <Stack direction="row" alignItems="center" spacing={1}>
               <Avatar sx={{ width: 36, height: 36, fontSize: 16, bgcolor: "primary.lighter", color: (theme) => theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark", fontWeight: 700 }}>
                 {(row.actorName || "U").slice(0, 1).toUpperCase()}
               </Avatar>
-              <Typography variant="subtitle2" noWrap sx={{ maxWidth: 140 }}>{row.actorName}</Typography>
+              <CellText variant="subtitle2" sx={{ maxWidth: 140 }}>{row.actorName}</CellText>
             </Stack>
           </TableCell>
-          <TableCell><Chip size="small" label={t(row.action)} color={actionColor(row.action)} /></TableCell>
+          <TableCell><Chip size="small" label={t(row.action)} color={auditActionColor(row.action)} /></TableCell>
           <TableCell><Stack direction="row" spacing={0.75} alignItems="center"><span>{t(row.resourceType)}</span><Typography variant="caption" color="text.secondary">#{row.resourceId}</Typography></Stack></TableCell>
-          <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 160 }}>{row.resourceName}</Typography></TableCell>
+          <TableCell><CellText sx={{ maxWidth: 160 }}>{row.resourceName}</CellText></TableCell>
         </TableRow>
       ))}</TableBody></Table></TableContainer>
     <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
@@ -199,7 +204,7 @@ const [dense, applyDense] = useGlobalDense();
               </Stack>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="caption" color="text.secondary">{t("Action")}</Typography>
-                <Chip size="small" label={t(selectedLog.action)} color={actionColor(selectedLog.action)} />
+                <Chip size="small" label={t(selectedLog.action)} color={auditActionColor(selectedLog.action)} />
               </Stack>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="caption" color="text.secondary">{t("Actor")}</Typography>

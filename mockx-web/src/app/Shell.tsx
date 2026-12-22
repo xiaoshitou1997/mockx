@@ -1,6 +1,6 @@
 import { Iconify } from "../components/iconify";
 import {
-  Alert, AppBar, Box, Button, ButtonBase, Chip, Collapse, Divider, Drawer, GlobalStyles, IconButton, List, Tooltip,
+  Alert, AppBar, Box, Button, ButtonBase, Collapse, Divider, Drawer, GlobalStyles, IconButton, List, Tooltip,
   ListItem, ListItemButton, Paper, Stack, Toolbar, Typography,
 } from "@mui/material";
 import { ReactNode, useEffect, useMemo, useState } from "react";
@@ -75,12 +75,17 @@ function Shell({ children }: { children: ReactNode }) {
     // 管理面拍扁（2026-12-19 二次裁决）：无分组纯名词，与用户面同一设计语言；管理台身份由头部「管理台」徽标表达
     if (isAdmin) {
       groups.push(
-        { key: "", label: "", items: [
+        { key: "admin-overview", label: t("Overview"), items: [
           ["eva:home-outline", t("Dashboard"), "/admin/dashboard"],
+        ] as [string, string, string][] },
+        { key: "admin-identity", label: t("Identity & organization"), items: [
           ["eva:people-outline", t("Users"), "/admin/users"],
           ["eva:folder-outline", t("Workspaces"), "/admin/workspaces"],
+        ] as [string, string, string][] },
+        { key: "admin-governance", label: t("Governance"), items: [
           ["eva:clock-outline", t("Audit logs"), "/admin/audit"],
-          ["eva:bell-outline", t("Announcements"), "/admin/announcements"],
+        ] as [string, string, string][] },
+        { key: "admin-operations", label: t("Operations"), items: [
           ["eva:settings-outline", t("Settings"), "/admin/settings"],
         ] as [string, string, string][] },
       );
@@ -117,9 +122,6 @@ function Shell({ children }: { children: ReactNode }) {
           <>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
               <Logo />
-              {isAdmin && (
-                <Chip className="admin-console-badge" label={t("Admin badge")} size="small" sx={{ height: 20, fontSize: 11, fontWeight: 700, borderRadius: 0.75, color: "primary.main", bgcolor: (th) => varAlpha(th.palette.primary.main, 0.08), "&& .MuiChip-label": { px: 0.75 } }} />
-              )}
             </Box>
             <IconButton size="small" aria-label={t("Collapse sidebar")} onClick={() => setCollapsed(true)} sx={{ width: 26, height: 26 }}>
               <Iconify icon="eva:arrow-ios-back-outline" size={18} />

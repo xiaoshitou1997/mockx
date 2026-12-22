@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import { Box, Button, IconButton, MenuItem, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material'
 import { Iconify } from '../components/iconify'
 import { useNotification } from '../shared/components/Notification'
@@ -8,11 +8,16 @@ import { ListSkeleton } from '../shared/components/ListSkeleton'
 import { PaginationFooter } from '../shared/components/PaginationFooter'
 import { AdminUserItem, userCreate, userDisable, userEnable, userResetPassword, userUpdate, usersPage, Page as ApiPage } from './adminApi'
 import { useAuth } from '../auth'
+import { usePageParams } from '../shared/usePageParams'
+import { useGlobalDense } from '../shared/useGlobalDense'
+import { ACTIONS_ICON_WIDTH, COL } from '../shared/table-columns';
+import { DateTimeCell } from '../shared/components/DateTimeCell';
 import { useI18n } from '../i18n'
 
 type DialogState =
   | { kind: 'create' }
   | { kind: 'reset'; user: AdminUserItem }
+  | { kind: 'toggle'; user: AdminUserItem; next: 'enable' | 'disable' }
   | { kind: 'role'; user: AdminUserItem }
   | null
 
@@ -31,12 +36,16 @@ export default function AdminUsersView() {
   const canWrite = user?.role === 'SUPER' || user?.role === 'OPS'
   const { notifyError } = useNotification()
   const [page, setPage] = useState<ApiPage<AdminUserItem> | undefined>(undefined)
-  const [pageNumber, setPageNumber] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  // URL 同步（骨架纪律 §5-2）：分页/筛选参数落 URL（replace），浏览器前进后退跟随
+  const { searchParams, getNum, set } = usePageParams()
+  const [pageNumber, setPageNumber] = useState(() => getNum('page', 1))
+  const [pageSize, setPageSize] = useState(() => getNum('size', 20))
   const [keyword, setKeyword] = useState('')
   const [applied, setApplied] = useState('')
   // 搜索即滤（ToolbarSearch 规范 §表单）：300ms 防抖回写 applied 触发取数
+  const mountedRef = useRef(true)
   useEffect(() => {
+    if (mountedRef.current) { mountedRef.current = false; return }
     const timer = setTimeout(() => { setPageNumber(1); setApplied(keyword.trim()) }, 300)
     return () => clearTimeout(timer)
   }, [keyword])
@@ -53,6 +62,14 @@ export default function AdminUsersView() {
       () => setLoadFailed(true),
     )
   }, [])
+  // 浏览器前进后退：URL → state 回读
+  useEffect(() => {
+    const p = getNum('page', 1)
+    const s = getNum('size', 20)
+    if (p !== pageNumber) setPageNumber(p)
+    if (s !== pageSize) setPageSize(s)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
   useEffect(() => { load(pageNumber, pageSize, applied) }, [pageNumber, pageSize, applied, load])
 
   const act = async (fn: () => Promise<void>) => {
@@ -65,6 +82,9 @@ export default function AdminUsersView() {
       setBusy(false)
     }
   }
+
+  // Dense 紧凑行：全局偏好（useGlobalDense，跨页生效）
+  const [dense] = useGlobalDense()
 
   if (loadFailed) return <LoadError title={t('Users')} onRetry={() => load(pageNumber, pageSize, applied)} />
 
@@ -88,36 +108,36 @@ export default function AdminUsersView() {
       ) : (
         <>
           <TableContainer component={Paper} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '16px' }}>
-            <Table sx={{ tableLayout: "fixed" }} size="small">
+            <Table sx={{ tableLayout: "fixed" }} size={dense ? "small" : "medium"}>
               <TableHead>
                 <TableRow>
-                  <TableCell width={70}>{t('ID')}</TableCell>
-                  <TableCell width={150}>{t('Username')}</TableCell>
-                  <TableCell width={140}>{t('Display name')}</TableCell>
-                  <TableCell width={110}>{t('Role')}</TableCell>
-                  <TableCell width={90}>{t('Status')}</TableCell>
-                  <TableCell width={120}>{t('Created at')}</TableCell>
-                  <TableCell align="right">{t('Governance actions')}</TableCell>
+                  <TableCell width={COL.ID}>{t('ID')}</TableCell>
+                  <TableCell width={COL.NAME}>{t('Username')}</TableCell>
+                  <TableCell width={COL.NAME}>{t('Display name')}</TableCell>
+                  <TableCell width={COL.ENUM}>{t('Role')}</TableCell>
+                  <TableCell width={COL.ENUM}>{t('Status')}</TableCell>
+                  <TableCell width={COL.DATETIME}>{t('Created at')}</TableCell>
+                  <TableCell width={ACTIONS_ICON_WIDTH} align="right">{t('Governance actions')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {page.items.map((u) => (
                   <TableRow key={u.id} className="admin-user-row">
                     <TableCell>{u.id}</TableCell>
-                    <TableCell>{u.username}</TableCell>
-                    <TableCell>{u.name || '—'}</TableCell>
+                    <TableCell><Typography variant="body2" noWrap>{u.username}</Typography></TableCell>
+                    <TableCell><Typography variant="body2" noWrap>{u.name || '—'}</Typography></TableCell>
                     <TableCell>{t(ROLE_LABEL_KEYS[u.role] ?? u.role)}</TableCell>
                     <TableCell>{status(u.status, t)}</TableCell>
-                    <TableCell>{(u.createdAt || '').slice(0, 10)}</TableCell>
+                    <TableCell><DateTimeCell value={u.createdAt} /></TableCell>
                     <TableCell align="right">
                       {canWrite ? (
                         <>
                           {u.status === 'ENABLED' ? (
                             <Tooltip title={t('Disable')}><IconButton size="small" disabled={busy}
-                              onClick={() => act(() => userDisable(u.id))}><Iconify icon="eva:eye-off-outline" /></IconButton></Tooltip>
+                              onClick={() => setDialog({ kind: 'toggle', user: u, next: 'disable' })}><Iconify icon="eva:eye-off-outline" /></IconButton></Tooltip>
                           ) : (
                             <Tooltip title={t('Enable')}><IconButton size="small" disabled={busy}
-                              onClick={() => act(() => userEnable(u.id))}><Iconify icon="eva:eye-outline" /></IconButton></Tooltip>
+                              onClick={() => setDialog({ kind: 'toggle', user: u, next: 'enable' })}><Iconify icon="eva:eye-outline" /></IconButton></Tooltip>
                           )}
                           <Tooltip title={t('Change role')}><IconButton size="small" disabled={busy}
                             onClick={() => setDialog({ kind: 'role', user: u })}><Iconify icon="eva:people-outline" /></IconButton></Tooltip>
@@ -132,7 +152,7 @@ export default function AdminUsersView() {
               </TableBody>
             </Table>
           </TableContainer>
-          <PaginationFooter total={page.total} page={pageNumber} size={pageSize} onChange={(p, s) => { setPageNumber(p); setPageSize(s) }} />
+          <PaginationFooter total={page.total} page={pageNumber} size={pageSize} onChange={(p, s) => { setPageNumber(p); setPageSize(s); set({ page: p, size: s }) }} />
         </>
       )}
       </Page>
@@ -140,6 +160,7 @@ export default function AdminUsersView() {
         onSubmit={async (payload) => {
           if (payload.kind === 'create') await act(() => userCreate(payload.username, payload.password, payload.name))
           else if (payload.kind === 'reset') await act(() => userResetPassword(payload.userId, payload.password))
+          else if (payload.kind === 'toggle') await act(() => (payload.next === 'enable' ? userEnable(payload.userId) : userDisable(payload.userId)))
           else if (payload.kind === 'role') await act(() => userUpdate(payload.userId, payload.name, payload.role))
         }} />
     </Stack>
@@ -149,6 +170,7 @@ export default function AdminUsersView() {
 type DialogPayload =
   | { kind: 'create'; username: string; password: string; name: string }
   | { kind: 'reset'; userId: number; password: string }
+  | { kind: 'toggle'; userId: number; next: 'enable' | 'disable' }
   | { kind: 'role'; userId: number; name: string; role: string }
 
 function AdminUserDialog({ state, busy, onClose, onSubmit }: {
@@ -158,7 +180,6 @@ function AdminUserDialog({ state, busy, onClose, onSubmit }: {
   onSubmit: (payload: DialogPayload) => Promise<void>
 }) {
   const { t } = useI18n()
-  const { notifyError } = useNotification()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -171,7 +192,7 @@ function AdminUserDialog({ state, busy, onClose, onSubmit }: {
   return (
     <Dialog open onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
       <DialogTitle>
-        {state.kind === 'create' ? t('Create business user') : state.kind === 'reset' ? t('Reset password: {name}', { name: state.user.username }) : t('Change role: {name}', { name: state.user.username })}
+        {state.kind === 'create' ? t('Create business user') : state.kind === 'reset' ? t('Reset password: {name}', { name: state.user.username }) : state.kind === 'toggle' ? (state.next === 'enable' ? t('Enable user: {name}', { name: state.user.username }) : t('Disable user: {name}', { name: state.user.username })) : t('Change role: {name}', { name: state.user.username })}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -181,6 +202,9 @@ function AdminUserDialog({ state, busy, onClose, onSubmit }: {
               <TextField label={t('Initial password')} value={password} onChange={(e) => setPassword(e.target.value)} fullWidth />
               <TextField label={t('Display name')} value={name} onChange={(e) => setName(e.target.value)} fullWidth />
             </>
+          )}
+          {state.kind === 'toggle' && (
+            <Typography variant="body2" color="text.secondary">{state.next === 'enable' ? t('The account can sign in again.') : t('The account can no longer sign in; running mock servers keep serving.')}</Typography>
           )}
           {state.kind === 'reset' && (
             <TextField label={t('New password')} value={password} onChange={(e) => setPassword(e.target.value)} fullWidth autoFocus />
@@ -201,14 +225,17 @@ function AdminUserDialog({ state, busy, onClose, onSubmit }: {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{t('Cancel')}</Button>
-        <Button variant="contained" disabled={busy}
+        {/* 必填未满足禁用主按钮（统一规范 §3.12 + CLAUDE.md 表单规范）：不再 toast 报校验错 */}
+        <Button
+          variant="contained"
+          disabled={busy || (state.kind === 'create' && (!username.trim() || !password)) || (state.kind === 'reset' && !password)}
           onClick={() => {
             if (state.kind === 'create') {
-              if (!username.trim() || !password) { notifyError(t('Enter username and password.')); return }
               onSubmit({ kind: 'create', username: username.trim(), password, name: name.trim() })
             } else if (state.kind === 'reset') {
-              if (!password) { notifyError(t('Enter username and password.')); return }
               onSubmit({ kind: 'reset', userId: state.user.id, password })
+            } else if (state.kind === 'toggle') {
+              onSubmit({ kind: 'toggle', userId: state.user.id, next: state.next })
             } else {
               onSubmit({ kind: 'role', userId: state.user.id, name: state.user.name ?? '', role })
             }

@@ -23,6 +23,9 @@ import { CardGridSkeleton, ListSkeleton } from "../../shared/components/ListSkel
 import { PaginationFooter } from "../../shared/components/PaginationFooter";
 import { TableHeadSortable } from "../../shared/components/table/TableHeadSortable";
 import { FilterFeedback } from "../../shared/components/table/FilterFeedback";
+import { protocolChipColor, paletteColorOf } from "../../shared/mappings";
+import { COL } from "../../shared/table-columns";
+import { CellText } from "../../shared/components/CellText";
 import { applySort, getComparator } from "../../shared/components/table/table-utils";
 import { useNotification } from "../../shared/components/Notification";
 import { useDictValues } from "../../shared/useDictValues";
@@ -54,16 +57,6 @@ const PROTOCOL_ICONS: Record<string, string> = {
   WEBSOCKET: "eva:share-outline",
 };
 
-const PROTOCOL_COLORS: Record<string, "primary" | "info" | "warning" | "secondary" | "success" | "error"> = {
-  HTTP: "success",
-  COAP: "info",
-  SNMP: "warning",
-  DIAMETER: "secondary",
-  SMPP: "primary",
-  LDAP: "error",
-  RADIUS: "info",
-  WEBSOCKET: "primary",
-};
 
 /** 拨测地址：按协议补全 scheme（SNMP/LDAP/SMPP/RADIUS 等非 URL 协议仅 host:port） */
 const probeAddress = (server: Server): string => {
@@ -373,7 +366,7 @@ const [dense, applyDense] = useGlobalDense();
     </Paper> : view === "cards" ? <Box className="server-grid" ref={gridRef}>
       {(rows || []).map((server) => {
         const ProtoIcon = PROTOCOL_ICONS[server.protocol] || "eva:share-outline";
-        const protoColor = PROTOCOL_COLORS[server.protocol] || "primary";
+        const protoColor = paletteColorOf(protocolChipColor(server.protocol));
         return (
           <Paper variant="outlined" className="server-card" key={server.id}>
             <Stack direction="row" spacing={2} alignItems="flex-start">
@@ -422,23 +415,24 @@ const [dense, applyDense] = useGlobalDense();
         ]}
         onClear={() => setQuery({ page: 1, size: query.size, protocol: "", status: "", environment: "", tag: "", keyword: "" })}
       />
-      <TableContainer className="embedded-table-wrap"><Table size={dense ? "small" : "medium"}><TableHeadSortable
+      <TableContainer className="embedded-table-wrap"><Table size={dense ? "small" : "medium"} sx={{ tableLayout: "fixed" }}><TableHeadSortable
       order={sort.order}
       orderBy={sort.orderBy}
       onSort={handleSort}
       headCells={[
+        // 列宽语义档（统一规范 §3.8，2026-12-22）：Name 弹性主列，其余按语义取档，Actions 吃剩余
         { id: "name", label: t("Name") },
-        { id: "environment", label: t("Environment") },
-        { id: "protocol", label: t("Protocol") },
-        { id: "address", label: t("Address") },
-        { id: "tags", label: t("Tags") },
-        { id: "status", label: t("Status") },
-        ...(isAdmin ? [{ id: "userName", label: t("Owner") }] : []),
+        { id: "environment", label: t("Environment"), width: COL.ENUM },
+        { id: "protocol", label: t("Protocol"), width: COL.ENUM },
+        { id: "address", label: t("Address"), width: COL.NAME_SUB },
+        { id: "tags", label: t("Tags"), width: COL.ENUM },
+        { id: "status", label: t("Status"), width: COL.ENUM },
+        ...(isAdmin ? [{ id: "userName", label: t("Owner"), width: COL.NAME_SUB }] : []),
         { id: "actions", label: t("Actions"), align: "right", sortable: false },
       ]}
     /><TableBody>
       {!rows?.length && <EmptyRow columns={isAdmin ? 8 : 7} message={t("No servers match these filters.")} />}
-      {sortedRows.map((server) => <TableRow key={server.id}><TableCell><Typography fontWeight={600} noWrap sx={{ maxWidth: 240 }}>{server.name}</Typography>{server.description && <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 240 }}>{server.description}</Typography>}</TableCell><TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell><TableCell><Chip size="small" label={server.protocol} /></TableCell><TableCell><Stack direction="row" spacing={0.5} useFlexGap alignItems="center"><Typography variant="body2" noWrap sx={{ minWidth: 0, maxWidth: 180 }}>{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}</Typography><Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)} sx={{ width: 26, height: 26 }}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip></Stack></TableCell><TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 120 }}>{server.tags?.join(", ") || "-"}</Typography></TableCell><TableCell>{status(server.status, t)}</TableCell>{isAdmin && <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 120 }}>{server.userName}</Typography></TableCell>}<TableCell align="right">{actions(server, true)}</TableCell></TableRow>)}
+      {sortedRows.map((server) => <TableRow key={server.id}><TableCell><CellText variant="subtitle2">{server.name}</CellText>{server.description && <Typography variant="caption" color="text.secondary" noWrap>{server.description}</Typography>}</TableCell><TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell><TableCell><Chip size="small" label={server.protocol} /></TableCell><TableCell><Stack direction="row" spacing={0.5} useFlexGap alignItems="center"><Typography variant="body2" noWrap sx={{ minWidth: 0 }}>{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}</Typography><Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)} sx={{ width: 26, height: 26 }}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip></Stack></TableCell><TableCell><CellText>{server.tags?.join(", ") || "-"}</CellText></TableCell><TableCell>{status(server.status, t)}</TableCell>{isAdmin && <TableCell><CellText>{server.userName}</CellText></TableCell>}<TableCell align="right">{actions(server, true)}</TableCell></TableRow>)}
     </TableBody></Table></TableContainer>
       <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
     </Paper>}

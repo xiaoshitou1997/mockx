@@ -1,10 +1,10 @@
-import { Button, Paper, Skeleton, Stack, Typography } from "@mui/material";
+import { Button, Skeleton, Stack, Typography } from "@mui/material";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { Iconify } from "../../components/iconify";
 import { useEffect, useRef, useState } from "react";
 import { managementApi, ManagementOverview } from "../../api";
 import { useI18n } from "../../i18n";
-import { notify, status } from "../../shared/components/Page";
+import { LoadErrorPanel, notify, status } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 import { ManagementPanelsGrid } from "../templates/PanelsRenderer";
 
@@ -42,12 +42,8 @@ export function ManagementPanel({ serverId }: { serverId: number }) {
 
   if (loading && !data) return <Stack spacing={1} sx={{ py: 2 }}><Skeleton variant="rounded" height={28} width={180} /><Skeleton variant="rounded" height={56} /><Skeleton variant="rounded" height={96} /></Stack>;
   if (!data) {
-    // 首次加载失败：给出明确提示与重试，避免管理页空白
-    return loadFailed ? <Paper variant="outlined" className="state-panel">
-      <Typography variant="h6">{t("Unable to load this page.")}</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t("Try again in a moment.")}</Typography>
-      <Button variant="outlined" onClick={load}>{t("Refresh")}</Button>
-    </Paper> : null;
+    // 首次加载失败：统一 LoadErrorPanel（统一规范 §3.5，2026-12-22），避免管理页空白
+    return loadFailed ? <LoadErrorPanel onRetry={load} /> : null;
   }
 
   return (

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/gen-used-icons.mjs && vite build && node scripts/check-bundle.mjs",
+    "build": "node scripts/gen-used-icons.mjs && tsc --noEmit && node scripts/check-orphans.mjs && vite build && node scripts/check-bundle.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

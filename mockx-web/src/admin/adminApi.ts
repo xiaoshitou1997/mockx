@@ -55,14 +55,25 @@ export interface PlatformStats {
   totalWorkspaces: number
   totalServers: number
   totalEndpoints: number
-  todayRequests: number
+  totalScenes: number
+  rangeHours: number
+  rangeRequests: number
   runningServers: number
   stoppedServers: number
-  todayHits: number
-  todayMissesAndErrors: number
+  rangeHits: number
+  rangeMissesAndErrors: number
+  hitRate: number | null
+  prevRequests: number | null
+  requestsChangeRate: number | null
+  prevMissesAndErrors: number | null
+  missesChangeRate: number | null
+  statusBreakdown: Array<{ status: string; count: number }>
+  protocolBreakdown: Array<{ protocol: string; count: number }>
 }
-export async function getPlatformStats(): Promise<PlatformStats> {
-  const r = await client.get('/stats')
+
+
+export async function getPlatformStats(rangeHours = 168): Promise<PlatformStats> {
+  const r = await client.get('/stats', { params: { rangeHours } })
   return r.data.data
 }
 
@@ -123,7 +134,10 @@ export async function workspaceTransfer(id: number, targetUserId: number): Promi
   await client.put(`/workspaces/${id}/transfer`, { targetUserId })
 }
 
- { registrationEnabled: boolean; mcpToolSurface: string }
+/** 管理台设置（GET /admin-api/settings 载体） */
+export interface AdminSettingsResp {
+  registrationEnabled: boolean; mcpToolSurface: string
+}
 
 export async function settingsGet(): Promise<AdminSettingsResp> {
   const r = await client.get('/settings')

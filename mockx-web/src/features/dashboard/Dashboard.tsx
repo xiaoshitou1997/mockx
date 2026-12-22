@@ -10,6 +10,7 @@ import { DashboardResponse, dashboardApi, RequestLogStatus, TemplateSummary, tem
 import { useAuth } from "../../auth";
 import { Chart, ChartLegends, useChart } from "../../components/chart";
 import { useI18n } from "../../i18n";
+import { REQUEST_STATUS_META, paletteColorOf } from "../../shared/mappings";
 import { LoadError, Metric, notify, shortDateTime, type MetricTrend } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 import { usePageTitle } from "../../shared/usePageTitle";
@@ -18,12 +19,6 @@ import { varAlpha } from "../../theme";
 
 const RANGE_OPTIONS = [24, 168, 720];
 /** 状态 → 系列色：跟实体走而非跟下标走（命中=主色，与趋势图「已命中」同色；其余依次为警示/信息/错误色）。 */
-const STATUS_COLORS: Record<RequestLogStatus, "primary" | "warning" | "info" | "error"> = {
-  MATCHED: "primary",
-  ENDPOINT_MISS: "warning",
-  SCENE_MISS: "info",
-  ERROR: "error",
-};
 
 export function Dashboard() {
   const { locale, t } = useI18n();
@@ -32,8 +27,6 @@ export function Dashboard() {
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardResponse>();
   const [rangeHours, setRangeHours] = useState(168);
-  const [statusFilter, setStatusFilter] = useState<RequestLogStatus | "ALL">("ALL");
-  const [protocolFilter, setProtocolFilter] = useState("ALL");
   const { notifyError } = useNotification();
   const [loadFailed, setLoadFailed] = useState(false);
   // 精选模板（pro app-featured 位）：取前三条列表头数据，点击跳模板中心
@@ -72,18 +65,25 @@ export function Dashboard() {
     return loadFailed ? (
       <LoadError title={t("Dashboard")} onRetry={load} />
     ) : (
-      <Grid container spacing={2}>
-        {[0, 1, 2, 3].map((i) => <Grid key={i} size={{ xs: 12, sm: 6, md: 3 }}><Skeleton variant="rounded" height={120} /></Grid>)}
-        <Grid size={12}><Skeleton variant="rounded" height={340} /></Grid>
+      <>
+        {/* 同构骨架（统一规范 §3.2，2026-12-22）：槽位/比例=真实首屏（hero md8+featured md4 / 指标卡 lg3 / 环形 lg4+趋势 lg8），高度=真实块高——加载完成零版式跳动 */}
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 8 }}><Skeleton variant="rounded" sx={{ height: { xs: 220, md: 280 } }} /></Grid>
+        <Grid size={{ xs: 12, md: 4 }}><Skeleton variant="rounded" sx={{ height: { xs: 220, md: 280 } }} /></Grid>
       </Grid>
+      <Grid container spacing={3} sx={{ mt: 3 }}>
+        {[0, 1, 2, 3].map((i) => <Grid key={i} size={{ xs: 12, sm: 6, lg: 3 }}><Skeleton variant="rounded" height={162} /></Grid>)}
+      </Grid>
+      <Grid container spacing={3} sx={{ mt: 3 }}>
+        <Grid size={{ xs: 12, lg: 4 }}><Skeleton variant="rounded" height={340} /></Grid>
+        <Grid size={{ xs: 12, lg: 8 }}><Skeleton variant="rounded" height={340} /></Grid>
+      </Grid>
+      </>
     );
   }
 
   const rate = data.requests ? Math.round((data.matchedRequests * 10000) / data.requests) / 100 : 0;
   const maxProtocol = Math.max(...data.protocolBreakdown.map((item) => item.count), 1);
-  const filteredRecent = data.recentRequests.filter((item) =>
-    (statusFilter === "ALL" || item.status === statusFilter)
-    && (protocolFilter === "ALL" || item.protocol === protocolFilter));
   const rangeLabel = rangeHours === 24 ? t("Last 24 hours") : rangeHours === 168 ? t("Last 7 days") : t("Last 30 days");
   // 趋势徽标参数：环比率 + 周期文案（跟随时间范围选择器）+ 读屏标签；inverted=语义反转（未命中与失败：上涨=红色）
   const metricTrend = (changeRate: number | null | undefined, inverted = false): MetricTrend => ({
@@ -200,79 +200,20 @@ export function Dashboard() {
         </Grid>
       </Grid>
 
-      {/* 第三排：最近活动（lg7）+ 右列上下两张（问题服务器 / 协议分布，lg5） */}
+      {/* 第三排：协议分布横条排行（统计；业务列表已按 2026-12-22 裁决移除——明细各有列表页承载） */}
       <Grid container spacing={3} sx={{ mt: 3 }}>
-        <Grid size={{ xs: 12, lg: 8 }}>
-          <Card className="insight-panel" sx={{ height: 1 }}>
-            <CardHeader
-              title={t("Recent activity")}
-              subheader={t("Latest requests in this range")}
-              sx={{
-                // 窄屏：筛选行落到标题下方（与标题并排会把标题挤成竖排）
-                flexDirection: { xs: "column", sm: "row" },
-                "& .MuiCardHeader-content": { minWidth: 0, alignSelf: { xs: "stretch", sm: "auto" } },
-                "& .MuiCardHeader-action": { mt: { xs: 1.5, sm: 0 }, mb: { xs: 2, sm: 0 } },
-              }}
-              action={
-                <Stack direction="row" spacing={1} sx={{ pt: 0.25 }}>
-                  <FormControl size="small">
-                    <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as RequestLogStatus | "ALL")} aria-label={t("Status")} sx={{ height: 34, "& .MuiSelect-select": { pt: "4px", pb: "4px", fontWeight: 600, fontSize: 14 } }}>
-                      <MenuItem value="ALL">{t("All statuses")}</MenuItem>
-                      {data.statusBreakdown.map((item) => <MenuItem key={item.status} value={item.status}>{statusLabel(item.status, t)}</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                  <FormControl size="small">
-                    <Select value={protocolFilter} onChange={(event) => setProtocolFilter(event.target.value)} aria-label={t("Protocol")} sx={{ height: 34, "& .MuiSelect-select": { pt: "4px", pb: "4px", fontWeight: 600, fontSize: 14 } }}>
-                      <MenuItem value="ALL">{t("All protocols")}</MenuItem>
-                      {data.protocolBreakdown.map((item) => <MenuItem key={item.protocol} value={item.protocol}>{item.protocol}</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                </Stack>
-              }
-            />
-            <Box className="activity-list" sx={{ px: 2.5, pb: 1.5 }}>
-              {!filteredRecent.length && <Typography color="text.secondary">{t("No requests in this range")}</Typography>}
-              {filteredRecent.map((item) => <Button className="activity-row" key={item.id} onClick={() => navigate(`/requests?serverId=${item.serverId}`)}>
-                <Box className={`activity-state ${item.status === "MATCHED" ? "is-match" : "is-problem"}`}>
-                  {item.status === "MATCHED" ? <Iconify icon="eva:checkmark-circle-2-outline" size={20} /> : <Iconify icon="eva:alert-triangle-outline" size={20} />}
-                </Box>
-                <Box className="activity-main">
-                  <Typography variant="subtitle2">{item.serverName || t("Server #{id}", { id: item.serverId })}</Typography>
-                  <Typography variant="caption">{item.protocol} · {statusLabel(item.status, t)}</Typography>
-                </Box>
-                <Box className="activity-meta">
-                  <Typography variant="caption">{item.durationMs} ms</Typography>
-                  <Typography variant="caption">{shortDateTime(item.createdAt, locale)}</Typography>
-                </Box>
-                <Iconify icon="eva:arrow-forward-outline" size={20} />
-              </Button>)}
-            </Box>
+        <Grid size={{ xs: 12 }}>
+          <Card className="insight-panel breakdown-panel">
+            <CardHeader title={t("Protocol breakdown")} subheader={rangeLabel} />
+            <Stack spacing={1.5} sx={{ p: 3, pt: 1 }}>
+              {!data.protocolBreakdown.length && <Typography color="text.secondary">{t("No requests in this range")}</Typography>}
+              {data.protocolBreakdown.map((item) => <Box className="protocol-row" key={item.protocol}>
+                <Typography variant="body2" sx={{ minWidth: 96 }}>{item.protocol}</Typography>
+                <Box className="protocol-track"><Box sx={{ width: `${(item.count / maxProtocol) * 100}%` }} /></Box>
+                <Typography variant="body2" fontWeight={700}>{item.count}</Typography>
+              </Box>)}
+            </Stack>
           </Card>
-        </Grid>
-        <Grid size={{ xs: 12, lg: 4 }}>
-          <Stack spacing={3} sx={{ height: 1 }}>
-            <Card className="insight-panel" sx={{ flex: "1 1 auto" }}>
-              <CardHeader title={t("Problem servers")} subheader={rangeLabel} />
-              <Box className="problem-list" sx={{ px: 2.5, pb: 1.5 }}>
-                {!data.problemServers.length && <Box className="healthy-state"><Iconify icon="eva:checkmark-circle-2-outline" size={20} /><Typography>{t("All healthy")}</Typography></Box>}
-                {data.problemServers.map((server) => <Button key={server.serverId} onClick={() => navigate(`/servers/${server.serverId}`)}>
-                  <Box><Typography variant="subtitle2">{server.serverName || t("Server #{id}", { id: server.serverId })}</Typography><Typography variant="caption">{t("{failed} of {requests} need attention", { failed: server.failedRequests, requests: server.requests })}</Typography></Box>
-                  <Iconify icon="eva:arrow-forward-outline" size={20} />
-                </Button>)}
-              </Box>
-            </Card>
-            <Card className="breakdown-panel" sx={{ flex: "1 1 auto" }}>
-              <CardHeader title={t("Protocol breakdown")} />
-              <Stack spacing={1.5} sx={{ p: 3, pt: 2 }}>
-                {!data.protocolBreakdown.length && <Typography color="text.secondary">{t("No requests in this range")}</Typography>}
-                {data.protocolBreakdown.map((item) => <Box className="protocol-row" key={item.protocol}>
-                  <Typography variant="body2">{item.protocol}</Typography>
-                  <Box className="protocol-track"><Box sx={{ width: `${(item.count / maxProtocol) * 100}%` }} /></Box>
-                  <Typography variant="body2" fontWeight={700}>{item.count}</Typography>
-                </Box>)}
-              </Stack>
-            </Card>
-          </Stack>
         </Grid>
       </Grid>
     </Box>
@@ -343,7 +284,7 @@ function StatusDonutCard({ data, rangeLabel, locale }: { data: DashboardResponse
   const theme = useTheme();
   const labels = data.statusBreakdown.map((item) => statusLabel(item.status, t));
   const counts = data.statusBreakdown.map((item) => item.count);
-  const colors = data.statusBreakdown.map((item) => theme.palette[STATUS_COLORS[item.status]].main);
+  const colors = data.statusBreakdown.map((item) => theme.palette[paletteColorOf(REQUEST_STATUS_META[item.status].mui)].main);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const format = (amount: number) => amount.toLocaleString(locale);
   const options = useChart({
