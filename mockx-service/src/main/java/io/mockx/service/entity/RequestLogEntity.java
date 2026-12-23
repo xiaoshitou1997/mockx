@@ -29,9 +29,6 @@ public class RequestLogEntity extends BaseEntity {
     @Column(name = "server_id", nullable = false)
     private Long serverId;
 
-    @Column(name = "workspace_id")
-    private Long workspaceId;
-
     @Column(name = "server_name", length = 128)
     private String serverName;
 
@@ -52,12 +49,12 @@ public class RequestLogEntity extends BaseEntity {
     private ProtocolEnum protocol;
 
     @Convert(converter = JsonMapConverter.class)
-    @JdbcTypeCode(Types.LONGVARCHAR)
+@JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "request_payload", nullable = false)
     private Map<String, Object> requestPayload;
 
     @Convert(converter = JsonMapConverter.class)
-    @JdbcTypeCode(Types.LONGVARCHAR)
+@JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "response_payload")
     private Map<String, Object> responsePayload;
 

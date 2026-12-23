@@ -78,7 +78,7 @@ public class AuthService {
         workspace.setUserId(user.getId());
         workspaceRepository.save(workspace);
         // 注册请求匿名（无 principal），审计操作者=新注册用户本人，走显式通道
-        auditLogService.recordRegister(workspace.getId(), user.getId(), user.getUsername());
+        auditLogService.recordRegister(user.getId(), user.getUsername());
         return toLoginResponse(user);
     }
 

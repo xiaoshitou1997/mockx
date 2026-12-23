@@ -39,17 +39,7 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
                                            @Param("status") ServerStatusEnum status,
                                            Pageable pageable);
 
-    @Query("select s from ServerEntity s "
-            + "where s.userId = :userId "
-            + "and (:status is null or s.status = :status)")
-    List<ServerEntity> findByOwnerUserIdAndStatus(@Param("userId") Long userId, @Param("status") ServerStatusEnum status);
 
-    @Query("select s from ServerEntity s "
-            + "where s.userId = :userId "
-            + "and (:status is null or s.status = :status)")
-    Page<ServerEntity> findByOwnerUserIdAndStatus(@Param("userId") Long userId,
-                                                   @Param("status") ServerStatusEnum status,
-                                                   Pageable pageable);
 
     @Query("select count(s) from ServerEntity s "
             + "where s.workspaceId = :workspaceId and s.name = :name "
@@ -111,11 +101,11 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
     @Query("select s.workspaceId, count(s) from ServerEntity s where s.workspaceId in :ids group by s.workspaceId")
     List<Object[]> countByWorkspaceIds(@Param("ids") Collection<Long> ids);
 
+
+    List<ServerEntity> findByWorkspaceIdInAndStatus(java.util.Collection<Long> workspaceIds, ServerStatusEnum status, org.springframework.data.domain.Pageable pageable);
     long countByWorkspaceIdAndStatus(Long workspaceId, ServerStatusEnum status);
 
-    long countByUserId(Long userId);
 
-    long countByUserIdAndStatus(Long userId, ServerStatusEnum status);
 
     @Modifying
     @Query("update ServerEntity s set s.status = :status where s.id = :id")

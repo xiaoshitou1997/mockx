@@ -19,7 +19,6 @@ import io.mockx.service.entity.BaseEntity;
 @Getter
 @Setter
 @Entity
-@SoftDelete(columnName = "deleted")
 @Table(name = "agent_run_operations")
 public class AgentRunOperationEntity extends BaseEntity {
 
@@ -36,7 +35,7 @@ public class AgentRunOperationEntity extends BaseEntity {
     @Column(name = "tool_call_id", length = 128)
     private String toolCallId;
 
-    @JdbcTypeCode(Types.LONGVARCHAR)
+@JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "arguments", nullable = false)
     private String arguments;
 
@@ -44,7 +43,7 @@ public class AgentRunOperationEntity extends BaseEntity {
     @Column(name = "status", nullable = false, length = 16)
     private AgentRunOperationStatusEnum status;
 
-    @JdbcTypeCode(Types.LONGVARCHAR)
+@JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "result", nullable = false)
     private String result;
 

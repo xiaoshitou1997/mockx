@@ -62,7 +62,7 @@ public class TemplateEntity extends BaseEntity {
     @Column(name = "source", nullable = false, length = 16)
     private TemplateSourceEnum source = TemplateSourceEnum.BUILTIN;
 
-    @JdbcTypeCode(Types.LONGVARCHAR)
+@JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "panels_json")
     private String panelsJson;
 }

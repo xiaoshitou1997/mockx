@@ -30,8 +30,6 @@ public class AgentRunService {
                 AgentErrorCodeEnum.AGENT_RUN_ACTIVE);
         AgentRunEntity run = new AgentRunEntity();
         run.setConversationId(conversation.getId());
-        run.setUserId(conversation.getUserId());
-        run.setServerId(conversation.getServerId());
         run.setStatus(AgentRunStatusEnum.RUNNING);
         run.setMode(mode);
         run.setMockPlanId(mockPlanId);

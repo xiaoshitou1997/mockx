@@ -20,19 +20,12 @@ import io.mockx.service.entity.BaseEntity;
 @Getter
 @Setter
 @Entity
-@SoftDelete(columnName = "deleted")
 @Table(name = "agent_runs")
 public class AgentRunEntity extends BaseEntity {
 
 
     @Column(name = "conversation_id", nullable = false)
     private Long conversationId;
-
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
-
-    @Column(name = "server_id", nullable = false)
-    private Long serverId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)

@@ -38,8 +38,4 @@ public interface SceneRepository extends JpaRepository<SceneEntity, Long> {
             + "(select v.id from ServerEntity v where v.workspaceId = :workspaceId))")
     long countByWorkspaceId(@Param("workspaceId") Long workspaceId);
 
-    @Query("select count(s) from SceneEntity s where s.endpointId in "
-            + "(select e.id from EndpointEntity e where e.serverId in "
-            + "(select v.id from ServerEntity v where v.userId = :userId))")
-    long countByUserId(@Param("userId") Long userId);
 }

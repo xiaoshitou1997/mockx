@@ -16,7 +16,7 @@ import io.mockx.service.entity.BaseEntity;
 @Setter
 @Entity
 @Table(name = "users")
-public class UserEntity extends BaseEntity {
+public class UserEntity extends TrackedBaseEntity {
 
     @Column(name = "username", nullable = false, unique = true, length = 64)
     private String username;

@@ -72,16 +72,13 @@ public class ServerEntity extends BaseEntity {
     @Column(name = "restart_required", nullable = false)
     private Boolean restartRequired = false;
 
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
-
     @Column(name = "workspace_id", nullable = false)
     private Long workspaceId;
 
     @Column(name = "source_template_id")
     private Long sourceTemplateId;
 
-    @JdbcTypeCode(Types.LONGVARCHAR)
+@JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "panels_json")
     private String panelsJson;
     @Version

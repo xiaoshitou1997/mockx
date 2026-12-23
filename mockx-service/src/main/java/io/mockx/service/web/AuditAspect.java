@@ -16,7 +16,13 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 审计切面（2026-12-23 方案 E）：环绕标注 {@link Audited} 的写端点，成功返回才落审计行
@@ -27,7 +33,15 @@ import java.util.Arrays;
 @Component
 public class AuditAspect {
 
-    private static final Logger log = LoggerFactory.getLogger(AuditAspect.class);
+        private static final Logger log = LoggerFactory.getLogger(AuditAspect.class);
+
+        /** 载荷封顶（序列化字符数）；超限存截断标记——载荷完整性让位于库容。 */
+        private static final int MAX_PAYLOAD_CHARS = 32 * 1024;
+
+        /** 敏感字段名（小写比对）：password/secret/token/key 家族，请求与响应两侧都掩码。 */
+        private static final Set<String> SENSITIVE_FIELDS = Set.of(
+                "password", "oldpassword", "newpassword", "confirmpassword",
+                "secret", "clientsecret", "privatekey", "key", "keypem", "publickey", "token", "accesstoken", "refreshtoken", "apikey", "accesskey");
 
     private final AuditLogRepository auditLogRepository;
     private final JsonMapper jsonMapper;
@@ -56,71 +70,90 @@ public class AuditAspect {
             return; // 无主请求不审（全部可审端点均需登录）
         }
         AuditLogEntity audit = new AuditLogEntity();
-        audit.setWorkspaceId(resolveWorkspace());
         audit.setActorId(actor.getUserId());
         audit.setActorName(actor.getUsername());
         audit.setEvent(event);
         JsonNode body = toJson(result);
-        audit.setResourceId(extractId(body, pjp));
-        audit.setResourceName(extractName(body, pjp));
-        auditLogRepository.save(audit);
+                audit.setRequestPayload(payloadSnapshot(buildRequestPayload(pjp)));
+                audit.setResponsePayload(payloadSnapshot(dataOnly(body)));
+                auditLogRepository.save(audit);
     }
 
-    private Long resolveWorkspace() {
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
-            String head = attrs.getRequest().getHeader("X-Workspace-Id");
-            if (head != null && !head.isBlank()) {
-                try {
-                    return Long.parseLong(head.trim());
-                } catch (NumberFormatException e) {
-                    return null;
+
+
+
+        /** 请求载荷（V35）：对象形入参顶层字段合并（后者覆盖）；非对象入参收进 _args；结构化对象剔除。 */
+        private JsonNode buildRequestPayload(ProceedingJoinPoint pjp) {
+            ObjectNode merged = jsonMapper.createObjectNode();
+            List<JsonNode> extra = new ArrayList<>();
+            for (Object arg : pjp.getArgs()) {
+                if (isStructural(arg)) {
+                    continue;
                 }
-            }
-        }
-        return null; // 管理域写操作无工作区上下文（V27 起可空）
-    }
-
-    /** 路径尾段数字（更新/删除类）；创建类从响应载体提取（data.id 或 data.<载体>.id）。 */
-    private Long extractId(JsonNode body, ProceedingJoinPoint pjp) {
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
-            String uri = attrs.getRequest().getRequestURI();
-            int slash = uri.lastIndexOf('/');
-            String last = slash >= 0 ? uri.substring(slash + 1) : "";
-            if (!last.isEmpty() && last.chars().allMatch(Character::isDigit)) {
-                return Long.parseLong(last);
-            }
-        }
-        Long fromBody = body == null ? null : findValue(body, "id");
-        return fromBody != null ? fromBody : 0L;
-    }
-
-    /** 资源名：优先响应回显；响应只回 id 时从入参取（name/username/keyName）；兜底 URI。 */
-    private String extractName(JsonNode body, ProceedingJoinPoint pjp) {
-        java.util.List<JsonNode> sources = new java.util.ArrayList<>();
-        if (body != null) {
-            sources.add(body);
-        }
-        for (Object arg : pjp.getArgs()) {
-            JsonNode n = toJson(arg);
-            if (n != null) {
-                sources.add(n);
-            }
-        }
-        for (JsonNode node : sources) {
-            for (String field : new String[]{"name", "username", "keyName"}) {
-                String name = findText(node, field);
-                if (name != null && !name.isBlank()) {
-                    return name.length() > 128 ? name.substring(0, 128) : name;
+                JsonNode node = toJson(arg);
+                if (node == null) {
+                    continue;
                 }
+                if (!node.isObject()) {
+                    extra.add(node);
+                    continue;
+                }
+                node.properties().forEach(entry -> merged.set(entry.getKey(), entry.getValue()));
             }
-        }
+            if (!extra.isEmpty()) {
+                merged.set("_args", jsonMapper.valueToTree(extra));
+            }
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
-            return attrs.getRequest().getRequestURI();
+            merged.set("uri", jsonMapper.valueToTree(attrs.getRequest().getRequestURI()));
         }
-        return "";
-    }
+            return merged;
+        }
 
-    private JsonNode toJson(Object value) {
+        private boolean isStructural(Object arg) {
+            return arg instanceof jakarta.servlet.ServletRequest
+                    || arg instanceof jakarta.servlet.ServletResponse
+                    || arg instanceof org.springframework.validation.BindingResult
+                    || arg instanceof org.springframework.web.multipart.MultipartFile;
+        }
+
+        /** 响应只存业务 data（包络 code/message 是传输噪声，不入证）。 */
+        private JsonNode dataOnly(JsonNode body) {
+            if (body != null && body.isObject() && body.has("data")) {
+                return body.get("data");
+            }
+            return body;
+        }
+
+        /** 敏感字段递归掩码（API_KEY_CREATE 响应里的唯一一次明文 key 是硬约束）。 */
+        private JsonNode redact(JsonNode node) {
+            if (node instanceof ObjectNode obj) {
+                List<String> names = new ArrayList<>();
+                obj.properties().forEach(entry -> names.add(entry.getKey()));
+                for (String name : names) {
+                    if (SENSITIVE_FIELDS.contains(name.toLowerCase())) {
+                        obj.put(name, "***");
+                    } else {
+                        redact(obj.get(name));
+                    }
+                }
+            } else if (node instanceof ArrayNode arr) {
+                arr.forEach(this::redact);
+            }
+            return node;
+        }
+
+        /** 序列化+封顶；空对象/缺失返回 null（无载荷事件不存空壳）。 */
+        private String payloadSnapshot(JsonNode node) {
+            if (node == null || node.isMissingNode() || (node.isObject() && node.isEmpty())) {
+                return null;
+            }
+            String json = jsonMapper.writeValueAsString(redact(node));
+            return json.length() > MAX_PAYLOAD_CHARS
+                    ? "{\"truncated\":true,\"originalSize\":" + json.length() + "}"
+                    : json;
+        }
+
+        private JsonNode toJson(Object value) {
         if (value == null || value instanceof JsonNode) {
             return (JsonNode) value;
         }

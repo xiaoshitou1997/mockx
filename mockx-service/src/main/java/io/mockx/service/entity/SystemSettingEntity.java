@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
 @Setter
 @Entity
 @Table(name = "system_settings")
-public class SystemSettingEntity extends BaseEntity {
+public class SystemSettingEntity extends TrackedBaseEntity {
 
     @Column(name = "key", nullable = false, unique = true, length = 64)
     private String key;

@@ -18,7 +18,6 @@ import io.mockx.service.entity.BaseEntity;
 @Getter
 @Setter
 @Entity
-@SoftDelete(columnName = "deleted")
 @Table(name = "template_scenes")
 public class TemplateSceneEntity extends BaseEntity {
 

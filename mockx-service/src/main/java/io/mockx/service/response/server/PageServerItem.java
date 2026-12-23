@@ -39,10 +39,6 @@ public class PageServerItem {
     private ServerStatusEnum status;
     @Schema(description = "配置变更是否需要重启才生效")
     private boolean restartRequired;
-    @Schema(description = "归属用户 ID")
-    private Long userId;
-    @Schema(description = "归属用户名")
-    private String userName;
     @Schema(description = "创建时间")
     private Instant createdAt;
 }

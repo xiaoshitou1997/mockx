@@ -14,9 +14,6 @@ import java.time.Instant;
 @EqualsAndHashCode(callSuper = true)
 public class PageAdminAuditLogsReq extends PageReq {
 
-        @Schema(description = "按工作区 ID 过滤，为空表示跨全部工作区（含平台级事件）")
-        private Long workspaceId;
-
         @Schema(description = "按操作人用户名模糊过滤，为空表示不限定操作人")
         private String actorUsername;
 

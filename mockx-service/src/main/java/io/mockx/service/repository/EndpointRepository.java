@@ -29,7 +29,4 @@ public interface EndpointRepository extends JpaRepository<EndpointEntity, Long> 
             + "(select s.id from ServerEntity s where s.workspaceId = :workspaceId)")
     long countByWorkspaceId(@Param("workspaceId") Long workspaceId);
 
-    @Query("select count(e) from EndpointEntity e where e.serverId in "
-            + "(select s.id from ServerEntity s where s.userId = :userId)")
-    long countByUserId(@Param("userId") Long userId);
 }

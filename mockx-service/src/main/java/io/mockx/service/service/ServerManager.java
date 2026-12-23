@@ -25,6 +25,8 @@ import io.mockx.service.service.protocol.resolution.EndpointResponseResolver;
 import io.mockx.service.repository.EndpointRepository;
 import io.mockx.service.repository.SceneRepository;
 import io.mockx.service.repository.ServerRepository;
+import io.mockx.service.repository.WorkspaceMemberRepository;
+import io.mockx.service.repository.WorkspaceRepository;
 import io.mockx.service.service.protocol.cache.ServerCacheRegistry;
 import io.mockx.service.service.protocol.store.ServerStoreRegistry;
 
@@ -60,10 +62,14 @@ public class ServerManager {
     private final EndpointResponseResolver responseResolver;
     private final ServerCacheRegistry serverCacheRegistry;
     private final ServerStoreRegistry serverStoreRegistry;
+    private final WorkspaceRepository workspaceRepository;
+    private final WorkspaceMemberRepository workspaceMemberRepository;
     private final AvpDictionary avpDictionary;
     private final ConcurrentMap<Long, ProtocolServer> runningServers = new ConcurrentHashMap<>();
 
     public ServerManager(EndpointRepository endpointRepository,
+                         WorkspaceRepository workspaceRepository,
+                         WorkspaceMemberRepository workspaceMemberRepository,
                          SceneRepository sceneRepository,
                          ServerRepository serverRepository,
                          ServerStatusStore serverStatusStore,
@@ -81,6 +87,8 @@ public class ServerManager {
         this.serverCacheRegistry = serverCacheRegistry;
         this.serverStoreRegistry = serverStoreRegistry;
         this.avpDictionary = avpDictionary;
+        this.workspaceRepository = workspaceRepository;
+        this.workspaceMemberRepository = workspaceMemberRepository;
     }
 
     public synchronized void start(ServerEntity server) {
@@ -175,14 +183,21 @@ public class ServerManager {
         return runningServers.get(serverId);
     }
 
+    /** 禁用用户停服（V35 归属收敛后）：经 workspace 链推导——名下工作区（owner+成员）内的运行服全停。 */
     public synchronized void stopAllOfUser(Long userId) {
-        List<ServerEntity> servers = serverRepository.findByOwnerUserIdAndStatus(userId, ServerStatusEnum.RUNNING,
-                org.springframework.data.domain.PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS)).getContent();
+        java.util.Set<Long> workspaceIds = new java.util.HashSet<>();
+        workspaceRepository.findByUserId(userId).forEach(w -> workspaceIds.add(w.getId()));
+        workspaceMemberRepository.findByUserId(userId).forEach(m -> workspaceIds.add(m.getWorkspaceId()));
+        if (workspaceIds.isEmpty()) {
+            return;
+        }
+        List<ServerEntity> servers = serverRepository.findByWorkspaceIdInAndStatus(workspaceIds, ServerStatusEnum.RUNNING,
+                org.springframework.data.domain.PageRequest.of(0, ServerRepository.MAX_SERVER_ROWS));
         for (ServerEntity server : servers) {
             try {
                 stop(server);
             } catch (Exception e) {
-                log.warn("Failed to stop user server: id={}", server.getId(), e);
+                log.warn("Failed to stop workspace server: id={}", server.getId(), e);
             }
         }
     }

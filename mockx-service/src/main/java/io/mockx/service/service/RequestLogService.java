@@ -32,6 +32,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -127,13 +129,17 @@ public class RequestLogService implements RequestLogSink {
         return result;
     }
 
-    
+
     private Specification<RequestLogEntity> baseSpecification(Long scopedWorkspaceId, PageRequestLogsReq query,
                                                               boolean withStatus) {
         return (root, criteriaQuery, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (scopedWorkspaceId != null) {
-                predicates.add(builder.equal(root.get("workspaceId"), scopedWorkspaceId));
+                // V35：请求日志不再冗余工作区列，工作区维度经 server 子查询（workspace 保留裁决）
+                Subquery<Long> scope = criteriaQuery.subquery(Long.class);
+                Root<ServerEntity> serverRoot = scope.from(ServerEntity.class);
+                scope.select(serverRoot.get("id")).where(builder.equal(serverRoot.get("workspaceId"), scopedWorkspaceId));
+                predicates.add(root.get("serverId").in(scope));
             }
             if (query.getServerId() != null) {
                 predicates.add(builder.equal(root.get("serverId"), query.getServerId()));
@@ -172,9 +178,7 @@ public class RequestLogService implements RequestLogSink {
     public GetRequestLogResp getInWorkspace(Long workspaceId, long id) {
         Long scopedWorkspaceId = requireWorkspace(workspaceId);
         RequestLogEntity entity = getEntity(id);
-        Asserts.isTrue(scopedWorkspaceId == null || Objects.equals(scopedWorkspaceId, entity.getWorkspaceId()),
-                RequestLogErrorCodeEnum.REQUEST_LOG_FORBIDDEN);
-        return new GetRequestLogResp(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), isServerAvailable(entity.getServerId()), entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
+        return new GetRequestLogResp(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), isServerAvailable(entity.getServerId()), entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -184,7 +188,7 @@ public class RequestLogService implements RequestLogSink {
         }
         RequestLogEntity entity = getEntity(id);
         Asserts.isTrue(Objects.equals(serverId, entity.getServerId()), RequestLogErrorCodeEnum.REQUEST_LOG_NOT_FOUND);
-        return new GetRequestLogResp(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), true, entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
+        return new GetRequestLogResp(entity.getId(), entity.getTraceId(), entity.getServerId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(), entity.getSceneId(), entity.getSceneName(), true, entity.getProtocol().name(), entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(), entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
     }
 
     public GetRequestLogSettingsResp getSettings() {
@@ -212,7 +216,7 @@ public class RequestLogService implements RequestLogSink {
 
     private PageRequestLogItem toResponse(RequestLogEntity entity, boolean serverAvailable) {
         return new PageRequestLogItem(entity.getId(), entity.getTraceId(), entity.getServerId(),
-                entity.getWorkspaceId(), entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(),
+                entity.getServerName(), entity.getEndpointId(), entity.getEndpointName(),
                 entity.getSceneId(), entity.getSceneName(), serverAvailable, entity.getProtocol().name(),
                 entity.getRequestPayload(), entity.getResponsePayload(), entity.getStatus().name(),
                 entity.getErrorMessage(), entity.getDurationMs(), entity.getCreatedAt());
@@ -253,7 +257,6 @@ public class RequestLogService implements RequestLogSink {
         }
         ServerEntity server = serverRepository.findById(event.getServerId()).orElse(null);
         if (server != null) {
-            entity.setWorkspaceId(server.getWorkspaceId());
             entity.setServerName(server.getName());
         }
         if (endpointRepository != null && event.getEndpointId() != null) {

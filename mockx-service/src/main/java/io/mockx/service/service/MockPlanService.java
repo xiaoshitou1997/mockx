@@ -46,8 +46,6 @@ public class MockPlanService {
         validatePlan(conversation, plan);
         MockPlanEntity entity = new MockPlanEntity();
         entity.setConversationId(conversation.getId());
-        entity.setUserId(conversation.getUserId());
-        entity.setServerId(conversation.getServerId());
         entity.setEndpointId(conversation.getEndpointId());
         entity.setContentJson(JsonUtils.write(plan));
         return toResponse(mockPlanRepository.save(entity));
@@ -70,7 +68,7 @@ public class MockPlanService {
 
     public GetMockPlanResp validate(ConversationEntity conversation, Long planId) {
         MockPlanEntity entity = ownedPlan(conversation, planId);
-        MockPlanValidation validation = mockPlanValidator.validate(serverService.getOrThrow(entity.getServerId()), entity.getEndpointId(),
+        MockPlanValidation validation = mockPlanValidator.validate(serverService.getOrThrow(conversation.getServerId()), entity.getEndpointId(),
                 JsonUtils.read(entity.getContentJson(), MockPlan.class));
         return persistValidation(entity.getId(), validation);
     }
@@ -117,7 +115,7 @@ public class MockPlanService {
         MockPlanEntity entity = Asserts.notNull(mockPlanRepository.findById(planId).orElse(null),
                 MockPlanErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
         Asserts.isTrue(conversation.getId().equals(entity.getConversationId())
-                        && SecurityUtils.currentUserId().equals(entity.getUserId()),
+                        && SecurityUtils.currentUserId().equals(conversation.getUserId()),
                 MockPlanErrorCodeEnum.MOCK_PLAN_NOT_FOUND);
         return entity;
     }

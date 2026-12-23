@@ -110,12 +110,7 @@ public class ServerService {
     public ServerEntity getOrThrow(Long id) {
         ServerEntity server = Asserts.notNull(serverRepository.findById(id).orElse(null),
                 ServerErrorCodeEnum.SERVER_NOT_FOUND);
-        if (server.getWorkspaceId() != null) {
-            workspaceService.requireRead(server.getWorkspaceId());
-        } else {
-            Asserts.isTrue(SecurityUtils.isAdmin() || SecurityUtils.currentUserId().equals(server.getUserId()),
-                    ServerErrorCodeEnum.SERVER_FORBIDDEN);
-        }
+        workspaceService.requireRead(server.getWorkspaceId());
         return server;
     }
 
@@ -162,7 +157,6 @@ public class ServerService {
         server.setCertPem(request.getCertPem());
         server.setKeyPem(request.getKeyPem());
         server.setStatus(ServerStatusEnum.STOPPED);
-        server.setUserId(userId);
         server.setWorkspaceId(workspaceId);
         serverRepository.save(server);
         return new CreateServerResp(server.getId());
@@ -284,7 +278,7 @@ public class ServerService {
     @Transactional(readOnly = true)
     public GetServerResp get(Long id) {
         ServerEntity server = getOrThrow(id);
-        return new GetServerResp(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getUserId(), null, server.getCreatedAt());
+        return new GetServerResp(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(), server.getTags(), server.getProtocol(), server.getHost(), server.getPort(), Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()), server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -353,8 +347,7 @@ public class ServerService {
                 serverEnvironment == null ? null : serverEnvironment.name(),
                 StringUtils.trimToNull(query.tag()), workspaceId,
                 StringUtils.trimToNull(query.keyword()), pageable);
-        Map<Long, String> userNames = resolveUserNames(result.getContent());
-        return PageResp.of(result, s -> toResponse(s, userNames.get(s.getUserId())));
+        return PageResp.of(result, this::toResponse);
     }
 
 
@@ -378,15 +371,6 @@ public class ServerService {
         return result;
     }
 
-    private Map<Long, String> resolveUserNames(List<ServerEntity> servers) {
-        List<Long> userIds = servers.stream().map(ServerEntity::getUserId).distinct().collect(Collectors.toList());
-        if (userIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        return userRepository.findByIdIn(userIds).stream()
-                .collect(Collectors.toMap(UserEntity::getId,
-                        u -> u.getName() != null ? u.getName() : u.getUsername()));
-    }
 
     private void ensureNameAvailable(long workspaceId, String name, Long excludeId) {
         Asserts.isTrue(serverRepository.countByUserIdAndName(workspaceId, name, excludeId) == 0,
@@ -460,15 +444,10 @@ public class ServerService {
     }
 
     public PageServerItem toResponse(ServerEntity server) {
-        return toResponse(server, null);
-    }
-
-    private PageServerItem toResponse(ServerEntity server, String userName) {
         return new PageServerItem(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
                 server.getTags(), server.getProtocol(), server.getHost(), server.getPort(),
                 Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()),
-                server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()),
-                server.getUserId(), userName, server.getCreatedAt());
+                server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getCreatedAt());
     }
 
     @Transactional
@@ -493,7 +472,6 @@ public class ServerService {
         clone.setCertPem(source.getCertPem());
         clone.setKeyPem(source.getKeyPem());
         clone.setStatus(ServerStatusEnum.STOPPED);
-        clone.setUserId(SecurityUtils.currentUserId());
         clone.setWorkspaceId(workspaceId);
         clone.setPanelsJson(source.getPanelsJson());
         serverRepository.save(clone);
@@ -595,7 +573,6 @@ public class ServerService {
         server.setPort(port);
         server.setTlsEnabled(Boolean.TRUE.equals(serverConfig.getTlsEnabled()));
         server.setStatus(ServerStatusEnum.STOPPED);
-        server.setUserId(SecurityUtils.currentUserId());
         server.setWorkspaceId(workspaceId);
         server.setPanelsJson(serverConfig.getPanelsJson());
         serverRepository.save(server);

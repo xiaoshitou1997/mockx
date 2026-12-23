@@ -38,7 +38,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                             @Param("keyword") String keyword,
                             Pageable pageable);
 
-    
+
     @Query("select u.status, count(u) from UserEntity u "
             + "where lower(u.username) like lower(concat('%', :keyword, '%')) "
             + "or lower(coalesce(u.name, '')) like lower(concat('%', :keyword, '%')) group by u.status")

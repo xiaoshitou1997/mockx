@@ -231,7 +231,7 @@ public class ConversationService {
         deleteCascade(conversationForCurrentUser(conversationId));
     }
 
-    
+
     @Transactional
     public void deleteByServer(Long serverId) {
         for (ConversationEntity conversation : conversationRepository.findByServerId(serverId)) {
@@ -239,7 +239,7 @@ public class ConversationService {
         }
     }
 
-    
+
     private void deleteCascade(ConversationEntity conversation) {
         attachmentService.deleteConversationAttachments(conversation.getId());
         messageRepository.deleteByConversationId(conversation.getId());
@@ -273,7 +273,7 @@ public class ConversationService {
                 conversation.getTitle(), conversation.getStatus(), conversation.getCreatedAt(), conversation.getUpdatedAt());
     }
 
-    
+
     private record UserConversationView(Long id, Long serverId, String serverName, Long endpointId,
                                         String endpointName, String title, ConversationStatusEnum status,
                                         Instant createdAt, Instant updatedAt) {
@@ -857,9 +857,6 @@ public class ConversationService {
     private ConversationMessageEntity saveMessage(ConversationEntity conversation, Long agentRunId, MessageRoleEnum role, String content) {
         ConversationMessageEntity m = new ConversationMessageEntity();
         m.setConversationId(conversation.getId());
-        m.setUserId(conversation.getUserId());
-        m.setServerId(conversation.getServerId());
-        m.setAgentRunId(agentRunId);
         m.setRole(role);
         m.setContent(content);
         return messageRepository.save(m);

@@ -19,19 +19,12 @@ import io.mockx.service.entity.BaseEntity;
 @Getter
 @Setter
 @Entity
-@SoftDelete(columnName = "deleted")
 @Table(name = "conversation_messages")
 public class ConversationMessageEntity extends BaseEntity {
 
 
     @Column(name = "conversation_id", nullable = false)
     private Long conversationId;
-
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
-
-    @Column(name = "server_id", nullable = false)
-    private Long serverId;
 
     @Convert(converter = MessageRoleConverter.class)
     @Column(name = "role", nullable = false, length = 16)

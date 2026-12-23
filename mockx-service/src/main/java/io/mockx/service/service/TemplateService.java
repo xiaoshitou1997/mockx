@@ -271,7 +271,6 @@ public class TemplateService {
         server.setPort(port);
         server.setTlsEnabled(false);
         server.setStatus(ServerStatusEnum.STOPPED);
-        server.setUserId(SecurityUtils.currentUserId());
         server.setWorkspaceId(workspaceId);
         server.setSourceTemplateId(template.getId());
         server.setPanelsJson(template.getPanelsJson());

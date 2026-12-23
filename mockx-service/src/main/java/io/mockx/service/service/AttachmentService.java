@@ -165,7 +165,7 @@ public class AttachmentService {
         afterCommit(() -> objectKeys.forEach(ossClient::remove));
     }
 
-    
+
     public void deleteServerAttachments(Long serverId) {
         List<AttachmentEntity> attachments = attachmentRepository.findByServerId(serverId);
         attachmentTxService.deleteByIds(attachments);

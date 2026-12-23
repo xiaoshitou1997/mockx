@@ -32,7 +32,7 @@ public class AdminAuditController {
     @GetMapping("/page")
     public Result<PageResp<PageAuditLogItem>> auditLogs(@Valid PageAdminAuditLogsReq request) {
         adminRoleGuards.requireAnyAdminRole();
-        return Result.success(auditLogService.pageAdmin(request.getWorkspaceId(), request.getActorUsername(),
+        return Result.success(auditLogService.pageAdmin(request.getActorUsername(),
                 request.getEventKeyword(), request.getFrom(), request.getTo(),
                 request.safePageNumber(), request.safePageSize()));
     }

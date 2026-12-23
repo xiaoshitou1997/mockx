@@ -220,7 +220,7 @@ public class WorkspaceService {
         workspaceRepository.delete(workspace);
     }
 
-    
+
     private PageWorkspaceMemberItem memberView(UserEntity user, String role) {
         return new PageWorkspaceMemberItem(user.getId(), user.getUsername(), user.getName(), role);
     }

@@ -24,9 +24,6 @@ public class PageRequestLogItem {
     @Schema(description = "所属服务器 ID")
     private Long serverId;
 
-    @Schema(description = "所属工作区 ID")
-    private Long workspaceId;
-
     @Schema(description = "所属服务器名称")
     private String serverName;
 
