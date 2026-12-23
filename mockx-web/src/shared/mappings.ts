@@ -50,15 +50,17 @@ export const requestStatusMeta = (status: string): RequestStatusMeta =>
 /** 协议分布图表色板（apexcharts 默认板序，8 协议封顶；扇面与图例同源取色）。 */
 export const PROTOCOL_CHART_COLORS = ["#008FFB", "#00E436", "#FEB019", "#FF4560", "#775DD0", "#3DDBD9", "#C673B3", "#546E7A"];
 
-/** 审计动作 Chip 色（统一规范 §3.3，2026-12-22 收口：审计列表行与下钻抽屉同源，原 AuditLogs 页内私有表撤）。 */
-export const AUDIT_ACTION_COLOR: Record<string, MuiChipColor> = {
+/** 审计事件 Chip 色（按事件名末段动作派生：CREATE 绿 / DELETE 红 / UPDATE 蓝 / START·RESTART 黄，事件目录模型 2026-12-23）。 */
+export const AUDIT_EVENT_SUFFIX_COLOR: Record<string, MuiChipColor> = {
   CREATE: "success",
   DELETE: "error",
   UPDATE: "info",
-  START: "success",
-  STOP: "default",
+  START: "warning",
   RESTART: "warning",
+  STOP: "default",
+  IMPORT: "info",
+  EXECUTE: "warning",
 };
 
-export const auditActionColor = (action: string, fallback: MuiChipColor = "default"): MuiChipColor =>
-  AUDIT_ACTION_COLOR[action] ?? fallback;
+export const auditEventColor = (event: string, fallback: MuiChipColor = "default"): MuiChipColor =>
+  AUDIT_EVENT_SUFFIX_COLOR[event.split("_").pop() ?? ""] ?? fallback;

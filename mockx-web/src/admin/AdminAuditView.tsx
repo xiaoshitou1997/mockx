@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
-import { Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Button, MenuItem, Typography } from '@mui/material'
+import { Avatar, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Button, MenuItem, Typography } from '@mui/material'
 import { ToolbarSearch } from '../shared/components/Toolbar'
 import { EmptyRow, LoadError, notify, Page } from '../shared/components/Page'
 import { DateTimeCell } from '../shared/components/DateTimeCell'
@@ -7,7 +7,9 @@ import { ListSkeleton } from '../shared/components/ListSkeleton'
 import { PaginationFooter } from '../shared/components/PaginationFooter'
 import { AdminAuditItem, auditLogsPage, Page as ApiPage } from './adminApi'
 import { COL } from '../shared/table-columns';
-import { useDictValues } from '../shared/useDictValues'
+import { CellText } from '../shared/components/CellText';
+import { auditEventColor } from '../shared/mappings';
+import { useDictOptions } from '../shared/useDictValues'
 import { usePageParams } from '../shared/usePageParams'
 import { useGlobalDense } from '../shared/useGlobalDense'
 import { useI18n } from '../i18n'
@@ -25,23 +27,24 @@ export default function AdminAuditView() {
   const [pageNumber, setPageNumber] = useState(() => getNum('page', 1))
   const [pageSize, setPageSize] = useState(() => getNum('size', 20))
   const [actorKeyword, setActorKeyword] = useState('')
-  const [actionKeyword, setActionKeyword] = useState('')
-  // 字典驱动下拉（骨架纪律 §5-4）：动作枚举来自 /api/dicts，选中值仍走 actionKeyword 模糊匹配（契约不变）
-  const actions = useDictValues('audit_action')
-  const [applied, setApplied] = useState<{ actor: string; action: string }>({ actor: '', action: '' })
+  const [eventKeyword, setEventKeyword] = useState('')
+  // 事件目录下拉（骨架纪律 §5-4）：枚举+双语词条来自 /api/dicts/audit_event，选中值走 eventKeyword 模糊匹配
+  const eventOptions = useDictOptions('audit_event')
+  const eventLabel = (value: string) => eventOptions.find((option) => option.value === value)?.label ?? value
+  const [applied, setApplied] = useState<{ actor: string; event: string }>({ actor: '', event: '' })
   // 搜索即滤（ToolbarSearch 规范）：300ms 防抖
   const mountedRef = useRef(true)
   useEffect(() => {
     if (mountedRef.current) { mountedRef.current = false; return }
-    const timer = setTimeout(() => { setPageNumber(1); setApplied({ actor: actorKeyword.trim(), action: actionKeyword.trim() }) }, 300)
+    const timer = setTimeout(() => { setPageNumber(1); setApplied({ actor: actorKeyword.trim(), event: eventKeyword.trim() }) }, 300)
     return () => clearTimeout(timer)
-  }, [actorKeyword, actionKeyword])
+  }, [actorKeyword, eventKeyword])
   const [loadFailed, setLoadFailed] = useState(false)
 
-  const load = useCallback((pn: number, ps: number, f: { actor: string; action: string }) => {
+  const load = useCallback((pn: number, ps: number, f: { actor: string; event: string }) => {
     setLoadFailed(false)
     notify(
-      auditLogsPage({ pageNumber: pn, pageSize: ps, actorUsername: f.actor || undefined, action: f.action || undefined })
+      auditLogsPage({ pageNumber: pn, pageSize: ps, actorUsername: f.actor || undefined, eventKeyword: f.event || undefined })
         .then((data) => setPage(data)),
       () => {},
       () => setLoadFailed(true),
@@ -70,10 +73,10 @@ export default function AdminAuditView() {
         action={
           <Stack direction="row" spacing={1.5} alignItems="center" useFlexGap flexWrap="wrap">
             <ToolbarSearch placeholder={t('Actor keyword')} ariaLabel={t('Actor keyword')} value={actorKeyword} onChange={setActorKeyword} />
-            <TextField select size="small" label={t('Action')} value={actionKeyword}
-              onChange={(e) => setActionKeyword(e.target.value)} sx={{ minWidth: 140 }} aria-label={t('Action')}>
-              <MenuItem value="">{t('All')}</MenuItem>
-              {actions.map((a) => <MenuItem key={a} value={a}>{t(a)}</MenuItem>)}
+            <TextField select size="small" label={t('Event')} value={eventKeyword}
+            onChange={(e) => setEventKeyword(e.target.value)} sx={{ minWidth: 180 }} aria-label={t('Event')}>
+            <MenuItem value="">{t('All')}</MenuItem>
+            {eventOptions.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
             </TextField>
           </Stack>
         }
@@ -86,21 +89,33 @@ export default function AdminAuditView() {
             <Table sx={{ tableLayout: "fixed" }} size={dense ? "small" : "medium"}>
               <TableHead>
                 <TableRow>
+                  {/* 行叙事解剖（表级设计 2026-12-23）：何时·谁·做了什么·在哪个工作区·对什么——与用户面审计同构；IP 撤列（后端无此字段） */}
                   <TableCell width={COL.DATETIME}>{t('Created at')}</TableCell>
-                  <TableCell width={COL.NAME_SUB}>{t('Actor')}</TableCell>
-                  <TableCell width={COL.ENUM}>{t('Action')}</TableCell>
-                  <TableCell width={COL.NAME}>{t('Workspaces')}</TableCell>
-                  <TableCell>{t('IP')}</TableCell>
+                  <TableCell width={COL.NAME}>{t('Actor')}</TableCell>
+                  <TableCell width={COL.ENUM}>{t('Event')}</TableCell>
+                  <TableCell width={COL.NAME_SUB}>{t('Workspaces')}</TableCell>
+                  <TableCell>{t('Resource')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {page.items.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell><DateTimeCell value={row.createdAt} /></TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{row.actorName || (row.actorId != null ? '#' + row.actorId : '—')}</Typography></TableCell>
-                    <TableCell>{t(row.action)}</TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{row.workspaceName || (row.workspaceId != null ? '#' + row.workspaceId : '—')}</Typography></TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{row.ip || '—'}</Typography></TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Avatar sx={{ width: 28, height: 28, fontSize: 13, bgcolor: 'primary.lighter', color: (theme) => theme.palette.mode === 'dark' ? 'primary.lighter' : 'primary.dark', fontWeight: 700 }}>
+                          {(row.actorName || 'U').slice(0, 1).toUpperCase()}
+                        </Avatar>
+                        <Typography variant="body2" noWrap>{row.actorName || (row.actorId != null ? '#' + row.actorId : '—')}</Typography>
+                      </Stack>
+                    </TableCell>
+                    <TableCell><Chip size="small" label={eventLabel(row.event)} color={auditEventColor(row.event)} /></TableCell>
+                    <TableCell><CellText>{row.workspaceName || (row.workspaceId != null ? '#' + row.workspaceId : '—')}</CellText></TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+                        <CellText>{row.resourceName || (row.resourceId != null ? '#' + row.resourceId : '—')}</CellText>
+                      </Stack>
+                    </TableCell>
                   </TableRow>
                 ))}
                 {page.items.length === 0 && <EmptyRow columns={5} message={t('No audit events.')} />}

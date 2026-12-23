@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material'
 import { Iconify } from '../components/iconify'
 import { useNotification } from '../shared/components/Notification'
 import { ToolbarSearch } from '../shared/components/Toolbar'
@@ -12,7 +12,7 @@ import { AdminWorkspaceItem, AdminWorkspaceMemberItem, Page as ApiPage, usersPag
 import { useAuth } from '../auth'
 import { usePageParams } from '../shared/usePageParams'
 import { useGlobalDense } from '../shared/useGlobalDense'
-import { COL } from '../shared/table-columns';
+import { ACTIONS_ICON_WIDTH, COL } from '../shared/table-columns';
 import { useI18n } from '../i18n'
 
 /** 工作区监管视图（HLD §6.12 状态族）：骨架/LoadError/toast/EmptyRow/PaginationFooter 统一族；AUDITOR 只读。
@@ -83,14 +83,14 @@ export default function AdminWorkspacesView() {
             <Table sx={{ tableLayout: "fixed" }} size={dense ? "small" : "medium"}>
               <TableHead>
                 <TableRow>
+                  {/* 列语义档（表级设计 2026-12-23）：Owner 合并 Display name；动作列=120px 图标范式（§5-7） */}
                   <TableCell width={COL.ID}>{t('ID')}</TableCell>
                   <TableCell width={COL.NAME}>{t('Name')}</TableCell>
                   <TableCell width={COL.NAME_SUB}>{t('Owner')}</TableCell>
-                  <TableCell width={COL.NAME_SUB}>{t('Display name')}</TableCell>
                   <TableCell width={COL.DATETIME}>{t('Created at')}</TableCell>
-                  <TableCell align="right">{t('Members')}</TableCell>
-                  <TableCell align="right">{t('Servers')}</TableCell>
-                  <TableCell align="right">{t('Actions')}</TableCell>
+                  <TableCell width={COL.COUNT}>{t('Members')}</TableCell>
+                  <TableCell width={COL.COUNT}>{t('Servers')}</TableCell>
+                  <TableCell width={ACTIONS_ICON_WIDTH} align="right">{t('Actions')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -98,38 +98,44 @@ export default function AdminWorkspacesView() {
                   <TableRow key={w.id}>
                     <TableCell>{w.id}</TableCell>
                     <TableCell><Typography variant="body2" noWrap>{w.name}</Typography></TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{w.ownerUsername}</Typography></TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{w.ownerName || '—'}</Typography></TableCell>
+                    <TableCell>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" noWrap>{w.ownerUsername}</Typography>
+                        {w.ownerName && w.ownerName !== w.ownerUsername && (
+                          <Typography variant="caption" color="text.secondary" noWrap>{w.ownerName}</Typography>
+                        )}
+                      </Box>
+                    </TableCell>
                     <TableCell><DateTimeCell value={w.createdAt} /></TableCell>
-                    <TableCell align="right">{w.memberCount}</TableCell>
-                    <TableCell align="right">{w.serverCount}</TableCell>
+                    <TableCell>{w.memberCount}</TableCell>
+                    <TableCell>{w.serverCount}</TableCell>
                     <TableCell align="right">
-                      {/* nowrap 强制三按钮单行（空间不足折行=操作列回归 2026-12-22） */}
-                      <Stack direction="row" justifyContent="flex-end" alignItems="center" sx={{ whiteSpace: 'nowrap' }}>
-                      <Button size="small" className="admin-ws-members-btn" startIcon={<Iconify icon="eva:people-outline" />}
-                        onClick={() => { setMembersTarget(w) }}
-                        sx={{ minWidth: 0, px: 1, fontWeight: 600, color: 'text.secondary', '&:hover': { color: 'primary.main', bgcolor: 'transparent' } }}>
-                        {t('Members')}
-                      </Button>
-                      {canWrite && (
-                        <>
-                          <Button size="small" startIcon={<Iconify icon="eva:swap-outline" />}
-                            onClick={() => { setTransferTarget(w) }}
-                            sx={{ minWidth: 0, px: 1, fontWeight: 600, color: 'text.secondary', '&:hover': { color: 'primary.main', bgcolor: 'transparent' } }}>
-                            {t('Transfer')}
-                          </Button>
-                          <Button size="small" className="admin-ws-delete-btn" startIcon={<Iconify icon="eva:trash-2-outline" />}
-                            onClick={() => { setDeleteTarget(w) }}
-                            sx={{ minWidth: 0, px: 1, fontWeight: 600, color: 'error.main', '&:hover': { bgcolor: 'transparent' } }}>
-                            {t('Delete')}
-                          </Button>
-                        </>
-                      )}
+                      {/* 治理动作=图标+Tooltip（§5-7 动作列 120px 范式）；e2e 锚点 .admin-ws-*-btn 保留 */}
+                      <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={0.5}>
+                        <Tooltip title={t('Members')}>
+                          <IconButton size="small" className="admin-ws-members-btn" aria-label={t('Members')} onClick={() => { setMembersTarget(w) }}>
+                            <Iconify icon="eva:people-outline" size={20} />
+                          </IconButton>
+                        </Tooltip>
+                        {canWrite && (
+                          <>
+                            <Tooltip title={t('Transfer')}>
+                              <IconButton size="small" aria-label={t('Transfer')} onClick={() => { setTransferTarget(w) }}>
+                                <Iconify icon="eva:swap-outline" size={20} />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title={t('Delete')}>
+                              <IconButton size="small" className="admin-ws-delete-btn" aria-label={t('Delete')} color="error" onClick={() => { setDeleteTarget(w) }}>
+                                <Iconify icon="eva:trash-2-outline" size={20} />
+                              </IconButton>
+                            </Tooltip>
+                          </>
+                        )}
                       </Stack>
                     </TableCell>
                   </TableRow>
                 ))}
-                {page.items.length === 0 && <EmptyRow columns={8} message={t('No workspaces yet.')} />}
+                {page.items.length === 0 && <EmptyRow columns={7} message={t('No workspaces yet.')} />}
               </TableBody>
             </Table>
           </TableContainer>

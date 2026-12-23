@@ -33,8 +33,7 @@ export interface ConnectionInfo {
 }
 export interface AuditLog {
   id: number; workspaceId: number; actorId: number; actorName: string;
-  action: 'CREATE' | 'UPDATE' | 'START' | 'STOP' | 'RESTART' | 'DELETE';
-  resourceType: 'SERVER' | 'ENDPOINT' | 'SCENE'; resourceId: number; resourceName: string; createdAt: string;
+  event: string; resourceId: number; resourceName: string; createdAt: string;
 }
 /** 请求录制为 Mock 的落地产物（拦截器已解包 data，直接读字段） */
 export interface RecordedStub { endpointId: number }

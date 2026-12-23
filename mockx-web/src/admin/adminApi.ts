@@ -84,37 +84,35 @@ export async function getPlatformTrend(days = 30): Promise<PlatformTrendPoint[]>
   return r.data.data.points
 }
 
-/** 平台审计项：字段对齐用户面审计页（AuditLog 同源映射），ip/workspaceName 宽松可选——后端补齐则展示，缺失显示占位符 */
+/** 平台审计项：字段对齐用户面审计页（AuditLog 同源映射）；workspaceName/资源三件套由后端下发（2026-12-23 表级设计），缺失显示占位符 */
 export type AdminAuditItem = {
   id: number
   workspaceId?: number
   workspaceName?: string
   actorId: number
   actorName: string
-  action: string
-  resourceType?: string
+    event: string
   resourceId?: number
   resourceName?: string
   createdAt: string
-  ip?: string
 }
 export interface AuditLogsQuery {
   pageNumber: number
   pageSize: number
   actorUsername?: string
   workspaceId?: number
-  action?: string
+    eventKeyword?: string
 }
 export async function auditLogsPage(query: AuditLogsQuery): Promise<Page<AdminAuditItem>> {
-  const { pageNumber, pageSize, actorUsername, workspaceId, action } = query
+    const { pageNumber, pageSize, actorUsername, workspaceId, eventKeyword } = query
   const r = await client.get('/audit-logs/page', {
     params: {
       pageNumber,
       pageSize,
       actorUsername: actorUsername || undefined,
       workspaceId: workspaceId === undefined ? undefined : workspaceId,
-      // 后端契约参数名是 actionKeyword（模糊过滤）
-      actionKeyword: action || undefined,
+      // 后端契约参数名是 eventKeyword（模糊过滤）
+            eventKeyword: eventKeyword || undefined,
     },
   })
   return r.data.data

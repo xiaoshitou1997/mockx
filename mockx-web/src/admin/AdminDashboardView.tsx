@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Card, CardHeader, Paper, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Box, Card, CardHeader, Paper, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material'
 import { getPlatformStats, getPlatformTrend, PlatformStats, PlatformTrendPoint } from './adminApi'
 import { Chart, ChartLegends, useChart } from '../components/chart'
 import { LoadError, Metric, Page } from '../shared/components/Page'
@@ -44,18 +44,19 @@ export default function AdminDashboardView() {
   const hits = useMemo(() => trend?.map((p) => p.hits) ?? [], [trend])
   const misses = useMemo(() => trend?.map((p) => p.missesAndErrors) ?? [], [trend])
 
+  const theme = useTheme()
   const regOptions = useChart({
     chart: { toolbar: { show: false }, zoom: { enabled: false } },
     stroke: { width: 2, curve: 'smooth' },
     xaxis: { categories: dates, tickAmount: 10, labels: { rotate: 0 } },
-    colors: ['#00A76F'],
+    colors: [theme.palette.primary.main],
   })
   const reqOptions = useChart({
     chart: { stacked: true, toolbar: { show: false }, zoom: { enabled: false } },
     stroke: { width: 0 },
     plotOptions: { bar: { columnWidth: '38%' } },
     xaxis: { categories: dates, tickAmount: 10, labels: { rotate: 0 } },
-    colors: ['#00A76F', '#F0B429'],
+    colors: [theme.palette.primary.main, theme.palette.warning.main],
   })
   const statusLabels = REQUEST_STATUS_KEYS.map((k) => t(requestStatusMeta(k).labelKey))
   const statusOptions = useChart({

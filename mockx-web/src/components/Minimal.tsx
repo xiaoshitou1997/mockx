@@ -6,6 +6,7 @@ import SimpleBar from "simplebar-react";
 import { useNavigate } from "react-router-dom";
 import { auditApi } from "../api";
 import { useI18n } from "../i18n";
+import { useDictOptions } from "../shared/useDictValues";
 
 /** Logo / Scrollbar / Notifications 移植自 minimal-ui-kit (MIT) src/components/；图表另见 components/chart。 */
 
@@ -63,13 +64,14 @@ export function Scrollbar({ children, sx }: { children?: React.ReactNode; sx?: o
 
 /* ---------------- Notifications popover（接真实审计事件） ---------------- */
 
-type AuditRow = { id: number; action: string; resourceType: string; resourceName: string | null; actorName: string; createdAt: string };
+type AuditRow = { id: number; event: string; resourceName: string | null; actorName: string; createdAt: string };
 
 export function NotificationsPopover() {
   const { t, locale } = useI18n();
   const nav = useNavigate();
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [rows, setRows] = useState<AuditRow[]>([]);
+  const eventOptions = useDictOptions("audit_event");
   // 请求序号：连续开关面板时只接受最后一次请求的响应
   const { begin, isCurrent } = useRequestSequence();
 
@@ -117,7 +119,7 @@ export function NotificationsPopover() {
               <Iconify icon="eva:bell-off-outline" size={18} sx={{ mt: 0.5, color: "text.disabled" }} />
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" noWrap>
-                  {t(row.action)} · {t(row.resourceType)} {row.resourceName ? `· ${row.resourceName}` : ""}
+                  {eventOptions.find((option) => option.value === row.event)?.label ?? row.event} {row.resourceName ? `· ${row.resourceName}` : ""}
                 </Typography>
                 <Typography variant="caption" sx={{ color: "text.disabled" }}>
                   {row.actorName} · {new Date(row.createdAt).toLocaleString(locale)}

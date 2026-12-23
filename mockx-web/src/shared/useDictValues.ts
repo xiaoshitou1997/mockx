@@ -16,6 +16,8 @@ import { useNotification } from "./components/Notification";
  * @param domain the dictionary name (for example {@code protocol})
  * @returns the contract values of the domain, in the order the backend returns them
  */
+export type DictOption = { value: string; label: string };
+
 const cache = new Map<string, string[]>();
 const pending = new Map<string, Promise<string[]>>();
 
@@ -54,4 +56,49 @@ export function useDictValues(domain: string): string[] {
   }, [domain, notifyError, t]);
 
   return values;
+}
+
+const optionsCache = new Map<string, DictOption[]>();
+const optionsPending = new Map<string, Promise<DictOption[]>>();
+
+/**
+ * Enumeration dictionary options (value + localized label) of one domain.
+ *
+ * <p>Same session cache as {@link useDictValues}; used where the backend label is shown directly,
+ * for example the audit event catalogue whose bilingual wording lives in the backend message
+ * bundles instead of the console i18n map.</p>
+ */
+export function useDictOptions(domain: string): DictOption[] {
+  const [options, setOptions] = useState<DictOption[]>(() => optionsCache.get(domain) ?? []);
+  const { notifyError } = useNotification();
+  const { t } = useI18n();
+
+  useEffect(() => {
+    const cached = optionsCache.get(domain);
+    if (cached) {
+      setOptions(cached);
+      return;
+    }
+    let active = true;
+    let request = optionsPending.get(domain);
+    if (!request) {
+      request = Promise.resolve()
+        .then(() => dictApi.get(domain))
+        .then((page) => page.options.map((item) => ({ value: item.value, label: item.label })))
+        .catch((error) => {
+          notifyError(error instanceof Error ? error.message : t("Request failed"));
+          return [] as DictOption[];
+        });
+      optionsPending.set(domain, request);
+    }
+    request.then((loaded) => {
+      optionsCache.set(domain, loaded);
+      if (active) setOptions(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [domain, notifyError, t]);
+
+  return options;
 }
