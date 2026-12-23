@@ -219,8 +219,6 @@ const [dense, applyDense] = useGlobalDense();
     delete body.certificateConfigured;
     delete body.status;
     delete body.restartRequired;
-    delete body.userId;
-    delete body.userName;
     delete body.createdAt;
     if (form.id && !body.certPem) delete body.certPem;
     if (form.id && !body.keyPem) delete body.keyPem;
@@ -274,15 +272,9 @@ const [dense, applyDense] = useGlobalDense();
     </>;
     return <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="space-between" width="100%">
       <Box sx={{ minWidth: 0, overflow: "hidden" }}>
-        {!compact && isAdmin && server.userName ? (
-          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
-            {t("Owner")}: <strong>{server.userName}</strong>
-          </Typography>
-        ) : (
-          <Typography variant="caption" color="text.secondary">
-            ID: #{server.id}
-          </Typography>
-        )}
+        <CellText variant="subtitle2" sx={{ maxWidth: 220 }}>{server.name}</CellText>
+        {server.description && <Typography variant="caption" color="text.secondary" noWrap>{server.description}</Typography>}
+        <Typography variant="caption" color="text.secondary">ID: #{server.id}</Typography>
       </Box>
       <Stack direction="row" spacing={0.5} alignItems="center">
         {/* 「打开详情」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
@@ -427,12 +419,10 @@ const [dense, applyDense] = useGlobalDense();
         { id: "address", label: t("Address"), width: COL.NAME_SUB },
         { id: "tags", label: t("Tags"), width: COL.ENUM },
         { id: "status", label: t("Status"), width: COL.ENUM },
-        ...(isAdmin ? [{ id: "userName", label: t("Owner"), width: COL.NAME_SUB }] : []),
         { id: "actions", label: t("Actions"), align: "right", sortable: false },
       ]}
     /><TableBody>
       {!rows?.length && <EmptyRow columns={isAdmin ? 8 : 7} message={t("No servers match these filters.")} />}
-      {sortedRows.map((server) => <TableRow key={server.id}><TableCell><CellText variant="subtitle2">{server.name}</CellText>{server.description && <Typography variant="caption" color="text.secondary" noWrap>{server.description}</Typography>}</TableCell><TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell><TableCell><Chip size="small" label={server.protocol} /></TableCell><TableCell><Stack direction="row" spacing={0.5} useFlexGap alignItems="center"><Typography variant="body2" noWrap sx={{ minWidth: 0 }}>{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}</Typography><Tooltip title={t("Copy")}><IconButton size="small" aria-label={t("Copy")} onClick={() => copyProbe(server)} sx={{ width: 26, height: 26 }}><Iconify icon="eva:copy-outline" size={18} /></IconButton></Tooltip></Stack></TableCell><TableCell><CellText>{server.tags?.join(", ") || "-"}</CellText></TableCell><TableCell>{status(server.status, t)}</TableCell>{isAdmin && <TableCell><CellText>{server.userName}</CellText></TableCell>}<TableCell align="right">{actions(server, true)}</TableCell></TableRow>)}
     </TableBody></Table></TableContainer>
       <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
     </Paper>}

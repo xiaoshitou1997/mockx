@@ -20,7 +20,7 @@ export type ServerEnvironment = 'DEVELOPMENT' | 'TEST' | 'STAGING' | 'PRODUCTION
 export interface Server {
   id: number; name: string; description?: string; environment?: ServerEnvironment; tags: string[];
   protocol: string; host: string; port: number; tlsEnabled: boolean; certificateConfigured: boolean;
-  status: string; restartRequired: boolean; userId: number; userName?: string; createdAt: string;
+  status: string; restartRequired: boolean; createdAt: string;
 }
 export interface ServerHealth {
   configuredStatus: string; runtimeStatus: 'RUNNING' | 'STOPPED'; consistent: boolean;
@@ -32,10 +32,13 @@ export interface ConnectionInfo {
   protocol: string; host: string; port: number; tlsEnabled: boolean; example: string;
 }
 export interface AuditLog {
-  id: number; workspaceId: number; actorId: number; actorName: string;
+  id: number; actorId: number; actorName: string;
   event: string; resourceId: number; resourceName: string; createdAt: string;
 }
-/** 请求录制为 Mock 的落地产物（拦截器已解包 data，直接读字段） */
+export interface AuditLogDetail extends AuditLog {
+  requestPayload?: string | null;
+  responsePayload?: string | null;
+}
 export interface RecordedStub { endpointId: number }
 export type RequestLogStatus = 'MATCHED' | 'ENDPOINT_MISS' | 'SCENE_MISS' | 'ERROR'
 // 请求/响应负载是按协议变化的自由 JSON 结构，统一按动态对象读取（对照后端 SceneRow/RequestLogRow）
@@ -43,7 +46,7 @@ export interface Scene { id: number; endpointId: number; name: string; priority?
 export interface MessageAttachment { id: number; name: string; contentType?: string; sizeBytes?: number }
 export interface MessageRow { id: number; role: 'user' | 'assistant'; content: string; attachments?: MessageAttachment[]; createdAt?: string }
 export interface RequestLog {
-  id: number; traceId: string; workspaceId?: number; serverId: number; serverName?: string;
+  id: number; traceId: string; serverId: number; serverName?: string;
   endpointId?: number; endpointName?: string; sceneId?: number; sceneName?: string; serverAvailable: boolean;
   protocol: string; status: RequestLogStatus; requestPayload?: Record<string, unknown>; responsePayload?: Record<string, unknown>;
   errorMessage?: string; durationMs: number; createdAt: string;
@@ -155,7 +158,9 @@ export const serverApi = {
   stats: (params: Record<string, unknown>) => http.get('/servers/stats', { params }) as Promise<Record<string, number>>,
 }
 export const auditApi = {
-  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/audit-logs', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<AuditLog>>,
+  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) =>
+    http.get('/audit-logs', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<AuditLog>>,
+  detail: (id: number) => http.get(`/audit-logs/${id}`) as Promise<AuditLogDetail>,
 }
 export const requestLogApi = {
   page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/request-logs', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<RequestLog>>,

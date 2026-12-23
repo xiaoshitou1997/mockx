@@ -89,12 +89,9 @@ export default function AdminAuditView() {
             <Table sx={{ tableLayout: "fixed" }} size={dense ? "small" : "medium"}>
               <TableHead>
                 <TableRow>
-                  {/* 行叙事解剖（表级设计 2026-12-23）：何时·谁·做了什么·在哪个工作区·对什么——与用户面审计同构；IP 撤列（后端无此字段） */}
                   <TableCell width={COL.DATETIME}>{t('Created at')}</TableCell>
                   <TableCell width={COL.NAME}>{t('Actor')}</TableCell>
-                  <TableCell width={COL.NAME}>{t('Event')}</TableCell>
-                  <TableCell width={COL.NAME_SUB}>{t('Workspaces')}</TableCell>
-                  <TableCell>{t('Resource')}</TableCell>
+                  <TableCell width={COL.ENUM}>{t('Event')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -110,12 +107,6 @@ export default function AdminAuditView() {
                       </Stack>
                     </TableCell>
                     <TableCell><Chip size="small" label={eventLabel(row.event)} color={auditEventColor(row.event)} /></TableCell>
-                    <TableCell><CellText>{row.workspaceName || (row.workspaceId != null ? '#' + row.workspaceId : '—')}</CellText></TableCell>
-                    <TableCell>
-                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
-                        <CellText>{row.resourceName || (row.resourceId != null ? '#' + row.resourceId : '—')}</CellText>
-                      </Stack>
-                    </TableCell>
                   </TableRow>
                 ))}
                 {page.items.length === 0 && <EmptyRow columns={5} message={t('No audit events.')} />}

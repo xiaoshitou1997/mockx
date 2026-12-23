@@ -6,7 +6,7 @@ import { Iconify } from "../../components/iconify";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AuditLog, auditApi } from "../../api";
+import { AuditLog, AuditLogDetail, auditApi } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { dateTime, notify, Page, EmptyRow, LoadError } from "../../shared/components/Page";
@@ -50,6 +50,10 @@ const auditQueryToParams = (query: AuditQuery): URLSearchParams => {
   if (query.keyword) params.set("keyword", query.keyword);
   return params;
 };
+const payloadData = (raw?: string | null): unknown => {
+  if (!raw) return undefined;
+  try { return JSON.parse(raw); } catch { return raw; }
+};
 
 export function AuditLogs() {
   // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
@@ -80,7 +84,14 @@ const [dense, applyDense] = useGlobalDense();
   };
   const sortedRows = useMemo(() => applySort(rows || [], getComparator(sort.order, sort.orderBy as keyof AuditLog)), [rows, sort]);
   const [loading, setLoading] = useState(true);
-  const [selectedLog, setSelectedLog] = useState<AuditLog | undefined>();
+    const [selectedLog, setSelectedLog] = useState<AuditLog | undefined>();
+    const [detail, setDetail] = useState<AuditLogDetail | undefined>();
+    useEffect(() => {
+      if (!selectedLog) { setDetail(undefined); return; }
+      let alive = true;
+      auditApi.detail(selectedLog.id).then((d) => { if (alive) setDetail(d); }).catch(() => {});
+      return () => { alive = false; };
+    }, [selectedLog]);
   const { begin, isCurrent } = useRequestSequence();
 
   useEffect(() => {
@@ -115,7 +126,7 @@ const [dense, applyDense] = useGlobalDense();
     <Paper variant="outlined" className="list-card">
       <Box className="list-card-toolbar">
         <Box className="server-toolbar">
-      <ToolbarSearch placeholder={t("Search actor or resource")} value={search} onChange={setSearch} ariaLabel={t("Search actor or resource")} />
+      <ToolbarSearch placeholder={t("Actor keyword")} value={search} onChange={setSearch} ariaLabel={t("Actor keyword")} />
       <ToolbarSelect label={t("Event")} value={query.event} onChange={(v) => setQuery({ ...query, event: v, page: 1 })}>
       <MenuItem value="">{t("All events")}</MenuItem>
       {eventOptions.map((option) => <MenuItem value={option.value} key={option.value}>{option.label}</MenuItem>)}
@@ -137,11 +148,10 @@ const [dense, applyDense] = useGlobalDense();
           { id: "createdAt", label: t("Time"), width: COL.DATETIME },
           { id: "actorName", label: t("Actor"), width: COL.NAME },
           { id: "event", label: t("Event"), width: COL.NAME },
-          { id: "resourceName", label: t("Resource") },
         ]}
       /><TableBody>
-        {loading && !rows.length ? <TableRow><TableCell colSpan={4}><ListSkeleton rows={6} /></TableCell></TableRow> :
-          !rows.length ? <EmptyRow columns={4} message={(query.keyword || query.event) ? t("Try clearing search or filters.") : t("No audit events match these filters.")} /> :
+        {loading && !rows.length ? <TableRow><TableCell colSpan={3}><ListSkeleton rows={6} /></TableCell></TableRow> :
+          !rows.length ? <EmptyRow columns={3} message={(query.keyword || query.event) ? t("Try clearing search or filters.") : t("No audit events match these filters.")} /> :
           sortedRows.map((row) => (
         <TableRow
           key={row.id}
@@ -160,7 +170,6 @@ const [dense, applyDense] = useGlobalDense();
             </Stack>
           </TableCell>
           <TableCell><Chip size="small" label={eventLabel(row.event)} color={auditEventColor(row.event)} /></TableCell>
-          <TableCell><CellText sx={{ maxWidth: 160 }}>{row.resourceName || (row.resourceId != null ? "#" + row.resourceId : "—")}</CellText></TableCell>
         </TableRow>
       ))}</TableBody></Table></TableContainer>
     <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
@@ -207,49 +216,14 @@ const [dense, applyDense] = useGlobalDense();
             </Stack>
           </Paper>
 
-          <Box>
-            <Typography variant="subtitle2" mb={1}>
-              {t("Target resource")}
-            </Typography>
-            <Paper variant="outlined" sx={{ p: 2 }}>
-              <Stack spacing={1.5}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Typography variant="caption" color="text.secondary">{t("Snapshot name")}</Typography>
-                  <Typography variant="body2" fontWeight={600}>{selectedLog.resourceName}</Typography>
-                </Stack>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Typography variant="caption" color="text.secondary">{t("Resource ID")}</Typography>
-                  <Typography variant="body2">#{selectedLog.resourceId}</Typography>
-                </Stack>
-              </Stack>
 
-              {selectedLog.event.startsWith("SERVER_") && (
-                <Box mt={2}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<Iconify icon="eva:external-link-outline" size={20} />}
-                    onClick={() => {
-                      setSelectedLog(undefined);
-                      nav(`/servers/${selectedLog.resourceId}`);
-                    }}
-                  >
-                    {t("Open resource")}
-                  </Button>
-                </Box>
-              )}
-            </Paper>
-          </Box>
-
-          <Box>
-            <Typography variant="subtitle2" mb={1}>
-              {t("Event payload")}
-            </Typography>
-            <JsonViewer
-              title="AuditLog"
-              data={selectedLog}
-              maxHeight={320}
-            />
+              <Box>
+              <Typography variant="subtitle2" mb={1}>{t("Request payload")}</Typography>
+              <JsonViewer title="requestPayload" data={payloadData(detail?.requestPayload)} maxHeight={280} />
+              </Box>
+              <Box>
+              <Typography variant="subtitle2" mb={1}>{t("Response payload")}</Typography>
+              <JsonViewer title="responsePayload" data={payloadData(detail?.responsePayload)} maxHeight={280} />
           </Box>
         </Stack>
       )}

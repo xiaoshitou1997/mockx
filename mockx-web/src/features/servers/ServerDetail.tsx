@@ -213,7 +213,6 @@ const protoColor = protocolChipColor(server.protocol, "primary");
               {server.tlsEnabled && <Chip size="small" variant="outlined" label="TLS" />}
               {server.tags?.map((tag: string) => <Chip size="small" key={tag} label={tag} />)}
             </Stack>
-            {isAdmin && server.userName && <Typography variant="body2" color="text.secondary">{t("Owner")}: {server.userName}</Typography>}
             <Typography variant="body2" color="text.secondary">{t("Created")}: {dateTime(server.createdAt, locale)}</Typography>
           </Box>
         </Box>

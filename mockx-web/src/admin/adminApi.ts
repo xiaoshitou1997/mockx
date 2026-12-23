@@ -9,9 +9,7 @@ export interface AdminLoginResp { token: string; userId?: number; username: stri
 export interface AdminMeResp { id: number; username: string; name?: string; role: string; status: string; createdAt?: string }
 export interface Page<T> { pageNumber?: number; pageSize?: number; total: number; items: T[] }
 export interface AdminUserItem { id: number; username: string; name: string; role: string; status: string; createdAt?: string }
-export interface AdminWorkspaceItem { id: number; name: string; ownerUsername: string; ownerName: string; createdAt?: string; memberCount: number; serverCount: number }
-/** 工作区成员条目（监管只读，含 OWNER 行）：PageWorkspaceMemberItem 同形 */
-export interface AdminWorkspaceMemberItem { id: number; username: string; name: string; role: string }
+ interface AdminWorkspaceMemberItem { id: number; username: string; name: string; role: string }
 
 export async function login(username: string, password: string): Promise<AdminLoginResp> {
   // R1'：唯一登录入口 /api/auth/login（/admin-api/auth/* 已删）；服务端同答下发会话 Cookie
@@ -41,15 +39,8 @@ export async function userResetPassword(id: number, newPassword: string): Promis
 export async function userUpdate(id: number, name: string, role: string): Promise<void> {
   await client.put(`/users/${id}`, { name, role })
 }
-export async function workspacesPage(pageNumber: number, keyword: string, pageSize = 20): Promise<Page<AdminWorkspaceItem>> {
-  const r = await client.get('/workspaces/page', { params: { pageNumber, pageSize, keyword: keyword || undefined } })
-  return r.data.data
-}
 
-// ── M2 平台治理面扩展：平台统计 / 平台审计 / 归属转移 / 公告 ──
-
-/** 平台聚合统计（GET /admin-api/stats）：契约已固化（2026-12-19 深度缺口批），
- * 字段=GetPlatformStatsResp 平字段七项；配额相关字段随配额退役删除。 */
+/** 平台统计（M3 仪表盘）：窗口口径与状态/协议双分布 */
 export interface PlatformStats {
   totalUsers: number
   totalWorkspaces: number
@@ -70,8 +61,6 @@ export interface PlatformStats {
   statusBreakdown: Array<{ status: string; count: number }>
   protocolBreakdown: Array<{ protocol: string; count: number }>
 }
-
-
 export async function getPlatformStats(rangeHours = 168): Promise<PlatformStats> {
   const r = await client.get('/stats', { params: { rangeHours } })
   return r.data.data
@@ -84,52 +73,36 @@ export async function getPlatformTrend(days = 30): Promise<PlatformTrendPoint[]>
   return r.data.data.points
 }
 
-/** 平台审计项：字段对齐用户面审计页（AuditLog 同源映射）；workspaceName/资源三件套由后端下发（2026-12-23 表级设计），缺失显示占位符 */
+/** 平台审计项（V35：谁·何时·事件；载荷在详情端点） */
 export type AdminAuditItem = {
   id: number
-  workspaceId?: number
-  workspaceName?: string
   actorId: number
   actorName: string
-    event: string
-  resourceId?: number
-  resourceName?: string
+  event: string
   createdAt: string
 }
 export interface AuditLogsQuery {
   pageNumber: number
   pageSize: number
   actorUsername?: string
-  workspaceId?: number
-    eventKeyword?: string
+  eventKeyword?: string
 }
 export async function auditLogsPage(query: AuditLogsQuery): Promise<Page<AdminAuditItem>> {
-    const { pageNumber, pageSize, actorUsername, workspaceId, eventKeyword } = query
+  const { pageNumber, pageSize, actorUsername, eventKeyword } = query
   const r = await client.get('/audit-logs/page', {
     params: {
       pageNumber,
       pageSize,
       actorUsername: actorUsername || undefined,
-      workspaceId: workspaceId === undefined ? undefined : workspaceId,
       // 后端契约参数名是 eventKeyword（模糊过滤）
-            eventKeyword: eventKeyword || undefined,
+      eventKeyword: eventKeyword || undefined,
     },
   })
   return r.data.data
 }
 
-/** 工作区成员列表（监管只读，含 OWNER）：GET /admin-api/workspaces/{id}/members */
-export async function workspaceMembers(id: number): Promise<AdminWorkspaceMemberItem[]> {
-  const r = await client.get(`/workspaces/${id}/members`)
-  return r.data.data?.items ?? []
-}
-/** 删除工作区（级联 servers→members→workspace；仅 SUPER/OPS） */
-export async function workspaceDelete(id: number): Promise<void> {
-  await client.delete(`/workspaces/${id}`)
-}
 /** 归属转移：把工作区转给目标业务用户（契约 body {targetUserId}） */
 export async function workspaceTransfer(id: number, targetUserId: number): Promise<void> {
-  await client.put(`/workspaces/${id}/transfer`, { targetUserId })
 }
 
 /** 管理台设置（GET /admin-api/settings 载体） */
