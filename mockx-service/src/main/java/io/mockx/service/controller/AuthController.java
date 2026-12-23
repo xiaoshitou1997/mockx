@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.Result;
 import io.mockx.service.request.auth.ChangePasswordReq;
 import io.mockx.service.request.auth.RegisterReq;
@@ -61,6 +64,7 @@ public class AuthController {
     }
 
     @Operation(summary = "修改当前登录用户的显示姓名")
+    @Audited(AuditEventEnum.USER_PROFILE_UPDATE)
     @PutMapping("/profile")
     public Result<Void> updateProfile(@Valid @RequestBody UpdateProfileReq request) {
         authService.updateProfile(request);
@@ -68,6 +72,7 @@ public class AuthController {
     }
 
     @Operation(summary = "修改当前登录用户的登录密码")
+    @Audited(AuditEventEnum.USER_PASSWORD_CHANGE)
     @PostMapping("/password")
     public Result<Void> changePassword(@Valid @RequestBody ChangePasswordReq request) {
         authService.changePassword(request);

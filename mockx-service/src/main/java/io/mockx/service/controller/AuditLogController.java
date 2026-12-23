@@ -31,7 +31,7 @@ public class AuditLogController {
     public Result<PageResp<PageAuditLogItem>> page(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,
             @Valid @ModelAttribute PageAuditLogsReq request) {
-        return Result.success(auditLogService.page(workspaceId, request.safePageNumber(), request.safePageSize(), request.getAction(),
-                request.getResourceType(), request.getKeyword()));
+        return Result.success(auditLogService.page(workspaceId, request.safePageNumber(), request.safePageSize(), request.getEvent(),
+                request.getKeyword()));
     }
 }

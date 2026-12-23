@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.Result;
 
 import io.mockx.service.request.llm.CreateAttachmentReq;
@@ -32,12 +35,14 @@ public class AttachmentController {
     }
 
     @Operation(summary = "登记服务下的附件元数据")
+    @Audited(AuditEventEnum.ATTACHMENT_CREATE)
     @PostMapping("/api/servers/{serverId}/attachments")
     public Result<CreateAttachmentResp> createAttachment(@PathVariable Long serverId, @Valid @RequestBody CreateAttachmentReq request) {
         return Result.success(attachmentService.createAttachment(serverId, request));
     }
 
     @Operation(summary = "上传附件文件")
+    @Audited(AuditEventEnum.ATTACHMENT_CREATE)
     @PostMapping(value = "/api/servers/{serverId}/attachments/upload", consumes = "multipart/form-data")
     public Result<UploadAttachmentResp> uploadAttachment(@PathVariable Long serverId, @RequestPart MultipartFile file) {
         return Result.success(attachmentService.uploadAttachment(serverId, file));

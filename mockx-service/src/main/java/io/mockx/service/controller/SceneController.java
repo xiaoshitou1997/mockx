@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.scene.CreateSceneReq;
@@ -38,6 +41,7 @@ public class SceneController {
     }
 
     @Operation(summary = "在 Endpoint 下创建 Scene")
+    @Audited(AuditEventEnum.SCENE_CREATE)
     @PostMapping("/api/endpoints/{endpointId}/scenes")
     public Result<CreateSceneResp> create(@PathVariable Long endpointId,
                                       @Valid @RequestBody CreateSceneReq request) {
@@ -65,6 +69,7 @@ public class SceneController {
     }
 
     @Operation(summary = "更新 Scene")
+    @Audited(AuditEventEnum.SCENE_UPDATE)
     @PutMapping("/api/scenes/{id}")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateSceneReq request) {
         sceneService.update(id, request);
@@ -72,6 +77,7 @@ public class SceneController {
     }
 
     @Operation(summary = "删除 Scene")
+    @Audited(AuditEventEnum.SCENE_DELETE)
     @DeleteMapping("/api/scenes/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         sceneService.delete(id);

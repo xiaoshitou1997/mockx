@@ -1,7 +1,6 @@
 package io.mockx.service.response.audit;
 
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.AuditEventEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -26,11 +25,8 @@ public class PageAuditLogItem {
     @Schema(description = "操作人名称")
     private String actorName;
 
-    @Schema(description = "操作动作，取值 CREATE/UPDATE/START/STOP/RESTART/DELETE")
-    private AuditActionEnum action;
-
-    @Schema(description = "被操作资源类型，取值 SERVER/ENDPOINT/SCENE")
-    private AuditResourceTypeEnum resourceType;
+    @Schema(description = "审计事件（方案 E 事件目录，如 SERVER_CREATE——事件与写端点一一对应）")
+    private AuditEventEnum event;
 
     @Schema(description = "被操作资源 ID")
     private Long resourceId;
@@ -40,4 +36,7 @@ public class PageAuditLogItem {
 
     @Schema(description = "操作发生时间")
     private Instant createdAt;
+
+    @Schema(description = "所属工作区名称，平台级操作或工作区已删除时为空")
+    private String workspaceName;
 }

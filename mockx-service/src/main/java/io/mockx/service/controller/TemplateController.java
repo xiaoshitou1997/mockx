@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.util.JsonUtils;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
@@ -73,6 +76,7 @@ public class TemplateController {
     }
 
     @Operation(summary = "从模板实例化新 Server")
+    @Audited(AuditEventEnum.TEMPLATE_INSTANTIATE)
     @PostMapping("/{id}/instantiate")
     public Result<InstantiateTemplateResp> instantiate(@PathVariable Long id,
                                                    @Valid @RequestBody InstantiateTemplateReq request) {
@@ -81,12 +85,14 @@ public class TemplateController {
     }
 
     @Operation(summary = "导入模板定义")
+    @Audited(AuditEventEnum.TEMPLATE_IMPORT)
     @PostMapping("/import")
     public Result<ImportTemplateResp> importTemplate(@Valid @RequestBody ImportTemplateReq request) {
         return Result.success(templateService.importTemplate(request.getTemplate()));
     }
 
     @Operation(summary = "由现有 Server 创建模板")
+    @Audited(AuditEventEnum.TEMPLATE_CREATE)
     @PostMapping("/from-server/{serverId}")
     public Result<CreateTemplateFromServerResp> createFromServer(
             @PathVariable Long serverId,
@@ -95,6 +101,7 @@ public class TemplateController {
     }
 
     @Operation(summary = "删除模板")
+    @Audited(AuditEventEnum.TEMPLATE_DELETE)
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         templateService.delete(id);

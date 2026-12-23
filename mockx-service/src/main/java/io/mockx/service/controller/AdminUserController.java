@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.PageResp;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.error.Asserts;
@@ -60,6 +63,7 @@ public class AdminUserController {
     }
 
     @Operation(summary = "新建业务用户")
+    @Audited(AuditEventEnum.USER_CREATE)
     @PostMapping
     public Result<CreateUserResp> create(@Valid @RequestBody CreateUserReq request) {
         requireWriteRole();
@@ -67,6 +71,7 @@ public class AdminUserController {
     }
 
     @Operation(summary = "更新业务用户资料与角色")
+    @Audited(AuditEventEnum.USER_UPDATE)
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateUserReq request) {
         requireWriteRole();
@@ -75,6 +80,7 @@ public class AdminUserController {
     }
 
     @Operation(summary = "重置业务用户密码")
+    @Audited(AuditEventEnum.USER_PASSWORD_RESET)
     @PutMapping("/{id}/reset-password")
     public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordReq request) {
         requireWriteRole();
@@ -83,6 +89,7 @@ public class AdminUserController {
     }
 
     @Operation(summary = "启用业务用户")
+    @Audited(AuditEventEnum.USER_ENABLE)
     @PutMapping("/{id}/enable")
     public Result<Void> enable(@PathVariable Long id) {
         requireWriteRole();
@@ -91,6 +98,7 @@ public class AdminUserController {
     }
 
     @Operation(summary = "禁用业务用户")
+    @Audited(AuditEventEnum.USER_DISABLE)
     @PutMapping("/{id}/disable")
     public Result<Void> disable(@PathVariable Long id) {
         requireWriteRole();

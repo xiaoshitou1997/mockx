@@ -33,7 +33,7 @@ public class AdminAuditController {
     public Result<PageResp<PageAuditLogItem>> auditLogs(@Valid PageAdminAuditLogsReq request) {
         adminRoleGuards.requireAnyAdminRole();
         return Result.success(auditLogService.pageAdmin(request.getWorkspaceId(), request.getActorUsername(),
-                request.getActionKeyword(), request.getFrom(), request.getTo(),
+                request.getEventKeyword(), request.getFrom(), request.getTo(),
                 request.safePageNumber(), request.safePageSize()));
     }
 }

@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.PageResp;
 import io.mockx.common.web.Result;
 import io.mockx.service.entity.WorkspaceEntity;
@@ -104,6 +107,7 @@ public class AdminWorkspaceController {
     }
 
     @Operation(summary = "工作区归属转移（目标用户须存在且 ENABLED；仅 SUPER/OPS）")
+    @Audited(AuditEventEnum.WORKSPACE_TRANSFER)
     @PutMapping("/{id}/transfer")
     public Result<Void> transferWorkspace(@PathVariable Long id,
                                           @Valid @RequestBody AdminTransferWorkspaceReq request) {
@@ -113,6 +117,7 @@ public class AdminWorkspaceController {
     }
 
     @Operation(summary = "删除工作区（级联 servers→members→workspace；仅 SUPER/OPS）")
+    @Audited(AuditEventEnum.WORKSPACE_DELETE)
     @DeleteMapping("/{id}")
     public Result<Void> deleteWorkspace(@PathVariable Long id) {
         adminRoleGuards.requireWriteRole();

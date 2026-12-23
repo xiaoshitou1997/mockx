@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.Result;
 import io.mockx.service.response.server.GetServerManagementResp;
 import io.mockx.service.request.server.GetServerManagementReq;
@@ -73,12 +76,14 @@ public class ServerController {
     }
 
     @Operation(summary = "创建 Server")
+    @Audited(AuditEventEnum.SERVER_CREATE)
     @PostMapping
     public Result<CreateServerResp> create(@RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId, @Valid @RequestBody CreateServerReq request) {
         return Result.success(serverService.create(workspaceId, request));
     }
 
     @Operation(summary = "更新 Server 配置")
+    @Audited(AuditEventEnum.SERVER_UPDATE)
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UpdateServerReq request) {
         serverService.update(id, request);
@@ -86,6 +91,7 @@ public class ServerController {
     }
 
     @Operation(summary = "启动 Server")
+    @Audited(AuditEventEnum.SERVER_START)
     @PostMapping("/{id}/start")
     public Result<Void> start(@PathVariable Long id) {
         serverService.start(id);
@@ -93,6 +99,7 @@ public class ServerController {
     }
 
     @Operation(summary = "停止 Server")
+    @Audited(AuditEventEnum.SERVER_STOP)
     @PostMapping("/{id}/stop")
     public Result<Void> stop(@PathVariable Long id) {
         serverService.stop(id);
@@ -100,6 +107,7 @@ public class ServerController {
     }
 
     @Operation(summary = "重启 Server")
+    @Audited(AuditEventEnum.SERVER_RESTART)
     @PostMapping("/{id}/restart")
     public Result<Void> restart(@PathVariable Long id) {
         serverService.restart(id);
@@ -107,6 +115,7 @@ public class ServerController {
     }
 
     @Operation(summary = "删除 Server")
+    @Audited(AuditEventEnum.SERVER_DELETE)
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         serverService.delete(id);
@@ -146,12 +155,14 @@ public class ServerController {
     }
 
     @Operation(summary = "将单条请求记录录制为场景桩")
+    @Audited(AuditEventEnum.SERVER_REQUEST_RECORD)
     @PostMapping("/{id}/requests/{logId}/record")
     public Result<RecordRequestResp> recordRequest(@PathVariable Long id, @PathVariable Long logId) {
         return Result.success(requestRecordingService.record(id, logId));
     }
 
     @Operation(summary = "批量将请求记录录制为场景桩")
+    @Audited(AuditEventEnum.SERVER_REQUEST_RECORD)
     @PostMapping("/{id}/requests/record-all")
     public Result<RecordAllRequestsResp> recordAll(
             @PathVariable Long id,
@@ -195,6 +206,7 @@ public class ServerController {
     }
 
     @Operation(summary = "克隆 Server 及其端点与场景")
+    @Audited(AuditEventEnum.SERVER_CREATE)
     @PostMapping("/{id}/clone")
     public Result<CloneServerResp> clone(@PathVariable Long id,
                                      @Valid @ModelAttribute CloneServerReq request) {
@@ -208,6 +220,7 @@ public class ServerController {
     }
 
     @Operation(summary = "导入配置创建 Server")
+    @Audited(AuditEventEnum.SERVER_CREATE)
     @PostMapping("/import")
     public Result<ImportServerResp> importConfig(
             @RequestHeader(value = "X-Workspace-Id", required = false) Long workspaceId,

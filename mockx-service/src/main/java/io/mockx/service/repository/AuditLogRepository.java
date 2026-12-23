@@ -18,14 +18,12 @@ public interface AuditLogRepository extends JpaRepository<AuditLogEntity, Long> 
 
     @Query(value = "SELECT a.* FROM \"audit_logs\" a WHERE "
             + "(CAST(:workspaceId AS bigint) IS NULL OR a.workspace_id = CAST(:workspaceId AS bigint)) "
-            + "AND (CAST(:action AS text) IS NULL OR a.action = CAST(:action AS text)) "
-            + "AND (CAST(:resourceType AS text) IS NULL OR a.resource_type = CAST(:resourceType AS text)) "
+            + "AND (CAST(:event AS text) IS NULL OR a.event = CAST(:event AS text)) "
             + "AND (CAST(:keyword AS text) IS NULL OR LOWER(a.resource_name) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%')) "
             + "OR LOWER(a.actor_name) LIKE LOWER(CONCAT('%', CAST(:keyword AS text), '%')))",
             nativeQuery = true)
     Page<AuditLogEntity> findPage(@Param("workspaceId") Long workspaceId,
-                                  @Param("action") String action,
-                                  @Param("resourceType") String resourceType,
+                                  @Param("event") String event,
                                   @Param("keyword") String keyword,
                                   Pageable pageable);
 
@@ -33,13 +31,13 @@ public interface AuditLogRepository extends JpaRepository<AuditLogEntity, Long> 
     @Query(value = "SELECT a.* FROM \"audit_logs\" a WHERE "
             + "(CAST(:workspaceId AS bigint) IS NULL OR a.workspace_id = CAST(:workspaceId AS bigint)) "
             + "AND (CAST(:actorUsername AS text) IS NULL OR LOWER(a.actor_name) LIKE LOWER(CONCAT('%', CAST(:actorUsername AS text), '%'))) "
-            + "AND (CAST(:actionKeyword AS text) IS NULL OR LOWER(a.action) LIKE LOWER(CONCAT('%', CAST(:actionKeyword AS text), '%'))) "
+            + "AND (CAST(:eventKeyword AS text) IS NULL OR LOWER(a.event) LIKE LOWER(CONCAT('%', CAST(:eventKeyword AS text), '%'))) "
             + "AND (CAST(:fromTime AS timestamptz) IS NULL OR a.created_at >= CAST(:fromTime AS timestamptz)) "
             + "AND (CAST(:toTime AS timestamptz) IS NULL OR a.created_at < CAST(:toTime AS timestamptz))",
             nativeQuery = true)
     Page<AuditLogEntity> findAdminPage(@Param("workspaceId") Long workspaceId,
                                        @Param("actorUsername") String actorUsername,
-                                       @Param("actionKeyword") String actionKeyword,
+                                       @Param("eventKeyword") String eventKeyword,
                                        @Param("fromTime") java.time.OffsetDateTime fromTime,
                                        @Param("toTime") java.time.OffsetDateTime toTime,
                                        Pageable pageable);

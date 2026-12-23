@@ -20,8 +20,8 @@ public class PageAdminAuditLogsReq extends PageReq {
         @Schema(description = "按操作人用户名模糊过滤，为空表示不限定操作人")
         private String actorUsername;
 
-        @Schema(description = "按动作关键字模糊过滤（如 ADMIN/CREATE/DELETE），为空表示不限定动作")
-        private String actionKeyword;
+        @Schema(description = "按审计事件关键字模糊过滤（如 SERVER/CREATE/DELETE，匹配事件枚举名），为空表示不限定")
+        private String eventKeyword;
 
         @Schema(description = "起始时间（含），ISO-8601 日期时间格式，为空表示不限起始")
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)

@@ -1,8 +1,7 @@
 package io.mockx.service.request.audit;
 
 import io.mockx.common.web.PageReq;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.AuditEventEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -13,11 +12,8 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class PageAuditLogsReq extends PageReq {
 
-        @Schema(description = "按操作动作过滤，取值 CREATE/UPDATE/START/STOP/RESTART/DELETE，为空表示不限定动作")
-        private AuditActionEnum action;
-
-        @Schema(description = "按资源类型过滤，取值 SERVER/ENDPOINT/SCENE，为空表示不限定类型")
-        private AuditResourceTypeEnum resourceType;
+        @Schema(description = "按审计事件过滤（方案 E 事件目录，如 SERVER_CREATE），为空表示不限定")
+        private AuditEventEnum event;
 
         @Schema(description = "关键字，模糊匹配操作人与资源名称")
         private String keyword;

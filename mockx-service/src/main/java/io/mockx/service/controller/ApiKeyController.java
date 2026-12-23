@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
 
@@ -34,6 +37,7 @@ public class ApiKeyController {
     }
 
     @Operation(summary = "创建 API Key 并返回完整密钥明文")
+    @Audited(AuditEventEnum.API_KEY_CREATE)
     @PostMapping
     public Result<CreateApiKeyResp> create(@Valid @RequestBody CreateApiKeyReq request) {
         return Result.success(apiKeyService.create(request.getName()));
@@ -47,6 +51,7 @@ public class ApiKeyController {
 
 
     @Operation(summary = "吊销指定的 API Key")
+    @Audited(AuditEventEnum.API_KEY_REVOKE)
     @DeleteMapping("/{id}")
     public Result<Void> revoke(@PathVariable Long id) {
         apiKeyService.revoke(id);

@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.error.Asserts;
 import io.mockx.common.error.CommonErrorCodeEnum;
 import io.mockx.common.web.Result;
@@ -40,6 +43,7 @@ public class AdminSettingsController {
     }
 
     @Operation(summary = "更新系统设置（审计 SETTINGS_UPDATE）")
+    @Audited(AuditEventEnum.SETTING_UPDATE)
     @PutMapping
     public Result<Void> update(@Valid @RequestBody UpdateSettingsReq request) {
         requireWriteRole();

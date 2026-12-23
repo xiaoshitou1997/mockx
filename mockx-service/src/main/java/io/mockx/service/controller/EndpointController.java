@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.endpoint.CreateEndpointReq;
@@ -36,6 +39,7 @@ public class EndpointController {
     }
 
     @Operation(summary = "在 Server 下创建 Endpoint")
+    @Audited(AuditEventEnum.ENDPOINT_CREATE)
     @PostMapping("/api/servers/{serverId}/endpoints")
     public Result<CreateEndpointResp> create(@PathVariable Long serverId,
                                          @Valid @RequestBody CreateEndpointReq request) {
@@ -56,6 +60,7 @@ public class EndpointController {
     }
 
     @Operation(summary = "更新 Endpoint")
+    @Audited(AuditEventEnum.ENDPOINT_UPDATE)
     @PutMapping("/api/endpoints/{id}")
     public Result<Void> update(@PathVariable Long id,
                                          @Valid @RequestBody UpdateEndpointReq request) {
@@ -64,6 +69,7 @@ public class EndpointController {
     }
 
     @Operation(summary = "删除 Endpoint")
+    @Audited(AuditEventEnum.ENDPOINT_DELETE)
     @DeleteMapping("/api/endpoints/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         endpointService.delete(id);

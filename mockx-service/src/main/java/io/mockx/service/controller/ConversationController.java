@@ -1,5 +1,8 @@
 package io.mockx.service.controller;
 
+import io.mockx.service.entity.enums.AuditEventEnum;
+import io.mockx.service.web.Audited;
+
 import io.mockx.service.response.llm.PageMessageItem;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
@@ -48,12 +51,14 @@ public class ConversationController {
     }
 
     @Operation(summary = "在服务下新建对话")
+    @Audited(AuditEventEnum.CONVERSATION_CREATE)
     @PostMapping("/api/servers/{serverId}/conversations")
     public Result<CreateConversationResp> createServerConversation(@PathVariable Long serverId, @Valid @RequestBody CreateConversationReq request) {
         return Result.success(conversationService.createConversation(serverId, null, request));
     }
 
     @Operation(summary = "在接口下新建对话")
+    @Audited(AuditEventEnum.CONVERSATION_CREATE)
     @PostMapping("/api/endpoints/{endpointId}/conversations")
     public Result<CreateConversationResp> createEndpointConversation(@PathVariable Long endpointId, @Valid @RequestBody CreateConversationReq request) {
         return Result.success(conversationService.createConversation(null, endpointId, request));
@@ -73,6 +78,7 @@ public class ConversationController {
     }
 
     @Operation(summary = "重命名对话")
+    @Audited(AuditEventEnum.CONVERSATION_UPDATE)
     @PutMapping("/api/conversations/{id}")
     public Result<Void> rename(@PathVariable Long id,
                                              @Valid @RequestBody UpdateConversationReq request) {
@@ -81,6 +87,7 @@ public class ConversationController {
     }
 
     @Operation(summary = "归档对话")
+    @Audited(AuditEventEnum.CONVERSATION_ARCHIVE)
     @PostMapping("/api/conversations/{id}/archive")
     public Result<Void> archive(@PathVariable Long id) {
         conversationService.archive(id);
@@ -88,6 +95,7 @@ public class ConversationController {
     }
 
     @Operation(summary = "恢复已归档的对话")
+    @Audited(AuditEventEnum.CONVERSATION_RESTORE)
     @PostMapping("/api/conversations/{id}/restore")
     public Result<Void> restore(@PathVariable Long id) {
         conversationService.restore(id);
@@ -95,6 +103,7 @@ public class ConversationController {
     }
 
     @Operation(summary = "删除对话")
+    @Audited(AuditEventEnum.CONVERSATION_DELETE)
     @DeleteMapping("/api/conversations/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         conversationService.delete(id);
@@ -129,6 +138,7 @@ public class ConversationController {
     }
 
     @Operation(summary = "执行 Mock 方案落地为服务端配置")
+    @Audited(AuditEventEnum.CONVERSATION_PLAN_EXECUTE)
     @PostMapping("/api/conversations/{id}/mock-plans/{planId}/execute")
     public Result<ExecuteMockPlanResp> executeMockPlan(@PathVariable Long id, @PathVariable Long planId) {
         return Result.success(conversationService.executeMockPlan(id, planId));

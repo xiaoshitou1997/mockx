@@ -1,7 +1,6 @@
 package io.mockx.service.entity;
 
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.AuditEventEnum;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -33,14 +32,10 @@ public class AuditLogEntity extends BaseEntity {
     @Column(name = "actor_name", nullable = false, length = 64)
     private String actorName;
 
-    /** V27 起列宽 varchar(32)：容纳管理域动作字面量（如 ADMIN_DELETE_ANNOUNCEMENT）。 */
+    /** 事件身份（V34 方案 E：action+resource_type 合并；一个事件=一类可审写操作=一个写端点）。 */
     @Enumerated(EnumType.STRING)
-    @Column(name = "action", nullable = false, length = 32)
-    private AuditActionEnum action;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "resource_type", nullable = false, length = 16)
-    private AuditResourceTypeEnum resourceType;
+    @Column(name = "event", nullable = false, length = 48)
+    private AuditEventEnum event;
 
     @Column(name = "resource_id", nullable = false)
     private Long resourceId;
