@@ -171,8 +171,8 @@ class TestUserManagement:
             e2e_api.req("DELETE", f"/api/workspaces/{wid}", workspace=wid)
         # 管理动作落平台审计
         audit = admin_api.ok(admin_api.req(
-            "GET", "/admin-api/audit-logs/page?actionKeyword=ADMIN_DELETE_WORKSPACE"), "audit page")
-        assert any("ADMIN_DELETE_WORKSPACE" in (i.get("action") or "") for i in records(audit)), "admin delete must be audited"
+            "GET", "/admin-api/audit-logs/page?eventKeyword=WORKSPACE_DELETE"), "audit page")
+        assert any("WORKSPACE_DELETE" in (i.get("event") or "") for i in records(audit)), "admin delete must be audited"
 
     def test_admin_cannot_create_duplicate_username(self, admin_api):
         r = admin_api.req("POST", "/admin-api/users", json={
