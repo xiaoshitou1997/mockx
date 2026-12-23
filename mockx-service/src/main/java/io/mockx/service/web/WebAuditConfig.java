@@ -32,7 +32,8 @@ public class WebAuditConfig {
             Map.entry("[POST] [/api/conversations/{id}/agent-runs/{runId}/cancel]", "运行时控制噪声"));
 
     @Bean
-    public ApplicationRunner auditCoverageGuard(RequestMappingHandlerMapping mappings) {
+    public ApplicationRunner auditCoverageGuard(
+            @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings) {
         return args -> {
             List<String> offenders = new ArrayList<>();
             mappings.getHandlerMethods().forEach((info, handler) -> {

@@ -150,18 +150,17 @@ class TestTemplateInstantiateEdgeCases:
 class TestAuditFilters:
     """J3：审计按资源类型与操作筛选。"""
 
-    def test_filter_by_resource_and_action(self, e2e_api, free_port):
-        make_server(e2e_api, f"{PREFIX}aud-{free_port}", free_port)  # 产生 CREATE 审计
-        e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-                               params={"resourceType": "SERVER", "pageSize": 3}))
+    def test_filter_by_event(self, e2e_api, free_port):
+        """J3：审计按事件筛选（事件目录模型：一个事件=一类可审写操作）。"""
+        make_server(e2e_api, f"{PREFIX}aud-{free_port}", free_port)  # 产生 SERVER_CREATE 审计
         d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-                                   params={"action": "CREATE", "pageSize": 3}))
+            params={"event": "SERVER_CREATE", "pageSize": 3}))
         recs = d.get("items") if isinstance(d, dict) else d
-        assert recs, "CREATE audit records must exist"
+        assert recs, "SERVER_CREATE audit records must exist"
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-                                    params={"action": "DELETE", "pageSize": 3}))
+            params={"event": "SERVER_DELETE", "pageSize": 3}))
         recs2 = d2.get("items") if isinstance(d2, dict) else d2
-        assert all(r["action"] == "DELETE" for r in (recs2 or []))
+        assert all(r["event"] == "SERVER_DELETE" for r in (recs2 or []))
 
 
 class TestLogSnapshotAfterServerDelete:
