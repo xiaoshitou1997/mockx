@@ -136,7 +136,7 @@ const [dense, applyDense] = useGlobalDense();
         headCells={[
           { id: "createdAt", label: t("Time"), width: COL.DATETIME },
           { id: "actorName", label: t("Actor"), width: COL.NAME },
-          { id: "event", label: t("Event"), width: COL.ENUM },
+          { id: "event", label: t("Event"), width: COL.NAME },
           { id: "resourceName", label: t("Resource") },
         ]}
       /><TableBody>

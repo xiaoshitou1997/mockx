@@ -92,7 +92,7 @@ export default function AdminAuditView() {
                   {/* 行叙事解剖（表级设计 2026-12-23）：何时·谁·做了什么·在哪个工作区·对什么——与用户面审计同构；IP 撤列（后端无此字段） */}
                   <TableCell width={COL.DATETIME}>{t('Created at')}</TableCell>
                   <TableCell width={COL.NAME}>{t('Actor')}</TableCell>
-                  <TableCell width={COL.ENUM}>{t('Event')}</TableCell>
+                  <TableCell width={COL.NAME}>{t('Event')}</TableCell>
                   <TableCell width={COL.NAME_SUB}>{t('Workspaces')}</TableCell>
                   <TableCell>{t('Resource')}</TableCell>
                 </TableRow>
