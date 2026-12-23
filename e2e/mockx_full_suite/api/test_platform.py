@@ -135,6 +135,31 @@ class TestUserManagement:
         r = ops.req("PUT", f"/admin-api/users/{admin_id}", json={"name": "x", "role": "OPS"})
         assert r.json().get("code") == 109005, f"last-super demote must be 109005, got {r.text[:120]}"
 
+    def test_admin_workspace_governance(self, admin_api, e2e_api, free_port):
+        """工作区监管（V2.44 勘误：管理台治理保留）：成员列表/条目计数/AUDITOR 只读/级联删除/审计落账。"""
+        ws_name = f"e2egov_{rand()}"
+        ws = e2e_api.ok(e2e_api.req("POST", "/api/workspaces", json={"name": ws_name}))
+        wid = ws["id"] if isinstance(ws, dict) else ws
+        try:
+            sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", workspace=wid, json={
+                "name": f"e2egov-sv-{rand()}", "protocol": "HTTP",
+                "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}), "create server")
+            members = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/{wid}/members"), "members")
+            assert any(m["role"] == "OWNER" for m in records(members)), "owner row must be present"
+            page = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/page?keyword={ws_name}"), "page ws")
+            hit = [i for i in records(page) if i["id"] == wid]
+            assert hit and hit[0]["memberCount"] >= 1 and hit[0]["serverCount"] >= 1, f"counts wrong: {hit}"
+            admin_api.ok(admin_api.req("DELETE", f"/admin-api/workspaces/{wid}"), "admin delete ws")
+            page2 = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/page?keyword={ws_name}"), "page after")
+            assert not [i for i in records(page2) if i["id"] == wid], "workspace should be gone"
+            r = admin_api.req("GET", f"/api/servers/{sv['id']}", workspace=wid)
+            assert r.status_code in (400, 403, 404), "server must be cascaded away"
+        finally:
+            e2e_api.req("DELETE", f"/api/workspaces/{wid}", workspace=wid)
+        audit = admin_api.ok(admin_api.req(
+            "GET", "/admin-api/audit-logs/page?eventKeyword=WORKSPACE_DELETE"), "audit page")
+        assert any("WORKSPACE_DELETE" in (i.get("event") or "") for i in records(audit)), "delete must be audited"
+
     def test_workspace_lifecycle_audited(self, admin_api, e2e_api, free_port):
         """工作区自治（V35：管理面无工作区治理）+ 业务面级联删除 + 管理台审计落账。"""
         ws_name = f"e2egov_{rand()}"

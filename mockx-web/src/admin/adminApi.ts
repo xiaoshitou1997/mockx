@@ -9,7 +9,6 @@ export interface AdminLoginResp { token: string; userId?: number; username: stri
 export interface AdminMeResp { id: number; username: string; name?: string; role: string; status: string; createdAt?: string }
 export interface Page<T> { pageNumber?: number; pageSize?: number; total: number; items: T[] }
 export interface AdminUserItem { id: number; username: string; name: string; role: string; status: string; createdAt?: string }
- interface AdminWorkspaceMemberItem { id: number; username: string; name: string; role: string }
 
 export async function login(username: string, password: string): Promise<AdminLoginResp> {
   // R1'：唯一登录入口 /api/auth/login（/admin-api/auth/* 已删）；服务端同答下发会话 Cookie
@@ -99,6 +98,23 @@ export async function auditLogsPage(query: AuditLogsQuery): Promise<Page<AdminAu
     },
   })
   return r.data.data
+}
+
+export interface AdminWorkspaceItem { id: number; name: string; ownerUsername: string; ownerName: string; createdAt?: string; memberCount: number; serverCount: number }
+/** 工作区成员条目（监管只读，含 OWNER 行） */
+export interface AdminWorkspaceMemberItem { id: number; username: string; name: string; role: string }
+export async function workspacesPage(pageNumber: number, keyword: string, pageSize = 20): Promise<Page<AdminWorkspaceItem>> {
+  const r = await client.get('/workspaces/page', { params: { pageNumber, pageSize, keyword: keyword || undefined } })
+  return { total: Number(r.data.data?.total ?? 0), items: r.data.data?.items ?? [] }
+}
+/** 工作区成员列表（监管只读，含 OWNER）：GET /admin-api/workspaces/{id}/members */
+export async function workspaceMembers(id: number): Promise<AdminWorkspaceMemberItem[]> {
+  const r = await client.get(`/workspaces/${id}/members`)
+  return r.data.data?.items ?? []
+}
+/** 删除工作区（级联 servers→members→workspace；仅 SUPER/OPS） */
+export async function workspaceDelete(id: number): Promise<void> {
+  await client.delete(`/workspaces/${id}`)
 }
 
 /** 归属转移：把工作区转给目标业务用户（契约 body {targetUserId}） */

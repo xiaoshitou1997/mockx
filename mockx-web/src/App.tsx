@@ -7,6 +7,7 @@ import { Protected, RequireAdmin } from "./app/Shell";
 const AdminDashboardView = lazy(() => import("./admin/AdminDashboardView"));
 const AdminAuditView = lazy(() => import("./admin/AdminAuditView"));
 const AdminUsersView = lazy(() => import("./admin/AdminUsersView"));
+const AdminWorkspacesView = lazy(() => import("./admin/AdminWorkspacesView"));
 import AdminSettingsView from "./admin/AdminSettingsView";
 import ApiKeys from "./features/apiKeys/ApiKeys";
 import { AccountSettings } from "./features/account/AccountSettings";
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/admin/audit" element={<RequireAdmin><Protected><AdminAuditView /></Protected></RequireAdmin>} />
                <Route path="/admin/settings" element={<RequireAdmin><Protected><AdminSettingsView /></Protected></RequireAdmin>} />
         <Route path="/admin/users" element={<RequireAdmin><Protected><AdminUsersView /></Protected></RequireAdmin>} />
+        <Route path="/admin/workspaces" element={<RequireAdmin><Protected><AdminWorkspacesView /></Protected></RequireAdmin>} />
 
         <Route path="/account" element={<Protected><AccountSettings /></Protected>} />
         <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
