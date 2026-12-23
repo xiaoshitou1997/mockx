@@ -161,6 +161,27 @@ class TestAuditFilters:
             params={"event": "SERVER_DELETE", "pageSize": 3}))
         recs2 = d2.get("items") if isinstance(d2, dict) else d2
         assert all(r["event"] == "SERVER_DELETE" for r in (recs2 or []))
+    def test_audit_detail_payloads_and_redaction(self, e2e_api, free_port):
+        """V35：审计详情含请求/响应载荷；敏感字段不落审计（API key 明文只出现一次）。"""
+        name = f"{PREFIX}audpay-{free_port}"
+        make_server(e2e_api, name, free_port)
+        d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
+            params={"event": "SERVER_CREATE", "pageSize": 1}))
+        row = (d.get("items") if isinstance(d, dict) else d)[0]
+        det = e2e_api.ok(e2e_api.req("GET", f"/api/audit-logs/{row['id']}"))
+        assert det.get("requestPayload"), "request payload must be captured"
+        assert det.get("responsePayload"), "response payload must be captured"
+        assert name in det["requestPayload"], "server name must appear in request payload"
+        # 脱敏：建 key 后审计响应载荷不得含明文 key（掩码 ***）
+        kd = e2e_api.ok(e2e_api.req("POST", "/api/api-keys", json={"name": f"{PREFIX}audkey-{free_port}"}))
+        key_val = kd.get("key")
+        assert key_val, "create response must carry the key once"
+        d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
+            params={"event": "API_KEY_CREATE", "pageSize": 1}))
+        row2 = (d2.get("items") if isinstance(d2, dict) else d2)[0]
+        det2 = e2e_api.ok(e2e_api.req("GET", f"/api/audit-logs/{row2['id']}"))
+        assert key_val not in (det2.get("responsePayload") or ""), "plaintext key must not leak into audit"
+        assert "***" in (det2.get("responsePayload") or ""), "masked marker expected"
 
 
 class TestLogSnapshotAfterServerDelete:

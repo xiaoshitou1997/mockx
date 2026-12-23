@@ -135,44 +135,22 @@ class TestUserManagement:
         r = ops.req("PUT", f"/admin-api/users/{admin_id}", json={"name": "x", "role": "OPS"})
         assert r.json().get("code") == 109005, f"last-super demote must be 109005, got {r.text[:120]}"
 
-    def test_admin_workspace_governance(self, admin_api, e2e_api, free_port):
-        """工作区治理（2026-12-19 深度缺口批）：成员列表/条目计数/AUDITOR 只读/级联删除/审计落账。"""
+    def test_workspace_lifecycle_audited(self, admin_api, e2e_api, free_port):
+        """工作区自治（V35：管理面无工作区治理）+ 业务面级联删除 + 管理台审计落账。"""
         ws_name = f"e2egov_{rand()}"
         ws = e2e_api.ok(e2e_api.req("POST", "/api/workspaces", json={"name": ws_name}))
         wid = ws["id"] if isinstance(ws, dict) else ws
-        try:
-            sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", workspace=wid, json={
-                "name": f"e2egov-sv-{rand()}", "protocol": "HTTP",
-                "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}), "create server")
-            # 成员列表：OWNER 行在场
-            members = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/{wid}/members"), "members")
-            assert any(m["role"] == "OWNER" for m in records(members)), "owner row must be present"
-            # 监管条目计数：成员≥1、服务≥1
-            page = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/page?keyword={ws_name}"), "page ws")
-            hit = [i for i in records(page) if i["id"] == wid]
-            assert hit and hit[0]["memberCount"] >= 1 and hit[0]["serverCount"] >= 1, f"counts wrong: {hit}"
-            # AUDITOR 只读：DELETE 403
-            uname = f"e2eaud_{rand()}"
-            u = admin_api.ok(admin_api.req("POST", "/admin-api/users", json={
-                "username": uname, "password": "Passw0rd!", "name": "审计员"}))
-            uid = u["id"] if isinstance(u, dict) else u
-            admin_api.ok(admin_api.req("PUT", f"/admin-api/users/{uid}", json={
-                "name": "审计员", "role": "AUDITOR"}), "promote to AUDITOR")
-            aud = Api(token=e2e_token_for(uname, "Passw0rd!"))
-            r = aud.req("DELETE", f"/admin-api/workspaces/{wid}")
-            assert r.status_code == 403, f"AUDITOR delete must be 403, got {r.status_code}"
-            # 级联删除：工作区与其中服务一起消失
-            admin_api.ok(admin_api.req("DELETE", f"/admin-api/workspaces/{wid}"), "admin delete ws")
-            page2 = admin_api.ok(admin_api.req("GET", f"/admin-api/workspaces/page?keyword={ws_name}"), "page after")
-            assert not [i for i in records(page2) if i["id"] == wid], "workspace should be gone"
-            r = admin_api.req("GET", f"/api/servers/{sv['id']}", workspace=wid)
-            assert r.status_code in (400, 403, 404), "server must be cascaded away"
-        finally:
-            e2e_api.req("DELETE", f"/api/workspaces/{wid}", workspace=wid)
-        # 管理动作落平台审计
+        sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", workspace=wid, json={
+            "name": f"e2egov-sv-{rand()}", "protocol": "HTTP",
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}), "create server")
+        # 级联删除：工作区与其中服务一起消失
+        e2e_api.ok(e2e_api.req("DELETE", f"/api/workspaces/{wid}", workspace=wid), "delete ws")
+        r = e2e_api.req("GET", f"/api/servers/{sv['id']}", workspace=wid)
+        assert r.status_code in (400, 403, 404), "server must be cascaded away"
+        # 管理台审计可见 WORKSPACE_DELETE（全平台，无工作区维度）
         audit = admin_api.ok(admin_api.req(
             "GET", "/admin-api/audit-logs/page?eventKeyword=WORKSPACE_DELETE"), "audit page")
-        assert any("WORKSPACE_DELETE" in (i.get("event") or "") for i in records(audit)), "admin delete must be audited"
+        assert any("WORKSPACE_DELETE" in (i.get("event") or "") for i in records(audit)), "delete must be audited"
 
     def test_admin_cannot_create_duplicate_username(self, admin_api):
         r = admin_api.req("POST", "/admin-api/users", json={
