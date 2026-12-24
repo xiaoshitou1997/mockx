@@ -7,6 +7,7 @@ import io.mockx.common.util.JsonUtils;
 import io.mockx.common.web.Result;
 import io.mockx.common.web.PageResp;
 import io.mockx.service.request.template.CreateTemplateFromServerReq;
+import io.mockx.service.request.template.RenameTemplateReq;
 import io.mockx.service.response.template.CreateTemplateFromServerResp;
 import io.mockx.service.response.template.GetTemplateResp;
 import io.mockx.service.response.template.ServerTemplate;
@@ -19,6 +20,7 @@ import io.mockx.service.service.TemplateInstantiationRequest;
 import io.mockx.service.service.TemplateService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -98,6 +100,14 @@ public class TemplateController {
             @PathVariable Long serverId,
             @Valid @RequestBody CreateTemplateFromServerReq request) {
         return Result.success(templateService.createFromServer(serverId, request));
+    }
+
+    @Operation(summary = "重命名模板（系统内置模板不可修改）")
+    @Audited(AuditEventEnum.TEMPLATE_RENAME)
+    @PatchMapping("/{id}")
+    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameTemplateReq request) {
+        templateService.rename(id, request.getName());
+        return Result.success();
     }
 
     @Operation(summary = "删除模板")

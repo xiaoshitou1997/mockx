@@ -384,6 +384,15 @@ public class TemplateService {
         }
     }
 
+    /** 重命名：SYSTEM 内置不可变（快照语义由重新沉淀/导入覆盖）；USER 仅所有者；WORKSPACE 沿用读守卫 */
+    @Transactional
+    public void rename(Long id, String name) {
+        TemplateEntity t = getOrThrow(id);
+        Asserts.isTrue(t.getScope() != TemplateScopeEnum.SYSTEM, TemplateErrorCodeEnum.TEMPLATE_IMMUTABLE);
+        t.setName(name.trim());
+        templateRepository.save(t);
+    }
+
     @Transactional
     public void delete(Long id) {
         TemplateEntity t = getOrThrow(id);
