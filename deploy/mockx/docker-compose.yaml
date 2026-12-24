@@ -91,6 +91,8 @@ services:
       SPRING_CLOUD_AWS_CREDENTIALS_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MOCKX_OSS_BUCKET: mockx
       MOCKX_JWT_SECRET: ${MOCKX_JWT_SECRET}
+      # 对外展示基址（连接示例/MCP 返回地址；空=0.0.0.0 原样，按部署形态填 https://mockx.cn 或内网 http://10.7.30.48）
+      MOCKX_MOCK_BASE_URL: ${MOCKX_MOCK_BASE_URL:-}
       MOCKX_ADMIN_USERNAME: ${MOCKX_ADMIN_USERNAME}
       # R1' 合表改向：AdminInitializer 收明文口令（容器内 BCrypt 编码），不再收预哈希
       MOCKX_ADMIN_PASSWORD: ${MOCKX_ADMIN_PASSWORD}

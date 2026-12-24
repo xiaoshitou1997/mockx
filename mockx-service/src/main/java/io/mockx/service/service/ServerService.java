@@ -43,6 +43,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -423,11 +424,12 @@ public class ServerService {
         return host.trim();
     }
 
+    /** 对外展示基址（MOCKX_MOCK_BASE_URL，如 https://mockx.cn 或内网 http://10.7.30.48）；空=保持原语义。 */
+    @Value("${MOCKX_MOCK_BASE_URL:}")
+    private String mockBaseUrl;
+
     private String publicHost(String host) {
-        if (StringUtils.isBlank(host) || "0.0.0.0".equals(host) || "::".equals(host)) {
-            return "127.0.0.1";
-        }
-        return host;
+        return ServerAddresses.displayHost(host, mockBaseUrl);
     }
 
     private void afterCommit(Runnable action) {
@@ -445,7 +447,7 @@ public class ServerService {
 
     public PageServerItem toResponse(ServerEntity server) {
         return new PageServerItem(server.getId(), server.getName(), server.getDescription(), server.getEnvironment(),
-                server.getTags(), server.getProtocol(), server.getHost(), server.getPort(),
+                server.getTags(), server.getProtocol(), publicHost(server.getHost()), server.getPort(),
                 Boolean.TRUE.equals(server.getTlsEnabled()), !StringUtils.isBlank(server.getCertPem()) && !StringUtils.isBlank(server.getKeyPem()),
                 server.getStatus(), Boolean.TRUE.equals(server.getRestartRequired()), server.getCreatedAt());
     }
