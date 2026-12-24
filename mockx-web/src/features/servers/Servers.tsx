@@ -423,7 +423,20 @@ const [dense, applyDense] = useGlobalDense();
         { id: "actions", label: t("Actions"), align: "right", sortable: false },
       ]}
     /><TableBody>
-      {!rows?.length && <EmptyRow columns={isAdmin ? 8 : 7} message={t("No servers match these filters.")} />}
+      {!rows?.length && <EmptyRow columns={7} message={t("No servers match these filters.")} />}
+      {(sortedRows || []).map((server) => (
+        <TableRow key={server.id}>
+          <TableCell><EllipsisText variant="subtitle2" sx={{ fontWeight: 600 }}>{server.name}</EllipsisText>
+            {server.description && <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>{server.description}</Typography>}
+          </TableCell>
+          <TableCell>{t(server.environment || "DEVELOPMENT")}</TableCell>
+          <TableCell><Chip size="small" label={server.protocol} /></TableCell>
+          <TableCell>{server.host}:{server.port}{server.tlsEnabled ? " TLS" : ""}</TableCell>
+          <TableCell>{server.tags?.join(", ") || "-"}</TableCell>
+          <TableCell>{status(server.status, t)}</TableCell>
+          <TableCell>{actions(server, true)}</TableCell>
+        </TableRow>
+      ))}
     </TableBody></Table></TableContainer>
       <PaginationFooter total={total} page={query.page} size={query.size} onChange={(page, size) => setQuery({ ...query, page, size })} />
     </Paper>}
