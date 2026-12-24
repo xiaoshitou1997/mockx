@@ -9,7 +9,7 @@
   环比对比（trendComparison，2026-12-15 批）窗口计数与变化率同响应自洽（1 位小数 HALF_UP）
   （M1：管理令牌不通业务链，原全局 admin 级对账降为同构的工作区 me 视图）
 - AI-06 Agent run 取消：BUILD 运行中取消 → run CANCELLED + 计划 CANCELLED 级联；
-  非 RUNNING run 取消 → 404（注：AgentResult.paused「上限暂停」无任何触发路径，
+  非 RUNNING run 取消 → 409 CONFLICT（AGENT_RUN_NOT_CANCELLABLE，状态冲突语义；注：AgentResult.paused「上限暂停」无任何触发路径，
   属未实现特性而非测试缺口，已在清单注明）
 """
 import threading
@@ -199,7 +199,7 @@ class TestAgentRunCancel:
         return sv, conv, mp
 
     def test_cancel_completed_run_rejected(self, e2e_api, free_port):
-        """PLAN run 完成后取消 → 404（仅 RUNNING 可取消）。"""
+        """PLAN run 完成后取消 → 409 CONFLICT（仅 RUNNING 可取消，AGENT_RUN_NOT_CANCELLABLE）。"""
         s, h = _session_headers(e2e_api)
         sv, conv, mp = self._plan_draft(s, h, free_port)
         try:
@@ -208,14 +208,14 @@ class TestAgentRunCancel:
             assert ar["status"] == "COMPLETED", ar
             r = s.post(f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/{ar['id']}/cancel",
                        headers=h, timeout=60)
-            assert r.status_code == 404, f"取消已完成 run 应 404, got {r.status_code}"
+            assert r.status_code == 409, f"取消已完成 run 应 409 CONFLICT, got {r.status_code}"
         finally:
             s.delete(f"{API_BASE}/api/conversations/{conv['id']}", headers=h, timeout=60)
             s.post(f"{API_BASE}/api/servers/{sv['id']}/stop", headers=h, timeout=60)
             s.delete(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=60)
 
     def test_cancel_build_run_midflight_plan_back_to_draft(self, e2e_api, free_port):
-        """BUILD 运行中取消 → run CANCELLED；计划无状态机，展示态派生回待执行；再次取消 404。"""
+        """BUILD 运行中取消 → run CANCELLED；计划无状态机，展示态派生回待执行；再次取消 409。"""
         s, h = _session_headers(e2e_api)
         sv, conv, mp = self._plan_draft(s, h, free_port)
         try:
@@ -266,11 +266,11 @@ class TestAgentRunCancel:
                         headers=h, timeout=60))
             assert mp2["status"] == "DRAFT", mp2
 
-            # 再次取消 → 404（已非 RUNNING）
+            # 再次取消 → 409 CONFLICT（已非 RUNNING）
             again = s.post(
                 f"{API_BASE}/api/conversations/{conv['id']}/agent-runs/{final['id']}/cancel",
                 headers=h, timeout=60)
-            assert again.status_code == 404, again.text[:200]
+            assert again.status_code == 409, again.text[:200]
         finally:
             s.post(f"{API_BASE}/api/servers/{sv['id']}/stop", headers=h, timeout=60)
             s.delete(f"{API_BASE}/api/servers/{sv['id']}", headers=h, timeout=60)

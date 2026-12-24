@@ -85,9 +85,15 @@ class TestRequestLogsFiltersAndExport:
         # 先造一条真实流量
         sv = seed_http_server(api, f"{PREFIX}log-{int(time.time())}", free_port)
         api.ok(api.req("POST", f"/api/servers/{sv['id']}/start"))
-        time.sleep(1)
         import requests as rq
-        rq.get(f"http://{WIRE_HOST}:{free_port}/ping", timeout=10)
+        # 2026-12-24：start 返回≠Netty 绑定完成，重试窗 60s
+        for _ in range(60):
+            try:
+                if rq.get(f"http://{WIRE_HOST}:{free_port}/ping", timeout=5).status_code:
+                    break
+            except Exception:
+                pass
+            time.sleep(1)
         time.sleep(1.5)
         try:
             page.get_by_role("button", name="请求日志").first.click()
@@ -115,7 +121,7 @@ class TestAuditFilters:
 
     def test_audit_filter_dropdowns(self, ui):
         page = ui
-        page.get_by_role("button", name="变更历史").first.click()
+        page.get_by_role("button", name="审计日志").first.click()
         page.wait_for_url("**/audit**", timeout=10000)
         page.wait_for_timeout(1200)
         selects = page.locator(".toolbar-select")

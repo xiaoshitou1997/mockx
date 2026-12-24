@@ -134,7 +134,7 @@ class TestRegistration:
     def _username(self) -> str:
         return "reg-" + "".join(random.choices(string.ascii_lowercase, k=6))
 
-    def test_register_login_and_personal_workspace(self, e2e_api):
+    def test_register_login_and_personal_workspace(self, e2e_api, free_port):
         username = self._username()
         # 真匿名：裸 requests 不带任何会话头（req() 默认携带 token，会掩盖匿名链缺陷——2026-12-20 实证）
         r = requests.post(f"{API_BASE}/api/auth/register", json={
@@ -146,15 +146,17 @@ class TestRegistration:
         me = e2e_api.req("GET", "/api/auth/me", token=d["token"]).json()["data"]
         assert me["username"] == username
 
-        # 个人工作区同事务自动建：名称=用户名，且为该用户缺省工作区（列表首项）
+        # 个人工作区同事务自动建：名称=中性缺省 default（2026-12-21 用户裁决，不绑用户身份，
+        # 可在工作区设置改名），且为该用户缺省工作区（列表首项、OWNER）
         ws = e2e_api.req("GET", "/api/workspaces", token=d["token"]).json()["data"]
         items = ws.get("items", ws) if isinstance(ws, dict) else ws
-        assert items and items[0]["name"] == username, f"个人工作区应自动创建，got {items}"
+        assert items and items[0]["name"] == "default" and items[0]["role"] == "OWNER", \
+            f"个人工作区应自动创建（default/OWNER），got {items}"
 
         # 冒烟：注册用户可直接建服务器（开箱即用；workspace 头=注册用户自己的工作区）
         sv = e2e_api.req("POST", "/api/servers", token=d["token"], workspace=int(items[0]["id"]), json={
             "name": f"reg-sv-{username}", "protocol": "HTTP", "host": "0.0.0.0",
-            "port": 18199, "tlsEnabled": False})
+            "port": free_port, "tlsEnabled": False})
         assert sv.status_code == 200, f"注册用户建服务器应成功：{sv.text[:200]}"
         e2e_api.req("DELETE", f"/api/servers/{sv.json()['data']['id']}", token=d["token"])
 
@@ -169,17 +171,18 @@ class TestRegistration:
             "username": self._username(), "password": "123"})
         assert r.status_code == 400, "密码低于下限应 400"
 
-    def test_admin_can_toggle_registration(self, e2e_api):
-        admin = e2e_api.login(ADMIN_USER, ADMIN_PASS)
-        r = e2e_api.req("PUT", "/admin-api/settings", token=admin["token"],
-                        json={"registrationEnabled": False})
+    def test_admin_can_toggle_registration(self, admin_api):
+        # 独立 admin_api fixture：不能在共享 e2e_api 上重登 admin——login() 会改写
+        # token/workspace_id，污染后续全部用例（2026-12-23 实测 cancel 类 403 风暴根因）
+        r = admin_api.req("PUT", "/admin-api/settings",
+                          json={"registrationEnabled": False})
         assert r.status_code == 200, f"管理员关注册开关应成功：{r.text[:200]}"
         try:
-            r = e2e_api.req("POST", "/api/auth/register", json={
+            r = admin_api.req("POST", "/api/auth/register", json={
                 "username": self._username(), "password": "reg-pass-123"})
             assert r.status_code == 403, f"关闭态注册应 403：{r.status_code}"
             assert r.json()["code"] == 109006
         finally:
-            r = e2e_api.req("PUT", "/admin-api/settings", token=admin["token"],
-                            json={"registrationEnabled": True})
+            r = admin_api.req("PUT", "/admin-api/settings",
+                              json={"registrationEnabled": True})
             assert r.status_code == 200, "恢复开关必须成功（后续用例依赖开放态）"

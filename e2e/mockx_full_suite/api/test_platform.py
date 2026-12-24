@@ -47,13 +47,13 @@ class TestWorkspace:
         assert r.status_code == 400, f"缺必填 name 应 400，实际 {r.status_code}"
         assert r.json().get("code") == 100002
 
-    def test_workspace_isolation(self, e2e_api):
+    def test_workspace_isolation(self, e2e_api, free_port):
         """A 工作区创建的服务器，B 工作区不可见。"""
         ws1 = e2e_api.ok(e2e_api.req("POST", "/api/workspaces", json={"name": f"{PREFIX}iso-a-{rand()}"}))
         wid1 = ws1["id"] if isinstance(ws1, dict) else ws1
         sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", workspace=wid1, json={
             "name": f"{PREFIX}iso-sv-{rand()}", "protocol": "HTTP",
-            "host": "0.0.0.0", "port": 18401, "tlsEnabled": False}), "create in ws1")
+            "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}), "create in ws1")
         # ws2（新工作区）看不到 ws1 的服务器
         d = e2e_api.ok(e2e_api.req("GET", "/api/servers", params={"pageSize": 100}))
         visible_ids = [x["id"] for x in records(d)]
@@ -285,14 +285,13 @@ class TestApiKey:
         lst = e2e_api.ok(e2e_api.req("GET", "/api/api-keys/page", params={"pageNumber": 1, "pageSize": 100}))["items"]
         assert any(x["id"] == kid for x in lst)
         assert all(not x.get("key") for x in lst), "list must not leak keys"
-        # 删除是软删除：仍 200，但 active 状态不再可用（列表仍可见）
-        e2e_api.ok(e2e_api.req("DELETE", f"/api/api-keys/{kid}"), "delete key")
+        # 吊销=软终态（POST /revoke，V37）：列表仍可见但立即失效；物理删除仅 REVOKED 行
+        e2e_api.ok(e2e_api.req("POST", f"/api/api-keys/{kid}/revoke"), "revoke key")
 
-    def test_delete_missing_apikey(self, e2e_api):
-        r = e2e_api.req("DELETE", "/api/api-keys/999999")
-        assert r.status_code in (200, 404)
-        if r.status_code == 200:
-            assert r.json()["code"] != 100000
+    def test_revoke_missing_apikey(self, e2e_api):
+        """吊销不存在的 key：404（V37 后吊销通道 POST /revoke）。"""
+        r = e2e_api.req("POST", "/api/api-keys/999999/revoke")
+        assert r.status_code == 404
 
 
 class TestScriptsAndLlm:

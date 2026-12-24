@@ -410,7 +410,7 @@ class TestQuickWins:
                     headers={"Authorization": f"Bearer {key}",
                              "X-Workspace-Id": str(e2e_api.workspace_id)}, timeout=10)
         assert r2.status_code == 401
-        e2e_api.ok(e2e_api.req("DELETE", f"/api/api-keys/{d['id']}"))
+        e2e_api.ok(e2e_api.req("POST", f"/api/api-keys/{d['id']}/revoke"))
 
     def test_attachment_content_download(self, e2e_api, free_port):
         """L8：下载附件原始内容（支持类型 text/*）。"""

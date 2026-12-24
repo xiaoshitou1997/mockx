@@ -154,19 +154,36 @@ class TestAuditFilters:
         """J3：审计按事件筛选（事件目录模型：一个事件=一类可审写操作）。"""
         make_server(e2e_api, f"{PREFIX}aud-{free_port}", free_port)  # 产生 SERVER_CREATE 审计
         d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-            params={"event": "SERVER_CREATE", "pageSize": 3}))
+            params={"eventKeyword": "SERVER_CREATE", "pageSize": 3}))
         recs = d.get("items") if isinstance(d, dict) else d
         assert recs, "SERVER_CREATE audit records must exist"
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-            params={"event": "SERVER_DELETE", "pageSize": 3}))
+            params={"eventKeyword": "SERVER_DELETE", "pageSize": 3}))
         recs2 = d2.get("items") if isinstance(d2, dict) else d2
         assert all(r["event"] == "SERVER_DELETE" for r in (recs2 or []))
+
+    def test_user_face_excludes_governance_events(self, e2e_api, free_port):
+        """category 消费链（2026-12-23 用户令）：用户面只下发 BUSINESS——
+        治理事件（如 WORKSPACE_TRANSFER）与治理资源族（SETTING/ANNOUNCEMENT 字典）不出现在用户面。"""
+        d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs", params={"pageSize": 50}))
+        rows = d.get("items") if isinstance(d, dict) else d
+        assert rows, "audit rows must exist"
+        for r in rows:
+            assert r.get("category") == "BUSINESS", f"user face leaked {r.get('event')} category={r.get('category')}"
+            assert r.get("resource"), "resource field must be derived"
+        # 字典按面下发：治理专属族不下发
+        dd = e2e_api.ok(e2e_api.req("GET", "/api/dicts/audit_resource", params={"scope": "user"}))
+        opts = dd.get("options") if isinstance(dd, dict) else dd
+        vals = {o["value"] for o in opts}
+        assert "SETTING" not in vals and "ANNOUNCEMENT" not in vals, f"governance families leaked: {vals}"
+        assert "USER" in vals and "WORKSPACE" in vals, "mixed families must stay"
+
     def test_audit_detail_payloads_and_redaction(self, e2e_api, free_port):
         """V35：审计详情含请求/响应载荷；敏感字段不落审计（API key 明文只出现一次）。"""
         name = f"{PREFIX}audpay-{free_port}"
         make_server(e2e_api, name, free_port)
         d = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-            params={"event": "SERVER_CREATE", "pageSize": 1}))
+            params={"eventKeyword": "SERVER_CREATE", "pageSize": 1}))
         row = (d.get("items") if isinstance(d, dict) else d)[0]
         det = e2e_api.ok(e2e_api.req("GET", f"/api/audit-logs/{row['id']}"))
         assert det.get("requestPayload"), "request payload must be captured"
@@ -177,7 +194,7 @@ class TestAuditFilters:
         key_val = kd.get("key")
         assert key_val, "create response must carry the key once"
         d2 = e2e_api.ok(e2e_api.req("GET", "/api/audit-logs",
-            params={"event": "API_KEY_CREATE", "pageSize": 1}))
+            params={"eventKeyword": "API_KEY_CREATE", "pageSize": 1}))
         row2 = (d2.get("items") if isinstance(d2, dict) else d2)[0]
         det2 = e2e_api.ok(e2e_api.req("GET", f"/api/audit-logs/{row2['id']}"))
         assert key_val not in (det2.get("responsePayload") or ""), "plaintext key must not leak into audit"

@@ -77,13 +77,14 @@ class TestRequestLogsPage:
             "name": "d", "condition": None, "priority": 0,
             "responsePayload": {"status_code": 200, "body": {"m": 1}}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
-        for _ in range(20):
+        # 2026-12-24：start 返回≠Netty 绑定完成（生产实测可拖 ~40s），重试窗 10s→60s
+        for _ in range(60):
             try:
                 if rq.get(f"http://{WIRE_HOST}:{free_port}/h", timeout=5).status_code == 200:
                     break
             except Exception:
                 pass
-            time.sleep(0.5)
+            time.sleep(1)
         page.goto(f"{WEB}/requests", wait_until="networkidle")
         # 日志流按服务器名显示；等异步落库
         ok = False
@@ -106,13 +107,13 @@ class TestRequestLogsPage:
             "name": "d", "condition": None, "priority": 0,
             "responsePayload": {"status_code": 200, "body": {"m": 2}}}))
         e2e_api.ok(e2e_api.req("POST", f"/api/servers/{sv['id']}/start"))
-        for _ in range(20):
+        for _ in range(60):
             try:
                 if rq.get(f"http://{WIRE_HOST}:{free_port}/h2", timeout=5).status_code == 200:
                     break
             except Exception:
                 pass
-            time.sleep(0.5)
+            time.sleep(1)
         page.goto(f"{WEB}/requests", wait_until="networkidle")
         evt = None
         for _ in range(20):
@@ -136,16 +137,17 @@ class TestRequestLogsPage:
 class TestAuditPage:
     def test_audit_table_and_search(self, ui, e2e_api, free_port):
         page = ui
-        # 造一条审计（创建服务器）
+        # 造一条审计（创建服务器）。V35 行语义（2026-12-23 定稿）：列表行=时间·操作人·事件，
+        # 资源身份在载荷详情——行上断言服务器名是旧口径，改为断言事件行+按操作者搜索。
         seed_http_server(e2e_api, f"{PREFIX}aud-{free_port}", free_port)
         page.goto(f"{WEB}/audit", wait_until="networkidle")
         page.wait_for_timeout(1500)
         body = page.inner_text("body")
-        assert "操作者" in body and "资源" in body
-        assert f"{PREFIX}aud" in body
-        page.get_by_label("搜索操作者或资源").fill(f"aud-{free_port}")
+        assert "操作者" in body
+        assert "创建服务器" in body, "V35 行叙事：事件列可见"
+        page.get_by_label("操作者关键词").fill("e2e")
         page.wait_for_timeout(1200)
-        assert f"{PREFIX}aud" in page.inner_text("body")
+        assert "创建服务器" in page.inner_text("body"), "按操作者搜索仍命中事件行"
 
 
 class TestTemplatesPage:

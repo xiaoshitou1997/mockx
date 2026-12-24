@@ -7,7 +7,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import WIRE_HOST, API_BASE
+from conftest import alloc_port, WIRE_HOST, API_BASE
 
 PREFIX = "E2E-"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # e2e/mockx_full_suite
@@ -192,9 +192,8 @@ class TestMultiServerConcurrency:
     """C19/F12：多服务器并发运行互不干扰 + 并发请求。"""
 
     def test_four_protocols_running_together(self, e2e_api, used_ports):
-        ports = [18450, 18451, 18452, 18453]
-        for p in ports:
-            used_ports.add(p)
+        # 2026-12-22 发布段收窄 18100-18119 后禁硬编码段外端口（18450 已在映射外不可达）
+        ports = [alloc_port(used_ports) for _ in range(4)]
         ids = {}
         for proto, port in zip(["HTTP", "SNMP", "WEBSOCKET", "COAP"], ports):
             sv = e2e_api.ok(e2e_api.req("POST", "/api/servers", json={

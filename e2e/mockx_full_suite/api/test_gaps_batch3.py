@@ -7,7 +7,7 @@ import time
 import pytest
 import requests as rq
 
-from conftest import WIRE_HOST, API_BASE, data_of
+from conftest import alloc_port, WIRE_HOST, API_BASE, data_of
 
 PREFIX = "E2E-"
 
@@ -169,7 +169,7 @@ class TestSixProtocolsRunning:
     """F12 完整：六协议同时 RUNNING（LDAP/RADIUS 客户端工具不在 e2e 依赖内，由 Java 回环覆盖）。"""
 
     def test_six_protocols_concurrently(self, e2e_api, used_ports):
-        ports = list(range(18460, 18466))
+        ports = [alloc_port(used_ports) for _ in range(6)]  # 2026-12-22 段收窄：动态分配
         for p in ports:
             used_ports.add(p)
         ids = {}

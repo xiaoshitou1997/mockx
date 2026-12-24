@@ -388,11 +388,24 @@ def e2e_api(admin_api):
     ensure_user(admin_api, E2E_USER, E2E_PASS, name="E2E Test User")
     a = Api()
     a.login(E2E_USER, E2E_PASS)
+    # 会话专用工作区：默认区不能取列表[0]——生命周期/治理用例可能删除或转移任意工作区，
+    # 一旦删到默认区，整个会话全部写操作 403（2026-12-23 实测 41 失败的根因）。
+    _cr = a.req("POST", "/api/workspaces", json={"name": f"E2E-fixture-{os.urandom(3).hex()}"})
+    if _cr.status_code == 200 and _cr.json().get("code") == 100000:
+        _created = _cr.json()["data"]
+        a.fixture_workspace_id = _created["id"] if isinstance(_created, dict) else _created
+        a.workspace_id = a.fixture_workspace_id
     a.cleanup()
     a.cleanup_templates()
     yield a
     a.cleanup()
     a.cleanup_templates()
+    _fw = getattr(a, "fixture_workspace_id", None)
+    if _fw:
+        try:
+            a.req("DELETE", f"/api/workspaces/{_fw}", workspace=False)
+        except Exception:
+            pass
 
 
 @pytest.fixture(scope="session")
@@ -404,6 +417,18 @@ def admin_api():
     assert r.status_code == 200 and r.json()["code"] == 100000, f"admin login failed: {r.text[:200]}"
     a.token = r.json()["data"]["token"]
     yield a
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_e2e_servers_per_case(e2e_api):
+    """每用例尾清 E2E- 前缀服务器：2026-12-22 裁决发布段收窄 18100-18119（20 位）后，
+    用例间不回收则 session 中段端口必耗尽（67+ error 实测）。已证实无用例依赖
+    跨用例服务器存活；模板清理仍只在 session 尾（模块级 fixture 建的模板要跨用例）。"""
+    yield
+    try:
+        e2e_api.cleanup()
+    except Exception:
+        pass
 
 
 @pytest.fixture(scope="session")
@@ -422,7 +447,12 @@ def used_ports(e2e_api):
 
 @pytest.fixture
 def free_port(used_ports):
-    return alloc_port(used_ports)
+    """用例级端口分配+回收：teardown 时从会话已用集合移除标记，端口立即可复用。
+    真实占用避让由 alloc_port 的 DB 实时查询兜底（服务器未删时 p in db_ports 跳过）。
+    2026-12-22 裁决把发布段收窄到 20 端口位后，不回收则 session 中段必耗尽（67 error 实测）。"""
+    port = alloc_port(used_ports)
+    yield port
+    used_ports.discard(port)
 
 
 @pytest.fixture(scope="session")
@@ -448,6 +478,10 @@ def ui(page, e2e_api):
     """已登录 e2e 的页面。每个测试前后清空测试服务器，保证互不污染。"""
     e2e_api.cleanup()
     login_via_ui(page, E2E_USER, E2E_PASS)
+    # 2026-12-24：e2e_api 数据全在会话夹具工作区，UI 登录默认落默认区——切过去并刷新，
+    # 使 API 造数与 UI 可见性同源（servers/logs 六簇失败的根因）。
+    page.evaluate("wid => localStorage.setItem('mockx_workspace_id', String(wid))", e2e_api.workspace_id)
+    page.reload(wait_until="networkidle")
     yield page
     e2e_api.cleanup()
 

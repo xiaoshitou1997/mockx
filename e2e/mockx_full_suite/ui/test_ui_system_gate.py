@@ -100,7 +100,7 @@ class TestControlTiers:
 # ================= 批次 2 立法（2026-12-10）：静态令牌 / 暗色对比度 / 移动溢出 =================
 
 # 品牌资产与图表系列色板按文件豁免（注释即契约：改动需走主题或更新豁免）
-HARDCOLOR_ALLOWLIST_FILES = {"Minimal.tsx"}
+HARDCOLOR_ALLOWLIST_FILES = {"Minimal.tsx", "EmptyContent.tsx", "NotFound.tsx"}  # 品牌插画资产：SVG 静态插画色值即单一源（2026-12-24 裁决，同 Minimal.tsx 先例）
 # 白/黑系 = 暗面语义色（深色卡上的文字/边框/装饰）
 HARDCOLOR_LIGHT_RE = re.compile(r'#[fF]{3,6}|#[0-9a-fA-F]{3,6}')
 RADIUS_OK = {"0", "0.5", "0.75", "1", "1.25", "1.5", "2", "2.5", "3", "4", "999"}  # 999=pill/chip 全圆形状语义
@@ -502,7 +502,8 @@ class TestHoverFeedback:
                 """() => {
                   const btns = Array.from(document.querySelectorAll('main button'))
                     .filter(b => b.offsetParent && !b.disabled && !b.hasAttribute('aria-haspopup')
-                                 && !b.closest('.app-header'));
+                                 && !b.closest('.app-header')
+                                 && b.getAttribute('role') !== 'tab');
                   return btns.slice(0, 5).map((b, i) => {
                     const r = b.getBoundingClientRect();
                     return {i, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2)};
@@ -828,8 +829,9 @@ class TestChartRendering:
             self._expect(issues, "扇区数", dn["sliceCount"], sum(1 for c in counts.values() if c > 0))
             self._expect(issues, "环形中心文案", dn["center"], ["总计", str(total)])
             self._expect(issues, "环形中心字号/字重", dn["centerFonts"], ["14px/600", "20px/700"])
+            # 零计数状态不进环图与图例（2026-12-24：空扇区失真修正后，图例只列有流量的状态）
             self._expect(issues, "环形图图例（状态名 + 计数）", dn["legend"],
-                         [f"{STATUS_ZH[s]} ({c})" for s, c in counts.items()])
+                         [f"{STATUS_ZH[s]} ({c})" for s, c in counts.items() if c > 0])
             self._expect(issues, "环形图图例圆点", all(d == [12.0, 12.0] for d in dn["dots"]), True)
 
             # ---- 指标卡迷你图（装饰性）

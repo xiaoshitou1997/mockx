@@ -3,7 +3,7 @@
 
 from conftest import WEB, admin_login_via_ui, login_via_ui
 
-NAV_ITEMS = ["仪表盘", "服务器", "请求日志", "变更历史", "对话", "模板"]
+NAV_ITEMS = ["仪表盘", "服务器", "请求日志", "审计日志", "对话", "模板"]
 
 
 class TestAuthPages:
@@ -92,7 +92,7 @@ class TestShell:
         page = ui
         targets = {
             "仪表盘": "/dashboard", "服务器": "/servers", "请求日志": "/requests",
-            "变更历史": "/audit", "对话": "/conversations", "模板": "/templates",
+            "审计日志": "/audit", "对话": "/conversations", "模板": "/templates",
         }
         for label, path in targets.items():
             page.get_by_role("button", name=label).first.click()

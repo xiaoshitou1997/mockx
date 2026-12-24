@@ -37,7 +37,7 @@ def _mcp_streams(key: str):
 class TestMcpServer:
     """MCP 端到端：握手/工具清单/调用链/鉴权/工作区。"""
 
-    def test_full_chain(self, e2e_api):
+    def test_full_chain(self, e2e_api, free_port):
         from mcp import ClientSession
         from mcp.client.streamable_http import streamable_http_client
 
@@ -58,7 +58,7 @@ class TestMcpServer:
                     # 调用链：create → add endpoint → list → query logs
                     r = await session.call_tool("create_server", {
                         "name": f"mcp-sv-{int(time.time())}", "protocol": "HTTP",
-                        "host": "0.0.0.0", "port": 18101})
+                        "host": "0.0.0.0", "port": free_port})
                     payload = _payload(r)
                     server_id = payload["serverId"]
                     assert server_id, "create_server 应返回 serverId"
@@ -116,7 +116,9 @@ class TestMcpServer:
 
         asyncio.run(run())
 
-    def test_tool_surface_guard(self, e2e_api):
+    def test_tool_surface_guard(self, e2e_api, free_port, used_ports):
+        from conftest import alloc_port
+        rejected_port = alloc_port(used_ports)
         """mcp.tool_surface 全局形态切换（2026-12-21 裁决）：delegate 下细粒度工具被拒、只读可用；
         恢复 fine_grained 后 CRUD 即刻恢复——DB 实时生效无需重启。"""
         import os
@@ -138,7 +140,7 @@ class TestMcpServer:
                     # 细粒度常态：create_server 可用
                     sv = await session.call_tool("create_server", {
                         "name": f"mcp-surface-{int(time.time())}", "protocol": "HTTP",
-                        "host": "0.0.0.0", "port": 18102})
+                        "host": "0.0.0.0", "port": free_port})
                     sid = _payload(sv)["serverId"]
                     await session.call_tool("delete_server", {"serverId": sid})
                     # 切 delegate（DB 行，实时生效）
@@ -147,7 +149,7 @@ class TestMcpServer:
                                     "VALUES ('mcp.tool_surface', 'delegate', now(), now()) "
                                     "ON CONFLICT (key) DO UPDATE SET value = 'delegate', updated_at = now()")
                     rejected = await session.call_tool("create_server", {
-                        "name": "should-fail", "protocol": "HTTP", "host": "0.0.0.0", "port": 18103})
+                        "name": "should-fail", "protocol": "HTTP", "host": "0.0.0.0", "port": rejected_port})
                     assert rejected.isError, "delegate 形态下 create_server 应被拒"
                     assert "tool surface" in " ".join(c.text for c in rejected.content if hasattr(c, "text"))
                     ok_read = await session.call_tool("list_servers", {})
@@ -177,6 +179,20 @@ class TestMcpServer:
             "host": "0.0.0.0", "port": free_port, "tlsEnabled": False}))
         sid = sv["id"] if isinstance(sv, dict) else sv
 
+        # generate_mock 是 delegate 形态专属工具：用例自带形态状态（不依赖用例顺序，
+        # 2026-12-23 实测依赖 tool_surface_guard 留行=顺序耦合、单独跑必挂）
+        import os
+        import psycopg2
+        _conn = psycopg2.connect(host=os.environ.get("MOCKX_DB_HOST", "127.0.0.1"),
+                                 port=int(os.environ.get("MOCKX_DB_PORT", "15432")),
+                                 user=os.environ.get("MOCKX_DB_USER", "infra"),
+                                 password=os.environ.get("MOCKX_DB_PASSWORD", ""),
+                                 dbname="mockx", connect_timeout=3)
+        with _conn, _conn.cursor() as _cur:
+            _cur.execute("INSERT INTO system_settings (key, value, created_at, updated_at) "
+                         "VALUES ('mcp.tool_surface', 'delegate', now(), now()) "
+                         "ON CONFLICT (key) DO UPDATE SET value = 'delegate', updated_at = now()")
+
         async def run():
             async with _mcp_streams(key) as (read, write, _):
                 async with ClientSession(read, write) as session:
@@ -196,4 +212,7 @@ class TestMcpServer:
                 pytest.skip(f"LLM 上游不稳，跳过: {msg[:120]}")
             raise
         finally:
+            with _conn, _conn.cursor() as _cur:
+                _cur.execute("DELETE FROM system_settings WHERE key = 'mcp.tool_surface'")
+            _conn.close()
             e2e_api.req("DELETE", f"/api/servers/{sid}")

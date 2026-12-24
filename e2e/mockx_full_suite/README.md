@@ -5,7 +5,7 @@
 
 ## 前置条件
 
-- 后端已启动：`http://127.0.0.1:9878`（`cd mockx-service && mvn spring-boot:run`）
+- 后端已启动：`http://127.0.0.1:8917`（`cd mockx-service && mvn spring-boot:run`）
 - 前端已启动：`http://127.0.0.1:9879`（`cd mockx-web && npm run dev`）
 - 账号可用：`e2e / changeme123`（USER）、`admin / changeme123`（ADMIN）
 - Python 依赖：`pip install pytest requests playwright && playwright install chromium`
@@ -35,7 +35,7 @@ MOCKX_E2E_HEADLESS=0 python -m pytest e2e/mockx_full_suite/ui -q
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `MOCKX_API_BASE` | `http://127.0.0.1:9878` | 后端地址 |
+| `MOCKX_API_BASE` | `http://127.0.0.1:8917` | 后端地址 |
 | `MOCKX_WEB` | `http://127.0.0.1:9879` | 前端地址 |
 | `MOCKX_E2E_USERNAME/PASSWORD` | `e2e / changeme123` | 普通用户（测试用户由管理员经系统建号功能幂等创建） |
 | `MOCKX_ADMIN_USERNAME/PASSWORD` | `admin / changeme123` | 管理员 |
