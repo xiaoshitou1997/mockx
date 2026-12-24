@@ -884,9 +884,9 @@ public class ConversationService {
         operation.setSequence(sequence);
         operation.setTool(tool);
         operation.setToolCallId(toolCallId);
-        operation.setArguments(arguments);
+        operation.setArguments(arguments == null ? "{}" : arguments);
         operation.setStatus(AgentRunOperationStatusEnum.RUNNING);
-        operation.setResult("");
+        operation.setResult("{}"); // jsonb 列：空串非法，进行中用空对象占位
         operation.setStartedAt(Instant.now());
         AgentRunOperationEntity saved = agentRunOperationRepository.save(operation);
         return saved == null ? operation : saved;

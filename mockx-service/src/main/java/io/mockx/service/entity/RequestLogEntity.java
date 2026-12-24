@@ -32,6 +32,10 @@ public class RequestLogEntity extends BaseEntity {
     @Column(name = "server_name", length = 128)
     private String serverName;
 
+    /** 产生时所在工作区快照：服务器删除后日志仍归原工作区可见；不加 FK（工作区删除后孤儿保留）。 */
+    @Column(name = "workspace_id")
+    private Long workspaceId;
+
     @Column(name = "endpoint_id")
     private Long endpointId;
 

@@ -32,8 +32,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
-import jakarta.persistence.criteria.Subquery;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -135,11 +133,8 @@ public class RequestLogService implements RequestLogSink {
         return (root, criteriaQuery, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (scopedWorkspaceId != null) {
-                // V35：请求日志不再冗余工作区列，工作区维度经 server 子查询（workspace 保留裁决）
-                Subquery<Long> scope = criteriaQuery.subquery(Long.class);
-                Root<ServerEntity> serverRoot = scope.from(ServerEntity.class);
-                scope.select(serverRoot.get("id")).where(builder.equal(serverRoot.get("workspaceId"), scopedWorkspaceId));
-                predicates.add(root.get("serverId").in(scope));
+                // V36 修订：workspace_id 为落库时快照（服务器删除后孤儿日志仍归原工作区可见）
+                predicates.add(builder.equal(root.get("workspaceId"), scopedWorkspaceId));
             }
             if (query.getServerId() != null) {
                 predicates.add(builder.equal(root.get("serverId"), query.getServerId()));
@@ -258,6 +253,7 @@ public class RequestLogService implements RequestLogSink {
         ServerEntity server = serverRepository.findById(event.getServerId()).orElse(null);
         if (server != null) {
             entity.setServerName(server.getName());
+            entity.setWorkspaceId(server.getWorkspaceId());
         }
         if (endpointRepository != null && event.getEndpointId() != null) {
             EndpointEntity endpoint = endpointRepository.findById(event.getEndpointId()).orElse(null);

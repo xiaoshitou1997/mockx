@@ -57,9 +57,9 @@ public interface ServerRepository extends JpaRepository<ServerEntity, Long> {
 
     @Query(value = "select s.\"id\", s.\"name\", s.\"description\", s.\"environment\", s.\"tags\", s.\"protocol\", "
             + "s.\"host\", s.\"port\", s.\"tls_enabled\", s.\"cert_pem\", s.\"key_pem\", s.\"status\", "
-            + "s.\"restart_required\", s.\"user_id\", s.\"workspace_id\", s.\"source_template_id\", s.\"panels_json\", "
+            + "s.\"restart_required\", s.\"workspace_id\", s.\"source_template_id\", s.\"panels_json\", "
             + "s.\"version\", "
-            + "s.\"created_at\", s.\"updated_at\", s.\"created_by\", s.\"updated_by\" "
+            + "s.\"created_at\", s.\"updated_at\" "
             + "from \"servers\" s "
             + "where (cast(:protocol as text) is null or s.\"protocol\" = cast(:protocol as text)) "
             + "and (cast(:status as text) is null or s.\"status\" = cast(:status as text)) "

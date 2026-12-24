@@ -26,9 +26,9 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import io.mockx.service.exception.ScriptErrorCodeEnum;
@@ -45,18 +45,14 @@ public class ScriptEngineService {
     private static final Logger log = LoggerFactory.getLogger(ScriptEngineService.class);
 
     private static final long EXECUTE_TIMEOUT_MILLIS = 2000;
-    private static final int POOL_CORE = 4;
     private static final int POOL_MAX = 8;
-    private static final int POOL_QUEUE = 64;
 
-    private final ExecutorService executor = new ThreadPoolExecutor(POOL_CORE, POOL_MAX,
-            60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(POOL_QUEUE),
-            runnable -> {
-                Thread thread = new Thread(runnable, "script-engine");
-                thread.setDaemon(true);
-                return thread;
-            },
-            new ThreadPoolExecutor.AbortPolicy());
+    /**
+     * 脚本执行并发上限：每请求一个 one-shot 守护线程执行（脚本 while(true){} 不响应
+     * Thread.interrupt，共享线程池的线程被卡死即整池瘫痪——2026-12-23 实测死循环脚本
+     * 后续请求全部 500）。卡死线程有上限（信号量封顶），服务器其余功能不受影响。
+     */
+    private final Semaphore executionSlots = new Semaphore(POOL_MAX);
     private final List<ScriptEngineFactory> engineFactories;
     private final ServerCacheRegistry serverCacheRegistry;
     private final ServerStoreRegistry serverStoreRegistry;
@@ -92,7 +88,15 @@ public class ScriptEngineService {
 
     public Map<String, Object> executeScript(ScriptExecutionRequest request) {
         Map<String, String> context = RequestContext.capture();
-        Future<Map<String, Object>> task = executor.submit(() -> {
+        if (!executionSlots.tryAcquire()) {
+            throw Asserts.fail(ScriptErrorCodeEnum.SCRIPT_EXECUTION_TIMEOUT);
+        }
+        ExecutorService oneShot = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "script-engine");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Future<Map<String, Object>> task = oneShot.submit(() -> {
             RequestContext.restore(context);
             try {
                 return evaluate(request);
@@ -123,6 +127,9 @@ public class ScriptEngineService {
             log.error("Script execution failed: language={}, cause={}",
                     request.language(), e.getClass().getSimpleName());
             throw Asserts.fail(ScriptErrorCodeEnum.SCRIPT_EXECUTION_FAILED);
+        } finally {
+            executionSlots.release();
+            oneShot.shutdownNow();
         }
     }
 
@@ -166,6 +173,6 @@ public class ScriptEngineService {
 
     @PreDestroy
     public void shutdown() {
-        executor.shutdownNow();
+        // one-shot 线程为 daemon 且单请求生命周期，容器关停无需逐一回收
     }
 }
