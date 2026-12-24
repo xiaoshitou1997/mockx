@@ -240,7 +240,7 @@ const [dense, applyDense] = useGlobalDense();
                 <TableCell>
                   <Box minWidth={0}>
                     <CellText sx={{ fontWeight: 700 }}>{log.serverName || t("Deleted server")}</CellText>
-                    <Typography variant="caption" color="text.secondary" noWrap>{requestLocator(log) && <Box component="span" className="log-locator">{requestLocator(log)} · </Box>}{log.endpointName || t("No endpoint matched")} {log.sceneName ? ` / ${log.sceneName}` : ""}</Typography>
+                    <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 460, display: "block" }}>{requestLocator(log) && <Box component="span" className="log-locator">{requestLocator(log)} · </Box>}{log.endpointName || t("No endpoint matched")} {log.sceneName ? ` / ${log.sceneName}` : ""}</Typography>
                   </Box>
                 </TableCell>
                 <TableCell><Chip size="small" color={statusColor(log.status)} label={t(log.status)} /></TableCell>

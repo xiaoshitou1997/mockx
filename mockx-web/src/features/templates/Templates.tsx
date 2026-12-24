@@ -308,7 +308,7 @@ export function Templates() {
         {detail && (
           <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
             <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} mb={2}>
-              <Box minWidth={0}>
+              <Box sx={{ minWidth: 0, overflow: "hidden" }}>
                 <Typography variant="h5" fontWeight={700} noWrap sx={{ mb: 1 }}>
                   {detail.name}
                 </Typography>

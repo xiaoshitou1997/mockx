@@ -31,7 +31,7 @@ input[type='number']::-webkit-outer-spin-button, input[type='number']::-webkit-i
 .log-dot-scene_miss { color: #378add; }
 .log-duration { font-variant-numeric: tabular-nums; }
 .log-trace { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "SFMono-Regular", Consolas, monospace; }
-.log-locator { font-family: "SFMono-Regular", Consolas, monospace; }
+.log-locator { font-family: "SFMono-Regular", Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log-inspector { width: min(720px, 100vw); }
 .log-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 26px 24px 18px; }
 .log-inspector-actions { padding: 14px 20px; overflow-x: auto; }

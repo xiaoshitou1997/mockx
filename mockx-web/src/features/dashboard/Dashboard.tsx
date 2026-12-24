@@ -159,9 +159,9 @@ export function Dashboard() {
             <Box onClick={() => navigate("/templates")} sx={{ p: 3, left: 0, bottom: 0, zIndex: 9, width: 1, position: "absolute", color: "common.white", cursor: "pointer" }}>
               <Typography variant="caption" sx={{ color: "primary.light", fontWeight: 700, lineHeight: "18px" }}>{t("Featured templates")}</Typography>
               <EllipsisText variant="h5" sx={{ mt: 1, mb: 1, fontWeight: 700, fontSize: 19, lineHeight: 1.5 }}>{currentFeatured?.name || t("No templates.")}</EllipsisText>
-              <Typography variant="body2" sx={{ opacity: 0.8, color: "grey.300" }} noWrap>
+              <EllipsisText variant="body2" sx={{ opacity: 0.8, color: "grey.300" }}>
                 {currentFeatured?.description || t("No description provided.")}
-              </Typography>
+              </EllipsisText>
             </Box>
           </Card>
         </Grid>
