@@ -49,7 +49,7 @@ docker compose -f docker-compose.infra.yml up -d postgres
 mvn -pl mockx-service -am spring-boot:run
 ```
 
-后端 API：`http://localhost:9878`，存活探测 `GET /api/health`。账号由环境变量决定：`MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（初始管理员口令以 BCrypt 哈希注入，管理员缺失且未配置哈希时拒绝启动；哈希生成 `htpasswd -bnBC 10 "" '<明文口令>' | tr -d ':\n'`）`MOCKX_JWT_SECRET` 未配置时同样拒绝启动。本地口令登录面向初始管理员与管理员建号用户，常规用户走 OIDC 联邦登录（SSO）。
+后端 API：`http://localhost:8917`，存活探测 `GET /api/health`。账号由环境变量决定：`MOCKX_ADMIN_USERNAME/MOCKX_ADMIN_PASSWORD_HASH`（初始管理员口令以 BCrypt 哈希注入，管理员缺失且未配置哈希时拒绝启动；哈希生成 `htpasswd -bnBC 10 "" '<明文口令>' | tr -d ':\n'`）`MOCKX_JWT_SECRET` 未配置时同样拒绝启动。本地口令登录面向初始管理员与管理员建号用户，常规用户走 OIDC 联邦登录（SSO）。
 
 ### 3. 启动前端
 
@@ -59,7 +59,7 @@ npm install
 npx vite --port 9879 --host 127.0.0.1
 ```
 
-前端：`http://localhost:9879`，开发代理 `/api` 到后端 `9878`。必须绑 `127.0.0.1`：Vite 默认可能只绑 IPv6，e2e（`MOCKX_WEB`）连不上。
+前端：`http://localhost:9879`，开发代理 `/api` 到后端 `8917`。必须绑 `127.0.0.1`：Vite 默认可能只绑 IPv6，e2e（`MOCKX_WEB`）连不上。
 
 ### 配置
 
@@ -136,10 +136,10 @@ Mock Server 监听端口需与宿主机映射一致：Compose 默认映射 `8081
 
 MockX 作为 MCP server 供开发者的 AI 客户端（Claude Code、Cursor 等）直接操作 Mock 平台。
 
-- 端点：`http://<mockx-host>:9878/mcp`（Streamable HTTP，MCP 2025-06-18 规范）
+- 端点：`http://<mockx-host>:8917/mcp`（Streamable HTTP，MCP 2025-06-18 规范）
 - 鉴权：请求头 `X-API-Key: <你的 API Key>`（在「API 密钥」页创建；工具调用以属主身份执行，权限守卫与页面一致）
 - 工具（7）：create_server / list_servers / delete_server / add_endpoint / list_endpoints / query_request_logs / generate_mock（AI 生成 Mock 并直接落地）
-- 示例（Claude Code）：`claude mcp add --transport http mockx http://localhost:9878/mcp --header "X-API-Key: <你的 Key>"`
+- 示例（Claude Code）：`claude mcp add --transport http mockx http://localhost:8917/mcp --header "X-API-Key: <你的 Key>"`
 
 ## 验证与测试
 

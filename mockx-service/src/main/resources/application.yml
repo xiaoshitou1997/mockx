@@ -1,5 +1,5 @@
 server:
-  port: 9878
+  port: 8917
 
 spring:
   application:

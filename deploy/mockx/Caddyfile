@@ -3,7 +3,7 @@ mockx.cn, www.mockx.cn {
 
 	# API 反代到栈内后端
 	handle /api/* {
-		reverse_proxy mockx-backend:9878
+		reverse_proxy mockx-backend:8917
 	}
 
 	# 其余全部走前端静态站（SPA）

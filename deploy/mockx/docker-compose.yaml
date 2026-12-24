@@ -99,16 +99,17 @@ services:
       SPRING_AI_OPENAI_CHAT_MODEL: ${SPRING_AI_OPENAI_CHAT_MODEL:-}
       TZ: Asia/Shanghai
     ports:
-      - "9878:9878"   # API 直连
+      - "8917:8917"   # API 直连
       # Mock 运行时端口段：mock server 是产品本体功能，调用方（被测系统/E2E）在栈外，
       # 必须直达宿主端口；TCP 与 UDP 都要发布（SNMP/CoAP/RADIUS 走 UDP），段与测试约定端口池一致
-      # 2026-12-16 用户裁决：mirrored 网络下全段映射(500×2)易与 Windows 应用撞端口(GameViewerServer 占 18482 曾致整栈起不来)，先只映射 18100-18199；需要时再扩段
-      - "18100-18199:18100-18199"
-      - "18100-18199:18100-18199/udp"
+      # 2026-12-23 用户裁决：mock 运行时段收敛为 8920-8930（与 e2e 端口池约定一致）；
+      # 2026-12-24 教训：48 侧手工改此段会被 deploy-web.js 的仓库版覆盖——仓库这里是唯一源
+      - "8920-8930:8920-8930"
+      - "8920-8930:8920-8930/udp"
     networks: [default]
-    # readiness 端点同时是交付门禁探活地址：聚合数据库等关键依赖，失败即摘除流量（容器自身端口 9878）
+    # readiness 端点同时是交付门禁探活地址：聚合数据库等关键依赖，失败即摘除流量（容器自身端口 8917）
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9878/actuator/health/readiness >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8917/actuator/health/readiness >/dev/null 2>&1 || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5

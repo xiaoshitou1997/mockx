@@ -2,8 +2,8 @@
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 COPY mockx-service/target/mockx-service.jar app.jar
-EXPOSE 9878
+EXPOSE 8917
 # alpine busybox wget 探活 /api/health（证明服务在履职）
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
-  CMD wget -qO- http://127.0.0.1:9878/api/health >/dev/null 2>&1 || exit 1
+  CMD wget -qO- http://127.0.0.1:8917/api/health >/dev/null 2>&1 || exit 1
 ENTRYPOINT ["java", "-Xms256m", "-Xmx640m", "-XX:+HeapDumpOnOutOfMemoryError", "-jar", "/app/app.jar"]
