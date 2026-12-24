@@ -30,7 +30,8 @@ function descendingComparator<T>(a: T, b: T, orderBy: keyof T) {
   if (av === bv) return 0;
   if (av === undefined || av === null) return 1;
   if (bv === undefined || bv === null) return -1;
-  return av < bv ? -1 : av > bv ? 1 : 0;
+  // 降序语义：大者在前（上游 material-kit 原版为 b[orderBy] < a[orderBy] ? -1，移植时勿翻转操作数）
+  return av < bv ? 1 : av > bv ? -1 : 0;
 }
 
 // ----------------------------------------------------------------------
