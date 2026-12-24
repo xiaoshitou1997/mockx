@@ -1,7 +1,7 @@
 # MockX 本轮原生验证测试计划（native_verify）
 
 - 日期：2026-10-04
-- 环境：Windows 原生（**无 WSL / 无 Docker**）。后端 `mvn spring-boot:run`（:9878），前端 `npx vite`（:9879），依赖数据设施为 `application.yml` 默认远端（MySQL :13306 / Redis :16379 / MinIO :19000，已测连通），LiteLLM 网关 :4000。
+- 环境：Windows 原生（**无 WSL / 无 Docker**）。后端 `mvn spring-boot:run`（:8917），前端 `npx vite`（:9879），依赖数据设施为 `application.yml` 默认远端（MySQL :13306 / Redis :16379 / MinIO :19000，已测连通），LiteLLM 网关 :4000。
 - 说明：本轮执行时后端为 `create-drop`，每次重启清库、自动播种 `admin/e2e` 账号与内置模板。（V2.8 后默认改为 `update`，保留数据；一次性环境仍可设 `SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop`。）
 - 执行器：Node 原生零依赖（`node --test` 风格自研 runner + 内置 fetch / net / http），放在 `e2e/native_verify/`，**不改动**既有 pytest 套件。原因：本机 Windows 侧无 Python，且不允许 WSL/Docker。
 - 资源隔离：测试专用注册用户 `nv_<rand>`；Server 名一律 `NV-` 前缀；mock 端口取 18300-18499 随机；结束后 best-effort 清理（stop + delete）。
