@@ -36,10 +36,13 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private final ApiKeyRepository apiKeyRepository;
     private final UserRepository userRepository;
+    private final io.mockx.service.service.ApiKeyUsageService apiKeyUsageService;
 
-    public ApiKeyAuthenticationFilter(ApiKeyRepository apiKeyRepository, UserRepository userRepository) {
+    public ApiKeyAuthenticationFilter(ApiKeyRepository apiKeyRepository, UserRepository userRepository,
+                                      io.mockx.service.service.ApiKeyUsageService apiKeyUsageService) {
         this.apiKeyRepository = apiKeyRepository;
         this.userRepository = userRepository;
+        this.apiKeyUsageService = apiKeyUsageService;
     }
 
     @Override
@@ -67,6 +70,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                     principal, null,
                     List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
             SecurityContextHolder.getContext().setAuthentication(auth);
+            // 最近使用：异步+60s 节流，不阻塞鉴权链路（ApiKeyUsageService）
+            apiKeyUsageService.touch(apiKey.getId());
         } catch (Exception e) {
             log.debug("API key authentication failed", e);
         }

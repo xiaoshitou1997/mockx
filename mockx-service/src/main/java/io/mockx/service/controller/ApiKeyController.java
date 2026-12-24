@@ -8,6 +8,7 @@ import io.mockx.common.web.PageResp;
 
 import io.mockx.service.response.apikey.CreateApiKeyResp;
 import io.mockx.service.request.apikey.CreateApiKeyReq;
+import io.mockx.service.request.apikey.RenameApiKeyReq;
 import io.mockx.service.request.apikey.PageApiKeysReq;
 import io.mockx.service.response.apikey.PageApiKeyItem;
 import io.mockx.service.service.ApiKeyService;
@@ -15,11 +16,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -49,12 +50,27 @@ public class ApiKeyController {
         return Result.success(apiKeyService.page(request.safePageNumber(), request.safePageSize()));
     }
 
+    @Operation(summary = "重命名 API Key（仅有效密钥）")
+    @Audited(AuditEventEnum.API_KEY_RENAME)
+    @PatchMapping("/{id}")
+    public Result<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameApiKeyReq request) {
+        apiKeyService.rename(id, request.getName());
+        return Result.success();
+    }
 
-    @Operation(summary = "吊销指定的 API Key")
+    @Operation(summary = "吊销指定的 API Key（终态，立即失效）")
     @Audited(AuditEventEnum.API_KEY_REVOKE)
-    @DeleteMapping("/{id}")
+    @PostMapping("/{id}/revoke")
     public Result<Void> revoke(@PathVariable Long id) {
         apiKeyService.revoke(id);
+        return Result.success();
+    }
+
+    @Operation(summary = "物理删除已吊销的 API Key（从列表移除，不可恢复）")
+    @Audited(AuditEventEnum.API_KEY_DELETE)
+    @DeleteMapping("/{id}")
+    public Result<Void> purge(@PathVariable Long id) {
+        apiKeyService.purge(id);
         return Result.success();
     }
 }

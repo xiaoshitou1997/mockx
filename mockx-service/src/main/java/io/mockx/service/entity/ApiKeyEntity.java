@@ -29,4 +29,8 @@ public class ApiKeyEntity extends BaseEntity {
 
     @Column(name = "active", nullable = false)
     private Boolean active = true;
+
+    /** 最近一次 X-API-Key 鉴权命中时间（60s 节流异步落库；null=从未使用） */
+    @Column(name = "last_used_at")
+    private java.time.Instant lastUsedAt;
 }

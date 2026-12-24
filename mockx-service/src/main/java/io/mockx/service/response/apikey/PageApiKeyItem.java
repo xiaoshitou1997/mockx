@@ -21,4 +21,6 @@ public class PageApiKeyItem {
     private Boolean active;
     @Schema(description = "创建时间")
     private Instant createdAt;
+    @Schema(description = "最近一次鉴权使用时间，null=从未使用")
+    private Instant lastUsedAt;
 }

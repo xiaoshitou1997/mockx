@@ -17,15 +17,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.List;
-import java.util.stream.Collectors;
 import io.mockx.service.exception.ApiKeyErrorCodeEnum;
 
 
 @Service
 public class ApiKeyService {
-
-    private static final String DEFAULT_KEY_NAME = "default";
 
     private static final int KEY_ENTROPY_BYTES = 32;
 
@@ -45,8 +41,9 @@ public class ApiKeyService {
 
     @Transactional
     public CreateApiKeyResp create(String name) {
-        String keyName = name == null || name.isBlank() ? DEFAULT_KEY_NAME : name.trim();
+        String keyName = name.trim();
         Long userId = SecurityUtils.currentUserId();
+        assertNameFree(userId, keyName, null);
         byte[] rawBytes = new byte[KEY_ENTROPY_BYTES];
         random.nextBytes(rawBytes);
         String rawKey = KEY_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(rawBytes);
@@ -69,17 +66,50 @@ public class ApiKeyService {
         org.springframework.data.domain.Page<ApiKeyEntity> result =
                 apiKeyRepository.findByUserIdOrderByIdDesc(userId, PageUtils.of(page, size));
         return PageResp.of(result, entity -> new PageApiKeyItem(entity.getId(), entity.getName(), entity.getKeyPrefix(),
-                entity.getActive(), entity.getCreatedAt()));
+                entity.getActive(), entity.getCreatedAt(), entity.getLastUsedAt()));
     }
 
+    /** 重命名：仅 ACTIVE（终态不可变）；同用户 active 域内唯一（排除自身） */
+    @Transactional
+    public void rename(Long id, String name) {
+        ApiKeyEntity key = ownedKey(id);
+        Asserts.isTrue(Boolean.TRUE.equals(key.getActive()), ApiKeyErrorCodeEnum.API_KEY_REVOKED_IMMUTABLE);
+        String keyName = name.trim();
+        assertNameFree(key.getUserId(), keyName, id);
+        key.setName(keyName);
+        apiKeyRepository.save(key);
+    }
+
+    /** 吊销：软删终态（active=false），密钥立即失效且不可复活 */
     @Transactional
     public void revoke(Long id) {
+        ApiKeyEntity key = ownedKey(id);
+        key.setActive(false);
+        apiKeyRepository.save(key);
+    }
+
+    /** 物理删除：仅 REVOKED（active 行先吊销再删，防误删且留审计痕迹） */
+    @Transactional
+    public void purge(Long id) {
+        ApiKeyEntity key = ownedKey(id);
+        Asserts.isTrue(!Boolean.TRUE.equals(key.getActive()), ApiKeyErrorCodeEnum.API_KEY_NOT_REVOKED);
+        apiKeyRepository.delete(key);
+    }
+
+    private ApiKeyEntity ownedKey(Long id) {
         ApiKeyEntity key = Asserts.notNull(apiKeyRepository.findById(id).orElse(null),
                 ApiKeyErrorCodeEnum.API_KEY_NOT_FOUND);
         Asserts.isTrue(key.getUserId().equals(SecurityUtils.currentUserId()),
                 ApiKeyErrorCodeEnum.API_KEY_FORBIDDEN);
-        key.setActive(false);
-        apiKeyRepository.save(key);
+        return key;
+    }
+
+    /** 同用户 active 域内名称唯一；业务校验给友好文案，V37 partial 唯一索引兜底并发竞态 */
+    private void assertNameFree(Long userId, String name, Long excludeId) {
+        boolean exists = excludeId == null
+                ? apiKeyRepository.existsByUserIdAndActiveTrueAndName(userId, name)
+                : apiKeyRepository.existsByUserIdAndActiveTrueAndNameAndIdNot(userId, name, excludeId);
+        Asserts.isTrue(!exists, ApiKeyErrorCodeEnum.API_KEY_NAME_DUPLICATE);
     }
 
     private String hashKey(String key) {
