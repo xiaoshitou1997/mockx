@@ -7,9 +7,14 @@ public final class LocaleKeys {
 
     public static String baseKey(String category, Enum<?> value) {
         String className = value.getDeclaringClass().getSimpleName();
-        String semantic = className.endsWith("ErrorCodeEnum")
-            ? className.substring(0, className.length() - "ErrorCodeEnum".length())
-            : className.substring(0, className.length() - "Enum".length());
+        String semantic;
+        if (className.endsWith("ErrorCodeEnum")) {
+            semantic = className.substring(0, className.length() - "ErrorCodeEnum".length());
+        } else if (className.endsWith("Enum")) {
+            semantic = className.substring(0, className.length() - "Enum".length());
+        } else {
+            semantic = className;
+        }
         String semanticKey = toKebab(semantic);
         String itemKey = toKebab(value.name());
         String tail = itemKey.startsWith(semanticKey + "-")

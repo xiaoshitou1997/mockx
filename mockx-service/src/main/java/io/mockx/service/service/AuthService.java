@@ -171,7 +171,7 @@ public class AuthService {
             new NavigationEntry("conversation:list", "/conversations", "Conversations", "conversations", "AI assistant"),
             new NavigationEntry("request_log:list", "/requests", "Request logs", "request-logs", "Observability"),
             new NavigationEntry("api_key:list", "/keys", "API keys", "api-keys", "Access"),
-            new NavigationEntry("audit:list", "/audit", "Change history", "audit-logs", "Observability"));
+            new NavigationEntry("audit:list", "/audit", "Audit logs", "audit-logs", "Observability"));
 
     private LoginResp toLoginResponse(UserEntity user) {
         String token = jwtService.generate(user.getId(), user.getUsername(), user.getRole());

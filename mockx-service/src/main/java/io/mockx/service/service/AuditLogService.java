@@ -42,12 +42,15 @@ public class AuditLogService {
 
     /** 用户面审计=我的操作（V35 actor 界定）：只看自己；工作区维度由 workspace 自治，不在审计行上。 */
     @Transactional(readOnly = true)
-    public PageResp<PageAuditLogItem> page(long page, long size, AuditEventEnum event, String keyword) {
+    public PageResp<PageAuditLogItem> page(long page, long size, String eventKeyword, String keyword, Instant from, Instant to) {
         Pageable pageable = PageUtils.of(page, size,
                 JpaSort.unsafe(Sort.Direction.DESC, "a.\"created_at\"", "a.\"id\""));
         var result = auditLogRepository.findPage(SecurityUtils.currentUserId(),
-                event == null ? null : event.name(),
-                StringUtils.trimToNull(keyword), pageable);
+                AuditEventEnum.businessEventNames(),
+                StringUtils.trimToNull(eventKeyword),
+                StringUtils.trimToNull(keyword),
+                from == null ? null : from.atOffset(ZoneOffset.UTC),
+                to == null ? null : to.atOffset(ZoneOffset.UTC), pageable);
         return PageResp.of(result, this::toResponse);
     }
 
@@ -59,7 +62,8 @@ public class AuditLogService {
         Asserts.isTrue(audit.getActorId().equals(SecurityUtils.currentUserId()),
                 AuditErrorCodeEnum.AUDIT_LOG_NOT_FOUND);
         return new AuditLogDetailResp(audit.getId(), audit.getActorId(), audit.getActorName(),
-                audit.getEvent(), audit.getCreatedAt(), audit.getRequestPayload(), audit.getResponsePayload());
+                audit.getEvent(), audit.getEvent().getCategory().name(), audit.getEvent().getResource().name(),
+                audit.getCreatedAt(), audit.getRequestPayload(), audit.getResponsePayload());
     }
 
     /**
@@ -87,6 +91,16 @@ public class AuditLogService {
 
     private PageAuditLogItem toResponse(AuditLogEntity audit) {
         return new PageAuditLogItem(audit.getId(), audit.getActorId(), audit.getActorName(),
-                audit.getEvent(), audit.getCreatedAt());
+                audit.getEvent(), categoryOf(audit), resourceOf(audit), audit.getCreatedAt());
+    }
+
+    /** 动作分类派生字段：前端不再猜事件名前缀（L4 消费链闭环）。 */
+    private String categoryOf(AuditLogEntity audit) {
+        return audit.getEvent() == null ? null : audit.getEvent().getCategory().name();
+    }
+
+    /** 资源族派生字段：与 /api/dicts/audit_resource 的 value 同源。 */
+    private String resourceOf(AuditLogEntity audit) {
+        return audit.getEvent() == null ? null : audit.getEvent().getResource().name();
     }
 }

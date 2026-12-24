@@ -31,7 +31,7 @@ public class AuditLogController {
     @GetMapping
     public Result<PageResp<PageAuditLogItem>> page(@Valid @ModelAttribute PageAuditLogsReq request) {
         return Result.success(auditLogService.page(request.safePageNumber(), request.safePageSize(),
-                request.getEvent(), request.getKeyword()));
+                request.getEventKeyword(), request.getKeyword(), request.getFrom(), request.getTo()));
     }
 
     /** 审计详情（V35）：输入/输出载荷只随详情下发，列表保持轻。非本人行一律不可见。 */

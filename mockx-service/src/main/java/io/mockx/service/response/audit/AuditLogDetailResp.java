@@ -25,6 +25,12 @@ public class AuditLogDetailResp {
     @Schema(description = "审计事件（方案 E 事件目录）")
     private AuditEventEnum event;
 
+    @Schema(description = "动作分类：BUSINESS=业务操作；GOVERNANCE=治理操作")
+    private String category;
+
+    @Schema(description = "资源族（与 /api/dicts/audit_resource 的 value 同源）")
+    private String resource;
+
     @Schema(description = "操作发生时间")
     private Instant createdAt;
 

@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 
@@ -21,9 +22,10 @@ public class DictController {
         this.dictService = dictService;
     }
 
-    @Operation(summary = "按枚举域名查询字典选项")
+    @Operation(summary = "按枚举域名查询字典选项（audit_resource 支持 scope=user=用户面可见资源族）")
     @GetMapping("/{enumName}")
-    public Result<GetDictResp> render(@PathVariable String enumName) {
-        return Result.success(dictService.render(enumName));
+    public Result<GetDictResp> render(@PathVariable String enumName,
+                                      @RequestParam(required = false) String scope) {
+        return Result.success(dictService.render(enumName, scope));
     }
 }
