@@ -1,4 +1,5 @@
 import { Iconify } from "../../components/iconify";
+import { CellText } from "../../shared/components/CellText";
 import { Skeleton,
   Alert, Avatar, Box, Button, Chip, Divider, Paper, Stack, Switch, Tab, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
@@ -391,7 +392,7 @@ export function AccountSettings() {
                             >
                               {ws.name.slice(0, 1).toUpperCase()}
                             </Avatar>
-                            <Typography fontWeight={isCurrent ? 700 : 500}>{ws.name}</Typography>
+                            <CellText sx={{ fontWeight: isCurrent ? 700 : 500 }}>{ws.name}</CellText>
                           </Stack>
                         </TableCell>
                         <TableCell>

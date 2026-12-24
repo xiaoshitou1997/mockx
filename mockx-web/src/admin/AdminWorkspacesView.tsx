@@ -1,3 +1,4 @@
+import { CellText } from '../shared/components/CellText';
 import { useCallback, useEffect, useState, useRef } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material'
 import { Iconify } from '../components/iconify'
@@ -97,12 +98,12 @@ export default function AdminWorkspacesView() {
                 {page.items.map((w) => (
                   <TableRow key={w.id}>
                     <TableCell>{w.id}</TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{w.name}</Typography></TableCell>
+                    <TableCell><CellText>{w.name}</CellText></TableCell>
                     <TableCell>
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" noWrap>{w.ownerUsername}</Typography>
+                        <CellText>{w.ownerUsername}</CellText>
                         {w.ownerName && w.ownerName !== w.ownerUsername && (
-                          <Typography variant="caption" color="text.secondary" noWrap>{w.ownerName}</Typography>
+                          <CellText variant="caption" sx={{ color: "text.secondary" }}>{w.ownerName}</CellText>
                         )}
                       </Box>
                     </TableCell>
@@ -164,7 +165,7 @@ function MembersDialog({ workspace, onClose }: { workspace: AdminWorkspaceItem; 
   }, [workspace])
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ className: 'admin-members-dialog' }}>
-      <DialogTitle>{t('Members: {name}', { name: workspace.name })}</DialogTitle>
+      <DialogTitle noWrap sx={{ maxWidth: 400 }} title={t('Members: {name}', { name: workspace.name })}>{t('Members: {name}', { name: workspace.name })}</DialogTitle>
       <DialogContent>
         {error && <Typography variant="body2" color="error">{error}</Typography>}
         <Table size="small">
@@ -235,7 +236,7 @@ function TransferDialog({ workspace, onClose, onSuccess }: {
 
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ className: 'admin-transfer-dialog' }}>
-      <DialogTitle>{t('Transfer workspace: {name}', { name: workspace.name })}</DialogTitle>
+      <DialogTitle noWrap sx={{ maxWidth: 400 }} title={t('Transfer workspace: {name}', { name: workspace.name })}>{t('Transfer workspace: {name}', { name: workspace.name })}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ mt: 1 }}>
           <Typography variant="body2" color="text.secondary">

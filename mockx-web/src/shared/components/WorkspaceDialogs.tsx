@@ -201,7 +201,7 @@ export function WorkspaceSettingsDialog({ open, onClose }: { open: boolean; onCl
           <Stack spacing={1}>
             <Typography variant="subtitle1">{t("Rename")}</Typography>
             <Stack direction="row" spacing={1}>
-              <TextField fullWidth value={name} onChange={(e) => setName(e.target.value)} disabled={saving} slotProps={{ htmlInput: { maxLength: 128, "aria-label": t("Rename") } }} />
+              <TextField fullWidth value={name} onChange={(e) => setName(e.target.value)} disabled={saving} inputProps={{ maxLength: 128 }} slotProps={{ htmlInput: { maxLength: 128, "aria-label": t("Rename") } }} />
               <Button variant="outlined" disabled={saving || !name.trim() || name.trim() === workspace.name} onClick={rename}>{t("Save")}</Button>
             </Stack>
           </Stack>

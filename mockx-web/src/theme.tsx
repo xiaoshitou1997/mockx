@@ -30,6 +30,9 @@ const initialMode = (): PaletteMode => {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 };
 
+// dashboard hero 渐变末端深色（pro app-overview 同款 2026-12-12 对齐；单一色彩源——色板定义地=门禁豁免文件）
+export const HERO_GRADIENT_END = '#161C24';
+
 const varAlpha = (color: string, a: number) => {
   const r = parseInt(color.slice(1, 3), 16);
   const g = parseInt(color.slice(3, 5), 16);

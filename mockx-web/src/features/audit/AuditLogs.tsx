@@ -25,7 +25,7 @@ import { useNotification } from "../../shared/components/Notification";
 import { useDictOptions } from "../../shared/useDictValues";
 import { JsonViewer } from "../../shared/components/JsonViewer";
 
-const DEFAULT_AUDIT_QUERY = { page: 1, size: 20, event: "", keyword: "" };
+const DEFAULT_AUDIT_QUERY = { page: 1, size: 20, eventKeyword: "", keyword: "" };
 type AuditQuery = typeof DEFAULT_AUDIT_QUERY;
 
 /** 查询条件回读自 URL：刷新/分享/浏览器回退都不丢（只含非敏感筛选项）。 */
@@ -37,7 +37,7 @@ const auditQueryFromParams = (params: URLSearchParams): AuditQuery => {
   return {
   page: num("page", DEFAULT_AUDIT_QUERY.page),
   size: num("size", DEFAULT_AUDIT_QUERY.size),
-  event: params.get("event") || "",
+  eventKeyword: params.get("eventKeyword") || "",
   keyword: params.get("keyword") || "",
   };
   };
@@ -46,7 +46,7 @@ const auditQueryToParams = (query: AuditQuery): URLSearchParams => {
   const params = new URLSearchParams();
   if (query.page !== DEFAULT_AUDIT_QUERY.page) params.set("page", String(query.page));
   if (query.size !== DEFAULT_AUDIT_QUERY.size) params.set("size", String(query.size));
-  if (query.event) params.set("event", query.event);
+  if (query.eventKeyword) params.set("eventKeyword", query.eventKeyword);
   if (query.keyword) params.set("keyword", query.keyword);
   return params;
 };
@@ -58,10 +58,14 @@ const payloadData = (raw?: string | null): unknown => {
 export function AuditLogs() {
   // 筛选下拉的取值全集来自后端枚举字典（唯一来源）
   const eventOptions = useDictOptions("audit_event");
+  // 资源下拉=后端字典 scope=user（category=BUSINESS 事件覆盖的族，治理族不下发）
+  const resourceOptions = useDictOptions("audit_resource", "user");
+  const [resource, setResource] = useState("");
   const eventLabel = (value: string) => eventOptions.find((option) => option.value === value)?.label ?? value;
+  const shownEvents = resource ? eventOptions.filter((option) => option.value.startsWith(resource + "_")) : eventOptions;
   const { locale, t } = useI18n();
   const nav = useNavigate();
-  usePageTitle(t("Change history"));
+  usePageTitle(t("Audit logs"));
   const { notifyError } = useNotification();
   const [rows, setRows] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
@@ -119,26 +123,31 @@ const [dense, applyDense] = useGlobalDense();
 
   if (loadFailed && !rows.length) {
     // 失败=明确 LoadError（统一规范 §3.5）：此前只弹 toast，表格落「无匹配」假空态
-    return <LoadError title={t("Change history")} onRetry={() => setReload((n) => n + 1)} />;
+    return <LoadError title={t("Audit logs")} onRetry={() => setReload((n) => n + 1)} />;
   }
 
-  return <Page title={t("Change history")}>
+  return <Page title={t("Audit logs")}>
     <Paper variant="outlined" className="list-card">
       <Box className="list-card-toolbar">
         <Box className="server-toolbar">
       <ToolbarSearch placeholder={t("Actor keyword")} value={search} onChange={setSearch} ariaLabel={t("Actor keyword")} />
-      <ToolbarSelect label={t("Event")} value={query.event} onChange={(v) => setQuery({ ...query, event: v, page: 1 })}>
+        <ToolbarSelect label={t("Resource type")} value={resource} onChange={(v) => { setResource(v); setQuery({ ...query, eventKeyword: "", page: 1 }); }}>
+          <MenuItem value="">{t("All resource types")}</MenuItem>
+          {resourceOptions.map((option) => <MenuItem value={option.value} key={option.value}>{option.label}</MenuItem>)}
+        </ToolbarSelect>
+      <ToolbarSelect label={t("Event")} value={query.eventKeyword} disabled={!resource} onChange={(v) => setQuery({ ...query, eventKeyword: v, page: 1 })}>
+          {!resource && <MenuItem value="" disabled>{t("Select resource type first")}</MenuItem>}
       <MenuItem value="">{t("All events")}</MenuItem>
-      {eventOptions.map((option) => <MenuItem value={option.value} key={option.value}>{option.label}</MenuItem>)}
+      {shownEvents.map((option) => <MenuItem value={option.value} key={option.value}>{option.label}</MenuItem>)}
       </ToolbarSelect>
       </Box>
     </Box>
       <FilterFeedback
         count={total}
         filters={[
-          ...(query.event ? [{ label: `${t("Event")}: ${eventLabel(query.event)}`, onDelete: () => setQuery({ ...query, event: "", page: 1 }) }] : []),
+          ...(query.eventKeyword ? [{ label: `${t("Event")}: ${eventLabel(query.eventKeyword)}`, onDelete: () => setQuery({ ...query, eventKeyword: "", page: 1 }) }] : []),
         ]}
-        onClear={() => setQuery({ ...query, event: "", keyword: "", page: 1 })}
+        onClear={() => setQuery({ ...query, eventKeyword: "", keyword: "", page: 1 })}
       />
       <TableContainer className="embedded-table-wrap"><Table size={dense ? "small" : "medium"} sx={{ tableLayout: "fixed" }}><TableHeadSortable
         order={sort.order}
@@ -151,7 +160,7 @@ const [dense, applyDense] = useGlobalDense();
         ]}
       /><TableBody>
         {loading && !rows.length ? <TableRow><TableCell colSpan={3}><ListSkeleton rows={6} /></TableCell></TableRow> :
-          !rows.length ? <EmptyRow columns={3} message={(query.keyword || query.event) ? t("Try clearing search or filters.") : t("No audit events match these filters.")} /> :
+          !rows.length ? <EmptyRow columns={3} message={(query.keyword || query.eventKeyword) ? t("Try clearing search or filters.") : t("No audit events match these filters.")} /> :
           sortedRows.map((row) => (
         <TableRow
           key={row.id}

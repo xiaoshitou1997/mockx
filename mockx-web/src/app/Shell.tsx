@@ -1,3 +1,4 @@
+import { EllipsisText } from '../shared/components/EllipsisText';
 import { Iconify } from "../components/iconify";
 import {
   Alert, AppBar, Box, Button, ButtonBase, Collapse, Divider, Drawer, GlobalStyles, IconButton, List, Tooltip,
@@ -217,7 +218,7 @@ function Shell({ children }: { children: ReactNode }) {
       <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 1, py: 0.5 }}>
         <AccountAvatar />
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="subtitle2" noWrap>{user?.name || user?.username}</Typography>
+          <EllipsisText variant="subtitle2">{user?.name || user?.username}</EllipsisText>
         </Box>
       </Stack>
     </Box>

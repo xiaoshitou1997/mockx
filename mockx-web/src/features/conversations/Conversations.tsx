@@ -1,3 +1,4 @@
+import { CellText } from "../../shared/components/CellText";
 import { Iconify } from "../../components/iconify";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, Skeleton, DialogActions, DialogContent, DialogTitle, FormControl, ToggleButton, ToggleButtonGroup, IconButton, InputAdornment, InputLabel, Link, Menu, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
@@ -402,12 +403,12 @@ export function Conversations() {
                 renderValue={(value) => {
                   const picked = servers.find((server) => String(server.id) === value);
                   return picked
-                    ? <Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>{picked.name}</Typography>
+                    ? <CellText sx={{ maxWidth: 300 }}>{picked.name}</CellText>
                     : <Typography variant="body2" color="text.disabled">{t("Select a server")}</Typography>;
                 }}
                 onChange={(e) => setForm({ ...form, serverId: String(e.target.value), endpointId: "" })}>
                 <MenuItem value="" disabled sx={{ display: "none" }} />
-                {servers.map((server) => <MenuItem key={server.id} value={String(server.id)}><Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>{server.name}</Typography></MenuItem>)}
+                {servers.map((server) => <MenuItem key={server.id} value={String(server.id)}><CellText sx={{ maxWidth: 300 }}>{server.name}</CellText></MenuItem>)}
               </Select>
             </FormControl>
             <FormControl>
@@ -426,7 +427,7 @@ export function Conversations() {
               renderValue={(value) => {
                 const picked = endpoints.find((endpoint) => String(endpoint.id) === value);
                 return picked
-                  ? <Typography variant="body2" noWrap>{picked.name}</Typography>
+                  ? <CellText>{picked.name}</CellText>
                   : <Typography variant="body2" color="text.disabled">{t("Select an endpoint")}</Typography>;
               }}
               onChange={(e) => setForm({ ...form, endpointId: String(e.target.value) })}>

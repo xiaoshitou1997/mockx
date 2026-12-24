@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
 import { Avatar, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Button, MenuItem, Typography } from '@mui/material'
-import { ToolbarSearch } from '../shared/components/Toolbar'
+import { ToolbarSearch, ToolbarSelect } from '../shared/components/Toolbar'
 import { EmptyRow, LoadError, notify, Page } from '../shared/components/Page'
 import { DateTimeCell } from '../shared/components/DateTimeCell'
 import { ListSkeleton } from '../shared/components/ListSkeleton'
@@ -24,12 +24,19 @@ export default function AdminAuditView() {
   const [page, setPage] = useState<ApiPage<AdminAuditItem> | undefined>(undefined)
   // URL 同步（骨架纪律 §5-2）：分页/筛选参数落 URL（replace），浏览器前进后退跟随
   const { searchParams, getNum, set } = usePageParams()
+const FAMILIES_ADM = ["SERVER","ENDPOINT","SCENE","API_KEY","TEMPLATE","ATTACHMENT","CONVERSATION","WORKSPACE","USER","SETTING","ANNOUNCEMENT"];
+const FAMILY_LABELS_ADM: Record<string, string> = {"SERVER":"Server","ENDPOINT":"Endpoint","SCENE":"Scene","API_KEY":"API key","TEMPLATE":"Template","ATTACHMENT":"Attachment","CONVERSATION":"Conversation","WORKSPACE":"Workspace","USER":"User","SETTING":"Setting","ANNOUNCEMENT":"Announcement"};
+
   const [pageNumber, setPageNumber] = useState(() => getNum('page', 1))
   const [pageSize, setPageSize] = useState(() => getNum('size', 20))
   const [actorKeyword, setActorKeyword] = useState('')
   const [eventKeyword, setEventKeyword] = useState('')
   // 事件目录下拉（骨架纪律 §5-4）：枚举+双语词条来自 /api/dicts/audit_event，选中值走 eventKeyword 模糊匹配
   const eventOptions = useDictOptions('audit_event')
+  // 管理面=全量资源族（无 scope 过滤；用户面在 AuditLogs 用 scope=user 过滤治理族）
+  const resourceOptions = useDictOptions('audit_resource')
+  const [resourceFamily, setResourceFamily] = useState('')
+  const shownEvents = resourceFamily ? eventOptions.filter((option) => option.value.startsWith(resourceFamily + '_')) : eventOptions
   const eventLabel = (value: string) => eventOptions.find((option) => option.value === value)?.label ?? value
   const [applied, setApplied] = useState<{ actor: string; event: string }>({ actor: '', event: '' })
   // 搜索即滤（ToolbarSearch 规范）：300ms 防抖
@@ -73,11 +80,15 @@ export default function AdminAuditView() {
         action={
           <Stack direction="row" spacing={1.5} alignItems="center" useFlexGap flexWrap="wrap">
             <ToolbarSearch placeholder={t('Actor keyword')} ariaLabel={t('Actor keyword')} value={actorKeyword} onChange={setActorKeyword} />
-            <TextField select size="small" label={t('Event')} value={eventKeyword}
-            onChange={(e) => setEventKeyword(e.target.value)} sx={{ minWidth: 180 }} aria-label={t('Event')}>
-            <MenuItem value="">{t('All')}</MenuItem>
-            {eventOptions.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
-            </TextField>
+            <ToolbarSelect label={t('Resource type')} value={resourceFamily} ariaLabel={t('Resource type')} onChange={(v) => { setResourceFamily(v); setEventKeyword(''); }}>
+            <MenuItem value="">{t('All resource types')}</MenuItem>
+            {resourceOptions.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+            </ToolbarSelect>
+            <ToolbarSelect label={t('Event')} value={eventKeyword} ariaLabel={t('Event')} disabled={!resourceFamily} onChange={(v) => setEventKeyword(v)}>
+            {!resourceFamily && <MenuItem value="" disabled>{t('Select resource type first')}</MenuItem>}
+            <MenuItem value="">{t('All events')}</MenuItem>
+            {shownEvents.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+            </ToolbarSelect>
           </Stack>
         }
       >
@@ -103,7 +114,7 @@ export default function AdminAuditView() {
                         <Avatar sx={{ width: 28, height: 28, fontSize: 13, bgcolor: 'primary.lighter', color: (theme) => theme.palette.mode === 'dark' ? 'primary.lighter' : 'primary.dark', fontWeight: 700 }}>
                           {(row.actorName || 'U').slice(0, 1).toUpperCase()}
                         </Avatar>
-                        <Typography variant="body2" noWrap>{row.actorName || (row.actorId != null ? '#' + row.actorId : '—')}</Typography>
+                        <CellText>{row.actorName || (row.actorId != null ? '#' + row.actorId : '—')}</CellText>
                       </Stack>
                     </TableCell>
                     <TableCell><Chip size="small" label={eventLabel(row.event)} color={auditEventColor(row.event)} /></TableCell>

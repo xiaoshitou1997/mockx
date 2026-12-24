@@ -1,4 +1,5 @@
 import { Iconify } from "../components/iconify";
+import { EllipsisText } from "../shared/components/EllipsisText";
 import {
   Avatar, Box, ButtonBase, Dialog, Divider, IconButton, Input, InputAdornment, MenuItem, menuItemClasses,
   MenuList, Popover, Typography,
@@ -43,14 +44,14 @@ export function WorkspacesPopover({ onManage }: { onManage?: () => void }) {
         <Avatar sx={{ width: 24, height: 24, fontSize: 12, bgcolor: "primary.lighter", color: (theme) => (theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark"), fontWeight: 700 }}>
           {(workspace?.name || "M").slice(0, 1).toUpperCase()}
         </Avatar>
-        <Box sx={{ gap: 1, flexGrow: 1, display: { xs: "none", sm: "flex" }, alignItems: "center", typography: "body2", fontWeight: 600 }}>
-          {workspace?.name || t("No workspace")}
+        <Box sx={{ gap: 1, flexGrow: 1, minWidth: 0, display: { xs: "none", sm: "flex" }, alignItems: "center", typography: "body2", fontWeight: 600 }}>
+          <EllipsisText sx={{ fontWeight: 600 }}>{workspace?.name || t("No workspace")}</EllipsisText>
         </Box>
         {workspace?.role && (
           <Box
             component="span"
             sx={(theme) => ({
-              px: 0.75, py: 0.25, borderRadius: 0.75, typography: "caption", fontWeight: 700,
+              px: 0.75, py: 0.25, borderRadius: 0.75, typography: "caption", fontWeight: 700, flexShrink: 0, whiteSpace: "nowrap",
               color: (theme) => (theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark"), bgcolor: varAlpha(theme.palette.primary.main, 0.16),
               display: { xs: "none", sm: "inline" },
             })}
@@ -83,7 +84,7 @@ export function WorkspacesPopover({ onManage }: { onManage?: () => void }) {
               <Avatar sx={{ width: 24, height: 24, fontSize: 12, bgcolor: "primary.lighter", color: (theme) => (theme.palette.mode === "dark" ? "primary.lighter" : "primary.dark"), fontWeight: 700 }}>
                 {option.name.slice(0, 1).toUpperCase()}
               </Avatar>
-              <Box component="span" sx={{ flexGrow: 1 }}>{option.name}</Box>
+              <EllipsisText sx={{ flexGrow: 1 }}>{option.name}</EllipsisText>
             </MenuItem>
           ))}
           {!workspaces.length && (
@@ -251,7 +252,7 @@ export function AccountPopover({
         slotProps={{ paper: { sx: { width: 200 } } }}
       >
         <Box sx={{ p: 2, pb: 1.5 }}>
-          <Typography variant="subtitle2" noWrap>{user?.name || user?.username}</Typography>
+          <EllipsisText variant="subtitle2">{user?.name || user?.username}</EllipsisText>
           <Typography variant="body2" sx={{ color: "text.secondary" }} noWrap>
             {user?.username}{isAdmin ? ` · ${t("Administrator")}` : ""}
           </Typography>

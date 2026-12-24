@@ -39,6 +39,11 @@ export function AuthPage({ mode = "login" }: { mode?: "login" | "register" }) {
     if (!form.username || !form.password || !form.confirm)
       return notifyError(t("Enter username and password."));
     if (form.password !== form.confirm) return notifyError(t("Passwords do not match."));
+    // 与后端 Bean Validation 同口径（2026-12-23：明显非法的输入不打到后端）
+    if (form.username.length < 3 || form.username.length > 64)
+      return notifyError(t("Username must be 3-64 characters."));
+    if (form.password.length < 6 || form.password.length > 64)
+      return notifyError(t("Password must be 6-64 characters."));
     setBusy(true);
     notify(
       // 注册 UI 砍掉昵称字段（2026-12-21 用户裁决）：后端缺省回落用户名，昵称归账号设置治理

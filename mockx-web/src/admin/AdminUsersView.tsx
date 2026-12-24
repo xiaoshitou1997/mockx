@@ -1,3 +1,4 @@
+import { CellText } from '../shared/components/CellText';
 import { useCallback, useEffect, useState, useRef } from 'react'
 import { Box, Button, IconButton, MenuItem, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material'
 import { Iconify } from '../components/iconify'
@@ -124,8 +125,8 @@ export default function AdminUsersView() {
                 {page.items.map((u) => (
                   <TableRow key={u.id} className="admin-user-row">
                     <TableCell>{u.id}</TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{u.username}</Typography></TableCell>
-                    <TableCell><Typography variant="body2" noWrap>{u.name || '—'}</Typography></TableCell>
+                    <TableCell><CellText>{u.username}</CellText></TableCell>
+                    <TableCell><CellText>{u.name || '—'}</CellText></TableCell>
                     <TableCell>{t(ROLE_LABEL_KEYS[u.role] ?? u.role)}</TableCell>
                     <TableCell>{status(u.status, t)}</TableCell>
                     <TableCell><DateTimeCell value={u.createdAt} /></TableCell>

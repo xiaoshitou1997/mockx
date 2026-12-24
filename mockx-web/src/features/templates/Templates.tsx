@@ -72,6 +72,10 @@ export function Templates() {
   const [detail, setDetail] = useState<TemplateDetail>();
   const [instantiate, setInstantiate] = useState<TemplateSummary | null>(null);
   const [removeTarget, setRemoveTarget] = useState<TemplateSummary | null>(null);
+  const [renameTarget, setRenameTarget] = useState<TemplateSummary | null>(null);
+  const [renameName, setRenameName] = useState("");
+  const [renameError, setRenameError] = useState("");
+  const [renaming, setRenaming] = useState(false);
   const [instName, setInstName] = useState("");
   const [instPort, setInstPort] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,6 +143,19 @@ export function Templates() {
       () => {},
       notifyError,
     );
+  };
+  const submitRename = () => {
+    if (!renameTarget || !renameName.trim() || renaming) return;
+    setRenaming(true);
+    setRenameError("");
+    templateApi.rename(renameTarget.id, renameName.trim())
+      .then(() => { notifyDone(t("Template renamed.")); setRenameTarget(null); load(); })
+      .catch((e) => {
+        const fe = (e?.fieldErrors || []).find((f: { field?: string }) => f?.field === "name");
+        if (fe) setRenameError(fe?.message || String(e?.message ?? e));
+        else notifyError(String(e?.message ?? e));
+      })
+      .finally(() => setRenaming(false));
   };
   const doRemove = () => {
     if (!removeTarget || removing) return;
@@ -261,8 +278,11 @@ export function Templates() {
             <Divider />
             <Stack direction="row" spacing={0} alignItems="center" sx={{ px: 1, py: 0.5 }}>
               {/* 「打开详情 / 实例化」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
-              <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
-              {canWrite && <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600 }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
+              <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }} onClick={() => openDetail(r.id)}>{t("View")}</Button>
+              {canWrite && <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }} onClick={() => openInstantiate(r)}>{t("Instantiate")}</Button>}
+              {/* 重命名=行内灰字 600 hover 主色；SYSTEM 内置不可变（后端守卫 + 前端不渲染） */}
+              {r.scope !== "SYSTEM" && canWrite && <Button color="inherit" sx={{ minWidth: 0, px: 1.25, fontWeight: 600, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }}
+                onClick={() => { setRenameTarget(r); setRenameName(r.name); setRenameError(""); }}>{t("Rename")}</Button>}
               <IconButton onClick={() => doExport(r)} aria-label={t("Export template")}><Iconify icon="eva:download-outline" size={20} /></IconButton>
               {r.scope !== "SYSTEM" && canWrite && <IconButton color="error" onClick={() => setRemoveTarget(r)} aria-label={t("Delete")}><Iconify icon="eva:trash-2-outline" size={20} /></IconButton>}
             </Stack>
@@ -373,6 +393,26 @@ export function Templates() {
         <DialogActions>
           <Button color="inherit" disabled={busy} onClick={() => setInstantiate(null)}>{t("Cancel")}</Button>
           <Button variant="contained" disabled={busy || !instName.trim() || !portValid} onClick={doInstantiate}>{busy ? t("Creating...") : t("Create")}</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!renameTarget} onClose={renaming ? undefined : () => setRenameTarget(null)} fullWidth maxWidth="xs">
+        <DialogTitle>{t("Rename template")}</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus fullWidth margin="dense"
+            label={t("Name")}
+            value={renameName}
+            error={!!renameError}
+            helperText={renameError}
+            inputProps={{ maxLength: 128 }}
+            onChange={(e) => { setRenameName(e.target.value); if (renameError) setRenameError(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && renameName.trim()) submitRename(); }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" disabled={renaming} onClick={() => setRenameTarget(null)}>{t("Cancel")}</Button>
+          <Button variant="contained" disabled={renaming || !renameName.trim()} onClick={submitRename}>{renaming ? t("Saving...") : t("Save")}</Button>
         </DialogActions>
       </Dialog>
 

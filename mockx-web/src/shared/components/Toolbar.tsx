@@ -29,15 +29,31 @@ export function ToolbarSearch({ placeholder, value, onChange, ariaLabel }: {
 }
 
 /** 工具栏筛选下拉：200px 统一宽，选项由调用方给（MenuItem children） */
-export function ToolbarSelect({ label, value, onChange, children, renderValue }: {
+export function ToolbarSelect({ label, value, onChange, children, renderValue, disabled, ariaLabel }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
   renderValue?: (value: string) => ReactNode;
+  /** 二级联动禁用态（如未选资源时的事件下拉） */
+  disabled?: boolean;
+  ariaLabel?: string;
 }) {
   return (
-    <TextField select className="toolbar-select" label={label} value={value} onChange={(event) => onChange(event.target.value)} SelectProps={{ renderValue: renderValue as (value: unknown) => ReactNode }}>
+    <TextField
+      select
+      className="toolbar-select"
+      label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+      SelectProps={{
+        renderValue: renderValue as (value: unknown) => ReactNode,
+        inputProps: { "aria-label": ariaLabel },
+        // 菜单视口约束（边界规范 §二弹层）：选项多时内部滚动，不溢出视口
+        MenuProps: { PaperProps: { sx: { maxHeight: 480, overflowY: "auto" } } },
+      }}
+    >
       {children}
     </TextField>
   );

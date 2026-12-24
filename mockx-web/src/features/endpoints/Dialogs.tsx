@@ -64,6 +64,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
   // 必填项红字校验：字段被触碰过（blur）后未填/非法才显示，避免开窗即红
   const [nameTouched, setNameTouched] = useState(false);
   const [pathTouched, setPathTouched] = useState(false);
+  const [scriptLangTouched, setScriptLangTouched] = useState(false);
   useEffect(() => {
     setV(value);
     setNameTouched(false);
@@ -74,7 +75,10 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
   const draftKey = `mockx.endpoint-draft.${protocol}`;
   const isNew = !value;
   const draft = useFormDraft<EndpointFormValue>({ key: draftKey, value: v ?? ({} as EndpointFormValue), enabled: isNew });
-  const dirty = isNew && Boolean(v && (v.name?.trim() || String(asRecord(v.route).path ?? "").trim()));
+  // FORM-AUDIT F11：编辑态同样检测脏——关窗前确认，不静默丢弃
+  const dirty = isNew
+    ? Boolean(v && (v.name?.trim() || String(asRecord(v.route).path ?? "").trim()))
+    : Boolean(v && value && JSON.stringify(v) !== JSON.stringify(value));
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const confirmDiscardAndClose = () => { setConfirmDiscard(false); draft.discard(); };
   const requestClose = () => {
@@ -229,19 +233,18 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
           )}
            {protocol === "DIAMETER" && (
              <Stack direction="row" spacing={2}>
+              {/* FORM-AUDIT F1：空串留空不归零（路由键缺失由后端缺省/校验兜底） */}
               <TextField
                 type="number"
                 label={t("Command code")}
-                value={v.route.command_code}
-                onChange={(e) => route("command_code", Number(e.target.value))}
+                value={v.route.command_code ?? ""}
+                onChange={(e) => route("command_code", e.target.value === "" ? "" : Number(e.target.value))}
               />
               <TextField
                 type="number"
                 label={t("Application ID")}
-                value={v.route.application_id}
-                onChange={(e) =>
-                  route("application_id", Number(e.target.value))
-                }
+                value={v.route.application_id ?? ""}
+                onChange={(e) => route("application_id", e.target.value === "" ? "" : Number(e.target.value))}
               />
              </Stack>
            )}
@@ -304,7 +307,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
           </FormControl>
           {v.responseMode === "SCRIPT" && (
             <>
-              <FormControl>
+              <FormControl error={scriptLangTouched && !v.scriptLanguage}>
                 <InputLabel shrink>{t("Script language")}</InputLabel>
                 <Select
                   label={t("Script language")}
@@ -313,6 +316,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
                   renderValue={(value) =>
                     value ? value : <Typography variant="body2" color="text.disabled">{t("Select a language")}</Typography>
                   }
+                  onBlur={() => setScriptLangTouched(true)}
                   onChange={(e) =>
                     setV({ ...v, scriptLanguage: e.target.value })
                   }
@@ -324,6 +328,7 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
                     </MenuItem>
                   ))}
                 </Select>
+                {scriptLangTouched && !v.scriptLanguage && <Typography variant="body2" color="error" sx={{ mt: 0.5 }}>{t("Language is required.")}</Typography>}
               </FormControl>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="subtitle2">{t("Response script")}</Typography>
@@ -354,8 +359,8 @@ export function EndpointDialog({ protocol, value, close, save, saveTitle = "Save
         <Button disabled={saving} onClick={close}>{t("Cancel")}</Button>
         <Button
           variant="contained"
-          disabled={saving || !v.name.trim() || !pathValid}
-          onClick={() => { setSaving(true); Promise.resolve(save(v)).then(() => draft.clear()).catch(() => {}).finally(() => setSaving(false)); }}
+          disabled={saving || !v.name.trim() || !pathValid || (v.responseMode === "SCRIPT" && !v.scriptLanguage)}
+          onClick={() => { setSaving(true); setScriptLangTouched(true); Promise.resolve(save(v)).then(() => draft.clear()).catch(() => {}).finally(() => setSaving(false)); }}
         >
           {saving ? t("Saving...") : t(saveTitle)}
         </Button>
@@ -393,7 +398,10 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
   const draftKey = `mockx.scene-draft.${protocol}`;
   const isNew = Boolean(v && !v.id);
   const draft = useFormDraft<SceneFormValue>({ key: draftKey, value: v ?? ({} as SceneFormValue), enabled: isNew });
-  const dirty = isNew && Boolean(v && (v.name?.trim() || Object.keys(asRecord(v.condition)).length));
+  // FORM-AUDIT F11：编辑态同样检测脏——关窗前确认，不静默丢弃
+  const dirty = isNew
+    ? Boolean(v && (v.name?.trim() || Object.keys(asRecord(v.condition)).length))
+    : Boolean(v && value && JSON.stringify(v) !== JSON.stringify(value));
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const confirmDiscardAndClose = () => { setConfirmDiscard(false); draft.discard(); };
   const requestClose = () => {
@@ -442,8 +450,8 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
               type="number"
               label={t("Priority")}
               helperText={t("Higher priority scenes are evaluated first.")}
-              value={v.priority ?? 0}
-              onChange={(e) => setV({ ...v, priority: Number(e.target.value) })}
+              value={v.priority ?? ""}
+              onChange={(e) => setV({ ...v, priority: e.target.value === "" ? "" : Number(e.target.value) })}
             />
           </Box>
           <FormControlLabel
@@ -488,10 +496,8 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
                 type="number"
                 label={t("Status code")}
                 sx={{ width: 240 }}
-                value={responsePayload.status_code}
-                onChange={(e) =>
-                  setPayload("status_code", Number(e.target.value))
-                }
+                value={responsePayload.status_code ?? ""}
+                onChange={(e) => setPayload("status_code", e.target.value === "" ? "" : Number(e.target.value))}
               />
               <KeyValueFields label={t("Response headers")} keyLabel={t("Header")} valueLabel={t("Value")} value={responsePayload.headers} onChange={(x) => setPayload("headers", x)} />
               <SchemaValueFields label={t("Response body fields")} fields={asRecord(responseSchemaRecord.body).properties} value={responsePayload.body} onChange={(x) => setPayload("body", x)} />
@@ -525,10 +531,8 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
                 fullWidth
                 type="number"
                 label="Result-Code"
-                value={responsePayload["Result-Code"]}
-                onChange={(e) =>
-                  setPayload("Result-Code", Number(e.target.value))
-                }
+                value={responsePayload["Result-Code"] ?? ""}
+                onChange={(e) => setPayload("Result-Code", e.target.value === "" ? "" : Number(e.target.value))}
               />
               <KeyValueFields label="AVPs" keyLabel={t("AVP")} valueLabel={t("Value")} value={responsePayload.avps} onChange={(x) => setPayload("avps", x)} />
              </>
@@ -553,7 +557,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
              <KeyValueFields label={t("Request fields")} keyLabel={t("Field")} valueLabel={t("Expected value")} value={condition} onChange={(x) => setV({ ...v, condition: x })} />
            </>}
            {protocol === "COAP" && <>
-             <TextField type="number" label={t("Status code")} sx={{ width: 240 }} value={responsePayload.status_code} onChange={(e) => setPayload("status_code", Number(e.target.value))} />
+             <TextField type="number" label={t("Status code")} sx={{ width: 240 }} value={responsePayload.status_code ?? ""} onChange={(e) => setPayload("status_code", e.target.value === "" ? "" : Number(e.target.value))} />
              <KeyValueFields label={t("Response body")} keyLabel={t("Field")} valueLabel={t("Value")} value={responsePayload.body} onChange={(x) => setPayload("body", x)} />
            </>}
            {!v.isDefault && protocol === "WEBSOCKET" && <>

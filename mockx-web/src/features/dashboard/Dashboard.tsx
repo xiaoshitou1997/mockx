@@ -1,3 +1,4 @@
+import { EllipsisText } from '../../shared/components/EllipsisText';
 import { Iconify } from "../../components/iconify";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import {
@@ -11,6 +12,7 @@ import { useAuth } from "../../auth";
 import { Chart, ChartLegends, useChart } from "../../components/chart";
 import { useI18n } from "../../i18n";
 import { REQUEST_STATUS_META, paletteColorOf } from "../../shared/mappings";
+import { HERO_GRADIENT_END } from "../../theme";
 import { LoadError, Metric, notify, shortDateTime, type MetricTrend } from "../../shared/components/Page";
 import { useNotification } from "../../shared/components/Notification";
 import { usePageTitle } from "../../shared/usePageTitle";
@@ -97,7 +99,7 @@ export function Dashboard() {
     <Box className="dashboard-overview" sx={{ "&&": { mt: 0 } }}>
       {/* 首排（规格 §四）：welcome 深色渐变卡（lg4）+ 指标卡 2×2（lg8） */}
       <Grid container spacing={3}>
-        {/* pro app-overview：welcome 横幅 md8（灰 900→#161C24 渐变 + 主色径向光晕，2026-12-12 对齐） */}
+        {/* pro app-overview：welcome 横幅 md8（灰 900→hero 渐变端色（HERO_GRADIENT_END）+ 主色径向光晕，2026-12-12 对齐） */}
         <Grid size={{ xs: 12, md: 8 }}>
           <Box
             className="dashboard-hero"
@@ -105,16 +107,16 @@ export function Dashboard() {
               p: { xs: 3, md: 5 }, borderRadius: 2, position: "relative", overflow: "hidden",
               minHeight: { md: 280 }, height: "100%", display: "flex", alignItems: "center",
               color: "common.white",
-              backgroundImage: `linear-gradient(135deg, ${theme.palette.grey[900]} 0%, #161C24 100%)`,
+              backgroundImage: `linear-gradient(135deg, ${theme.palette.grey[900]} 0%, ${HERO_GRADIENT_END} 100%)`,
             })}
           >
             <Box sx={(theme) => ({ top: 0, left: 0, width: 1, height: 1, position: "absolute", background: `radial-gradient(circle at 80% 20%, ${theme.palette.primary.dark} 0%, transparent 60%)`, opacity: 0.4, pointerEvents: "none" })} />
             <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={3} sx={{ width: 1 }}>
               <Box sx={{ position: "relative", zIndex: 1 }}>
                 <Typography variant="h4" gutterBottom sx={{ color: "common.white" }}>{t("Hi, Welcome back")} 👋</Typography>
-                <Typography variant="h6" sx={{ color: "common.white", mb: 1 }}>
+                <EllipsisText variant="h6" sx={{ color: "common.white", mb: 1 }}>
                   {user?.name || user?.username} · {workspace?.name}
-                </Typography>
+                </EllipsisText>
                 {/* 介绍性文案不进工作界面；CTA = 高频下一步：造桩动线（M1 收口：账号/权限治理归管理台） */}
                 <Stack direction="row" spacing={1} mt={3} flexWrap="wrap" useFlexGap>
                   <Button color="inherit" variant="outlined" onClick={() => navigate("/templates")} endIcon={<Iconify icon="eva:arrow-forward-outline" size={20} />}
@@ -137,7 +139,7 @@ export function Dashboard() {
           <Card sx={{ height: 1, minHeight: 280, position: "relative", overflow: "hidden" }}>
             <Box sx={(theme) => ({ position: "absolute", inset: 0, background: `linear-gradient(160deg, ${varAlpha(theme.palette.primary.main, 0.32)} 0%, ${varAlpha(theme.palette.primary.dark, 0.10)} 100%)` })} />
             <Box sx={(theme) => ({ position: "absolute", inset: 0, background: `linear-gradient(to top, ${theme.palette.grey[900]} 0%, ${varAlpha(theme.palette.grey[900], 0.2)} 100%)` })} />
-            <Typography sx={{ position: "absolute", left: 20, top: 10, zIndex: 9, fontSize: 44, fontWeight: 800, color: "common.white", opacity: 0.85 }}>
+            <Typography variant="h2" sx={{ position: "absolute", left: 20, top: 10, zIndex: 9, fontSize: 44, fontWeight: 800, color: "common.white", opacity: 0.85 }}>
               {(currentFeatured?.protocol || "API").slice(0, 4)}
             </Typography>
             {/* pro 实测（2026-12-15）：指示点在左上、6px 圆点（激活=主绿），箭头仍在右上 */}
@@ -156,7 +158,7 @@ export function Dashboard() {
             </Box>
             <Box onClick={() => navigate("/templates")} sx={{ p: 3, left: 0, bottom: 0, zIndex: 9, width: 1, position: "absolute", color: "common.white", cursor: "pointer" }}>
               <Typography variant="caption" sx={{ color: "primary.light", fontWeight: 700, lineHeight: "18px" }}>{t("Featured templates")}</Typography>
-              <Typography variant="subtitle1" sx={{ mt: 1, mb: 1, fontWeight: 700, fontSize: 19, lineHeight: 1.5 }} noWrap>{currentFeatured?.name || t("No templates.")}</Typography>
+              <EllipsisText variant="h5" sx={{ mt: 1, mb: 1, fontWeight: 700, fontSize: 19, lineHeight: 1.5 }}>{currentFeatured?.name || t("No templates.")}</EllipsisText>
               <Typography variant="body2" sx={{ opacity: 0.8, color: "grey.300" }} noWrap>
                 {currentFeatured?.description || t("No description provided.")}
               </Typography>
@@ -282,9 +284,11 @@ function TrendCard({ trend, rangeHours, rangeLabel, locale, value, onChange }: {
 function StatusDonutCard({ data, rangeLabel, locale }: { data: DashboardResponse; rangeLabel: string; locale: string }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const labels = data.statusBreakdown.map((item) => statusLabel(item.status, t));
-  const counts = data.statusBreakdown.map((item) => item.count);
-  const colors = data.statusBreakdown.map((item) => theme.palette[paletteColorOf(REQUEST_STATUS_META[item.status].mui)].main);
+  // 零计数状态不进环图（2026-12-24 实测：空扇区被 apex 计为扇区，扇区数与图例失真）
+  const breakdown = data.statusBreakdown.filter((item) => item.count > 0);
+  const labels = breakdown.map((item) => statusLabel(item.status, t));
+  const counts = breakdown.map((item) => item.count);
+  const colors = breakdown.map((item) => theme.palette[paletteColorOf(REQUEST_STATUS_META[item.status].mui)].main);
   const total = counts.reduce((sum, count) => sum + count, 0);
   const format = (amount: number) => amount.toLocaleString(locale);
   const options = useChart({

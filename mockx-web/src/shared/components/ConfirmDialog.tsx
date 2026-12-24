@@ -38,9 +38,9 @@ export function ConfirmDialog({
   const phraseOk = confirmPhrase === undefined || phrase === confirmPhrase;
   return (
     <Dialog open={open} onClose={pending ? undefined : onClose} fullWidth maxWidth="xs" PaperProps={paperClassName ? { className: paperClassName } : undefined}>
-      <DialogTitle>{title}</DialogTitle>
+      <DialogTitle sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary">{children}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ wordBreak: "break-all" }}>{children}</Typography>
         {confirmPhrase !== undefined && (
           <TextField
             fullWidth

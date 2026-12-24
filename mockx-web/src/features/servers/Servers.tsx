@@ -1,4 +1,5 @@
 import { copyText } from "../../shared/utils/clipboard";
+import { EllipsisText } from "../../shared/components/EllipsisText";
 import { Iconify } from "../../components/iconify";
 import { useRequestSequence } from "../../shared/hooks/useRequestSequence";
 import {
@@ -278,7 +279,7 @@ const [dense, applyDense] = useGlobalDense();
       </Box>
       <Stack direction="row" spacing={0.5} alignItems="center">
         {/* 「打开详情」语义的行内入口：灰字 600 权重（hover 主色），不用主按钮样式（Account.tsx 同款） */}
-        <Button color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600 }} onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
+        <Button color="inherit" sx={{ minWidth: 0, px: 1, fontWeight: 600, "&:hover": { color: "primary.main", bgcolor: "action.hover" } }} onClick={() => nav(`/servers/${server.id}`)}>{t("Configure")}</Button>
         {canOperate(server) && <Tooltip title={server.status === "RUNNING" ? t("Stop") : t("Start")}>
           <IconButton sx={{ width: 36, height: 36, borderRadius: "50%" }} aria-label={server.status === "RUNNING" ? t("Stop") : t("Start")} color={server.status === "RUNNING" ? "default" : "success"} onClick={() => lifecycle(server)}>
             {server.status === "RUNNING" ? <Iconify icon="eva:power-outline" size={24} /> : <Iconify icon="solar:play-bold" size={24} />}
@@ -378,7 +379,7 @@ const [dense, applyDense] = useGlobalDense();
                 <Iconify icon={ProtoIcon} size={24} />
               </Box>
               <Box minWidth={0} flexGrow={1}>
-                <Typography variant="subtitle2" noWrap>{server.name}</Typography>
+                <EllipsisText variant="subtitle2">{server.name}</EllipsisText>
                 <Stack direction="row" spacing={0.75} mt={0.5} flexWrap="wrap">
                   <Chip size="small" label={server.protocol} />
                   <Chip size="small" variant="outlined" label={t(server.environment || "DEVELOPMENT")} />

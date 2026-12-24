@@ -5,6 +5,7 @@ import { useUrlPaging } from "../../shared/hooks/useUrlPaging";
 import { paletteColorOf, protocolChipColor } from "../../shared/mappings";
 import { CellText } from "../../shared/components/CellText";
 import { FiberManualRecordOutlined } from "@mui/icons-material";
+import { EllipsisText } from "../../shared/components/EllipsisText";
 import { Iconify } from "../../components/iconify";
 import { varAlpha } from "../../theme";
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, menuItemClasses, MenuList, Paper, Popover, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Tooltip, Typography } from "@mui/material";
@@ -178,7 +179,7 @@ const protoColor = protocolChipColor(server.protocol, "primary");
                 </Box>
                 <Box minWidth={0} flexGrow={1}>
                   <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" mb={0.75}>
-                    <Typography variant="h4" fontWeight={700} noWrap>{server.name}</Typography>
+                    <EllipsisText variant="h4" sx={{ fontWeight: 700 }}>{server.name}</EllipsisText>
                     {status(server.status, t)}
                     <Chip size="small" color="primary" label={server.protocol} />
                   </Stack>

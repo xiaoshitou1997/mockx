@@ -1,3 +1,4 @@
+import { CellText } from '../../shared/components/CellText';
 import { copyText } from "../../shared/utils/clipboard";
 import { Iconify } from "../../components/iconify";
 import {
@@ -6,7 +7,7 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useUrlPaging } from "../../shared/hooks/useUrlPaging";
-import { apiKeyApi } from "../../api";
+import { apiKeyApi, ErrorCode } from "../../api";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { LoadError, Page } from "../../shared/components/Page";
@@ -21,7 +22,7 @@ import { applySort, getComparator } from "../../shared/components/table/table-ut
 import { ListSkeleton } from "../../shared/components/ListSkeleton";
 import { useNotification } from "../../shared/components/Notification";
 
-type KeyRow = { id: number; name: string; keyPrefix: string; active: boolean; createdAt: string };
+type KeyRow = { id: number; name: string; keyPrefix: string; active: boolean; createdAt: string; lastUsedAt: string | null };
 type CreatedKey = { id: number; name: string; key: string; message: string };
 
 /** API 密钥页（US-13）：自助生成/查看/吊销调用平台开放 API 的凭证。
@@ -52,6 +53,13 @@ const [dense, applyDense] = useGlobalDense();
   const keyInputRef = useRef<HTMLInputElement>(null);
   const [revokeTarget, setRevokeTarget] = useState<KeyRow | null>(null);
   const [revoking, setRevoking] = useState(false);
+  const [purgeTarget, setPurgeTarget] = useState<KeyRow | null>(null);
+  const [purging, setPurging] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<KeyRow | null>(null);
+  const [renameName, setRenameName] = useState("");
+  const [renameError, setRenameError] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [createError, setCreateError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(() => {
@@ -63,10 +71,38 @@ const [dense, applyDense] = useGlobalDense();
   const create = () => {
     if (!name.trim() || creating) return;
     setCreating(true);
+    setCreateError("");
     apiKeyApi.create(name.trim())
       .then((created) => { setCreated(created); setName(""); load(); })
-      .catch((e) => notifyError(String(e?.message ?? e)))
+      .catch((e) => {
+        const fe = (e?.fieldErrors || []).find((f: { field?: string }) => f?.field === "name");
+        if (e?.code === ErrorCode.API_KEY_NAME_DUPLICATE || fe) setCreateError(fe?.message || String(e?.message ?? e));
+        else notifyError(String(e?.message ?? e));
+      })
       .finally(() => setCreating(false));
+  };
+
+  const submitRename = () => {
+    if (!renameTarget || !renameName.trim() || renaming) return;
+    setRenaming(true);
+    setRenameError("");
+    apiKeyApi.rename(renameTarget.id, renameName.trim())
+      .then(() => { notifyDone(t("API key renamed.")); setRenameTarget(null); load(); })
+      .catch((e) => {
+        const fe = (e?.fieldErrors || []).find((f: { field?: string }) => f?.field === "name");
+        if (e?.code === ErrorCode.API_KEY_NAME_DUPLICATE || fe) setRenameError(fe?.message || String(e?.message ?? e));
+        else notifyError(String(e?.message ?? e));
+      })
+      .finally(() => setRenaming(false));
+  };
+
+  const doPurge = () => {
+    if (!purgeTarget || purging) return;
+    setPurging(true);
+    apiKeyApi.purge(purgeTarget.id)
+      .then(() => { notifyDone(t("API key deleted.")); setPurgeTarget(null); load(); })
+      .catch((e) => notifyError(String(e?.message ?? e)))
+      .finally(() => setPurging(false));
   };
 
   const copy = () => {
@@ -103,7 +139,7 @@ const [dense, applyDense] = useGlobalDense();
       title={t("API keys")}
 
       action={
-        <Button variant="contained" startIcon={<Iconify icon="eva:keypad-outline" size={20} />} onClick={() => { setCreateOpen(true); setCreated(null); setCopied(null); }}>
+        <Button variant="contained" startIcon={<Iconify icon="eva:keypad-outline" size={20} />} onClick={() => { setCreateOpen(true); setCreated(null); setCopied(null); setCreateError(""); }}>
           {t("New API key")}
         </Button>
       }
@@ -136,21 +172,30 @@ const [dense, applyDense] = useGlobalDense();
                   { id: "keyPrefix", label: t("Key"), sortable: false },
                   { id: "active", label: t("Status"), width: COL.ENUM },
                   { id: "createdAt", label: t("Created at"), width: COL.DATETIME },
+                  { id: "lastUsedAt", label: t("Last used"), sortable: false, width: COL.DATETIME },
                   { id: "actions", label: t("Actions"), align: "right", sortable: false },
                 ]}
               />
               <TableBody>
                 {sortedRows.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell><Typography noWrap sx={{ fontWeight: 600 }}>{row.name}</Typography></TableCell>
+                    <TableCell><CellText sx={{ fontWeight: 600 }}>{row.name}</CellText></TableCell>
                     <TableCell sx={{ fontFamily: "monospace" }}>{row.keyPrefix ? `${row.keyPrefix}***` : "mk_***"}</TableCell>
                     <TableCell>
                       <Chip size="small" label={row.active ? t("Active") : t("Revoked")} color={row.active ? "success" : "default"} />
                     </TableCell>
                     <TableCell><DateTimeCell value={row.createdAt} /></TableCell>
+                    <TableCell>{row.lastUsedAt ? <DateTimeCell value={row.lastUsedAt} /> : <CellText sx={{ color: "text.secondary" }}>{t("Never used")}</CellText>}</TableCell>
                     <TableCell align="right">
-                      {row.active && (
-                        <Button size="small" color="error" onClick={() => setRevokeTarget(row)}>{t("Revoke")}</Button>
+                      {row.active ? (
+                        <>
+                          {/* 重命名=行内灰字 600 hover 主色（操作层级规范）；吊销/删除=危险操作 error */}
+                          <Button size="small" sx={{ minWidth: 0, px: 1, fontWeight: 600, color: "text.secondary", "&:hover": { color: "primary.main", bgcolor: "action.hover" } }}
+                            onClick={() => { setRenameTarget(row); setRenameName(row.name); setRenameError(""); }}>{t("Rename")}</Button>
+                          <Button size="small" color="error" onClick={() => setRevokeTarget(row)}>{t("Revoke")}</Button>
+                        </>
+                      ) : (
+                        <Button size="small" color="error" onClick={() => setPurgeTarget(row)}>{t("Delete")}</Button>
                       )}
                     </TableCell>
                   </TableRow>
@@ -162,10 +207,10 @@ const [dense, applyDense] = useGlobalDense();
         {rows !== undefined && rows.length > 0 && (
           <PaginationFooter total={total} page={paging.page} size={paging.size} onChange={(page, size) => setPaging({ page, size })} />
         )}
-        <Paper variant="outlined" sx={{ p: 2, borderRadius: "16px" }}>
+        <Paper className="list-card" sx={{ p: 2 }}>
           <Typography variant="subtitle2" gutterBottom>{t("Usage")}</Typography>
           <Typography component="pre" variant="body2" sx={{ fontFamily: "monospace", bgcolor: "action.hover", p: 1.5, borderRadius: 1, overflowX: "auto", m: 0 }}>
-{`curl http://<host>:9878/api/servers -H "X-API-Key: mk_***"`}
+{`curl <base>/api/servers -H "X-API-Key: mk_***"`}
           </Typography>
         </Paper>
       </Stack>
@@ -208,7 +253,9 @@ const [dense, applyDense] = useGlobalDense();
               inputProps={{ maxLength: 64 }}
               label={t("Key name")}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              error={!!createError}
+              helperText={createError}
+              onChange={(e) => { setName(e.target.value); if (createError) setCreateError(""); }}
               onKeyDown={(e) => { if (e.key === "Enter" && name.trim()) create(); }}
             />
           )}
@@ -233,6 +280,40 @@ const [dense, applyDense] = useGlobalDense();
         onConfirm={revoke}
       >
         {`${t("Revoke this key? Scripts using it will stop working immediately.")}（${revokeTarget?.name}）`}
+      </ConfirmDialog>
+
+      <Dialog open={!!renameTarget} onClose={() => setRenameTarget(null)} fullWidth maxWidth="xs">
+        <DialogTitle>{t("Rename API key")}</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus margin="dense" fullWidth
+            inputProps={{ maxLength: 64 }}
+            label={t("Key name")}
+            value={renameName}
+            error={!!renameError}
+            helperText={renameError}
+            onChange={(e) => { setRenameName(e.target.value); if (renameError) setRenameError(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && renameName.trim()) submitRename(); }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRenameTarget(null)}>{t("Cancel")}</Button>
+          <Button variant="contained" disabled={!renameName.trim() || renaming} onClick={submitRename}>
+            {renaming ? t("Saving...") : t("Save")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!purgeTarget}
+        destructive
+        pending={purging}
+        title={t("Delete API key")}
+        confirmLabel={t("Delete")}
+        onClose={() => setPurgeTarget(null)}
+        onConfirm={doPurge}
+      >
+        {`${t("Deleting removes this key's record from the list. This cannot be undone.")}（${purgeTarget?.name}）`}
       </ConfirmDialog>
     </Page>
   );

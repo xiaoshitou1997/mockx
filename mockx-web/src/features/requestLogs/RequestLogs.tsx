@@ -1,3 +1,4 @@
+import { EllipsisText } from "../../shared/components/EllipsisText";
 import { copyText } from "../../shared/utils/clipboard";
 import {
   Alert, Box, Button, Chip, Divider, Drawer, FormControl, InputAdornment, InputLabel,
@@ -165,8 +166,8 @@ const [dense, applyDense] = useGlobalDense();
     <Paper variant="outlined" className="log-filter-rail">
         <ToolbarSearch placeholder={t("Search resources or errors")} value={filters.keyword} onChange={(v) => setFilters({ ...filters, keyword: v })} ariaLabel={t("Search resources or errors")} />
         <TextField label={t("Trace ID")} value={filters.traceId} onChange={(event) => setFilters({ ...filters, traceId: event.target.value })} />
-        <ToolbarSelect label={t("Server")} value={filters.serverId} onChange={(v) => setFilters({ ...filters, serverId: v })} renderValue={(v) => { const hit = servers.find((sv) => String(sv.id) === v); return <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>{v && hit ? hit.name : t("All servers")}</Typography>; }}>
-          <MenuItem value="">{t("All servers")}</MenuItem>{servers.map((server) => <MenuItem value={server.id} key={server.id}><Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>{server.name}</Typography></MenuItem>)}
+        <ToolbarSelect label={t("Server")} value={filters.serverId} onChange={(v) => setFilters({ ...filters, serverId: v })} renderValue={(v) => { const hit = servers.find((sv) => String(sv.id) === v); return <EllipsisText>{v && hit ? hit.name : t("All servers")}</EllipsisText>; }}>
+          <MenuItem value="">{t("All servers")}</MenuItem>{servers.map((server) => <MenuItem value={server.id} key={server.id}><EllipsisText sx={{ maxWidth: 300 }}>{server.name}</EllipsisText></MenuItem>)}
         </ToolbarSelect>
         <ToolbarSelect label={t("Protocol")} value={filters.protocol} onChange={(v) => setFilters({ ...filters, protocol: v })}>
           <MenuItem value="">{t("All protocols")}</MenuItem>{protocols.map((protocol) => <MenuItem value={protocol} key={protocol}>{protocol}</MenuItem>)}

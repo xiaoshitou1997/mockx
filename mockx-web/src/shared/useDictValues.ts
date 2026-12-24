@@ -68,13 +68,14 @@ const optionsPending = new Map<string, Promise<DictOption[]>>();
  * for example the audit event catalogue whose bilingual wording lives in the backend message
  * bundles instead of the console i18n map.</p>
  */
-export function useDictOptions(domain: string): DictOption[] {
-  const [options, setOptions] = useState<DictOption[]>(() => optionsCache.get(domain) ?? []);
+export function useDictOptions(domain: string, scope?: string): DictOption[] {
+  const cacheKey = scope ? `${domain}:${scope}` : domain;
+  const [options, setOptions] = useState<DictOption[]>(() => optionsCache.get(cacheKey) ?? []);
   const { notifyError } = useNotification();
   const { t } = useI18n();
 
   useEffect(() => {
-    const cached = optionsCache.get(domain);
+    const cached = optionsCache.get(cacheKey);
     if (cached) {
       setOptions(cached);
       return;
@@ -83,7 +84,7 @@ export function useDictOptions(domain: string): DictOption[] {
     let request = optionsPending.get(domain);
     if (!request) {
       request = Promise.resolve()
-        .then(() => dictApi.get(domain))
+        .then(() => dictApi.get(domain, scope ? { scope } : undefined))
         .then((page) => page.options.map((item) => ({ value: item.value, label: item.label })))
         .catch((error) => {
           notifyError(error instanceof Error ? error.message : t("Request failed"));

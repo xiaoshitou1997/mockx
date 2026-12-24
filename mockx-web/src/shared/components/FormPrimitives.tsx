@@ -13,7 +13,8 @@ function ValueForm({ value, onChange }: { value: unknown; onChange: (value: unkn
   if (type === "object") return <ObjectForm value={value as Record<string, unknown>} onChange={onChange} />;
   if (type === "array") return <ArrayForm value={value as unknown[]} onChange={onChange} />;
   if (type === "boolean") return <Select size="small" value={String(value)} onChange={(e) => onChange(e.target.value === "true")}><MenuItem value="true">{t("True")}</MenuItem><MenuItem value="false">{t("False")}</MenuItem></Select>;
-  return <TextField size="small" fullWidth type={type === "number" ? "number" : "text"} label={t("Value")} value={(value as string | number | undefined) ?? ""} onChange={(e) => onChange(type === "number" ? Number(e.target.value) : e.target.value)} />;
+  // 数字输入空串=留空（如实变 string 类型），绝不静默归零（FORM-AUDIT P1）
+  return <TextField size="small" fullWidth type={type === "number" ? "number" : "text"} label={t("Value")} value={(value as string | number | undefined) ?? ""} onChange={(e) => onChange(e.target.value === "" ? "" : type === "number" ? Number(e.target.value) : e.target.value)} />;
 }
 function ValueTypeSelect({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
   const { t } = useI18n();
@@ -33,15 +34,13 @@ function ObjectForm({ value, onChange }: { value: Record<string, unknown>; onCha
   };
   // 改名时保持键的原有顺序，且不改写其他键；行按 index 作为 key，
   // 避免逐字输入时 key 变化导致整行重挂载（输入框每个字符都会丢焦点）。
+  // 键改名（FORM-AUDIT P2/P3）：空串=中间态保持旧键；撞已有键=拒绝覆盖（数据不丢），冲突行红字提示
   const rename = (oldKey: string, key: string) => {
     if (key === oldKey) return;
+    if (!key.trim() || Object.prototype.hasOwnProperty.call(value, key)) return;
     const next: Record<string, any> = {};
     Object.entries(value || {}).forEach(([currentKey, item]) => {
-      if (currentKey === oldKey) {
-        if (key.trim()) next[key] = item;
-      } else if (currentKey !== key) {
-        next[currentKey] = item;
-      }
+      next[currentKey === oldKey ? key : currentKey] = item;
     });
     onChange(next);
   };
@@ -82,15 +81,13 @@ export function KeyValueFields({ label, value, onChange, keyLabel, valueLabel }:
   const { t } = useI18n();
   const fields: Record<string, string> = value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, string>) : {};
   // 与 ObjectForm 一致：改名保持顺序，行按 index 作为 key，避免逐字输入丢焦点。
+  // 键改名（FORM-AUDIT P2/P3）：同 ObjectForm——空串/冲突保持旧键，不丢行不吞值
   const rename = (oldKey: string, key: string) => {
     if (key === oldKey) return;
+    if (!key.trim() || Object.prototype.hasOwnProperty.call(fields, key)) return;
     const next: Record<string, any> = {};
     Object.entries(fields).forEach(([currentKey, item]) => {
-      if (currentKey === oldKey) {
-        if (key.trim()) next[key] = item;
-      } else if (currentKey !== key) {
-        next[currentKey] = item;
-      }
+      next[currentKey === oldKey ? key : currentKey] = item;
     });
     onChange(next);
   };

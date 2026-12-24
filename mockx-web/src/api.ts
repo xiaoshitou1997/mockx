@@ -85,11 +85,23 @@ http.interceptors.request.use((config) => {
 })
 // 后端错误码契约（六位数字：高三位业务域、低三位域内序号，与 -common ErrorCode 契约同源）；
 // 仅收录需前端特殊处理的码，系统生成文案由后端按 Accept-Language 渲染后原样展示
-export const ErrorCode = { LLM_API_KEY_MISSING: 112001 } as const
+export const ErrorCode = { LLM_API_KEY_MISSING: 112001, API_KEY_NAME_DUPLICATE: 118003, TEMPLATE_IMMUTABLE: 108004 } as const
 /** 统一包络成功码（CommonErrorCodeEnum.COMMON_SUCCESS，域 100 序号 000） */
 const SUCCESS_CODE = 100000
 /** 拦截器统一包装的错误：networkError 标记网络层故障（上层据此保留会话），status 为 HTTP 状态码 */
-export interface WrappedError extends Error { networkError?: boolean; status?: number }
+export interface WrappedError extends Error { networkError?: boolean; status?: number; code?: number; fieldErrors?: FieldError[] }
+
+/** 参数校验错误（code=100002）的字段级原因数组：[{field, message}] */
+interface FieldError { field?: string; message?: string }
+
+/** 从包络 data 提取字段级原因并拼到顶层 message 后（toast 一句话给出可行动的原因）。 */
+function withFieldDetail(body: { message?: string; data?: unknown } | undefined, fallback: string): string {
+  const base = body?.message || fallback
+  const detail = Array.isArray(body?.data)
+    ? (body.data as FieldError[]).map((f) => f?.message).filter(Boolean).join('；')
+    : ''
+  return detail ? `${base}：${detail}` : base
+}
 http.interceptors.response.use(
   (response) => {
     const body = response.data
@@ -97,11 +109,14 @@ http.interceptors.response.use(
       if (body.code === SUCCESS_CODE) return body.data
       // 业务失败：系统生成文案由后端按 Accept-Language 渲染，原样展示；
       // 仅 LLM API key 未配置追加前端生成的配置指引
-      const base = body.message || translate('Request failed')
+      const base = withFieldDetail(body, translate('Request failed'))
       const message = body.code === ErrorCode.LLM_API_KEY_MISSING
         ? `${base} · ${translate('LLM is not configured: set SPRING_AI_OPENAI_API_KEY (or a local LiteLLM gateway) on the server, then retry.')}`
         : base
-      return Promise.reject(new Error(message))
+      const businessError = new Error(message) as WrappedError
+      businessError.code = body.code
+      businessError.fieldErrors = Array.isArray(body?.data) ? (body.data as FieldError[]) : undefined
+      return Promise.reject(businessError)
     }
     return body
   },
@@ -112,7 +127,8 @@ http.interceptors.response.use(
     }
     // 网络错误（无响应）≠ 未登录：打标供上层保留会话，并给出明确的"服务不可用"提示
     const networkError = !error.response
-    const message = error.response?.data?.message
+    // 包络内文案/字段级原因优先；无包络（网关 502 等）落回超时/网络文案
+    const message = (error.response?.data ? withFieldDetail(error.response.data, '') : '')
       || (error.code === 'ECONNABORTED'
         ? translate('Request timed out. The operation may still be processing — confirm the result later.')
         : networkError
@@ -133,7 +149,9 @@ export interface DictOption { value: string; label: string }
  * 前端不再维护枚举取值副本。
  */
 export const dictApi = {
-  get: (domain: string) => http.get(`/dicts/${domain}`) as Promise<{ options: DictOption[] }>,
+  /** params：透传查询参数（audit_resource 的 scope=user=用户面可见资源族，治理族不下发）。 */
+  get: (domain: string, params?: Record<string, string>) =>
+    http.get(`/dicts/${domain}`, { params }) as Promise<{ options: DictOption[] }>,
 }
 // 单对象响应按规范平铺业务字段（data 即实体视图，无需二次解包）；
 // 具名字段容器（languages/definitions/permissions/template 等，载体以业务语义命名字段）仍按字段解包
@@ -176,9 +194,11 @@ export const dashboardApi = {
 export const endpointApi = { get: (id: number) => http.get(`/endpoints/${id}`) as Promise<Endpoint>, page: (serverId: number, { page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get(`/servers/${serverId}/endpoints/page`, { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<Endpoint>>, dashboard: (id: number) => http.get(`/endpoints/${id}/dashboard`) as Promise<DashboardResponse>, create: (serverId: number, body: unknown) => http.post(`/servers/${serverId}/endpoints`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/endpoints/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/endpoints/${id}`) }
 export const sceneApi = { page: (endpointId: number, { page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get(`/endpoints/${endpointId}/scenes/page`, { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<Scene>>, get: (id: number) => http.get(`/scenes/${id}`) as Promise<Scene>, create: (endpointId: number, body: unknown) => http.post(`/endpoints/${endpointId}/scenes`, body) as Promise<{ id: number }>, update: (id: number, body: unknown) => http.put(`/scenes/${id}`, body) as Promise<void>, remove: (id: number) => http.delete(`/scenes/${id}`), dryRun: (endpointId: number, payload: unknown) => http.post(`/endpoints/${endpointId}/scenes/dry-run`, { payload }) as Promise<{ matched: boolean; sceneId?: number; sceneName?: string }> }
 export const apiKeyApi = {
-  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/api-keys/page', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string }>>,
+  page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/api-keys/page', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<{ id: number; name: string; keyPrefix: string; active: boolean; createdAt: string; lastUsedAt: string | null }>>,
   create: (name: string) => http.post('/api-keys', { name }) as Promise<{ id: number; name: string; key: string; message: string }>,
-  revoke: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
+  rename: (id: number, name: string) => http.patch(`/api-keys/${id}`, { name }) as Promise<void>,
+  revoke: (id: number) => http.post(`/api-keys/${id}/revoke`) as Promise<void>,
+  purge: (id: number) => http.delete(`/api-keys/${id}`) as Promise<void>,
 }
 
 /** 会话用户资料：登录响应与 /auth/me 共用（与后端 LoginResponse/GetCurrentUserResp 契约字段一一对应；R1' 无 permissionCodes） */
@@ -273,6 +293,7 @@ export interface PermissionNode { code: string; parentCode?: string; nodeType: s
 export const templateApi = {
   page: ({ page, size, ...rest }: { page: number; size: number } & Record<string, unknown>) => http.get('/templates', { params: { pageNumber: page, pageSize: size, ...rest } }) as Promise<Page<TemplateSummary>>,
   detail: (id: number) => http.get(`/templates/${id}`) as Promise<TemplateDetail>,
+  rename: (id: number, name: string) => http.patch(`/templates/${id}`, { name }) as Promise<void>,
   export: (id: number) => http.get(`/templates/${id}/export`).then(pick<Record<string, unknown>>('template')) as Promise<Record<string, unknown>>,
   instantiate: (id: number, body: { workspaceId: number; serverName?: string; port?: number }) =>
     http.post(`/templates/${id}/instantiate`, body) as Promise<{ serverId: number }>,
