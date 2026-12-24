@@ -1,7 +1,7 @@
 import { Iconify } from "../../components/iconify";
 import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, Box } from "@mui/material";
-import { ReactNode, useEffect, useState } from "react";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, TextField, Typography, Box, IconButton } from "@mui/material";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { scriptApi } from "../../api";
 import { KeyValueFields, SchemaFieldTable, StructuredField, StructuredValueField } from "../../shared/components/FormPrimitives";
 import { useI18n } from "../../i18n";
@@ -9,6 +9,7 @@ import { useDictValues } from "../../shared/useDictValues";
 import { useNotification } from "../../shared/components/Notification";
 import { useFormDraft } from "../../shared/useFormDraft";
 import { asRecord, EndpointFormValue, SceneFormValue } from "../servers/protocolMapping";
+import { ConditionRow, conditionToRows, rowsToCondition, validateRows, schemaPathHints, MATCH_OPERATORS } from "./conditionRows";
 
 /** best-effort JS 脚本格式化：按 {}/; 断行缩进，字符串字面量内不处理。 */
 function formatScript(code: string): string {
@@ -417,6 +418,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
   const condition = asRecord(v.condition);
   const requestSchemaRecord = asRecord(requestSchema);
   const responseSchemaRecord = asRecord(responseSchema);
+  const pathHints = schemaPathHints(requestSchema);
   const setHttpCondition = (key: string, x: unknown) =>
     setV({ ...v, condition: { ...condition, query_params: asRecord(condition.query_params), headers: asRecord(condition.headers), body: asRecord(condition.body), [key]: x } });
   return (
@@ -463,9 +465,9 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
           {protocol === "HTTP" && <>
             <Typography variant="subtitle1">{t("Match request")}</Typography>
             {!v.isDefault && <>
-              <SchemaValueFields label={t("Query parameters")} fields={requestSchemaRecord.queryParams} value={condition.query_params} onChange={(x) => setHttpCondition("query_params", x)} />
-              <SchemaValueFields label={t("Request headers")} fields={requestSchemaRecord.headers} value={condition.headers} onChange={(x) => setHttpCondition("headers", x)} />
-              <SchemaValueFields label={t("Request body fields")} fields={asRecord(requestSchemaRecord.body).properties} value={condition.body} onChange={(x) => setHttpCondition("body", x)} />
+              <ConditionRowsEditor label={t("Query parameters")} value={condition.query_params} hints={pathHints.query} onChange={(x) => setHttpCondition("query_params", x)} />
+              <ConditionRowsEditor label={t("Request headers")} value={condition.headers} hints={pathHints.header} onChange={(x) => setHttpCondition("headers", x)} />
+              <ConditionRowsEditor label={t("Request body fields")} value={condition.body} hints={pathHints.body} onChange={(x) => setHttpCondition("body", x)} />
             </>}
           </>}
           {!v.isDefault && protocol === "SNMP" && <>
@@ -500,7 +502,7 @@ export function SceneDialog({ protocol, value, close, save, saveTitle = "Save", 
                 onChange={(e) => setPayload("status_code", e.target.value === "" ? "" : Number(e.target.value))}
               />
               <KeyValueFields label={t("Response headers")} keyLabel={t("Header")} valueLabel={t("Value")} value={responsePayload.headers} onChange={(x) => setPayload("headers", x)} />
-              <SchemaValueFields label={t("Response body fields")} fields={asRecord(responseSchemaRecord.body).properties} value={responsePayload.body} onChange={(x) => setPayload("body", x)} />
+              <JsonBodyEditor label={t("Response body fields")} value={responsePayload.body} onChange={(x) => setPayload("body", x)} />
             </>
           )}
           {protocol === "SNMP" && (
@@ -618,20 +620,86 @@ function QuickJson({ validate, apply }: { validate: (value: unknown) => string; 
   </Stack>;
 }
 
-/** 字段 Schema 描述（后端 requestSchema/responseSchema 的自由结构） */
-type SchemaField = { name?: string; type?: string; properties?: SchemaField[]; [key: string]: unknown };
-
-function SchemaValueFields({ label, fields, value, onChange }: { label: string; fields: unknown; value: unknown; onChange: (value: Record<string, unknown>) => void }) {
+/** 条件行编辑器（方案 A）：行 = 路径 + 匹配方式 + 期望值，直接绑定 condition 自身（不投影端点 schema）。 */
+function ConditionRowsEditor({ label, value, onChange, hints }: { label: string; value: unknown; onChange: (v: Record<string, unknown>) => void; hints?: string[] }) {
   const { t } = useI18n();
-  const entries = Array.isArray(fields) ? fields.filter((field) => field?.name) : [];
-  if (!entries.length) return <Stack spacing={1}><Typography variant="subtitle2">{label}</Typography><Typography variant="body2" color="text.secondary">{t("No schema fields are defined.")}</Typography></Stack>;
-  const values: Record<string, unknown> = value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-  const set = (name: string, next: unknown) => onChange({ ...values, [name]: next });
-  return <Stack spacing={1}><Typography variant="subtitle2">{label}</Typography>{entries.map((field) => <SchemaValueField key={field.name} field={field} value={values[field.name]} onChange={(next) => set(field.name, next)} />)}</Stack>;
+  const [rows, setRows] = useState<ConditionRow[]>(() => conditionToRows(value));
+  const lastEmitted = useRef<unknown>(null);
+  useEffect(() => {
+    if (value !== lastEmitted.current) setRows(conditionToRows(value));
+  }, [value]);
+  const emit = (next: ConditionRow[]) => {
+    const cond = rowsToCondition(next);
+    lastEmitted.current = cond;
+    setRows(next);
+    onChange(cond);
+  };
+  const invalid = validateRows(rows);
+  const update = (index: number, patch: Partial<ConditionRow>) => emit(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  return (
+    <Stack spacing={1} className="dense-editor">
+      <Typography variant="subtitle2">{label}</Typography>
+      {rows.map((row, index) => (
+        <Stack key={index} direction="row" spacing={1} alignItems="center">
+          <TextField size="small" fullWidth label={t("Path")} value={row.path} onChange={(e) => update(index, { path: e.target.value })} />
+          <TextField select size="small" sx={{ width: 190 }} label={t("Match type")} value={row.op} onChange={(e) => update(index, { op: e.target.value })}>
+            {["equalTo", ...MATCH_OPERATORS.filter((op) => op !== "equalTo"), "absent", "jsonPath"].map((op) => (
+              <MenuItem key={op} value={op}>{op}</MenuItem>
+            ))}
+          </TextField>
+          <TextField size="small" fullWidth label={t("Expected value")} value={row.value} onChange={(e) => update(index, { value: e.target.value })} />
+          <IconButton aria-label={t("Remove {name}", { name: row.path })} onClick={() => emit(rows.filter((_, i) => i !== index))}>
+            <Iconify icon="eva:trash-2-outline" size={20} />
+          </IconButton>
+        </Stack>
+      ))}
+      {invalid === "JSONPATH_EXCLUSIVE" && <Alert severity="warning" variant="outlined">{t("JSONPath rows must be the only condition in this section.")}</Alert>}
+      {invalid === "JSONPATH_MULTI" && <Alert severity="warning" variant="outlined">{t("Only one JSONPath row per section.")}</Alert>}
+      <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={() => emit([...rows, { path: "", op: "equalTo", value: "" }])}>
+        {t("Add row")}
+      </Button>
+    </Stack>
+  );
 }
 
-function SchemaValueField({ field, value, onChange }: { field: SchemaField; value: unknown; onChange: (value: unknown) => void }) {
+/** 场景响应体 JSON 编辑器：自由 JSON + 校验（响应体是载荷不是条件，schema 投影退役）。 */
+function JsonBodyEditor({ label, value, onChange }: { label: string; value: unknown; onChange: (v: unknown) => void }) {
   const { t } = useI18n();
-  if (field.type === "object" && Array.isArray(field.properties)) return <Box sx={{ pl: 2, borderLeft: 2, borderColor: "divider" }}><Typography variant="body2">{field.name}</Typography><SchemaValueFields label={t("{name} properties", { name: field.name ?? "" })} fields={field.properties} value={value} onChange={onChange} /></Box>;
-  return <TextField size="small" fullWidth className="dense-editor" label={field.name} value={(value as string | number | undefined) ?? ""} onChange={(e) => onChange(e.target.value)} />;
+  const [text, setText] = useState(() => (value === undefined || value === null ? "" : JSON.stringify(value, null, 2)));
+  const [error, setError] = useState(false);
+  const lastEmitted = useRef<unknown>(null);
+  useEffect(() => {
+    if (value !== lastEmitted.current) {
+      setText(value === undefined || value === null ? "" : JSON.stringify(value, null, 2));
+      setError(false);
+    }
+  }, [value]);
+  const change = (raw: string) => {
+    setText(raw);
+    if (raw.trim() === "") {
+      lastEmitted.current = undefined;
+      setError(false);
+      onChange(undefined);
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      lastEmitted.current = parsed;
+      setError(false);
+      onChange(parsed);
+    } catch {
+      setError(true);
+    }
+  };
+  return (
+    <Stack spacing={1} className="dense-editor">
+      <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Typography variant="subtitle2">{label}</Typography>
+        <Button size="small" onClick={() => { try { setText(JSON.stringify(JSON.parse(text), null, 2)); setError(false); } catch { setError(true); } }}>{t("Format")}</Button>
+      </Stack>
+      <TextField multiline minRows={8} fullWidth value={text} onChange={(e) => change(e.target.value)}
+        error={error} helperText={error ? t("Invalid JSON") : undefined}
+        sx={{ "& textarea": { fontFamily: "'SFMono-Regular', Consolas, monospace", fontSize: 13, lineHeight: 1.6 } }} />
+    </Stack>
+  );
 }

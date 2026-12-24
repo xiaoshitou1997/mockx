@@ -170,6 +170,8 @@ export function SchemaFieldTable({ label, value, onChange }: { label: string; va
       </Table>
     </TableContainer>
     {fields.map((field, index) => field.type === "object" && <Box key={`properties-${index}`} sx={{ pl: 2 }}><SchemaFieldTable label={t("{name} properties", { name: field.name || t("Object") })} value={field.properties} onChange={(properties) => update(index, { properties })} /></Box>)}
+    {/* array 元素结构：单元素 schema 复用字段表编辑（items[0]），object 元素继续递归（方案 A 配套） */}
+    {fields.map((field, index) => field.type === "array" && <Box key={`items-${index}`} sx={{ pl: 2 }}><SchemaFieldTable label={t("{name} items", { name: field.name || t("Array") })} value={field.items ? [field.items] : []} onChange={(arr) => update(index, { items: Array.isArray(arr) && arr.length ? arr[0] : undefined })} /></Box>)}
     <Button size="small" sx={{ alignSelf: "flex-start" }} startIcon={<Iconify icon="eva:plus-outline" size={20} />} onClick={() => onChange([...fields, newSchemaField()])}>{t("Add field")}</Button>
   </Stack>;
 }
