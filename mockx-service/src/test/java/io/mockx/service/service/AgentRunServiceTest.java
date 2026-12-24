@@ -79,8 +79,6 @@ class AgentRunServiceTest {
         assertThat(run.getMode()).isEqualTo(AgentModeEnum.BUILD);
         assertThat(run.getMockPlanId()).isEqualTo(77L);
         assertThat(run.getConversationId()).isEqualTo(9L);
-        assertThat(run.getUserId()).isEqualTo(1L);
-        assertThat(run.getServerId()).isEqualTo(2L);
         assertThat(run.getCompletedOperations()).isEqualTo(0);
     }
 

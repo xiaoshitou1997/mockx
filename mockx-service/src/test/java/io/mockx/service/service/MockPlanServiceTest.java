@@ -71,8 +71,6 @@ class MockPlanServiceTest {
         MockPlanEntity entity = new MockPlanEntity();
         entity.setId(id);
         entity.setConversationId(conversation.getId());
-        entity.setUserId(conversation.getUserId());
-        entity.setServerId(conversation.getServerId());
         entity.setContentJson(JsonUtils.write(new MockPlan("Create cancellation mock", Collections.emptyList())));
         return entity;
     }

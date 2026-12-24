@@ -26,8 +26,6 @@ import io.mockx.service.request.server.UpdateServerReq;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.enums.ProtocolEnum;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.entity.enums.RuntimeServerStatusEnum;
 import io.mockx.service.entity.enums.ServerEnvironmentEnum;
 import io.mockx.service.entity.enums.ResponseModeEnum;
@@ -96,8 +94,7 @@ class ServerServiceTest {
 
     private ServerService service() {
         return new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository,
-                serverManager, workspaceService, auditLogService,
-                attachmentService, conversationService);
+                serverManager, workspaceService, attachmentService, conversationService);
     }
 
     @AfterEach
@@ -114,7 +111,7 @@ class ServerServiceTest {
 
     private ServerEntity server(long id, long userId, Long workspaceId, ServerStatusEnum status) {
         ServerEntity s = new ServerEntity();
-        s.setId(id); s.setUserId(userId); s.setWorkspaceId(workspaceId);
+        s.setId(id); s.setWorkspaceId(workspaceId);
         s.setStatus(status); s.setProtocol(ProtocolEnum.HTTP); s.setHost("0.0.0.0"); s.setPort(8080);
         return s;
     }
@@ -130,6 +127,9 @@ class ServerServiceTest {
     @Test
     void getOrThrowRejectsNonOwnerLegacyServer() {
         authenticate(9L, false);
+        // legacy 空工作区：requireRead(null) 拒绝非成员（真实 WorkspaceService 语义）
+        org.mockito.Mockito.doThrow(new ServiceException(ServerErrorCodeEnum.SERVER_FORBIDDEN))
+                .when(workspaceService).requireRead(org.mockito.ArgumentMatchers.isNull());
         when(serverRepository.findById(1L)).thenReturn(Optional.of(server(1L, 1L, null, ServerStatusEnum.STOPPED)));
         ServiceException e = catchThrowableOfType(() -> service().getOrThrow(1L), ServiceException.class);
         assertThat(e).isNotNull();
@@ -227,7 +227,6 @@ class ServerServiceTest {
         assertThat(saved.getValue().getDescription()).isEqualTo("demo");
         assertThat(saved.getValue().getTags()).isEqualTo(Collections.singletonList("api"));
         verify(workspaceService).requireWrite(5L);
-        verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.SERVER, 7L, "s");
     }
 
     @Test

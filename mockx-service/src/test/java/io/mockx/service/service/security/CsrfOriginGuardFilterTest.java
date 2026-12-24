@@ -58,8 +58,8 @@ class CsrfOriginGuardFilterTest {
     @Test
     void sameOriginPassesThrough() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/servers");
-        request.addHeader("Origin", "http://127.0.0.1:9878");
-        request.addHeader("Host", "127.0.0.1:9878");
+        request.addHeader("Origin", "http://127.0.0.1:8917");
+        request.addHeader("Host", "127.0.0.1:8917");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, chain);
@@ -83,7 +83,7 @@ class CsrfOriginGuardFilterTest {
     void foreignOriginRejectedOnUnsafeMethod() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/api/servers/1");
         request.addHeader("Origin", "https://evil.example");
-        request.addHeader("Host", "127.0.0.1:9878");
+        request.addHeader("Host", "127.0.0.1:8917");
         request.setPreferredLocales(java.util.List.of(Locale.SIMPLIFIED_CHINESE));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -99,7 +99,7 @@ class CsrfOriginGuardFilterTest {
     void malformedOriginRejectedOnUnsafeMethod() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("PATCH", "/api/servers/1");
         request.addHeader("Origin", "not a uri");
-        request.addHeader("Host", "127.0.0.1:9878");
+        request.addHeader("Host", "127.0.0.1:8917");
         request.setPreferredLocales(java.util.List.of(Locale.SIMPLIFIED_CHINESE));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -113,7 +113,7 @@ class CsrfOriginGuardFilterTest {
     void originWithoutHostRejectedOnUnsafeMethod() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/servers");
         request.addHeader("Origin", "null");
-        request.addHeader("Host", "127.0.0.1:9878");
+        request.addHeader("Host", "127.0.0.1:8917");
         request.setPreferredLocales(java.util.List.of(Locale.SIMPLIFIED_CHINESE));
         MockHttpServletResponse response = new MockHttpServletResponse();
 

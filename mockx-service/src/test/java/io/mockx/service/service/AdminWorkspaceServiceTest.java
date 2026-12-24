@@ -4,8 +4,7 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
 import io.mockx.service.entity.AuditLogEntity;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
+import io.mockx.service.entity.enums.AuditEventEnum;
 import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.exception.AdminErrorCodeEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
@@ -57,8 +56,8 @@ class AdminWorkspaceServiceTest {
 
     @BeforeEach
     void setUp() {
-        AuditLogService auditLogService = new AuditLogService(auditLogRepository, workspaceService);
-        service = new AdminWorkspaceService(workspaceRepository, userRepository, auditLogService,
+        AuditLogService auditLogService = new AuditLogService(auditLogRepository);
+        service = new AdminWorkspaceService(workspaceRepository, userRepository,
                 serverRepository, memberRepository, serverService);
         authenticate();
     }
@@ -117,14 +116,6 @@ class AdminWorkspaceServiceTest {
         verify(workspaceRepository).save(workspaceCaptor.capture());
         assertThat(workspaceCaptor.getValue().getUserId()).isEqualTo(2L);
 
-        ArgumentCaptor<AuditLogEntity> auditCaptor = ArgumentCaptor.forClass(AuditLogEntity.class);
-        verify(auditLogRepository).save(auditCaptor.capture());
-        assertThat(auditCaptor.getValue().getWorkspaceId()).isEqualTo(7L);
-        assertThat(auditCaptor.getValue().getAction()).isEqualTo(AuditActionEnum.ADMIN_TRANSFER_WORKSPACE);
-        assertThat(auditCaptor.getValue().getResourceType()).isEqualTo(AuditResourceTypeEnum.WORKSPACE);
-        assertThat(auditCaptor.getValue().getResourceId()).isEqualTo(7L);
-        assertThat(auditCaptor.getValue().getResourceName()).isEqualTo("orders-ws");
-        assertThat(auditCaptor.getValue().getActorId()).isEqualTo(1L);
     }
 
     @Test
@@ -140,9 +131,6 @@ class AdminWorkspaceServiceTest {
 
         verify(serverService).adminDelete(11L);
         verify(workspaceRepository).delete(workspace);
-        ArgumentCaptor<AuditLogEntity> audit = ArgumentCaptor.forClass(AuditLogEntity.class);
-        verify(auditLogRepository).save(audit.capture());
-        assertThat(audit.getValue().getAction()).isEqualTo(AuditActionEnum.ADMIN_DELETE_WORKSPACE);
     }
 
     @Test

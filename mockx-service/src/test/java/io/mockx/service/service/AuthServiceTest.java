@@ -5,8 +5,6 @@ import io.mockx.service.request.auth.LoginReq;
 import io.mockx.service.request.auth.RegisterReq;
 import io.mockx.service.entity.UserEntity;
 import io.mockx.service.entity.WorkspaceEntity;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.entity.enums.UserStatusEnum;
 import io.mockx.service.exception.UserErrorCodeEnum;
 import io.mockx.service.repository.WorkspaceRepository;
@@ -136,7 +134,7 @@ class AuthServiceTest {
         assertThat(captor.getValue().getName()).isEqualTo("default");
         assertThat(captor.getValue().getUserId()).isEqualTo(1L);
         // mock 环境无 JPA 回填，save 后 id 仍为 null——语义由 captor 断言承载；匿名链走 recordRegister 专用通道
-        verify(auditLogService).recordRegister(isNull(), eq(1L), eq("newbie"));
+        verify(auditLogService).recordRegister(eq(1L), eq("newbie"));
     }
 
     @Test
@@ -164,6 +162,6 @@ class AuthServiceTest {
 
         assertThat(ex.getErrorCode().getCode()).isEqualTo(UserErrorCodeEnum.USERNAME_EXISTS.getCode());
         verify(workspaceRepository, never()).save(any());
-        verify(auditLogService, never()).record(any(), any(), any(), any(), any());
+        verify(auditLogService, never()).recordRegister(any(), any());
     }
 }

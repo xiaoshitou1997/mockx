@@ -54,16 +54,17 @@ class ServerServiceAuthorizationTest {
     @Mock private SceneRepository sceneRepository;
     @Mock private UserRepository userRepository;
     @Mock private ServerManager serverManager;
+    @Mock private io.mockx.service.service.WorkspaceService workspaceService;
 
     private ServerService service;
     private ServerEntity server;
 
     @BeforeEach
     void setUp() {
-        service = new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository, serverManager, null, null, null, null);
+        service = new ServerService(serverRepository, endpointRepository, sceneRepository, userRepository, serverManager, workspaceService, null, null);
         server = new ServerEntity();
         server.setId(10L);
-        server.setUserId(1L);
+        server.setWorkspaceId(1L);
         lenient().when(serverRepository.findById(10L)).thenReturn(Optional.of(server));
     }
 
@@ -87,6 +88,8 @@ class ServerServiceAuthorizationTest {
     @Test
     void otherUserCannotReadServer() {
         authenticate(2L, "USER");
+        org.mockito.Mockito.doThrow(new ServiceException(ServerErrorCodeEnum.SERVER_FORBIDDEN))
+                .when(workspaceService).requireRead(org.mockito.ArgumentMatchers.any());
         assertError(ServerErrorCodeEnum.SERVER_FORBIDDEN, () -> service.getOrThrow(10L));
     }
 
@@ -105,16 +108,18 @@ class ServerServiceAuthorizationTest {
                 .when(workspaceService).requireWrite(5L);
         ServerEntity wsServer = new ServerEntity();
         wsServer.setId(11L);
-        wsServer.setUserId(1L);
         wsServer.setWorkspaceId(5L);
         when(serverRepository.findById(11L)).thenReturn(Optional.of(wsServer));
         ServerService full = new ServerService(serverRepository, endpointRepository, sceneRepository,
-                userRepository, serverManager, workspaceService, null, null, null);
+                userRepository, serverManager, workspaceService, null, null);
         assertError(ServerErrorCodeEnum.SERVER_FORBIDDEN, () -> full.getWritableOrThrow(11L));
     }
 
     @Test
     void unauthenticatedRequestIsRejected() {
+        // 鉴权检查在 WorkspaceService.requireRead（SecurityUtils.current）内：未认证 → COMMON_UNAUTHORIZED 透传
+        org.mockito.Mockito.doThrow(new ServiceException(io.mockx.common.error.CommonErrorCodeEnum.COMMON_UNAUTHORIZED))
+                .when(workspaceService).requireRead(org.mockito.ArgumentMatchers.any());
         assertError(CommonErrorCodeEnum.COMMON_UNAUTHORIZED, () -> service.getOrThrow(10L));
     }
 

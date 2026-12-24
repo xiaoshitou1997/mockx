@@ -18,8 +18,6 @@ import io.mockx.common.error.ServiceException;
 import io.mockx.service.entity.SceneEntity;
 import io.mockx.service.entity.ServerEntity;
 import io.mockx.service.entity.enums.ProtocolEnum;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.repository.SceneRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,7 +64,7 @@ class SceneServiceTest {
     @Mock AuditLogService auditLogService;
 
     private SceneService service() {
-        return new SceneService(sceneRepository, endpointService, serverService, serverManager, auditLogService);
+        return new SceneService(sceneRepository, endpointService, serverService, serverManager);
     }
 
     private EndpointEntity endpoint(long id, long serverId, Map<String, Object> requestSchema, Map<String, Object> responseSchema) {
@@ -108,7 +106,6 @@ class SceneServiceTest {
         verify(sceneRepository).save(saved.capture());
         assertThat(saved.getValue().getName()).isEqualTo("sc");
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.SCENE, 5L, "sc");
     }
 
     @Test
@@ -204,7 +201,6 @@ class SceneServiceTest {
 
         verify(sceneRepository).deleteById(3L);
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditActionEnum.DELETE, AuditResourceTypeEnum.SCENE, 3L, "obsolete");
     }
 
     @Test

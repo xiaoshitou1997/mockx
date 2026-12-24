@@ -52,7 +52,10 @@ class ServerManagerTest {
                                          ServerStatusStore serverStatusStore,
                                          ServerCacheRegistry cacheManager,
                                          ServerStoreRegistry storeManager) {
-        return new ServerManager(mock(EndpointRepository.class), mock(SceneRepository.class), serverRepository,
+        return new ServerManager(mock(EndpointRepository.class),
+                mock(io.mockx.service.repository.WorkspaceRepository.class),
+                mock(io.mockx.service.repository.WorkspaceMemberRepository.class),
+                mock(SceneRepository.class), serverRepository,
                 serverStatusStore, mock(RequestLogSink.class), mock(EndpointResponseResolver.class),
                 cacheManager, storeManager, TestAvpDefinitions.dictionary());
     }

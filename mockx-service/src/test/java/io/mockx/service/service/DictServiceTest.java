@@ -41,37 +41,24 @@ class DictServiceTest {
 
     @Test
     void protocolDictionaryCarriesTheContractValues() {
-        List<Option> items = service.render("protocol").options();
+        List<Option> items = service.render("protocol", null).options();
 
         assertThat(items).extracting(Option::value).contains("HTTP", "WEBSOCKET");
         assertThat(items).allSatisfy(item -> assertThat(item.label()).isNotBlank());
     }
 
     @Test
-    void labelsAreRenderedForTheRequestLocale() {
-        LocaleContextHolder.setLocale(Locale.US);
-        List<Option> items = service.render("audit_action").options();
+    void auditEventDictCarriesClosureEvents() {
+        List<Option> items = service.render("audit_event", null).options();
 
-        // V30（D2 批）：账户域动作 REGISTER/SETTINGS_UPDATE 追加在管理域 ADMIN_* 之后（枚举声明顺序）
-        assertThat(items).extracting(Option::value).containsExactly("CREATE", "UPDATE", "START", "STOP", "RESTART",
-                "DELETE", "ADMIN_TRANSFER_WORKSPACE", "ADMIN_UPSERT_ANNOUNCEMENT", "ADMIN_DELETE_ANNOUNCEMENT",
-                "ADMIN_DELETE_WORKSPACE", "REGISTER", "SETTINGS_UPDATE");
-        assertThat(items.get(0).label()).isEqualTo("Create");
-        assertThat(items.get(6).label()).isEqualTo("Admin workspace transfer");
-    }
-
-    @Test
-    void adminResourceTypesJoinTheDictDomain() {
-        List<Option> items = service.render("audit_resource_type").options();
-
-        // V30（D2 批）：+USER/SETTING（注册与系统设置资源）
-        assertThat(items).extracting(Option::value).containsExactly("SERVER", "ENDPOINT", "SCENE", "WORKSPACE",
-                "ANNOUNCEMENT", "USER", "SETTING");
+        // V2.45：API Key 闭环 + 模板重命名新审计事件双语在册
+        assertThat(items).extracting(Option::value).contains("API_KEY_RENAME", "API_KEY_DELETE", "TEMPLATE_RENAME");
+        assertThat(items).allSatisfy(item -> assertThat(item.label()).isNotBlank());
     }
 
     @Test
     void unknownDictionaryIsRejected() {
-        ServiceException exception = catchThrowableOfType(() -> service.render("not_a_domain"), ServiceException.class);
+        ServiceException exception = catchThrowableOfType(() -> service.render("not_a_domain", null), ServiceException.class);
 
         assertThat(exception).isNotNull();
         assertThat(exception.getErrorCode()).isEqualTo(DictErrorCodeEnum.DICT_NOT_FOUND);

@@ -59,7 +59,7 @@ class DictControllerSliceTest {
 
     @Test
     void dictionaryReturnsValueAndLabelPairs() throws Exception {
-        when(dictService.render("protocol")).thenReturn(new GetDictResp(List.of(
+        when(dictService.render("protocol", null)).thenReturn(new GetDictResp(List.of(
                 new Option("HTTP", "HTTP"),
                 new Option("WEBSOCKET", "WebSocket"))));
 
@@ -73,7 +73,7 @@ class DictControllerSliceTest {
 
     @Test
     void unknownDictionaryMapsToItsErrorCode() throws Exception {
-        when(dictService.render(any())).thenThrow(
+        when(dictService.render(any(), any())).thenThrow(
                 new io.mockx.common.error.ServiceException(DictErrorCodeEnum.DICT_NOT_FOUND));
 
         mvc.perform(get("/api/dicts/not_a_domain").locale(Locale.SIMPLIFIED_CHINESE))
@@ -85,7 +85,7 @@ class DictControllerSliceTest {
     void accessDeniedUsesTheCommonForbiddenCode() throws Exception {
         org.springframework.security.access.AccessDeniedException denied =
                 new org.springframework.security.access.AccessDeniedException("denied");
-        when(dictService.render(any())).thenThrow(denied);
+        when(dictService.render(any(), any())).thenThrow(denied);
 
         mvc.perform(get("/api/dicts/protocol").locale(Locale.SIMPLIFIED_CHINESE))
                 .andExpect(status().isForbidden())

@@ -77,13 +77,13 @@ class DashboardServiceTest {
     @BeforeEach
     void setUp() {
         ServerService serverService = new ServerService(serverRepository, endpointRepository,
-                sceneRepository, userRepository, serverManager, null, null, null, null);
+                sceneRepository, userRepository, serverManager, workspaceService, null, null);
         service = new DashboardService(serverRepository, endpointRepository,
                 sceneRepository, requestLogRepository, serverService, serverManager, workspaceService);
 
         ServerEntity server = new ServerEntity();
         server.setId(10L);
-        server.setUserId(1L);
+        server.setWorkspaceId(1L);
         server.setProtocol(ProtocolEnum.HTTP);
         server.setStatus(ServerStatusEnum.RUNNING);
         endpoint = new EndpointEntity();
@@ -140,6 +140,10 @@ class DashboardServiceTest {
     @Test
     void otherUserCannotViewEndpointDashboard() {
         authenticate(2L, "USER");
+        // 非工作区成员：requireRead 拒绝（真实 WorkspaceService 语义，单元层桩定契约）
+        org.mockito.Mockito.doThrow(new io.mockx.common.error.ServiceException(
+                io.mockx.service.exception.ServerErrorCodeEnum.SERVER_FORBIDDEN))
+                .when(workspaceService).requireRead(org.mockito.ArgumentMatchers.any());
 
         ServiceException exception = catchThrowableOfType(() -> service.getEndpointDashboard(20L), ServiceException.class);
         assertThat(exception).isNotNull();

@@ -70,7 +70,7 @@ class ServerRepositoryTest {
         server.setPort(port);
         server.setTlsEnabled(false);
         server.setStatus(ServerStatusEnum.STOPPED);
-        server.setUserId(2L);
+        server.setWorkspaceId(2L);
         server.setWorkspaceId(5L);
         serverRepository.save(server);
     }

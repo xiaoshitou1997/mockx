@@ -8,8 +8,6 @@ import io.mockx.common.util.JsonUtils;
 import io.mockx.common.util.MatchUtils;
 
 import io.mockx.service.entity.enums.ProtocolEnum;
-import io.mockx.service.entity.enums.AuditActionEnum;
-import io.mockx.service.entity.enums.AuditResourceTypeEnum;
 import io.mockx.service.request.endpoint.CreateEndpointReq;
 import io.mockx.service.response.endpoint.PageEndpointItem;
 import io.mockx.service.request.endpoint.UpdateEndpointReq;
@@ -66,7 +64,7 @@ class EndpointServiceTest {
 
     private EndpointService service() {
         return new EndpointService(endpointRepository, sceneRepository, serverService, serverManager,
-                scriptEngineService, auditLogService);
+                scriptEngineService);
     }
 
     private ServerEntity httpServer() {
@@ -102,7 +100,6 @@ class EndpointServiceTest {
         verify(endpointRepository).save(saved.capture());
         assertThat(saved.getValue().getResponseMode()).isEqualTo(ResponseModeEnum.SCENE);
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditActionEnum.CREATE, AuditResourceTypeEnum.ENDPOINT, 4L, "ep");
         verify(serverService).markRestartRequired(server);
     }
 
@@ -197,6 +194,5 @@ class EndpointServiceTest {
         verify(sceneRepository).deleteByEndpointIdIn(java.util.List.of(2L));
         verify(endpointRepository).deleteById(2L);
         verify(serverManager).apply(server);
-        verify(auditLogService).record(5L, AuditActionEnum.DELETE, AuditResourceTypeEnum.ENDPOINT, 2L, "retired");
     }
 }

@@ -71,7 +71,7 @@ class ConversationRepositoryTest {
         server.setPort(18081);
         server.setTlsEnabled(false);
         server.setStatus(ServerStatusEnum.STOPPED);
-        server.setUserId(USER_ID);
+        server.setWorkspaceId(USER_ID);
         server.setWorkspaceId(5L);
         return serverRepository.save(server).getId();
     }
